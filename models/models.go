@@ -188,8 +188,8 @@ func (nt NanoTime) Pointer() *NanoTime {
 	return &nt
 }
 
-// ScanInt8 implements the pgtype.Int8Scanner interface for pgx v5.
-func (nt *NanoTime) ScanInt8(v pgtype.Int8) error {
+// ScanInt64 implements pgtype.Int64Scanner, which pgx uses to scan int8 (bigint) columns.
+func (nt *NanoTime) ScanInt64(v pgtype.Int8) error {
 	if !v.Valid {
 		*nt = NanoTime(time.Time{})
 		return nil
@@ -198,8 +198,8 @@ func (nt *NanoTime) ScanInt8(v pgtype.Int8) error {
 	return nil
 }
 
-// Int8Value implements pgtype.Int8Valuer if you also need to INSERT/UPDATE.
-func (nt NanoTime) Int8Value() (pgtype.Int8, error) {
+// Int64Value implements pgtype.Int64Valuer, which pgx uses to encode int8 (bigint) parameters.
+func (nt NanoTime) Int64Value() (pgtype.Int8, error) {
 	t := time.Time(nt)
 	if t.IsZero() {
 		return pgtype.Int8{Valid: false}, nil

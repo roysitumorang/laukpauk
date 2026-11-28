@@ -60,20 +60,46 @@ func TestNanoTimeGob(t *testing.T) {
 	}
 }
 
-func TestNanoTimeInt8(t *testing.T) {
+// TestNanoTimePgx encodes and scans through pgx's own plans, as a query does.
+func TestNanoTimePgx(t *testing.T) {
+	m := pgtype.NewMap()
 	at := NewNanoTime(time.Date(2026, 11, 29, 0, 31, 0, 1, time.UTC))
-	value, err := at.Int8Value()
-	if err != nil || !value.Valid || value.Int64 != at.Time().UnixNano() {
-		t.Fatalf("Int8Value = %v, %v", value, err)
+	for _, format := range []int16{pgtype.BinaryFormatCode, pgtype.TextFormatCode} {
+		buf, err := m.Encode(pgtype.Int8OID, format, at, nil)
+		if err != nil {
+			t.Fatalf("format %d: Encode: %v", format, err)
+		}
+		var scanned NanoTime
+		if err = m.Scan(pgtype.Int8OID, format, buf, &scanned); err != nil || !scanned.Equal(at) {
+			t.Fatalf("format %d: Scan = %v, %v", format, scanned.Time(), err)
+		}
+		var nanos int64
+		if err = m.Scan(pgtype.Int8OID, format, buf, &nanos); err != nil || nanos != at.Time().UnixNano() {
+			t.Fatalf("format %d: stored %d, %v", format, nanos, err)
+		}
+		// pointer fields: set, nil and NULL
+		if buf, err = m.Encode(pgtype.Int8OID, format, at.Pointer(), nil); err != nil {
+			t.Fatalf("format %d: Encode pointer: %v", format, err)
+		}
+		var pointer *NanoTime
+		if err = m.Scan(pgtype.Int8OID, format, buf, &pointer); err != nil || pointer == nil || !pointer.Equal(at) {
+			t.Fatalf("format %d: Scan pointer = %v, %v", format, pointer, err)
+		}
+		if buf, err = m.Encode(pgtype.Int8OID, format, (*NanoTime)(nil), nil); err != nil || buf != nil {
+			t.Fatalf("format %d: nil pointer = %v, %v", format, buf, err)
+		}
+		if err = m.Scan(pgtype.Int8OID, format, nil, &pointer); err != nil || pointer != nil {
+			t.Fatalf("format %d: Scan NULL = %v, %v", format, pointer, err)
+		}
 	}
-	var scanned NanoTime
-	if err = scanned.ScanInt8(value); err != nil || !scanned.Equal(at) {
-		t.Fatalf("ScanInt8 = %v, %v", scanned.Time(), err)
+}
+
+func TestNanoTimeZero(t *testing.T) {
+	if value, err := (NanoTime{}).Int64Value(); err != nil || value.Valid {
+		t.Fatalf("zero time = %v, %v; want NULL", value, err)
 	}
-	if value, _ = (NanoTime{}).Int8Value(); value.Valid {
-		t.Fatal("zero time: want NULL")
-	}
-	if err = scanned.ScanInt8(pgtype.Int8{}); err != nil || !scanned.IsZero() {
-		t.Fatalf("NULL: %v, %v", scanned.Time(), err)
+	scanned := NewNanoTime(time.Now())
+	if err := scanned.ScanInt64(pgtype.Int8{}); err != nil || !scanned.IsZero() {
+		t.Fatalf("NULL = %v, %v", scanned.Time(), err)
 	}
 }
