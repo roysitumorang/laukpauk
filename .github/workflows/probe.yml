@@ -14,8 +14,20 @@ jobs:
         with:
           go-version-file: go.mod
       - name: build
-        run: go build -gcflags=all=-e ./... 2>&1 | sed 's/^/BUILD: /'; exit ${PIPESTATUS[0]}
+        if: always()
+        shell: bash
+        run: |
+          go build -gcflags=all=-e ./... 2>&1 | sed 's/^/BUILD: /'
+          exit ${PIPESTATUS[0]}
       - name: vet
-        run: go vet ./... 2>&1 | sed 's/^/VET: /'; exit ${PIPESTATUS[0]}
+        if: always()
+        shell: bash
+        run: |
+          go vet ./... 2>&1 | sed 's/^/VET: /'
+          exit ${PIPESTATUS[0]}
       - name: test
-        run: go test -count=1 ./... 2>&1 | sed 's/^/TEST: /'; exit ${PIPESTATUS[0]}
+        if: always()
+        shell: bash
+        run: |
+          go test -count=1 ./... 2>&1 | sed 's/^/TEST: /'
+          exit ${PIPESTATUS[0]}
