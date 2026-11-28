@@ -18,7 +18,7 @@ func init() {
 				ctx,
 				`CREATE TABLE transaction_counters (
 					id UUID NOT NULL PRIMARY KEY DEFAULT uuidv7()
-					, transaction_window text NOT NULL
+					, transaction_window text NOT NULL COLLATE "case_insensitive"
 					, hits bigint NOT NULL CHECK (hits >= 0)
 					, created_at bigint NOT NULL
 					, updated_at bigint NOT NULL
