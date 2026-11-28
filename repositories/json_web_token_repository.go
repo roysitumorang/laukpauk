@@ -280,7 +280,7 @@ func (q *jsonWebTokenRepository) buildCondition(request *models.JsonWebTokenFilt
 		conds = append(conds, sb.String())
 	}
 	if request.Expired != nil {
-		params = append(params, time.Now())
+		params = append(params, models.NewNanoTime(time.Now()))
 		sb.Reset()
 		_, _ = sb.WriteString("expired_at ")
 		if *request.Expired {

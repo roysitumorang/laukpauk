@@ -19,11 +19,11 @@ func init() {
 				`CREATE TABLE point_earnings (
 					id UUID NOT NULL PRIMARY KEY DEFAULT uuidv7()
 					, user_id UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
-					, start_date timestamp with time zone NOT NULL
-					, end_date timestamp with time zone NOT NULL
+					, start_date bigint NOT NULL
+					, end_date bigint NOT NULL
 					, amount bigint NOT NULL
-					, created_at timestamp with time zone NOT NULL
-					, updated_at timestamp with time zone NOT NULL
+					, created_at bigint NOT NULL
+					, updated_at bigint NOT NULL
 					, CONSTRAINT point_earnings_unique_user_id_start_date_end_date UNIQUE (user_id, start_date, end_date)
 				);`,
 			); err != nil {

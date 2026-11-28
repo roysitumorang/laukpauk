@@ -92,9 +92,9 @@ func (q *pointSpendingCapController) V1SellerCreate(c fiber.Ctx) (err error) {
 	now := time.Now()
 	request.RecordStatus = models.RecordStatusActive
 	request.CreatedBy = createdBy
-	request.CreatedAt = now
+	request.CreatedAt = models.NewNanoTime(now)
 	request.UpdatedBy = createdBy
-	request.UpdatedAt = now
+	request.UpdatedAt = models.NewNanoTime(now)
 	pointSpendingCap, err := q.pointSpendingCapService.FindPointSpendingCap(
 		ctx,
 		models.NewPointSpendingCapFilter().
@@ -240,7 +240,7 @@ func (q *pointSpendingCapController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	}
 	request.ID = pointSpendingCap.ID
 	request.UpdatedBy = currentUser.ID
-	request.UpdatedAt = time.Now()
+	request.UpdatedAt = models.NewNanoTime(time.Now())
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
@@ -305,7 +305,7 @@ func (q *pointSpendingCapController) V1SellerDelete(c fiber.Ctx) (err error) {
 	}
 	request.RecordStatus = models.RecordStatusDeleted
 	request.DeletedBy = &currentUser.ID
-	request.DeletedAt = new(time.Now())
+	request.DeletedAt = models.NewNanoTime(time.Now()).Pointer()
 	request.DeletionReason = nil
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {

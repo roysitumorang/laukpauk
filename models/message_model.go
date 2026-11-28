@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 	"uuid"
 
 	"github.com/nyaruka/phonenumbers"
@@ -17,7 +16,7 @@ type (
 		Name        string    `json:"-"`
 		MobilePhone string    `json:"-"`
 		Body        string    `json:"-"`
-		CreatedAt   time.Time `json:"-"`
+		CreatedAt   NanoTime  `json:"-"`
 	}
 )
 

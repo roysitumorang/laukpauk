@@ -111,7 +111,7 @@ func (q *notificationController) V1SellerCreate(c fiber.Ctx) (err error) {
 	request.NotificationType = models.NotificationTypeOther
 	request.Params = map[string]string{}
 	request.CreatedBy = currentUser.ID
-	request.CreatedAt = time.Now()
+	request.CreatedAt = models.NewNanoTime(time.Now())
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
@@ -190,7 +190,7 @@ func (q *notificationController) V1SellerRead(c fiber.Ctx) (err error) {
 			SetMessage(models.ErrNotificationNotFound.Error()).
 			JSON(c)
 	}
-	notification.ReadAt = new(time.Now())
+	notification.ReadAt = models.NewNanoTime(time.Now()).Pointer()
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")

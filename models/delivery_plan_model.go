@@ -43,26 +43,26 @@ type DeliveryPlan struct {
 	RecordStatus         RecordStatus       `json:"record_status"`
 	Name                 string             `json:"name"`
 	Weekday              DeliveryWeekday    `json:"weekday"`
-	TransactionWindowMin time.Time          `json:"transaction_window_min"`
-	TransactionWindowMax time.Time          `json:"transaction_window_max"`
+	TransactionWindowMin NanoTime           `json:"transaction_window_min"`
+	TransactionWindowMax NanoTime           `json:"transaction_window_max"`
 	DeliveryTimeInterval Duration           `json:"delivery_time_interval"`
 	SameDay              bool               `json:"same_day"`
-	SameDayWindowMin     *time.Time         `json:"same_day_window_min"`
-	SameDayWindowMax     *time.Time         `json:"same_day_window_max"`
+	SameDayWindowMin     *NanoTime          `json:"same_day_window_min"`
+	SameDayWindowMax     *NanoTime          `json:"same_day_window_max"`
 	NextDay              bool               `json:"next_day"`
-	NextDayWindowMin     *time.Time         `json:"next_day_window_min"`
-	NextDayWindowMax     *time.Time         `json:"next_day_window_max"`
+	NextDayWindowMin     *NanoTime          `json:"next_day_window_min"`
+	NextDayWindowMax     *NanoTime          `json:"next_day_window_max"`
 	NextTwoDay           bool               `json:"next_two_day"`
-	NextTwoDayWindowMin  *time.Time         `json:"next_two_day_window_min"`
-	NextTwoDayWindowMax  *time.Time         `json:"next_two_day_window_max"`
-	DeliveryTimes        []time.Time        `json:"delivery_times"`
+	NextTwoDayWindowMin  *NanoTime          `json:"next_two_day_window_min"`
+	NextTwoDayWindowMax  *NanoTime          `json:"next_two_day_window_max"`
+	DeliveryTimes        []NanoTime         `json:"delivery_times"`
 	MapDeliveryTimes     map[int64]struct{} `json:"-"`
 	CreatedBy            uuid.UUID          `json:"created_by"`
-	CreatedAt            time.Time          `json:"created_at"`
+	CreatedAt            NanoTime           `json:"created_at"`
 	UpdatedBy            uuid.UUID          `json:"updated_by"`
-	UpdatedAt            time.Time          `json:"updated_at"`
+	UpdatedAt            NanoTime           `json:"updated_at"`
 	DeletedBy            *uuid.UUID         `json:"deleted_by"`
-	DeletedAt            *time.Time         `json:"deleted_at"`
+	DeletedAt            *NanoTime          `json:"deleted_at"`
 	DeletionReason       *string            `json:"deletion_reason"`
 }
 
@@ -72,7 +72,7 @@ type DeliveryPlanFilter struct {
 	RecordStatuses      []RecordStatus
 	Name                string
 	DeliveryWeekdays    []DeliveryWeekday
-	TransactionDatetime time.Time
+	TransactionDatetime NanoTime
 	TransactionWindow   *DeliveryPlanTransactionWindow
 	Keyword,
 	PaginationURL string
@@ -85,7 +85,7 @@ type DeliveryPlanFilter struct {
 
 type DeliveryPlanTransactionWindow struct {
 	Min,
-	Max time.Time
+	Max NanoTime
 }
 
 func NewDeliveryPlanFilter() *DeliveryPlanFilter {
@@ -121,14 +121,14 @@ func (q *DeliveryPlanFilter) WithDeliveryWeekdays(deliveryWeekdays ...DeliveryWe
 }
 
 func (q *DeliveryPlanFilter) WithTransactionDatetime(transactionDatetime time.Time) *DeliveryPlanFilter {
-	q.TransactionDatetime = transactionDatetime
+	q.TransactionDatetime = NewNanoTime(transactionDatetime)
 	return q
 }
 
 func (q *DeliveryPlanFilter) WithTransactionWindow(min, max time.Time) *DeliveryPlanFilter {
 	q.TransactionWindow = &DeliveryPlanTransactionWindow{
-		Min: min,
-		Max: max,
+		Min: NewNanoTime(min),
+		Max: NewNanoTime(max),
 	}
 	return q
 }
@@ -175,27 +175,27 @@ func (q *DeliveryPlan) Validate() (err error) {
 	if _, ok := MapDeliveryWeekdays[q.Weekday]; !ok {
 		return errors.New("weekday: not found")
 	}
-	q.TransactionWindowMin = time.Date(
+	q.TransactionWindowMin = NewNanoTime(time.Date(
 		now.Year(),
 		now.Month(),
 		now.Day(),
-		q.TransactionWindowMin.Hour(),
-		q.TransactionWindowMin.Minute(),
-		q.TransactionWindowMin.Second(),
-		q.TransactionWindowMin.Nanosecond(),
-		q.TransactionWindowMin.Location(),
-	)
-	q.TransactionWindowMax = time.Date(
+		q.TransactionWindowMin.Time().Hour(),
+		q.TransactionWindowMin.Time().Minute(),
+		q.TransactionWindowMin.Time().Second(),
+		q.TransactionWindowMin.Time().Nanosecond(),
+		q.TransactionWindowMin.Time().Location(),
+	))
+	q.TransactionWindowMax = NewNanoTime(time.Date(
 		now.Year(),
 		now.Month(),
 		now.Day(),
-		q.TransactionWindowMax.Hour(),
-		q.TransactionWindowMax.Minute(),
-		q.TransactionWindowMax.Second(),
-		q.TransactionWindowMax.Nanosecond(),
-		q.TransactionWindowMax.Location(),
-	)
-	if !q.TransactionWindowMax.After(q.TransactionWindowMin) {
+		q.TransactionWindowMax.Time().Hour(),
+		q.TransactionWindowMax.Time().Minute(),
+		q.TransactionWindowMax.Time().Second(),
+		q.TransactionWindowMax.Time().Nanosecond(),
+		q.TransactionWindowMax.Time().Location(),
+	))
+	if !q.TransactionWindowMax.Time().After(q.TransactionWindowMin.Time()) {
 		return errors.New("transaction_window_max: should exceed transaction_window_min")
 	}
 	if q.SameDay {
@@ -206,11 +206,11 @@ func (q *DeliveryPlan) Validate() (err error) {
 			now.Year(),
 			now.Month(),
 			now.Day(),
-			q.SameDayWindowMin.Hour(),
-			q.SameDayWindowMin.Minute(),
-			q.SameDayWindowMin.Second(),
-			q.SameDayWindowMin.Nanosecond(),
-			q.SameDayWindowMin.Location(),
+			q.SameDayWindowMin.Time().Hour(),
+			q.SameDayWindowMin.Time().Minute(),
+			q.SameDayWindowMin.Time().Second(),
+			q.SameDayWindowMin.Time().Nanosecond(),
+			q.SameDayWindowMin.Time().Location(),
 		)
 		if q.SameDayWindowMax == nil {
 			return errors.New("same_day_window_max: is required")
@@ -219,17 +219,17 @@ func (q *DeliveryPlan) Validate() (err error) {
 			now.Year(),
 			now.Month(),
 			now.Day(),
-			q.SameDayWindowMax.Hour(),
-			q.SameDayWindowMax.Minute(),
-			q.SameDayWindowMax.Second(),
-			q.SameDayWindowMax.Nanosecond(),
-			q.SameDayWindowMax.Location(),
+			q.SameDayWindowMax.Time().Hour(),
+			q.SameDayWindowMax.Time().Minute(),
+			q.SameDayWindowMax.Time().Second(),
+			q.SameDayWindowMax.Time().Nanosecond(),
+			q.SameDayWindowMax.Time().Location(),
 		)
 		if !sameDayWindowMax.After(sameDayWindowMin) {
 			return errors.New("same_day_window_max: should exceed same_day_window_min")
 		}
-		q.SameDayWindowMin = &sameDayWindowMin
-		q.SameDayWindowMax = &sameDayWindowMax
+		q.SameDayWindowMin = NewNanoTime(sameDayWindowMin).Pointer()
+		q.SameDayWindowMax = NewNanoTime(sameDayWindowMax).Pointer()
 	} else {
 		q.SameDayWindowMin = nil
 		q.SameDayWindowMax = nil
@@ -242,11 +242,11 @@ func (q *DeliveryPlan) Validate() (err error) {
 			now.Year(),
 			now.Month(),
 			now.Day()+1,
-			q.NextDayWindowMin.Hour(),
-			q.NextDayWindowMin.Minute(),
-			q.NextDayWindowMin.Second(),
-			q.NextDayWindowMin.Nanosecond(),
-			q.NextDayWindowMin.Location(),
+			q.NextDayWindowMin.Time().Hour(),
+			q.NextDayWindowMin.Time().Minute(),
+			q.NextDayWindowMin.Time().Second(),
+			q.NextDayWindowMin.Time().Nanosecond(),
+			q.NextDayWindowMin.Time().Location(),
 		)
 		if q.NextDayWindowMax == nil {
 			return errors.New("next_day_window_max: is required")
@@ -255,17 +255,17 @@ func (q *DeliveryPlan) Validate() (err error) {
 			now.Year(),
 			now.Month(),
 			now.Day()+1,
-			q.NextDayWindowMax.Hour(),
-			q.NextDayWindowMax.Minute(),
-			q.NextDayWindowMax.Second(),
-			q.NextDayWindowMax.Nanosecond(),
-			q.NextDayWindowMax.Location(),
+			q.NextDayWindowMax.Time().Hour(),
+			q.NextDayWindowMax.Time().Minute(),
+			q.NextDayWindowMax.Time().Second(),
+			q.NextDayWindowMax.Time().Nanosecond(),
+			q.NextDayWindowMax.Time().Location(),
 		)
 		if !nextDayWindowMax.After(nextDayWindowMin) {
 			return errors.New("next_day_window_max: should exceed next_day_window_min")
 		}
-		q.NextDayWindowMin = &nextDayWindowMin
-		q.NextDayWindowMax = &nextDayWindowMax
+		q.NextDayWindowMin = NewNanoTime(nextDayWindowMin).Pointer()
+		q.NextDayWindowMax = NewNanoTime(nextDayWindowMax).Pointer()
 	} else {
 		q.NextDayWindowMin = nil
 		q.NextDayWindowMax = nil
@@ -278,11 +278,11 @@ func (q *DeliveryPlan) Validate() (err error) {
 			now.Year(),
 			now.Month(),
 			now.Day()+2,
-			q.NextTwoDayWindowMin.Hour(),
-			q.NextTwoDayWindowMin.Minute(),
-			q.NextTwoDayWindowMin.Second(),
-			q.NextTwoDayWindowMin.Nanosecond(),
-			q.NextTwoDayWindowMin.Location(),
+			q.NextTwoDayWindowMin.Time().Hour(),
+			q.NextTwoDayWindowMin.Time().Minute(),
+			q.NextTwoDayWindowMin.Time().Second(),
+			q.NextTwoDayWindowMin.Time().Nanosecond(),
+			q.NextTwoDayWindowMin.Time().Location(),
 		)
 		if q.NextTwoDayWindowMax == nil {
 			return errors.New("next_two_day_window_max: is required")
@@ -291,17 +291,17 @@ func (q *DeliveryPlan) Validate() (err error) {
 			now.Year(),
 			now.Month(),
 			now.Day()+2,
-			q.NextTwoDayWindowMax.Hour(),
-			q.NextTwoDayWindowMax.Minute(),
-			q.NextTwoDayWindowMax.Second(),
-			q.NextTwoDayWindowMax.Nanosecond(),
-			q.NextTwoDayWindowMax.Location(),
+			q.NextTwoDayWindowMax.Time().Hour(),
+			q.NextTwoDayWindowMax.Time().Minute(),
+			q.NextTwoDayWindowMax.Time().Second(),
+			q.NextTwoDayWindowMax.Time().Nanosecond(),
+			q.NextTwoDayWindowMax.Time().Location(),
 		)
 		if !nextTwoDayWindowMax.After(nextTwoDayWindowMin) {
 			return errors.New("next_two_day_window_max: should exceed next_two_day_window_min")
 		}
-		q.NextTwoDayWindowMin = &nextTwoDayWindowMin
-		q.NextTwoDayWindowMax = &nextTwoDayWindowMax
+		q.NextTwoDayWindowMin = NewNanoTime(nextTwoDayWindowMin).Pointer()
+		q.NextTwoDayWindowMax = NewNanoTime(nextTwoDayWindowMax).Pointer()
 	} else {
 		q.NextTwoDayWindowMin = nil
 		q.NextTwoDayWindowMax = nil
@@ -316,32 +316,32 @@ func (q *DeliveryPlan) New() bool {
 func (q *DeliveryPlan) Populate() *DeliveryPlan {
 	deliveryTimeInterval := time.Duration(q.DeliveryTimeInterval)
 	if q.SameDay && q.SameDayWindowMin != nil && q.SameDayWindowMax != nil {
-		sameDayWindowMin := *q.SameDayWindowMin
-		sameDayWindowMax := *q.SameDayWindowMax
+		sameDayWindowMin := q.SameDayWindowMin.Time()
+		sameDayWindowMax := q.SameDayWindowMax.Time()
 		for !sameDayWindowMin.After(sameDayWindowMax) {
-			q.DeliveryTimes = append(q.DeliveryTimes, sameDayWindowMin)
+			q.DeliveryTimes = append(q.DeliveryTimes, NewNanoTime(sameDayWindowMin))
 			sameDayWindowMin = sameDayWindowMin.Add(deliveryTimeInterval)
 		}
 	}
 	if q.NextDay && q.NextDayWindowMin != nil && q.NextDayWindowMax != nil {
-		nextDayWindowMin := *q.NextDayWindowMin
-		nextDayWindowMax := *q.NextDayWindowMax
+		nextDayWindowMin := q.NextDayWindowMin.Time()
+		nextDayWindowMax := q.NextDayWindowMax.Time()
 		for !nextDayWindowMin.After(nextDayWindowMax) {
-			q.DeliveryTimes = append(q.DeliveryTimes, nextDayWindowMin)
+			q.DeliveryTimes = append(q.DeliveryTimes, NewNanoTime(nextDayWindowMin))
 			nextDayWindowMin = nextDayWindowMin.Add(deliveryTimeInterval)
 		}
 	}
 	if q.NextTwoDay && q.NextTwoDayWindowMin != nil && q.NextTwoDayWindowMax != nil {
-		nextTwoDayWindowMin := *q.NextTwoDayWindowMin
-		nextTwoDayWindowMax := *q.NextTwoDayWindowMax
+		nextTwoDayWindowMin := q.NextTwoDayWindowMin.Time()
+		nextTwoDayWindowMax := q.NextTwoDayWindowMax.Time()
 		for !nextTwoDayWindowMin.After(nextTwoDayWindowMax) {
-			q.DeliveryTimes = append(q.DeliveryTimes, nextTwoDayWindowMin)
+			q.DeliveryTimes = append(q.DeliveryTimes, NewNanoTime(nextTwoDayWindowMin))
 			nextTwoDayWindowMin = nextTwoDayWindowMin.Add(deliveryTimeInterval)
 		}
 	}
 	q.MapDeliveryTimes = make(map[int64]struct{}, len(q.DeliveryTimes))
 	for i := range q.DeliveryTimes {
-		q.MapDeliveryTimes[q.DeliveryTimes[i].UnixNano()] = struct{}{}
+		q.MapDeliveryTimes[q.DeliveryTimes[i].Time().UnixNano()] = struct{}{}
 	}
 	return q
 }
