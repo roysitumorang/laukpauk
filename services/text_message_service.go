@@ -189,7 +189,7 @@ func (q *textMessageService) ConsumeMessage(
 			return nil
 		}
 		textMessage.MessageID = messageID
-		textMessage.SentAt = new(time.Now())
+		textMessage.SentAt = models.NewNanoTime(time.Now()).Pointer()
 		tx, err := repositories.BeginTx(ctx)
 		if err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
@@ -235,7 +235,7 @@ func (q *textMessageService) ConsumeMessage(
 			return nil
 		}
 		textMessage.DeliveryStatus = deliveryStatus
-		textMessage.UpdatedAt = time.Now()
+		textMessage.UpdatedAt = models.NewNanoTime(time.Now())
 		tx, err := repositories.BeginTx(ctx)
 		if err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")

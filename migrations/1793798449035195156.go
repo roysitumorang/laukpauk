@@ -28,17 +28,17 @@ func init() {
 					, discount bigint NOT NULL
 					, minimum_purchase bigint NOT NULL
 					, quota_per_buyer bigint NOT NULL
-					, effective_start_time timestamp with time zone NOT NULL
-					, effective_end_time timestamp with time zone NOT NULL
-					, effective_start_date timestamp with time zone NOT NULL
-					, effective_end_date timestamp with time zone NOT NULL
+					, effective_start_time bigint NOT NULL
+					, effective_end_time bigint NOT NULL
+					, effective_start_date bigint NOT NULL
+					, effective_end_date bigint NOT NULL
 					, description text NOT NULL
 					, created_by UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
-					, created_at timestamp with time zone NOT NULL
+					, created_at bigint NOT NULL
 					, updated_by UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
-					, updated_at timestamp with time zone NOT NULL
+					, updated_at bigint NOT NULL
 					, deleted_by UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
-					, deleted_at timestamp with time zone
+					, deleted_at bigint
 					, deletion_reason text
 				);`,
 			); err != nil {

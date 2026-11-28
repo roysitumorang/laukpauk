@@ -4,7 +4,6 @@ import (
 	"errors"
 	"net/url"
 	"strings"
-	"time"
 	"uuid"
 
 	"github.com/roysitumorang/laukpauk/helper"
@@ -49,9 +48,9 @@ type TextMessage struct {
 	DeliveryStatus *string         `json:"-"`
 	MessageID      *int64          `json:"-"`
 	CreatedBy      *uuid.UUID      `json:"-"`
-	CreatedAt      time.Time       `json:"-"`
-	UpdatedAt      time.Time       `json:"-"`
-	SentAt         *time.Time      `json:"-"`
+	CreatedAt      NanoTime        `json:"-"`
+	UpdatedAt      NanoTime        `json:"-"`
+	SentAt         *NanoTime       `json:"-"`
 }
 
 func (q *TextMessage) Validate() error {

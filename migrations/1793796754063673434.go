@@ -19,8 +19,8 @@ func init() {
 				`CREATE TABLE json_web_tokens (
 					id UUID NOT NULL PRIMARY KEY DEFAULT uuidv7()
 					, user_id UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
-					, created_at timestamp with time zone NOT NULL
-					, expired_at timestamp with time zone NOT NULL
+					, created_at bigint NOT NULL
+					, expired_at bigint NOT NULL
 			);`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")

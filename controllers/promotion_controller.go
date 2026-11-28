@@ -118,9 +118,9 @@ func (q *promotionController) V1SellerCreate(c fiber.Ctx) (err error) {
 	createdBy := currentUser.ID
 	request.RecordStatus = models.RecordStatusActive
 	request.CreatedBy = createdBy
-	request.CreatedAt = now
+	request.CreatedAt = models.NewNanoTime(now)
 	request.UpdatedBy = createdBy
-	request.UpdatedAt = now
+	request.UpdatedAt = models.NewNanoTime(now)
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
@@ -247,7 +247,7 @@ func (q *promotionController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	request.ID = promotion.ID
 	request.RecordStatus = promotion.RecordStatus
 	request.UpdatedBy = currentUser.ID
-	request.UpdatedAt = time.Now()
+	request.UpdatedAt = models.NewNanoTime(time.Now())
 	request.DeletedBy = nil
 	request.DeletedAt = nil
 	request.DeletionReason = nil
@@ -319,7 +319,7 @@ func (q *promotionController) V1SellerDelete(c fiber.Ctx) (err error) {
 	promotion.Code = nil
 	promotion.RecordStatus = models.RecordStatusDeleted
 	promotion.DeletedBy = &currentUser.ID
-	promotion.DeletedAt = new(time.Now())
+	promotion.DeletedAt = models.NewNanoTime(time.Now()).Pointer()
 	promotion.DeletionReason = nil
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {

@@ -16,7 +16,7 @@ var ErrSettingNotFound = errors.New("setting not found")
 type Setting struct {
 	ID                                   uint64          `json:"-"`
 	VacationMode                         bool            `json:"vacation_mode"`
-	VacationEndDate                      *time.Time      `json:"vacation_end_date"`
+	VacationEndDate                      *NanoTime       `json:"vacation_end_date"`
 	VoucherEnabled                       bool            `json:"voucher_enabled"`
 	ReferralPointsEnabled                bool            `json:"referral_points_enabled"`
 	ReferralPointsMinimumShoppingCost    int64           `json:"referral_points_minimum_shopping_cost"`
@@ -32,13 +32,13 @@ type Setting struct {
 	PaymentTerms                         Duration        `json:"payment_terms"`
 	MaximumDeliveryTime                  Duration        `json:"maximum_delivery_time"`
 	TransactionAutoWithdrawalEnabled     bool            `json:"transaction_auto_withdrawal_enabled"`
-	TransactionAutoWithdrawalWindowMin   *time.Time      `json:"transaction_auto_withdrawal_window_min"`
-	TransactionAutoWithdrawalWindowMax   *time.Time      `json:"transaction_auto_withdrawal_window_max"`
+	TransactionAutoWithdrawalWindowMin   *NanoTime       `json:"transaction_auto_withdrawal_window_min"`
+	TransactionAutoWithdrawalWindowMax   *NanoTime       `json:"transaction_auto_withdrawal_window_max"`
 	OtpRequiredForLogin                  bool            `json:"otp_required_for_login"`
 	CreatedBy                            uuid.UUID       `json:"-"`
-	CreatedAt                            time.Time       `json:"-"`
+	CreatedAt                            NanoTime        `json:"-"`
 	UpdatedBy                            uuid.UUID       `json:"-"`
-	UpdatedAt                            time.Time       `json:"-"`
+	UpdatedAt                            NanoTime        `json:"-"`
 }
 
 func (q *Setting) Validate() error {
@@ -55,7 +55,7 @@ func (q *Setting) Validate() error {
 		if q.VacationEndDate == nil {
 			return errors.New("vacation_end_date: is required")
 		}
-		if !q.VacationEndDate.After(now) {
+		if !q.VacationEndDate.Time().After(now) {
 			return errors.New("vacation_end_date: should equal or exceed current date")
 		}
 	} else {
@@ -89,7 +89,7 @@ func (q *Setting) Validate() error {
 		if q.TransactionAutoWithdrawalWindowMax == nil {
 			return errors.New("transaction_auto_withdrawal_window_max: is required")
 		}
-		if !q.TransactionAutoWithdrawalWindowMax.After(*q.TransactionAutoWithdrawalWindowMin) {
+		if !q.TransactionAutoWithdrawalWindowMax.Time().After(q.TransactionAutoWithdrawalWindowMin.Time()) {
 			return errors.New("transaction_auto_withdrawal_window_max: should exceed transaction_auto_withdrawal_window_min")
 		}
 	} else {

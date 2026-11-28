@@ -25,9 +25,9 @@ func init() {
 					, description text NOT NULL
 					, status text NOT NULL
 					, reviewed_by UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
-					, reviewed_at timestamp with time zone
+					, reviewed_at bigint
 					, rejection_reason text
-					, created_at timestamp with time zone NOT NULL
+					, created_at bigint NOT NULL
 				);`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")

@@ -1341,7 +1341,7 @@ func (q *userRepository) AddUserBalances(
 	if len(params) == 0 {
 		return &response, nil
 	}
-	params = append(params, now)
+	params = append(params, models.NewNanoTime(now))
 	if n = len(params); n > 1 {
 		_, _ = sb.WriteString(",")
 	}

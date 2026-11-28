@@ -21,7 +21,7 @@ func init() {
 					, name text NOT NULL COLLATE "case_insensitive"
 					, mobile_phone text NOT NULL
 					, body text NOT NULL
-					, created_at timestamp with time zone NOT NULL
+					, created_at bigint NOT NULL
 				);`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")

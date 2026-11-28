@@ -220,7 +220,7 @@ func (q *transactionService) CreateTransaction(
 	if deliveryPlan == nil {
 		return nil, nil, models.ErrDeliveryPlanNotFound
 	}
-	if _, ok := deliveryPlan.MapDeliveryTimes[request.DeliveryDatetime.UnixNano()]; !ok {
+	if _, ok := deliveryPlan.MapDeliveryTimes[request.DeliveryDatetime.Time().UnixNano()]; !ok {
 		return nil, nil, errors.New("delivery_time: not found")
 	}
 	request.DeliveryEstimatedCost = request.DeliveryDistanceKM * setting.DeliveryCostPerKM
@@ -494,8 +494,8 @@ func (q *transactionService) CreateTransaction(
 		ctx,
 		&models.TransactionCounter{
 			TransactionWindow: sb.String(),
-			CreatedAt:         now,
-			UpdatedAt:         now,
+			CreatedAt:         models.NewNanoTime(now),
+			UpdatedAt:         models.NewNanoTime(now),
 		},
 	)
 	if err != nil {
@@ -514,11 +514,11 @@ func (q *transactionService) CreateTransaction(
 		request.Status = models.TransactionStatusPending
 	} else {
 		request.Status = models.TransactionStatusPaid
-		request.PaidAt = &now
+		request.PaidAt = models.NewNanoTime(now).Pointer()
 	}
 	request.ReferenceNumber = sb.String()
-	request.CreatedAt = now
-	request.UpdatedAt = now
+	request.CreatedAt = models.NewNanoTime(now)
+	request.UpdatedAt = models.NewNanoTime(now)
 	response, err := q.transactionRepository.CreateTransaction(ctx, tx, request)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateTransaction")
@@ -543,15 +543,17 @@ func (q *transactionService) CreateTransaction(
 		}
 		duration := setting.PaymentTerms
 		if virtualAccountExpiredAt != nil {
-			duration = models.Duration(virtualAccountExpiredAt.Sub(response.CreatedAt) - time.Second)
+			duration = models.Duration(virtualAccountExpiredAt.Sub(response.CreatedAt.Time()) - time.Second)
 		}
-		response.PaymentDueDate = new(now.Add(time.Duration(duration)))
+		response.PaymentDueDate = models.NewNanoTime(now.Add(time.Duration(duration))).Pointer()
 		response.PaymentChannelID = request.PaymentChannelID
 		response.PaymentChannelName = &paymentChannel.Name
 		response.PaymentRequestID = &paymentRequestID
 		response.PaymentTokenID = paymentTokenID
 		response.PaymentVirtualAccountNumber = virtualAccountNumber
-		response.PaymentVirtualAccountExpiredAt = virtualAccountExpiredAt
+		if virtualAccountExpiredAt != nil {
+			response.PaymentVirtualAccountExpiredAt = models.NewNanoTime(*virtualAccountExpiredAt).Pointer()
+		}
 		if response, err = q.transactionRepository.UpdateTransaction(ctx, tx, response); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateTransaction")
 			return nil, nil, err
@@ -566,7 +568,7 @@ func (q *transactionService) CreateTransaction(
 	}
 	cart.UserID = nil
 	cart.DeletedUserID = &buyer.ID
-	cart.UpdatedAt = now
+	cart.UpdatedAt = models.NewNanoTime(now)
 	cart.Items = nil
 	if _, err = q.cartRepository.SaveCart(ctx, tx, cart); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSaveCart")
@@ -647,7 +649,7 @@ func (q *transactionService) AutoCancelOverdueTransactions(ctx context.Context) 
 	}(ctx)
 	for _, transaction := range transactions {
 		transaction.Status = models.TransactionStatusCancelled
-		transaction.CancelledAt = &now
+		transaction.CancelledAt = models.NewNanoTime(now).Pointer()
 		if _, err = q.transactionRepository.UpdateTransaction(ctx, tx, transaction); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateTransaction")
 			return err
@@ -658,7 +660,7 @@ func (q *transactionService) AutoCancelOverdueTransactions(ctx context.Context) 
 		}
 		if transaction.PaymentRequestID != nil &&
 			transaction.PaymentDueDate != nil &&
-			transaction.PaymentDueDate.After(now) {
+			transaction.PaymentDueDate.Time().After(now) {
 			if _, err = q.xenditClient.CancelPaymentRequest(ctx, *transaction.PaymentRequestID); err != nil {
 				return err
 			}
@@ -688,13 +690,13 @@ func (q *transactionService) RequestWithdrawal(
 	if setting.TransactionAutoWithdrawalEnabled &&
 		setting.TransactionAutoWithdrawalWindowMin != nil &&
 		setting.TransactionAutoWithdrawalWindowMax != nil &&
-		!request.CreatedAt.Before(*setting.TransactionAutoWithdrawalWindowMin) &&
-		!request.CreatedAt.After(*setting.TransactionAutoWithdrawalWindowMax) {
+		!request.CreatedAt.Time().Before(setting.TransactionAutoWithdrawalWindowMin.Time()) &&
+		!request.CreatedAt.Time().After(setting.TransactionAutoWithdrawalWindowMax.Time()) {
 		request.Status = models.TransactionStatusWithdrawn
-		request.WithdrawnAt = &now
+		request.WithdrawnAt = models.NewNanoTime(now).Pointer()
 	} else {
 		request.Status = models.TransactionStatusWithdrawalPending
-		request.WithdrawalRequestedAt = &now
+		request.WithdrawalRequestedAt = models.NewNanoTime(now).Pointer()
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
@@ -824,7 +826,7 @@ func (q *transactionService) CompleteTransaction(
 	}(ctx)
 	now := time.Now()
 	request.Status = models.TransactionStatusCompleted
-	request.CompletedAt = &now
+	request.CompletedAt = models.NewNanoTime(now).Pointer()
 	response, err := q.transactionRepository.UpdateTransaction(ctx, tx, request)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateTransaction")
@@ -920,11 +922,11 @@ func (q *transactionService) AutoCompleteTransactions(ctx context.Context) error
 		}
 	}(ctx)
 	for _, transaction := range transactions {
-		if !transaction.ShippedAt.Before(now.Add(time.Duration(-setting.MaximumDeliveryTime))) {
+		if !transaction.ShippedAt.Time().Before(now.Add(time.Duration(-setting.MaximumDeliveryTime))) {
 			continue
 		}
 		transaction.Status = models.TransactionStatusCompleted
-		transaction.CompletedAt = &now
+		transaction.CompletedAt = models.NewNanoTime(now).Pointer()
 		response, err := q.transactionRepository.UpdateTransaction(ctx, tx, transaction)
 		if err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateTransaction")

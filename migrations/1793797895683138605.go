@@ -25,9 +25,9 @@ func init() {
 				, delivery_status text
 				, message_id bigint
 				, created_by UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
-				, created_at timestamp with time zone NOT NULL
-				, updated_at timestamp with time zone NOT NULL
-				, sent_at timestamp with time zone
+				, created_at bigint NOT NULL
+				, updated_at bigint NOT NULL
+				, sent_at bigint
 			);`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")

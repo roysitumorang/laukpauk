@@ -93,7 +93,7 @@ func (q *deliveryPlanController) V1SellerCreate(c fiber.Ctx) (err error) {
 		ctx,
 		models.NewDeliveryPlanFilter().
 			WithDeliveryWeekdays(request.Weekday).
-			WithTransactionWindow(request.TransactionWindowMin, request.TransactionWindowMax),
+			WithTransactionWindow(request.TransactionWindowMin.Time(), request.TransactionWindowMax.Time()),
 	)
 	if err != nil && !errors.Is(err, models.ErrDeliveryPlanNotFound) {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDeliveryPlan")
@@ -110,9 +110,9 @@ func (q *deliveryPlanController) V1SellerCreate(c fiber.Ctx) (err error) {
 	createdBy := currentUser.ID
 	request.RecordStatus = models.RecordStatusActive
 	request.CreatedBy = createdBy
-	request.CreatedAt = now
+	request.CreatedAt = models.NewNanoTime(now)
 	request.UpdatedBy = createdBy
-	request.UpdatedAt = now
+	request.UpdatedAt = models.NewNanoTime(now)
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
@@ -223,7 +223,7 @@ func (q *deliveryPlanController) V1SellerUpdate(c fiber.Ctx) (err error) {
 			ctx,
 			models.NewDeliveryPlanFilter().
 				WithDeliveryWeekdays(request.Weekday).
-				WithTransactionWindow(request.TransactionWindowMin, request.TransactionWindowMax).
+				WithTransactionWindow(request.TransactionWindowMin.Time(), request.TransactionWindowMax.Time()).
 				WithExcludedDeliveryPlanIDs(deliveryPlan.ID),
 		)
 		if err != nil && !errors.Is(err, models.ErrDeliveryPlanNotFound) {
@@ -241,7 +241,7 @@ func (q *deliveryPlanController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	request.ID = deliveryPlan.ID
 	request.RecordStatus = deliveryPlan.RecordStatus
 	request.UpdatedBy = currentUser.ID
-	request.UpdatedAt = time.Now()
+	request.UpdatedAt = models.NewNanoTime(time.Now())
 	request.DeletedBy = nil
 	request.DeletedAt = nil
 	request.DeletionReason = nil
@@ -311,7 +311,7 @@ func (q *deliveryPlanController) V1SellerDelete(c fiber.Ctx) (err error) {
 	}
 	deliveryPlan.RecordStatus = models.RecordStatusDeleted
 	deliveryPlan.DeletedBy = &currentUser.ID
-	deliveryPlan.DeletedAt = new(time.Now())
+	deliveryPlan.DeletedAt = models.NewNanoTime(time.Now()).Pointer()
 	deliveryPlan.DeletionReason = nil
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
