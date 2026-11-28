@@ -175,55 +175,59 @@ func (q *DeliveryPlan) Validate() (err error) {
 	if _, ok := MapDeliveryWeekdays[q.Weekday]; !ok {
 		return errors.New("weekday: not found")
 	}
+	transactionWindowMin := q.TransactionWindowMin.Time()
 	q.TransactionWindowMin = NewNanoTime(time.Date(
 		now.Year(),
 		now.Month(),
 		now.Day(),
-		q.TransactionWindowMin.Time().Hour(),
-		q.TransactionWindowMin.Time().Minute(),
-		q.TransactionWindowMin.Time().Second(),
-		q.TransactionWindowMin.Time().Nanosecond(),
-		q.TransactionWindowMin.Time().Location(),
+		transactionWindowMin.Hour(),
+		transactionWindowMin.Minute(),
+		transactionWindowMin.Second(),
+		transactionWindowMin.Nanosecond(),
+		transactionWindowMin.Location(),
 	))
+	transactionWindowMax := q.TransactionWindowMax.Time()
 	q.TransactionWindowMax = NewNanoTime(time.Date(
 		now.Year(),
 		now.Month(),
 		now.Day(),
-		q.TransactionWindowMax.Time().Hour(),
-		q.TransactionWindowMax.Time().Minute(),
-		q.TransactionWindowMax.Time().Second(),
-		q.TransactionWindowMax.Time().Nanosecond(),
-		q.TransactionWindowMax.Time().Location(),
+		transactionWindowMax.Hour(),
+		transactionWindowMax.Minute(),
+		transactionWindowMax.Second(),
+		transactionWindowMax.Nanosecond(),
+		transactionWindowMax.Location(),
 	))
-	if !q.TransactionWindowMax.Time().After(q.TransactionWindowMin.Time()) {
+	if !q.TransactionWindowMax.After(q.TransactionWindowMin) {
 		return errors.New("transaction_window_max: should exceed transaction_window_min")
 	}
 	if q.SameDay {
 		if q.SameDayWindowMin == nil {
 			return errors.New("same_day_window_min: is required")
 		}
-		sameDayWindowMin := time.Date(
+		sameDayWindowMin := q.SameDayWindowMin.Time()
+		sameDayWindowMin = time.Date(
 			now.Year(),
 			now.Month(),
 			now.Day(),
-			q.SameDayWindowMin.Time().Hour(),
-			q.SameDayWindowMin.Time().Minute(),
-			q.SameDayWindowMin.Time().Second(),
-			q.SameDayWindowMin.Time().Nanosecond(),
-			q.SameDayWindowMin.Time().Location(),
+			sameDayWindowMin.Hour(),
+			sameDayWindowMin.Minute(),
+			sameDayWindowMin.Second(),
+			sameDayWindowMin.Nanosecond(),
+			sameDayWindowMin.Location(),
 		)
 		if q.SameDayWindowMax == nil {
 			return errors.New("same_day_window_max: is required")
 		}
-		sameDayWindowMax := time.Date(
+		sameDayWindowMax := q.SameDayWindowMax.Time()
+		sameDayWindowMax = time.Date(
 			now.Year(),
 			now.Month(),
 			now.Day(),
-			q.SameDayWindowMax.Time().Hour(),
-			q.SameDayWindowMax.Time().Minute(),
-			q.SameDayWindowMax.Time().Second(),
-			q.SameDayWindowMax.Time().Nanosecond(),
-			q.SameDayWindowMax.Time().Location(),
+			sameDayWindowMax.Hour(),
+			sameDayWindowMax.Minute(),
+			sameDayWindowMax.Second(),
+			sameDayWindowMax.Nanosecond(),
+			sameDayWindowMax.Location(),
 		)
 		if !sameDayWindowMax.After(sameDayWindowMin) {
 			return errors.New("same_day_window_max: should exceed same_day_window_min")
@@ -238,28 +242,30 @@ func (q *DeliveryPlan) Validate() (err error) {
 		if q.NextDayWindowMin == nil {
 			return errors.New("next_day_window_min: is required")
 		}
-		nextDayWindowMin := time.Date(
+		nextDayWindowMin := q.NextDayWindowMin.Time()
+		nextDayWindowMin = time.Date(
 			now.Year(),
 			now.Month(),
 			now.Day()+1,
-			q.NextDayWindowMin.Time().Hour(),
-			q.NextDayWindowMin.Time().Minute(),
-			q.NextDayWindowMin.Time().Second(),
-			q.NextDayWindowMin.Time().Nanosecond(),
-			q.NextDayWindowMin.Time().Location(),
+			nextDayWindowMin.Hour(),
+			nextDayWindowMin.Minute(),
+			nextDayWindowMin.Second(),
+			nextDayWindowMin.Nanosecond(),
+			nextDayWindowMin.Location(),
 		)
 		if q.NextDayWindowMax == nil {
 			return errors.New("next_day_window_max: is required")
 		}
-		nextDayWindowMax := time.Date(
+		nextDayWindowMax := q.NextDayWindowMax.Time()
+		nextDayWindowMax = time.Date(
 			now.Year(),
 			now.Month(),
 			now.Day()+1,
-			q.NextDayWindowMax.Time().Hour(),
-			q.NextDayWindowMax.Time().Minute(),
-			q.NextDayWindowMax.Time().Second(),
-			q.NextDayWindowMax.Time().Nanosecond(),
-			q.NextDayWindowMax.Time().Location(),
+			nextDayWindowMax.Hour(),
+			nextDayWindowMax.Minute(),
+			nextDayWindowMax.Second(),
+			nextDayWindowMax.Nanosecond(),
+			nextDayWindowMax.Location(),
 		)
 		if !nextDayWindowMax.After(nextDayWindowMin) {
 			return errors.New("next_day_window_max: should exceed next_day_window_min")
@@ -274,28 +280,30 @@ func (q *DeliveryPlan) Validate() (err error) {
 		if q.NextTwoDayWindowMin == nil {
 			return errors.New("next_two_day_window_min: is required")
 		}
-		nextTwoDayWindowMin := time.Date(
+		nextTwoDayWindowMin := q.NextTwoDayWindowMin.Time()
+		nextTwoDayWindowMin = time.Date(
 			now.Year(),
 			now.Month(),
 			now.Day()+2,
-			q.NextTwoDayWindowMin.Time().Hour(),
-			q.NextTwoDayWindowMin.Time().Minute(),
-			q.NextTwoDayWindowMin.Time().Second(),
-			q.NextTwoDayWindowMin.Time().Nanosecond(),
-			q.NextTwoDayWindowMin.Time().Location(),
+			nextTwoDayWindowMin.Hour(),
+			nextTwoDayWindowMin.Minute(),
+			nextTwoDayWindowMin.Second(),
+			nextTwoDayWindowMin.Nanosecond(),
+			nextTwoDayWindowMin.Location(),
 		)
 		if q.NextTwoDayWindowMax == nil {
 			return errors.New("next_two_day_window_max: is required")
 		}
-		nextTwoDayWindowMax := time.Date(
+		nextTwoDayWindowMax := q.NextTwoDayWindowMax.Time()
+		nextTwoDayWindowMax = time.Date(
 			now.Year(),
 			now.Month(),
 			now.Day()+2,
-			q.NextTwoDayWindowMax.Time().Hour(),
-			q.NextTwoDayWindowMax.Time().Minute(),
-			q.NextTwoDayWindowMax.Time().Second(),
-			q.NextTwoDayWindowMax.Time().Nanosecond(),
-			q.NextTwoDayWindowMax.Time().Location(),
+			nextTwoDayWindowMax.Hour(),
+			nextTwoDayWindowMax.Minute(),
+			nextTwoDayWindowMax.Second(),
+			nextTwoDayWindowMax.Nanosecond(),
+			nextTwoDayWindowMax.Location(),
 		)
 		if !nextTwoDayWindowMax.After(nextTwoDayWindowMin) {
 			return errors.New("next_two_day_window_max: should exceed next_two_day_window_min")

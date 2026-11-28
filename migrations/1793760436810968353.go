@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"os"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/roysitumorang/laukpauk/helper"
@@ -124,6 +125,16 @@ func init() {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrHashPassword")
 				return
 			}
+			createdAt, err := models.ParseNanoTime(time.RFC3339, "2021-12-16T17:26:51+07:00")
+			if err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrParseNanoTime")
+				return
+			}
+			updatedAt, err := models.ParseNanoTime(time.RFC3339, "2024-12-11T07:41:55+07:00")
+			if err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrParseNanoTime")
+				return
+			}
 			if _, err = tx.Exec(
 				ctx,
 				`INSERT INTO users (
@@ -144,16 +155,16 @@ func init() {
 				models.RoleSeller,
 				models.UserStatusActive,
 				"Ben",
-				"2024-12-11 07:41:55.000 +0700",
+				updatedAt,
 				"+6281265688889",
 				"bigben",
-				"2024-12-11 07:41:55.000 +0700",
+				updatedAt,
 				"benni.surbakti@gmail.com",
 				encryptedPassword,
 				"seller-default.png",
 				models.UserLevelSellerOwner,
-				"2021-12-16 17:26:51.000 +0700",
-				"2024-12-11 07:41:55.000 +0700",
+				createdAt,
+				updatedAt,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 			}
