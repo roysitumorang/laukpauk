@@ -184,6 +184,14 @@ func NewNanoTime(t time.Time) NanoTime {
 	return NanoTime(t)
 }
 
+func ParseNanoTime(layout, value string) (NanoTime, error) {
+	t, err := time.Parse(layout, value)
+	if err != nil {
+		return NanoTime{}, err
+	}
+	return NewNanoTime(t), nil
+}
+
 func (nt NanoTime) Pointer() *NanoTime {
 	return &nt
 }
@@ -213,6 +221,14 @@ func (nt NanoTime) Int64Value() (pgtype.Int8, error) {
 // Helper to unwrap back to standard time.Time
 func (nt NanoTime) Time() time.Time {
 	return time.Time(nt)
+}
+
+func (nt NanoTime) Before(u NanoTime) bool {
+	return nt.Time().Before(u.Time())
+}
+
+func (nt NanoTime) After(u NanoTime) bool {
+	return nt.Time().After(u.Time())
 }
 
 func (nt NanoTime) Equal(u NanoTime) bool {
