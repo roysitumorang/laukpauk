@@ -8,6 +8,7 @@ import (
 
 	"github.com/coregx/coregex"
 	"github.com/goccy/go-json/jsontext"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/roysitumorang/laukpauk/helper"
 )
 
@@ -175,4 +176,45 @@ func (d *Duration) UnmarshalJSONFrom(decoder *jsontext.Decoder) error {
 	}
 	*d = Duration(parsed)
 	return nil
+}
+
+type NanoTime time.Time
+
+func NewNanoTime(t time.Time) NanoTime {
+	return NanoTime(t)
+}
+
+func (nt NanoTime) Pointer() *NanoTime {
+	return &nt
+}
+
+// ScanInt8 implements the pgtype.Int8Scanner interface for pgx v5.
+func (nt *NanoTime) ScanInt8(v pgtype.Int8) error {
+	if !v.Valid {
+		*nt = NanoTime(time.Time{})
+		return nil
+	}
+	*nt = NanoTime(time.Unix(0, v.Int64))
+	return nil
+}
+
+// Int8Value implements pgtype.Int8Valuer if you also need to INSERT/UPDATE.
+func (nt NanoTime) Int8Value() (pgtype.Int8, error) {
+	t := time.Time(nt)
+	if t.IsZero() {
+		return pgtype.Int8{Valid: false}, nil
+	}
+	return pgtype.Int8{
+		Int64: t.UnixNano(),
+		Valid: true,
+	}, nil
+}
+
+// Helper to unwrap back to standard time.Time
+func (nt NanoTime) Time() time.Time {
+	return time.Time(nt)
+}
+
+func (nt NanoTime) Equal(u NanoTime) bool {
+	return nt.Time().Equal(u.Time())
 }
