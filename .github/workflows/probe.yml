@@ -8,10 +8,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: fd147b2c11cf932531732373d9c404f5d3e438b5
+          ref: 2f98abf2e380b3acd1a9fd45bd63bc1aed9603d0
       - run: sudo apt-get update >/dev/null && sudo apt-get install -y libwebp-dev >/dev/null
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - run: go vet ./controllers/ ./externals/ ./router/
-      - run: go test -count=1 -v -run 'Whatsapp' ./controllers/ ./externals/
+      - name: build
+        run: go build -gcflags=all=-e ./... 2>&1 | sed 's/^/BUILD: /'; exit ${PIPESTATUS[0]}
+      - name: vet
+        run: go vet ./... 2>&1 | sed 's/^/VET: /'; exit ${PIPESTATUS[0]}
+      - name: test
+        run: go test -count=1 ./... 2>&1 | sed 's/^/TEST: /'; exit ${PIPESTATUS[0]}
