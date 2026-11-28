@@ -4,7 +4,6 @@ import (
 	"errors"
 	"net/url"
 	"strings"
-	"time"
 	"uuid"
 
 	"github.com/govalues/decimal"
@@ -34,9 +33,9 @@ type DeliveryAddress struct {
 	StreetAddressNote    string          `json:"street_address_note"`
 	Label                string          `json:"label"`
 	Main                 bool            `json:"main"`
-	CreatedAt            time.Time       `json:"-"`
-	UpdatedAt            time.Time       `json:"-"`
-	DeletedAt            *time.Time      `json:"-"`
+	CreatedAt            NanoTime        `json:"-"`
+	UpdatedAt            NanoTime        `json:"-"`
+	DeletedAt            *NanoTime       `json:"-"`
 	DeletionReason       *string         `json:"-"`
 }
 

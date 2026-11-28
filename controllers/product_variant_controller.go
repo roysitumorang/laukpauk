@@ -122,9 +122,9 @@ func (q *productVariantController) V1SellerCreate(c fiber.Ctx) (err error) {
 	request.ProductPhoto = product.Photo
 	request.ProductReadyStock = product.ReadyStock
 	request.CreatedBy = currentUser.ID
-	request.CreatedAt = now
+	request.CreatedAt = models.NewNanoTime(now)
 	request.UpdatedBy = currentUser.ID
-	request.UpdatedAt = now
+	request.UpdatedAt = models.NewNanoTime(now)
 	if productVariant != nil {
 		if productVariant.RecordStatus == models.RecordStatusActive {
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
@@ -326,7 +326,7 @@ func (q *productVariantController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	request.ProductPhoto = product.Photo
 	request.ProductReadyStock = productVariant.ProductReadyStock
 	request.UpdatedBy = currentUser.ID
-	request.UpdatedAt = time.Now()
+	request.UpdatedAt = models.NewNanoTime(time.Now())
 	request.DeletedBy = nil
 	request.DeletedAt = nil
 	request.DeletionReason = nil
@@ -412,7 +412,7 @@ func (q *productVariantController) V1SellerDelete(c fiber.Ctx) (err error) {
 	}
 	productVariant.RecordStatus = models.RecordStatusDeleted
 	productVariant.DeletedBy = new(currentUser.ID)
-	productVariant.DeletedAt = new(time.Now())
+	productVariant.DeletedAt = models.NewNanoTime(time.Now()).Pointer()
 	productVariant.DeletionReason = nil
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {

@@ -20,7 +20,7 @@ func init() {
 					id UUID NOT NULL PRIMARY KEY DEFAULT uuidv7()
 					, message_id UUID NOT NULL REFERENCES messages (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, user_id UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
-					, read_at timestamp with time zone NOT NULL
+					, read_at bigint NOT NULL
 					, CONSTRAINT message_receipts_unique_message_id_user_id UNIQUE (message_id, user_id)
 				);`,
 			); err != nil {

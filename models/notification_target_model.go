@@ -4,7 +4,6 @@ import (
 	"errors"
 	"net/url"
 	"strings"
-	"time"
 	"uuid"
 
 	"github.com/roysitumorang/laukpauk/helper"
@@ -17,8 +16,8 @@ type NotificationTarget struct {
 	ID                     uuid.UUID `json:"id"`
 	UserID                 uuid.UUID `json:"user_id"`
 	FirebaseInstallationID string    `json:"fid"`
-	CreatedAt              time.Time `json:"created_at"`
-	UpdatedAt              time.Time `json:"updated_at"`
+	CreatedAt              NanoTime  `json:"created_at"`
+	UpdatedAt              NanoTime  `json:"updated_at"`
 }
 
 func (q *NotificationTarget) Validate() error {

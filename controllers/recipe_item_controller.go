@@ -138,9 +138,9 @@ func (q *recipeItemController) V1SellerCreate(c fiber.Ctx) (err error) {
 	request.RecordStatus = models.RecordStatusActive
 	request.RecipeID = recipe.ID
 	request.CreatedBy = currentUser.ID
-	request.CreatedAt = now
+	request.CreatedAt = models.NewNanoTime(now)
 	request.UpdatedBy = currentUser.ID
-	request.UpdatedAt = now
+	request.UpdatedAt = models.NewNanoTime(now)
 	if recipeItem != nil {
 		if recipeItem.RecordStatus == models.RecordStatusActive {
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
@@ -297,7 +297,7 @@ func (q *recipeItemController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	request.ProductPhoto = product.Photo
 	request.ProductVariantStockUnit = variant.StockUnit
 	request.UpdatedBy = currentUser.ID
-	request.UpdatedAt = time.Now()
+	request.UpdatedAt = models.NewNanoTime(time.Now())
 	request.DeletedBy = nil
 	request.DeletedAt = nil
 	request.DeletionReason = nil
@@ -365,7 +365,7 @@ func (q *recipeItemController) V1SellerDelete(c fiber.Ctx) (err error) {
 	}
 	recipeItem.RecordStatus = models.RecordStatusDeleted
 	recipeItem.DeletedBy = new(currentUser.ID)
-	recipeItem.DeletedAt = new(time.Now())
+	recipeItem.DeletedAt = models.NewNanoTime(time.Now()).Pointer()
 	recipeItem.DeletionReason = nil
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {

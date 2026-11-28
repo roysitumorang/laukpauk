@@ -53,42 +53,42 @@ func init() {
 					, delivery_street_address text NOT NULL
 					, delivery_street_address_note text NOT NULL
 					, delivery_instruction text NOT NULL
-					, delivery_datetime timestamp with time zone NOT NULL
+					, delivery_datetime bigint NOT NULL
 					, payment_amount bigint NOT NULL
-					, payment_due_date timestamp with time zone
+					, payment_due_date bigint
 					, payment_channel_id UUID REFERENCES payment_channels (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, payment_channel_name text
 					, payment_request_id text CONSTRAINT transactions_unique_payment_request_id UNIQUE
 					, payment_token_id text CONSTRAINT transactions_unique_payment_token_id UNIQUE
 					, payment_virtual_account_number text
-					, payment_virtual_account_expired_at timestamp with time zone
-					, created_at timestamp with time zone NOT NULL
-					, updated_at timestamp with time zone NOT NULL
-					, cancelled_at timestamp with time zone
+					, payment_virtual_account_expired_at bigint
+					, created_at bigint NOT NULL
+					, updated_at bigint NOT NULL
+					, cancelled_at bigint
 					, payment_status text
 					, payment_failure_code text
-					, payment_captured_at timestamp with time zone
+					, payment_captured_at bigint
 					, payment_id text CONSTRAINT transactions_unique_payment_id UNIQUE
-					, paid_at timestamp with time zone
-					, withdrawal_requested_at timestamp with time zone
+					, paid_at bigint
+					, withdrawal_requested_at bigint
 					, withdrawal_reason text
 					, withdrawn_by UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
-					, withdrawn_at timestamp with time zone
+					, withdrawn_at bigint
 					, processed_by UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
-					, processed_at timestamp with time zone
+					, processed_at bigint
 					, revised_shopping_cost bigint NOT NULL
 					, revised_discounted_shopping_cost bigint NOT NULL
 					, revised_payment_amount bigint NOT NULL
 					, refund_amount bigint NOT NULL
-					, refunded_at timestamp with time zone
+					, refunded_at bigint
 					, refund_id text CONSTRAINT transactions_unique_refund_id UNIQUE
 					, shipped_by UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
-					, shipped_at timestamp with time zone
+					, shipped_at bigint
 					, delivery_actual_cost bigint NOT NULL
-					, complained_at timestamp with time zone
+					, complained_at bigint
 					, complaint text
 					, completed_by UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
-					, completed_at timestamp with time zone
+					, completed_at bigint
 				);`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")

@@ -371,7 +371,7 @@ func (q *transactionController) V1SellerWithdraw(c fiber.Ctx) (err error) {
 	}
 	transaction.Status = models.TransactionStatusWithdrawn
 	transaction.WithdrawnBy = &currentUser.ID
-	transaction.WithdrawnAt = new(time.Now().In(time.Local))
+	transaction.WithdrawnAt = models.NewNanoTime(time.Now().In(time.Local)).Pointer()
 	response, err := q.transactionService.WithdrawTransaction(ctx, transaction)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrWithdrawTransaction")
@@ -452,8 +452,8 @@ func (q *transactionController) V1SellerProcess(c fiber.Ctx) (err error) {
 	now := time.Now()
 	transaction.Status = models.TransactionStatusProcessed
 	transaction.ProcessedBy = &currentUser.ID
-	transaction.ProcessedAt = &now
-	transaction.UpdatedAt = now
+	transaction.ProcessedAt = models.NewNanoTime(now).Pointer()
+	transaction.UpdatedAt = models.NewNanoTime(now)
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
@@ -526,9 +526,9 @@ func (q *transactionController) V1SellerShip(c fiber.Ctx) (err error) {
 	now := time.Now()
 	transaction.Status = models.TransactionStatusShipped
 	transaction.ShippedBy = &currentUser.ID
-	transaction.ShippedAt = &now
+	transaction.ShippedAt = models.NewNanoTime(now).Pointer()
 	transaction.DeliveryActualCost = request.DeliveryActualCost
-	transaction.UpdatedAt = now
+	transaction.UpdatedAt = models.NewNanoTime(now)
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")

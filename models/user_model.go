@@ -6,7 +6,6 @@ import (
 	"net/mail"
 	"net/url"
 	"strings"
-	"time"
 	"uuid"
 
 	"github.com/nyaruka/phonenumbers"
@@ -54,29 +53,29 @@ type User struct {
 	Role                          string     `json:"role"`
 	Status                        string     `json:"status"`
 	Name                          string     `json:"name"`
-	MobilePhoneConfirmationSentAt *time.Time `json:"-"`
+	MobilePhoneConfirmationSentAt *NanoTime  `json:"-"`
 	MobilePhoneConfirmationToken  *string    `json:"-"`
-	MobilePhoneConfirmedAt        *time.Time `json:"mobile_phone_confirmed_at"`
+	MobilePhoneConfirmedAt        *NanoTime  `json:"mobile_phone_confirmed_at"`
 	MobilePhone                   string     `json:"mobile_phone"`
 	Username                      *string    `json:"username"`
-	EmailConfirmationSentAt       *time.Time `json:"-"`
+	EmailConfirmationSentAt       *NanoTime  `json:"-"`
 	EmailConfirmationToken        *string    `json:"-"`
-	EmailConfirmedAt              *time.Time `json:"email_confirmed_at"`
+	EmailConfirmedAt              *NanoTime  `json:"email_confirmed_at"`
 	Email                         *string    `json:"email"`
 	EncryptedPassword             *string    `json:"-"`
-	PasswordResetSentAt           *time.Time `json:"-"`
+	PasswordResetSentAt           *NanoTime  `json:"-"`
 	PasswordResetToken            *string    `json:"-"`
-	PasswordChangedAt             *time.Time `json:"password_changed_at"`
+	PasswordChangedAt             *NanoTime  `json:"password_changed_at"`
 	SignInCount                   int        `json:"sign_in_count"`
-	CurrentSignInAt               *time.Time `json:"current_sign_in_at"`
-	LastSignInAt                  *time.Time `json:"last_sign_in_at"`
+	CurrentSignInAt               *NanoTime  `json:"current_sign_in_at"`
+	LastSignInAt                  *NanoTime  `json:"last_sign_in_at"`
 	CurrentSignInIP               *string    `json:"current_sign_in_ip"`
 	LastSignInIP                  *string    `json:"last_sign_in_ip"`
 	FailedAttempts                int        `json:"failed_attempts"`
 	UnlockToken                   *string    `json:"-"`
-	LockedAt                      *time.Time `json:"locked_at"`
+	LockedAt                      *NanoTime  `json:"locked_at"`
 	OtpSecret                     *string    `json:"-"`
-	OtpExpiredAt                  *time.Time `json:"-"`
+	OtpExpiredAt                  *NanoTime  `json:"-"`
 	Photo                         string     `json:"photo"`
 	UserLevel                     string     `json:"user_level"`
 	ReferralCode                  *string    `json:"referral_code"`
@@ -85,11 +84,11 @@ type User struct {
 	RewardPoints                  *int64     `json:"reward_points"`
 	Wallet                        *int64     `json:"wallet"`
 	CreatedBy                     *uuid.UUID `json:"-"`
-	CreatedAt                     time.Time  `json:"created_at"`
+	CreatedAt                     NanoTime   `json:"created_at"`
 	UpdatedBy                     *uuid.UUID `json:"-"`
-	UpdatedAt                     time.Time  `json:"-"`
+	UpdatedAt                     NanoTime   `json:"-"`
 	DeactivatedBy                 *uuid.UUID `json:"-"`
-	DeactivatedAt                 *time.Time `json:"-"`
+	DeactivatedAt                 *NanoTime  `json:"-"`
 	DeactivationReason            *string    `json:"-"`
 }
 
@@ -325,9 +324,9 @@ func (q *SignInRequest) Validate() error {
 }
 
 type SignInResponse struct {
-	IDToken   string    `json:"id_token"`
-	ExpiredAt time.Time `json:"expired_at"`
-	User      *User     `json:"user"`
+	IDToken   string   `json:"id_token"`
+	ExpiredAt NanoTime `json:"expired_at"`
+	User      *User    `json:"user"`
 }
 
 var MapUserAccountSortings = map[string]struct{}{

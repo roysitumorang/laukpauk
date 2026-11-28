@@ -116,9 +116,9 @@ func (q *voucherController) V1SellerCreate(c fiber.Ctx) (err error) {
 	createdBy := currentUser.ID
 	request.RecordStatus = models.RecordStatusActive
 	request.CreatedBy = createdBy
-	request.CreatedAt = now
+	request.CreatedAt = models.NewNanoTime(now)
 	request.UpdatedBy = createdBy
-	request.UpdatedAt = now
+	request.UpdatedAt = models.NewNanoTime(now)
 	if photo == nil {
 		request.Photo = os.Getenv("VOUCHER_DEFAULT_PHOTO")
 	}
@@ -251,7 +251,7 @@ func (q *voucherController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	request.ID = voucher.ID
 	request.RecordStatus = voucher.RecordStatus
 	request.UpdatedBy = currentUser.ID
-	request.UpdatedAt = time.Now()
+	request.UpdatedAt = models.NewNanoTime(time.Now())
 	request.DeletedBy = nil
 	request.DeletedAt = nil
 	request.DeletionReason = nil
@@ -334,7 +334,7 @@ func (q *voucherController) V1SellerDelete(c fiber.Ctx) (err error) {
 	request.Code = nil
 	request.RecordStatus = models.RecordStatusDeleted
 	request.DeletedBy = &currentUser.ID
-	request.DeletedAt = new(time.Now())
+	request.DeletedAt = models.NewNanoTime(time.Now()).Pointer()
 	request.DeletionReason = nil
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {

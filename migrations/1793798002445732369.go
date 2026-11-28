@@ -24,20 +24,20 @@ func init() {
 					, record_status smallint NOT NULL
 					, name text COLLATE "case_insensitive"
 					, weekday bigint NOT NULL
-					, transaction_window TSTZRANGE NOT NULL
+					, transaction_window int8range NOT NULL
 					, delivery_time_interval bigint NOT NULL
 					, same_day BOOLEAN NOT NULL
-					, same_day_window TSTZRANGE NOT NULL
+					, same_day_window int8range NOT NULL
 					, next_day BOOLEAN NOT NULL
-					, next_day_window TSTZRANGE NOT NULL
+					, next_day_window int8range NOT NULL
 					, next_two_day BOOLEAN NOT NULL
-					, next_two_day_window TSTZRANGE NOT NULL
+					, next_two_day_window int8range NOT NULL
 					, created_by UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
-					, created_at timestamp with time zone NOT NULL
+					, created_at bigint NOT NULL
 					, updated_by UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
-					, updated_at timestamp with time zone NOT NULL
+					, updated_at bigint NOT NULL
 					, deleted_by UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
-					, deleted_at timestamp with time zone
+					, deleted_at bigint
 					, deletion_reason text
 					, CONSTRAINT delivery_plans_no_overlapping_transaction_window EXCLUDE USING gist (
 						weekday WITH =,
@@ -102,19 +102,20 @@ func init() {
 				return
 			}
 			now := time.Now().In(time.Local)
+			nowNano := now.UnixNano()
 			deliveryTimeInterval := 2 * time.Hour
-			today000000 := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local).Format(time.RFC3339Nano)
-			today095959 := time.Date(now.Year(), now.Month(), now.Day(), 9, 59, 59, 0, time.Local).Format(time.RFC3339Nano)
-			today100000 := time.Date(now.Year(), now.Month(), now.Day(), 10, 0, 0, 0, time.Local).Format(time.RFC3339Nano)
-			today120000 := time.Date(now.Year(), now.Month(), now.Day(), 12, 0, 0, 0, time.Local).Format(time.RFC3339Nano)
-			today215959 := time.Date(now.Year(), now.Month(), now.Day(), 21, 59, 59, 0, time.Local).Format(time.RFC3339Nano)
-			today220000 := time.Date(now.Year(), now.Month(), now.Day(), 22, 0, 0, 0, time.Local).Format(time.RFC3339Nano)
-			today235959 := time.Date(now.Year(), now.Month(), now.Day(), 23, 59, 59, 0, time.Local).Format(time.RFC3339Nano)
-			nextDay080000 := time.Date(now.Year(), now.Month(), now.Day()+1, 8, 0, 0, 0, time.Local).Format(time.RFC3339Nano)
-			nextDay100000 := time.Date(now.Year(), now.Month(), now.Day()+1, 10, 0, 0, 0, time.Local).Format(time.RFC3339Nano)
-			nextDay120000 := time.Date(now.Year(), now.Month(), now.Day()+1, 12, 0, 0, 0, time.Local).Format(time.RFC3339Nano)
-			nextTwoDay080000 := time.Date(now.Year(), now.Month(), now.Day()+2, 8, 0, 0, 0, time.Local).Format(time.RFC3339Nano)
-			nextTwoDay120000 := time.Date(now.Year(), now.Month(), now.Day()+2, 12, 0, 0, 0, time.Local).Format(time.RFC3339Nano)
+			today000000 := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local).UnixNano()
+			today095959 := time.Date(now.Year(), now.Month(), now.Day(), 9, 59, 59, 0, time.Local).UnixNano()
+			today100000 := time.Date(now.Year(), now.Month(), now.Day(), 10, 0, 0, 0, time.Local).UnixNano()
+			today120000 := time.Date(now.Year(), now.Month(), now.Day(), 12, 0, 0, 0, time.Local).UnixNano()
+			today215959 := time.Date(now.Year(), now.Month(), now.Day(), 21, 59, 59, 0, time.Local).UnixNano()
+			today220000 := time.Date(now.Year(), now.Month(), now.Day(), 22, 0, 0, 0, time.Local).UnixNano()
+			today235959 := time.Date(now.Year(), now.Month(), now.Day(), 23, 59, 59, 0, time.Local).UnixNano()
+			nextDay080000 := time.Date(now.Year(), now.Month(), now.Day()+1, 8, 0, 0, 0, time.Local).UnixNano()
+			nextDay100000 := time.Date(now.Year(), now.Month(), now.Day()+1, 10, 0, 0, 0, time.Local).UnixNano()
+			nextDay120000 := time.Date(now.Year(), now.Month(), now.Day()+1, 12, 0, 0, 0, time.Local).UnixNano()
+			nextTwoDay080000 := time.Date(now.Year(), now.Month(), now.Day()+2, 8, 0, 0, 0, time.Local).UnixNano()
+			nextTwoDay120000 := time.Date(now.Year(), now.Month(), now.Day()+2, 12, 0, 0, 0, time.Local).UnixNano()
 			deliveryPlans := [][]any{
 				// weekdays
 				{
@@ -134,9 +135,9 @@ func init() {
 					nextTwoDay080000,
 					nextTwoDay120000,
 					sellerID,
-					now,
+					nowNano,
 					sellerID,
-					now,
+					nowNano,
 				}, {
 					models.RecordStatusActive,
 					"Estimasi pengantaran untuk transaksi jam 10:00 - 21:59",
@@ -154,9 +155,9 @@ func init() {
 					nextTwoDay080000,
 					nextTwoDay120000,
 					sellerID,
-					now,
+					nowNano,
 					sellerID,
-					now,
+					nowNano,
 				}, {
 					models.RecordStatusActive,
 					"Estimasi pengantaran untuk transaksi mulai jam 22:00",
@@ -174,9 +175,9 @@ func init() {
 					nextTwoDay080000,
 					nextTwoDay120000,
 					sellerID,
-					now,
+					nowNano,
 					sellerID,
-					now,
+					nowNano,
 				},
 				// friday
 				{
@@ -196,9 +197,9 @@ func init() {
 					nil,
 					nil,
 					sellerID,
-					now,
+					nowNano,
 					sellerID,
-					now,
+					nowNano,
 				}, {
 					models.RecordStatusActive,
 					"Estimasi pengantaran untuk transaksi jam 10:00 - 21:59",
@@ -216,9 +217,9 @@ func init() {
 					nil,
 					nil,
 					sellerID,
-					now,
+					nowNano,
 					sellerID,
-					now,
+					nowNano,
 				}, {
 					models.RecordStatusActive,
 					"Estimasi pengantaran untuk transaksi mulai jam 22:00",
@@ -236,9 +237,9 @@ func init() {
 					nil,
 					nil,
 					sellerID,
-					now,
+					nowNano,
 					sellerID,
-					now,
+					nowNano,
 				},
 				// saturday
 				{
@@ -258,9 +259,9 @@ func init() {
 					nextTwoDay080000,
 					nextTwoDay120000,
 					sellerID,
-					now,
+					nowNano,
 					sellerID,
-					now,
+					nowNano,
 				}, {
 					models.RecordStatusActive,
 					"Estimasi pengantaran untuk transaksi jam 10:00 - 21:59",
@@ -278,9 +279,9 @@ func init() {
 					nextTwoDay080000,
 					nextTwoDay120000,
 					sellerID,
-					now,
+					nowNano,
 					sellerID,
-					now,
+					nowNano,
 				}, {
 					models.RecordStatusActive,
 					"Estimasi pengantaran untuk transaksi mulai jam 22:00",
@@ -298,9 +299,9 @@ func init() {
 					nextTwoDay080000,
 					nextTwoDay120000,
 					sellerID,
-					now,
+					nowNano,
 					sellerID,
-					now,
+					nowNano,
 				},
 				// sunday
 				{
@@ -320,9 +321,9 @@ func init() {
 					nextTwoDay080000,
 					nextTwoDay120000,
 					sellerID,
-					now,
+					nowNano,
 					sellerID,
-					now,
+					nowNano,
 				}, {
 					models.RecordStatusActive,
 					"Estimasi pengantaran untuk transaksi mulai jam 22:00",
@@ -340,9 +341,9 @@ func init() {
 					nextTwoDay080000,
 					nextTwoDay120000,
 					sellerID,
-					now,
+					nowNano,
 					sellerID,
-					now,
+					nowNano,
 				},
 			}
 			for i := range deliveryPlans {
@@ -368,14 +369,14 @@ func init() {
 						$1
 						, $2
 						, $3
-						, tstzrange($4, $5, '[]')
+						, int8range($4, $5, '[]')
 						, $6
 						, $7
-						, tstzrange($8, $9)
+						, int8range($8, $9, '[]')
 						, $10
-						, tstzrange($11, $12, '[]')
+						, int8range($11, $12, '[]')
 						, $13
-						, tstzrange($14, $15, '[]')
+						, int8range($14, $15, '[]')
 						, $16
 						, $17
 						, $18
