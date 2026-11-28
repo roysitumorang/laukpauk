@@ -22,8 +22,8 @@ func init() {
 					, user_id UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, origin_longitude text NOT NULL
 					, origin_latitude text NOT NULL
-					, destination_longitude text NOT NULL
-					, destination_latitude text NOT NULL
+					, destination_longitude text NOT NULL COLLATE "case_insensitive"
+					, destination_latitude text NOT NULL COLLATE "case_insensitive"
 					, distance_meters bigint NOT NULL
 					, distance_km bigint NOT NULL
 					, street_address text NOT NULL

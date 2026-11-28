@@ -27,7 +27,7 @@ func init() {
 					, mobile_phone_confirmation_sent_at bigint
 					, mobile_phone_confirmation_token text
 					, mobile_phone_confirmed_at bigint
-					, mobile_phone text NOT NULL CONSTRAINT users_unique_mobile_phone UNIQUE
+					, mobile_phone text NOT NULL COLLATE "case_insensitive" CONSTRAINT users_unique_mobile_phone UNIQUE
 					, username text CONSTRAINT users_unique_username UNIQUE COLLATE "case_insensitive"
 					, email_confirmation_sent_at bigint
 					, email_confirmation_token text
@@ -49,7 +49,7 @@ func init() {
 					, otp_expired_at bigint
 					, photo text NOT NULL
 					, user_level text NOT NULL
-					, referral_code text CONSTRAINT users_unique_referral_code UNIQUE
+					, referral_code text COLLATE "case_insensitive" CONSTRAINT users_unique_referral_code UNIQUE
 					, referrer_id UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, referral_points bigint
 					, reward_points bigint

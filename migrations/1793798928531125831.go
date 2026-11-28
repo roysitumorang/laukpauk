@@ -21,7 +21,7 @@ func init() {
 					id UUID NOT NULL PRIMARY KEY DEFAULT uuidv7()
 					, business_id text NOT NULL
 					, name text NOT NULL COLLATE "case_insensitive"
-					, channel_code text NOT NULL CONSTRAINT payment_channels_unique_channel_code UNIQUE
+					, channel_code text NOT NULL COLLATE "case_insensitive" CONSTRAINT payment_channels_unique_channel_code UNIQUE
 					, country text NOT NULL
 					, currency text NOT NULL
 					, minimum_amount bigint NOT NULL
