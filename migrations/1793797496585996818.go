@@ -19,7 +19,7 @@ func init() {
 				`CREATE TABLE notification_targets (
 					id UUID NOT NULL PRIMARY KEY DEFAULT uuidv7()
 					, user_id UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
-					, firebase_installation_id text NOT NULL COLLATE "case_insensitive" CONSTRAINT notification_targets_unique_firebase_installation_id UNIQUE
+					, firebase_installation_id text NOT NULL CONSTRAINT notification_targets_unique_firebase_installation_id UNIQUE
 					, created_at bigint NOT NULL
 					, updated_at bigint NOT NULL
 				);`,
