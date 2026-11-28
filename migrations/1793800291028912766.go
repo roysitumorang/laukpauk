@@ -29,11 +29,11 @@ func init() {
 					, quantity bigint NOT NULL
 					, note text NOT NULL
 					, created_by UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
-					, created_at timestamp with time zone NOT NULL
+					, created_at bigint NOT NULL
 					, updated_by UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
-					, updated_at timestamp with time zone NOT NULL
+					, updated_at bigint NOT NULL
 					, deleted_by UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
-					, deleted_at timestamp with time zone
+					, deleted_at bigint
 					, deletion_reason text
 				);`,
 			); err != nil {

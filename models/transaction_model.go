@@ -105,40 +105,40 @@ type Transaction struct {
 	DeliveryStreetAddress           string             `json:"delivery_street_address"`
 	DeliveryStreetAddressNote       string             `json:"delivery_street_address_note"`
 	DeliveryInstruction             string             `json:"delivery_instruction"`
-	DeliveryDatetime                time.Time          `json:"delivery_datetime"`
+	DeliveryDatetime                NanoTime           `json:"delivery_datetime"`
 	PaymentAmount                   int64              `json:"payment_amount"`
-	PaymentDueDate                  *time.Time         `json:"payment_due_date"`
+	PaymentDueDate                  *NanoTime          `json:"payment_due_date"`
 	PaymentChannelID                *uuid.UUID         `json:"payment_channel_id"`
 	PaymentRequestID                *string            `json:"payment_request_id"`
 	PaymentTokenID                  *string            `json:"payment_token_id"`
 	PaymentChannelName              *string            `json:"payment_channel_name"`
 	PaymentVirtualAccountNumber     *string            `json:"payment_virtual_account_number"`
-	PaymentVirtualAccountExpiredAt  *time.Time         `json:"payment_virtual_account_expired_at"`
-	CreatedAt                       time.Time          `json:"created_at"`
-	UpdatedAt                       time.Time          `json:"updated_at"`
-	CancelledAt                     *time.Time         `json:"cancelled_at"`
+	PaymentVirtualAccountExpiredAt  *NanoTime          `json:"payment_virtual_account_expired_at"`
+	CreatedAt                       NanoTime           `json:"created_at"`
+	UpdatedAt                       NanoTime           `json:"updated_at"`
+	CancelledAt                     *NanoTime          `json:"cancelled_at"`
 	PaymentStatus                   *string            `json:"payment_status"`
 	PaymentFailureCode              *string            `json:"payment_failure_code"`
-	PaymentCapturedAt               *time.Time         `json:"payment_captured_at"`
+	PaymentCapturedAt               *NanoTime          `json:"payment_captured_at"`
 	PaymentID                       *string            `json:"payment_id"`
-	PaidAt                          *time.Time         `json:"paid_at"`
-	WithdrawalRequestedAt           *time.Time         `json:"withdrawal_requested_at"`
+	PaidAt                          *NanoTime          `json:"paid_at"`
+	WithdrawalRequestedAt           *NanoTime          `json:"withdrawal_requested_at"`
 	WithdrawalReason                *string            `json:"withdrawal_reason"`
 	WithdrawnBy                     *uuid.UUID         `json:"withdrawn_by"`
-	WithdrawnAt                     *time.Time         `json:"withdrawn_at"`
+	WithdrawnAt                     *NanoTime          `json:"withdrawn_at"`
 	ProcessedBy                     *uuid.UUID         `json:"processed_by"`
-	ProcessedAt                     *time.Time         `json:"processed_at"`
+	ProcessedAt                     *NanoTime          `json:"processed_at"`
 	RevisedShoppingCost             int64              `json:"revised_shopping_cost"`
 	RevisedDiscountedShoppingCost   int64              `json:"revised_discounted_shopping_cost"`
 	RevisedPaymentAmount            int64              `json:"revised_payment_amount"`
 	RefundAmount                    int64              `json:"refund_amount"`
-	RefundedAt                      *time.Time         `json:"refunded_at"`
+	RefundedAt                      *NanoTime          `json:"refunded_at"`
 	RefundID                        *string            `json:"refund_id"`
 	ShippedBy                       *uuid.UUID         `json:"shipped_by"`
-	ShippedAt                       *time.Time         `json:"shipped_at"`
+	ShippedAt                       *NanoTime          `json:"shipped_at"`
 	DeliveryActualCost              int64              `json:"delivery_actual_cost"`
 	CompletedBy                     *uuid.UUID         `json:"completed_by"`
-	CompletedAt                     *time.Time         `json:"completed_at"`
+	CompletedAt                     *NanoTime          `json:"completed_at"`
 	Items                           []*TransactionItem `json:"items"`
 }
 
@@ -191,7 +191,7 @@ func (q *Transaction) Validate() error {
 	if q.DeliveryDatetime.IsZero() {
 		return errors.New("delivery_datetime: is required")
 	}
-	if !q.DeliveryDatetime.After(time.Now()) {
+	if !q.DeliveryDatetime.Time().After(time.Now()) {
 		return errors.New("delivery_datetime: should exceed current date")
 	}
 	if len(q.Items) == 0 {
@@ -386,7 +386,7 @@ type TransactionFilter struct {
 	CreatedAtStart,
 	CreatedAtEnd,
 	PaymentDueDate,
-	ShippedAt time.Time
+	ShippedAt NanoTime
 	TransactionStatuses,
 	ExcludedTransactionStatuses []TransactionStatus
 	ReturnCountOnly bool
@@ -452,22 +452,22 @@ func (q *TransactionFilter) WithPaymentIDs(paymentIDs ...string) *TransactionFil
 }
 
 func (q *TransactionFilter) WithPaymentDueDate(paymentDueDate time.Time) *TransactionFilter {
-	q.PaymentDueDate = paymentDueDate
+	q.PaymentDueDate = NewNanoTime(paymentDueDate)
 	return q
 }
 
 func (q *TransactionFilter) WithCreatedAtStart(createdAtStart time.Time) *TransactionFilter {
-	q.CreatedAtStart = createdAtStart
+	q.CreatedAtStart = NewNanoTime(createdAtStart)
 	return q
 }
 
 func (q *TransactionFilter) WithCreatedAtEnd(createdAtEnd time.Time) *TransactionFilter {
-	q.CreatedAtEnd = createdAtEnd
+	q.CreatedAtEnd = NewNanoTime(createdAtEnd)
 	return q
 }
 
 func (q *TransactionFilter) WithShippedAt(shippedAt time.Time) *TransactionFilter {
-	q.ShippedAt = shippedAt
+	q.ShippedAt = NewNanoTime(shippedAt)
 	return q
 }
 
@@ -528,9 +528,9 @@ type TransactionPaymentWebhookNotification struct {
 
 type TransactionPaymentEvent struct {
 	Value struct {
-		Event      string    `json:"event"`
-		BusinessID string    `json:"business_id"`
-		Created    time.Time `json:"created"`
+		Event      string   `json:"event"`
+		BusinessID string   `json:"business_id"`
+		Created    NanoTime `json:"created"`
 		Data       struct {
 			PaymentID         string         `json:"payment_id"`
 			BusinessID        string         `json:"business_id"`
@@ -546,8 +546,8 @@ type TransactionPaymentEvent struct {
 			FailureCode       string         `json:"failure_code"`
 			ChannelProperties map[string]any `json:"channel_properties"`
 			ChannelType       string         `json:"type"`
-			Created           time.Time      `json:"created"`
-			Updated           time.Time      `json:"updated"`
+			Created           NanoTime       `json:"created"`
+			Updated           NanoTime       `json:"updated"`
 		} `json:"data"`
 	} `json:"value"`
 }

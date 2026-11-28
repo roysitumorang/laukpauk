@@ -58,8 +58,8 @@ func (q *notificationTargetController) V1SellerCreate(c fiber.Ctx) (err error) {
 	}
 	now := time.Now()
 	request.UserID = currentUser.ID
-	request.CreatedAt = now
-	request.UpdatedAt = now
+	request.CreatedAt = models.NewNanoTime(now)
+	request.UpdatedAt = models.NewNanoTime(now)
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
@@ -106,8 +106,8 @@ func (q *notificationTargetController) V1BuyerSave(c fiber.Ctx) (err error) {
 	}
 	now := time.Now()
 	request.UserID = currentUser.ID
-	request.CreatedAt = now
-	request.UpdatedAt = now
+	request.CreatedAt = models.NewNanoTime(now)
+	request.UpdatedAt = models.NewNanoTime(now)
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")

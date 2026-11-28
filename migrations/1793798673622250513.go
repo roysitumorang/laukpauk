@@ -37,8 +37,8 @@ func init() {
 					, description text NOT NULL
 					, quantity bigint NOT NULL
 					, note text NOT NULL
-					, created_at timestamp with time zone NOT NULL
-					, updated_at timestamp with time zone NOT NULL
+					, created_at bigint NOT NULL
+					, updated_at bigint NOT NULL
 					, CONSTRAINT cart_items_unique_cart_id_product_variant_id UNIQUE (cart_id, product_variant_id)
 				);`,
 			); err != nil {

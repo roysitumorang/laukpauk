@@ -23,7 +23,7 @@ func init() {
 				`CREATE TABLE setting (
 					id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY CHECK (id = 1)
 					, vacation_mode BOOLEAN NOT NULL
-					, vacation_end_date timestamp with time zone
+					, vacation_end_date bigint
 					, voucher_enabled BOOLEAN NOT NULL
 					, referral_points_enabled BOOLEAN NOT NULL
 					, referral_points_minimum_shopping_cost bigint NOT NULL
@@ -39,12 +39,12 @@ func init() {
 					, payment_terms bigint NOT NULL
 					, maximum_delivery_time bigint NOT NULL
 					, transaction_auto_withdrawal_enabled boolean NOT NULL
-					, transaction_auto_withdrawal_window TSTZRANGE NOT NULL
+					, transaction_auto_withdrawal_window int8range NOT NULL
 					, otp_required_for_login boolean NOT NULL
 					, created_by UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
-					, created_at timestamp with time zone NOT NULL
+					, created_at bigint NOT NULL
 					, updated_by UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
-					, updated_at timestamp with time zone NOT NULL
+					, updated_at bigint NOT NULL
 				);`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
@@ -69,6 +69,7 @@ func init() {
 				return
 			}
 			now := time.Now().In(time.Local)
+			nowNano := now.UnixNano()
 			longitude, err := decimal.Parse("98.64455685385735")
 			if err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrParse")
@@ -94,7 +95,7 @@ func init() {
 				PaymentTerms:                         models.Duration(24 * time.Hour),
 				MaximumDeliveryTime:                  models.Duration(4 * time.Hour),
 				TransactionAutoWithdrawalEnabled:     true,
-				TransactionAutoWithdrawalWindowMin: new(time.Date(
+				TransactionAutoWithdrawalWindowMin: new(models.NewNanoTime(time.Date(
 					now.Year(),
 					now.Month(),
 					now.Day(),
@@ -103,8 +104,8 @@ func init() {
 					0,
 					0,
 					now.Location(),
-				)),
-				TransactionAutoWithdrawalWindowMax: new(time.Date(
+				))),
+				TransactionAutoWithdrawalWindowMax: new(models.NewNanoTime(time.Date(
 					now.Year(),
 					now.Month(),
 					now.Day(),
@@ -113,8 +114,18 @@ func init() {
 					59,
 					0,
 					now.Location(),
+				))),
+				CreatedAt: models.NewNanoTime(time.Date(
+					2021,
+					12,
+					16,
+					17,
+					26,
+					51,
+					0,
+					now.Location(),
 				)),
-				CreatedAt: time.Date(
+				UpdatedAt: models.NewNanoTime(time.Date(
 					2021,
 					12,
 					16,
@@ -123,17 +134,7 @@ func init() {
 					51,
 					0,
 					now.Location(),
-				),
-				UpdatedAt: time.Date(
-					2021,
-					12,
-					16,
-					17,
-					26,
-					51,
-					0,
-					now.Location(),
-				),
+				)),
 			}
 			if _, err = tx.Exec(
 				ctx,
@@ -163,7 +164,7 @@ func init() {
 					, updated_at
 				) VALUES (
 					$1, $2, $3, $4, $5, $6, $7, $8, $9, $10
-					, $11, $12, $13, $14, $15, $16, $17, tstzrange($18, $19), $20
+					, $11, $12, $13, $14, $15, $16, $17, int8range($18, $19, '[]'), $20
 					, $21, $22, $23, $24
 				);`,
 				setting.VacationMode,
@@ -187,9 +188,9 @@ func init() {
 				setting.TransactionAutoWithdrawalWindowMax,
 				setting.OtpRequiredForLogin,
 				sellerID,
-				now,
+				nowNano,
 				sellerID,
-				now,
+				nowNano,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 			}

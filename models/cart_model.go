@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
-	"time"
 	"uuid"
 
 	"github.com/roysitumorang/laukpauk/helper"
@@ -19,8 +18,8 @@ type Cart struct {
 	UserID        *uuid.UUID  `json:"user_id"`
 	DeletedUserID *uuid.UUID  `json:"-"`
 	Quantity      int64       `json:"quantity"`
-	CreatedAt     time.Time   `json:"-"`
-	UpdatedAt     time.Time   `json:"-"`
+	CreatedAt     NanoTime    `json:"-"`
+	UpdatedAt     NanoTime    `json:"-"`
 	Items         []*CartItem `json:"items"`
 }
 
@@ -63,8 +62,8 @@ type CartItem struct {
 	Description             string       `json:"description"`
 	Quantity                int64        `json:"quantity"`
 	Note                    string       `json:"note"`
-	CreatedAt               time.Time    `json:"-"`
-	UpdatedAt               time.Time    `json:"-"`
+	CreatedAt               NanoTime     `json:"-"`
+	UpdatedAt               NanoTime     `json:"-"`
 }
 
 func (q *CartItem) ProductPhotoPath(baseURLs ...string) string {

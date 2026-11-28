@@ -218,3 +218,44 @@ func (nt NanoTime) Time() time.Time {
 func (nt NanoTime) Equal(u NanoTime) bool {
 	return nt.Time().Equal(u.Time())
 }
+
+func (nt NanoTime) IsZero() bool {
+	return nt.Time().IsZero()
+}
+
+// MarshalJSONTo writes an RFC 3339 string, as time.Time does.
+func (nt NanoTime) MarshalJSONTo(encoder *jsontext.Encoder) error {
+	return encoder.WriteToken(jsontext.String(nt.Time().Format(time.RFC3339Nano)))
+}
+
+// GobEncode lets gob (the product cache) encode NanoTime, as it does time.Time.
+func (nt NanoTime) GobEncode() ([]byte, error) {
+	return nt.Time().GobEncode()
+}
+
+func (nt *NanoTime) GobDecode(data []byte) error {
+	var t time.Time
+	if err := t.GobDecode(data); err != nil {
+		return err
+	}
+	*nt = NanoTime(t)
+	return nil
+}
+
+// UnmarshalJSONFrom reads an RFC 3339 string; null leaves the zero time.
+func (nt *NanoTime) UnmarshalJSONFrom(decoder *jsontext.Decoder) error {
+	token, err := decoder.ReadToken()
+	if err != nil {
+		return err
+	}
+	if token.Kind() == 'n' {
+		*nt = NanoTime{}
+		return nil
+	}
+	parsed, err := time.Parse(time.RFC3339, token.String())
+	if err != nil {
+		return err
+	}
+	*nt = NanoTime(parsed)
+	return nil
+}

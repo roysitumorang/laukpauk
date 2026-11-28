@@ -25,11 +25,11 @@ func init() {
 					, shopping_cost int8range NOT NULL
 					, earned_points bigint NOT NULL
 					, created_by UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
-					, created_at timestamp with time zone NOT NULL
+					, created_at bigint NOT NULL
 					, updated_by UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
-					, updated_at timestamp with time zone NOT NULL
+					, updated_at bigint NOT NULL
 					, deleted_by UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
-					, deleted_at timestamp with time zone
+					, deleted_at bigint
 					, deletion_reason text
 					, CONSTRAINT point_earning_caps_no_overlapping_shopping_cost EXCLUDE USING gist (
 						shopping_cost WITH &&
@@ -78,7 +78,7 @@ func init() {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
 				return
 			}
-			now := time.Now().In(time.Local)
+			now := time.Now().UnixNano()
 			pointEarningCaps := [][]any{
 				{
 					models.RecordStatusActive,

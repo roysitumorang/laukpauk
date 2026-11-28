@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -68,7 +67,7 @@ func (q *settingRepository) FindSetting(
 			, maximum_delivery_time
 			, transaction_auto_withdrawal_enabled
 			, lower(transaction_auto_withdrawal_window)
-			, upper(transaction_auto_withdrawal_window)
+			, upper(transaction_auto_withdrawal_window) - 1
 			, otp_required_for_login
 			, created_by
 			, created_at
@@ -141,7 +140,7 @@ func (q *settingRepository) UpdateSetting(
 			, maximum_delivery_time
 			, transaction_auto_withdrawal_enabled
 			, lower(transaction_auto_withdrawal_window)
-			, upper(transaction_auto_withdrawal_window)
+			, upper(transaction_auto_withdrawal_window) - 1
 			, otp_required_for_login
 			, created_by
 			, created_at
@@ -314,7 +313,7 @@ func (q *settingRepository) UpdateSetting(
 	var requestWindowMin,
 		responseWindowMin,
 		requestWindowMax,
-		responseWindowMax time.Time
+		responseWindowMax models.NanoTime
 	if request.TransactionAutoWithdrawalWindowMin != nil {
 		requestWindowMin = *request.TransactionAutoWithdrawalWindowMin
 	}
@@ -337,7 +336,7 @@ func (q *settingRepository) UpdateSetting(
 		if n = len(params); n > 2 {
 			_, _ = sb.WriteString(",")
 		}
-		_, _ = fmt.Fprintf(sb, " transaction_auto_withdrawal_window = tstzrange($%d, $%d, '[]')", n-1, n)
+		_, _ = fmt.Fprintf(sb, " transaction_auto_withdrawal_window = int8range($%d, $%d, '[]')", n-1, n)
 	}
 	if response.OtpRequiredForLogin != request.OtpRequiredForLogin {
 		params = append(params, request.OtpRequiredForLogin)
@@ -375,7 +374,7 @@ func (q *settingRepository) UpdateSetting(
 			, maximum_delivery_time
 			, transaction_auto_withdrawal_enabled
 			, lower(transaction_auto_withdrawal_window)
-			, upper(transaction_auto_withdrawal_window)
+			, upper(transaction_auto_withdrawal_window) - 1
 			, otp_required_for_login
 			, created_by
 			, created_at

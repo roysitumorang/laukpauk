@@ -30,7 +30,7 @@ func init() {
 					, refund boolean NOT NULL
 					, channel_type text NOT NULL
 					, channel_category text NOT NULL
-					, created_at timestamp with time zone NOT NULL
+					, created_at bigint NOT NULL
 				);`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
@@ -57,7 +57,7 @@ func init() {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 				return
 			}
-			now := time.Now().In(time.Local)
+			now := time.Now().UnixNano()
 			params := [][]any{
 				{
 					"5f9e7c05d72844407e5289a3",

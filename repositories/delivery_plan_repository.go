@@ -85,17 +85,17 @@ func (q *deliveryPlanRepository) FindDeliveryPlans(
 		, name
 		, weekday
 		, lower(transaction_window)
-		, upper(transaction_window)
+		, upper(transaction_window) - 1
 		, delivery_time_interval
 		, same_day
 		, lower(same_day_window)
-		, upper(same_day_window)
+		, upper(same_day_window) - 1
 		, next_day
 		, lower(next_day_window)
-		, upper(next_day_window)
+		, upper(next_day_window) - 1
 		, next_two_day
 		, lower(next_two_day_window)
-		, upper(next_two_day_window)
+		, upper(next_two_day_window) - 1
 		, created_by
 		, created_at
 		, updated_by
@@ -211,17 +211,17 @@ func (q *deliveryPlanRepository) FindDeliveryPlan(
 			, name
 			, weekday
 			, lower(transaction_window)
-			, upper(transaction_window)
+			, upper(transaction_window) - 1
 			, delivery_time_interval
 			, same_day
 			, lower(same_day_window)
-			, upper(same_day_window)
+			, upper(same_day_window) - 1
 			, next_day
 			, lower(next_day_window)
-			, upper(next_day_window)
+			, upper(next_day_window) - 1
 			, next_two_day
 			, lower(next_two_day_window)
-			, upper(next_two_day_window)
+			, upper(next_two_day_window) - 1
 			, created_by
 			, created_at
 			, updated_by
@@ -315,14 +315,14 @@ func (q *deliveryPlanRepository) CreateDeliveryPlan(
 			$1
 			, $2
 			, $3
-			, tstzrange($4, $5, '[]')
+			, int8range($4, $5, '[]')
 			, $6
 			, $7
-			, tstzrange($8, $9%s)
+			, int8range($8, $9%s)
 			, $10
-			, tstzrange($11, $12%s)
+			, int8range($11, $12%s)
 			, $13
-			, tstzrange($14, $15%s)
+			, int8range($14, $15%s)
 			, $16
 			, $17
 			, $18
@@ -333,17 +333,17 @@ func (q *deliveryPlanRepository) CreateDeliveryPlan(
 			, name
 			, weekday
 			, lower(transaction_window)
-			, upper(transaction_window)
+			, upper(transaction_window) - 1
 			, delivery_time_interval
 			, same_day
 			, lower(same_day_window)
-			, upper(same_day_window)
+			, upper(same_day_window) - 1
 			, next_day
 			, lower(next_day_window)
-			, upper(next_day_window)
+			, upper(next_day_window) - 1
 			, next_two_day
 			, lower(next_two_day_window)
-			, upper(next_two_day_window)
+			, upper(next_two_day_window) - 1
 			, created_by
 			, created_at
 			, updated_by
@@ -430,17 +430,17 @@ func (q *deliveryPlanRepository) UpdateDeliveryPlan(
 			, name
 			, weekday
 			, lower(transaction_window)
-			, upper(transaction_window)
+			, upper(transaction_window) - 1
 			, delivery_time_interval
 			, same_day
 			, lower(same_day_window)
-			, upper(same_day_window)
+			, upper(same_day_window) - 1
 			, next_day
 			, lower(next_day_window)
-			, upper(next_day_window)
+			, upper(next_day_window) - 1
 			, next_two_day
 			, lower(next_two_day_window)
-			, upper(next_two_day_window)
+			, upper(next_two_day_window) - 1
 			, created_by
 			, created_at
 			, updated_by
@@ -517,7 +517,7 @@ func (q *deliveryPlanRepository) UpdateDeliveryPlan(
 		if n = len(params); n > 2 {
 			_, _ = sb.WriteString(",")
 		}
-		_, _ = fmt.Fprintf(sb, " transaction_window = tstzrange($%d, $%d, '[]')", n-1, n)
+		_, _ = fmt.Fprintf(sb, " transaction_window = int8range($%d, $%d, '[]')", n-1, n)
 	}
 	if response.DeliveryTimeInterval != request.DeliveryTimeInterval {
 		params = append(params, request.DeliveryTimeInterval)
@@ -545,7 +545,7 @@ func (q *deliveryPlanRepository) UpdateDeliveryPlan(
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
 		}
-		_, _ = fmt.Fprintf(sb, " same_day_window = tstzrange($%d, $%d", n-1, n)
+		_, _ = fmt.Fprintf(sb, " same_day_window = int8range($%d, $%d", n-1, n)
 		if request.SameDay {
 			_, _ = sb.WriteString(", '[]'")
 		}
@@ -570,7 +570,7 @@ func (q *deliveryPlanRepository) UpdateDeliveryPlan(
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
 		}
-		_, _ = fmt.Fprintf(sb, " next_day_window = tstzrange($%d, $%d", n-1, n)
+		_, _ = fmt.Fprintf(sb, " next_day_window = int8range($%d, $%d", n-1, n)
 		if request.NextDay {
 			_, _ = sb.WriteString(", '[]'")
 		}
@@ -595,7 +595,7 @@ func (q *deliveryPlanRepository) UpdateDeliveryPlan(
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
 		}
-		_, _ = fmt.Fprintf(sb, " next_two_day_window = tstzrange($%d, $%d", n-1, n)
+		_, _ = fmt.Fprintf(sb, " next_two_day_window = int8range($%d, $%d", n-1, n)
 		if request.NextTwoDay {
 			_, _ = sb.WriteString(", '[]'")
 		}
@@ -622,17 +622,17 @@ func (q *deliveryPlanRepository) UpdateDeliveryPlan(
 			, name
 			, weekday
 			, lower(transaction_window)
-			, upper(transaction_window)
+			, upper(transaction_window) - 1
 			, delivery_time_interval
 			, same_day
 			, lower(same_day_window)
-			, upper(same_day_window)
+			, upper(same_day_window) - 1
 			, next_day
 			, lower(next_day_window)
-			, upper(next_day_window)
+			, upper(next_day_window) - 1
 			, next_two_day
 			, lower(next_two_day_window)
-			, upper(next_two_day_window)
+			, upper(next_two_day_window) - 1
 			, created_by
 			, created_at
 			, updated_by
@@ -742,14 +742,14 @@ func (q *deliveryPlanRepository) buildCondition(request *models.DeliveryPlanFilt
 	if !request.TransactionDatetime.IsZero() {
 		params = append(params, request.TransactionDatetime)
 		sb.Reset()
-		_, _ = fmt.Fprintf(sb, "transaction_window @> $%d::timestamptz", len(params))
+		_, _ = fmt.Fprintf(sb, "transaction_window @> $%d::bigint", len(params))
 		conds = append(conds, sb.String())
 	}
 	if request.TransactionWindow != nil {
 		params = append(params, request.TransactionWindow.Min, request.TransactionWindow.Max)
 		n := len(params)
 		sb.Reset()
-		_, _ = fmt.Fprintf(sb, "transaction_window && tstzrange($%d, $%d, '[]')", n-1, n)
+		_, _ = fmt.Fprintf(sb, "transaction_window && int8range($%d, $%d, '[]')", n-1, n)
 		conds = append(conds, sb.String())
 	}
 	if request.Keyword != "" {

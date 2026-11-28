@@ -22,7 +22,7 @@ func init() {
 					, wallet_transfer_type smallint NOT NULL
 					, transaction_id UUID REFERENCES transactions (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, amount bigint NOT NULL
-					, created_at timestamp with time zone NOT NULL
+					, created_at bigint NOT NULL
 				);`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")

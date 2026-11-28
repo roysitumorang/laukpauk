@@ -134,7 +134,7 @@ func (q *deliveryAddressController) V1BuyerCreate(c fiber.Ctx) (err error) {
 		deliveryAddress.StreetAddressNote = request.StreetAddressNote
 		deliveryAddress.Label = request.Label
 		deliveryAddress.Main = request.Main
-		deliveryAddress.UpdatedAt = now
+		deliveryAddress.UpdatedAt = models.NewNanoTime(now)
 		deliveryAddress.DeletedAt = nil
 		deliveryAddress.DeletionReason = nil
 	} else {
@@ -169,8 +169,8 @@ func (q *deliveryAddressController) V1BuyerCreate(c fiber.Ctx) (err error) {
 		request.OriginLongitude = setting.DeliveryOriginLongitude
 		request.OriginLatitude = setting.DeliveryOriginLatitude
 		request.DistanceKM, _, _ = distanceKM.Ceil(0).Int64(0)
-		request.CreatedAt = now
-		request.UpdatedAt = now
+		request.CreatedAt = models.NewNanoTime(now)
+		request.UpdatedAt = models.NewNanoTime(now)
 		if request.DistanceKM > setting.DeliveryMaxDistanceKM {
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
 				SetMessage("your coordinates is out of our coverage area").
@@ -305,7 +305,7 @@ func (q *deliveryAddressController) V1BuyerUpdate(c fiber.Ctx) (err error) {
 	deliveryAddress.StreetAddress = request.StreetAddress
 	deliveryAddress.StreetAddressNote = request.StreetAddressNote
 	deliveryAddress.Label = request.Label
-	deliveryAddress.UpdatedAt = time.Now()
+	deliveryAddress.UpdatedAt = models.NewNanoTime(time.Now())
 	deliveryAddress.DeletedAt = nil
 	deliveryAddress.DeletionReason = nil
 	if deliveryAddress.DestinationLatitude != request.DestinationLatitude ||
@@ -419,7 +419,7 @@ func (q *deliveryAddressController) V1BuyerSetAsMain(c fiber.Ctx) (err error) {
 			JSON(c)
 	}
 	deliveryAddress.Main = true
-	deliveryAddress.UpdatedAt = time.Now()
+	deliveryAddress.UpdatedAt = models.NewNanoTime(time.Now())
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
@@ -490,7 +490,7 @@ func (q *deliveryAddressController) V1BuyerDelete(c fiber.Ctx) (err error) {
 			JSON(c)
 	}
 	deliveryAddress.RecordStatus = models.RecordStatusDeleted
-	deliveryAddress.DeletedAt = new(time.Now())
+	deliveryAddress.DeletedAt = models.NewNanoTime(time.Now()).Pointer()
 	deliveryAddress.DeletionReason = nil
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {

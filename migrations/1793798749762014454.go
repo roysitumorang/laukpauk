@@ -30,9 +30,9 @@ func init() {
 					, street_address_note text NOT NULL
 					, label text NOT NULL COLLATE "case_insensitive"
 					, main boolean NOT NULL
-					, created_at timestamp with time zone NOT NULL
-					, updated_at timestamp with time zone NOT NULL
-					, deleted_at timestamp with time zone
+					, created_at bigint NOT NULL
+					, updated_at bigint NOT NULL
+					, deleted_at bigint
 					, deletion_reason text
 					, CONSTRAINT delivery_addresses_unique_user_destination UNIQUE (
 						user_id

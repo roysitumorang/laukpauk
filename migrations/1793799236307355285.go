@@ -20,8 +20,8 @@ func init() {
 					id UUID NOT NULL PRIMARY KEY DEFAULT uuidv7()
 					, transaction_window text NOT NULL
 					, hits bigint NOT NULL CHECK (hits >= 0)
-					, created_at timestamp with time zone NOT NULL
-					, updated_at timestamp with time zone NOT NULL
+					, created_at bigint NOT NULL
+					, updated_at bigint NOT NULL
 					, CONSTRAINT transaction_counters_unique_transaction_window UNIQUE (transaction_window)
 				);`,
 			); err != nil {
