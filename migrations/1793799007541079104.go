@@ -58,8 +58,8 @@ func init() {
 					, payment_due_date bigint
 					, payment_channel_id UUID REFERENCES payment_channels (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, payment_channel_name text
-					, payment_request_id text CONSTRAINT transactions_unique_payment_request_id UNIQUE
-					, payment_token_id text CONSTRAINT transactions_unique_payment_token_id UNIQUE
+					, payment_request_id text COLLATE "case_insensitive" CONSTRAINT transactions_unique_payment_request_id UNIQUE
+					, payment_token_id text COLLATE "case_insensitive" CONSTRAINT transactions_unique_payment_token_id UNIQUE
 					, payment_virtual_account_number text
 					, payment_virtual_account_expired_at bigint
 					, created_at bigint NOT NULL
@@ -68,7 +68,7 @@ func init() {
 					, payment_status text
 					, payment_failure_code text
 					, payment_captured_at bigint
-					, payment_id text CONSTRAINT transactions_unique_payment_id UNIQUE
+					, payment_id text COLLATE "case_insensitive" CONSTRAINT transactions_unique_payment_id UNIQUE
 					, paid_at bigint
 					, withdrawal_requested_at bigint
 					, withdrawal_reason text
@@ -81,7 +81,7 @@ func init() {
 					, revised_payment_amount bigint NOT NULL
 					, refund_amount bigint NOT NULL
 					, refunded_at bigint
-					, refund_id text CONSTRAINT transactions_unique_refund_id UNIQUE
+					, refund_id text COLLATE "case_insensitive" CONSTRAINT transactions_unique_refund_id UNIQUE
 					, shipped_by UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, shipped_at bigint
 					, delivery_actual_cost bigint NOT NULL
