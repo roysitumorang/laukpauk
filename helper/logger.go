@@ -12,15 +12,12 @@ import (
 	"github.com/roysitumorang/laukpauk/config"
 )
 
-var (
-	logger     *slog.Logger
-	initLogger = sync.OnceFunc(func() {
-		logger = slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
-			AddSource: false,
-			Level:     slog.LevelError,
-		}))
-	})
-)
+var logger *slog.Logger
+var initLogger = sync.OnceFunc(func() {
+	logger = slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
+		AddSource: false,
+	}))
+})
 
 func NewLogger() *slog.Logger {
 	initLogger()
