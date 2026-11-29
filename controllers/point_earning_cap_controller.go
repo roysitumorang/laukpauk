@@ -92,9 +92,9 @@ func (q *pointEarningCapController) V1SellerCreate(c fiber.Ctx) (err error) {
 	now := time.Now()
 	request.RecordStatus = models.RecordStatusActive
 	request.CreatedBy = createdBy
-	request.CreatedAt = models.NewNanoTime(now)
+	request.CreatedAt = models.NanoTime{Time: now}
 	request.UpdatedBy = createdBy
-	request.UpdatedAt = models.NewNanoTime(now)
+	request.UpdatedAt = models.NanoTime{Time: now}
 	if request.MinimumShoppingCost > 0 && request.MaximumShoppingCost > 0 {
 		pointEarningCap, err := q.pointEarningCapService.FindPointEarningCap(
 			ctx,
@@ -242,7 +242,7 @@ func (q *pointEarningCapController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	}
 	request.ID = pointEarningCap.ID
 	request.UpdatedBy = currentUser.ID
-	request.UpdatedAt = models.NewNanoTime(time.Now())
+	request.UpdatedAt = models.NanoTime{Time: time.Now()}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
@@ -307,7 +307,7 @@ func (q *pointEarningCapController) V1SellerDelete(c fiber.Ctx) (err error) {
 	}
 	pointEarningCap.RecordStatus = models.RecordStatusDeleted
 	pointEarningCap.DeletedBy = &currentUser.ID
-	pointEarningCap.DeletedAt = models.NewNanoTime(time.Now()).Pointer()
+	pointEarningCap.DeletedAt = new(models.NanoTime{Time: time.Now()})
 	pointEarningCap.DeletionReason = nil
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {

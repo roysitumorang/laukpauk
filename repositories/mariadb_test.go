@@ -90,11 +90,11 @@ func TestMariaDBTransactionCounterUpsert(t *testing.T) {
 	_, _ = sb.WriteString(time.Now().Format("150405.000000000"))
 	window := sb.String()
 	now := time.Now()
-	first, err := repo.SaveTransactionCounter(ctx, &models.TransactionCounter{TransactionWindow: window, CreatedAt: models.NewNanoTime(now), UpdatedAt: models.NewNanoTime(now)})
+	first, err := repo.SaveTransactionCounter(ctx, &models.TransactionCounter{TransactionWindow: window, CreatedAt: models.NanoTime{Time: now}, UpdatedAt: models.NanoTime{Time: now}})
 	if err != nil {
 		t.Fatalf("first save: %v", err)
 	}
-	second, err := repo.SaveTransactionCounter(ctx, &models.TransactionCounter{TransactionWindow: window, CreatedAt: models.NewNanoTime(now), UpdatedAt: models.NewNanoTime(now)})
+	second, err := repo.SaveTransactionCounter(ctx, &models.TransactionCounter{TransactionWindow: window, CreatedAt: models.NanoTime{Time: now}, UpdatedAt: models.NanoTime{Time: now}})
 	if err != nil {
 		t.Fatalf("second save: %v", err)
 	}
@@ -117,9 +117,9 @@ func TestMariaDBProductCategoryUniqueName(t *testing.T) {
 				Description:  "test",
 				Photo:        "test.webp",
 				CreatedBy:    seller,
-				CreatedAt:    models.NewNanoTime(now),
+				CreatedAt:    models.NanoTime{Time: now},
 				UpdatedBy:    seller,
-				UpdatedAt:    models.NewNanoTime(now),
+				UpdatedAt:    models.NanoTime{Time: now},
 			}
 		}
 		created, err := repo.CreateProductCategory(ctx, tx, category("Sayur Test 10"))
@@ -138,7 +138,7 @@ func TestMariaDBProductCategoryUniqueName(t *testing.T) {
 		for _, name := range []string{"Item 10", "Item 2", "Item 1"} {
 			if _, err := repo.CreateProductCategory(ctx, tx, &models.ProductCategory{
 				RecordStatus: models.RecordStatusActive, Name: name, Description: "test", Photo: "test.webp",
-				CreatedBy: seller, CreatedAt: models.NewNanoTime(now), UpdatedBy: seller, UpdatedAt: models.NewNanoTime(now),
+				CreatedBy: seller, CreatedAt: models.NanoTime{Time: now}, UpdatedBy: seller, UpdatedAt: models.NanoTime{Time: now},
 			}); err != nil {
 				t.Fatalf("create %q: %v", name, err)
 			}
@@ -191,13 +191,13 @@ func TestMariaDBDeliveryPlanOverlap(t *testing.T) {
 			RecordStatus:         models.RecordStatusActive,
 			Name:                 "test",
 			Weekday:              weekday,
-			TransactionWindowMin: models.NewNanoTime(day.Add(time.Duration(from) * time.Hour)),
-			TransactionWindowMax: models.NewNanoTime(day.Add(time.Duration(to) * time.Hour)),
+			TransactionWindowMin: models.NanoTime{Time: day.Add(time.Duration(from) * time.Hour)},
+			TransactionWindowMax: models.NanoTime{Time: day.Add(time.Duration(to) * time.Hour)},
 			DeliveryTimeInterval: models.Duration(time.Hour),
 			CreatedBy:            seller,
-			CreatedAt:            models.NewNanoTime(now),
+			CreatedAt:            models.NanoTime{Time: now},
 			UpdatedBy:            seller,
-			UpdatedAt:            models.NewNanoTime(now),
+			UpdatedAt:            models.NanoTime{Time: now},
 		}
 	}
 	inTx(t, db, func(tx *sql.Tx) {
@@ -205,7 +205,7 @@ func TestMariaDBDeliveryPlanOverlap(t *testing.T) {
 		if err != nil {
 			t.Fatalf("create: %v", err)
 		}
-		if first.SameDayWindowMin != nil || !first.TransactionWindowMin.Time().Equal(day.Add(time.Hour)) {
+		if first.SameDayWindowMin != nil || !first.TransactionWindowMin.Equal(day.Add(time.Hour)) {
 			t.Fatalf("created = %+v", first)
 		}
 		if _, err = repo.CreateDeliveryPlan(ctx, tx, plan(99, 5, 8)); !errors.Is(err, models.ErrUniqueDeliveryPlanTransactionWindowViolation) {
@@ -249,9 +249,9 @@ func TestMariaDBPointEarningCapOverlap(t *testing.T) {
 			MaximumShoppingCost: maximum,
 			EarnedPoints:        1,
 			CreatedBy:           seller,
-			CreatedAt:           models.NewNanoTime(now),
+			CreatedAt:           models.NanoTime{Time: now},
 			UpdatedBy:           seller,
-			UpdatedAt:           models.NewNanoTime(now),
+			UpdatedAt:           models.NanoTime{Time: now},
 		}
 	}
 	inTx(t, db, func(tx *sql.Tx) {

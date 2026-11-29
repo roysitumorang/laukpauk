@@ -446,14 +446,14 @@ func (q *promotionRepository) UpdatePromotion(
 		}
 		_, _ = sb.WriteString(" quota_per_buyer = ?")
 	}
-	if !response.EffectiveStartDate.Equal(request.EffectiveStartDate) {
+	if !response.EffectiveStartDate.Equal(request.EffectiveStartDate.Time) {
 		params = append(params, request.EffectiveStartDate)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
 		}
 		_, _ = sb.WriteString(" effective_start_date = ?")
 	}
-	if !response.EffectiveEndDate.Equal(request.EffectiveEndDate) {
+	if !response.EffectiveEndDate.Equal(request.EffectiveEndDate.Time) {
 		params = append(params, request.EffectiveEndDate)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
@@ -470,7 +470,7 @@ func (q *promotionRepository) UpdatePromotion(
 		}
 		_, _ = sb.WriteString(" updated_by = ?")
 	}
-	if !response.UpdatedAt.Equal(request.UpdatedAt) {
+	if !response.UpdatedAt.Equal(request.UpdatedAt.Time) {
 		params = append(params, request.UpdatedAt)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
@@ -490,7 +490,7 @@ func (q *promotionRepository) UpdatePromotion(
 	if (response.DeletedAt == nil && request.DeletedAt != nil) ||
 		(response.DeletedAt != nil && request.DeletedAt == nil) ||
 		(response.DeletedAt != nil && request.DeletedAt != nil &&
-			!response.DeletedAt.Equal(*request.DeletedAt)) {
+			!response.DeletedAt.Equal(request.DeletedAt.Time)) {
 		params = append(params, request.DeletedAt)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")

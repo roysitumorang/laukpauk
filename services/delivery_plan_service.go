@@ -136,14 +136,14 @@ func (q *deliveryPlanService) AutoUpdateDate(ctx context.Context) error {
 	}
 	var request []*models.DeliveryPlan
 	for _, deliveryPlan := range deliveryPlans {
-		if deliveryPlan.TransactionWindowMin.Time().In(time.Local).Format(time.DateOnly) == now.Format(time.DateOnly) {
+		if deliveryPlan.TransactionWindowMin.In(time.Local).Format(time.DateOnly) == now.Format(time.DateOnly) {
 			continue
 		}
 		if err = deliveryPlan.Validate(); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
 			return err
 		}
-		deliveryPlan.UpdatedAt = models.NewNanoTime(now)
+		deliveryPlan.UpdatedAt = models.NanoTime{Time: now}
 		request = append(request, deliveryPlan)
 	}
 	if len(request) == 0 {
