@@ -21,7 +21,7 @@ func init() {
 					, name TEXT NOT NULL
 					, mobile_phone VARCHAR(255) NOT NULL
 					, body TEXT NOT NULL
-					, created_at BIGINT NOT NULL
+					, created_at BIGINT UNSIGNED NOT NULL
 				) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_as_ci;`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExecContext")

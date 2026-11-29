@@ -35,7 +35,7 @@ const DeliveryWeekdayWeekdays DeliveryWeekday = DeliveryWeekday(time.Sunday + 1)
 const DeliveryWeekdayFriday DeliveryWeekday = DeliveryWeekday(time.Friday)
 const DeliveryWeekdaySaturday DeliveryWeekday = DeliveryWeekday(time.Saturday)
 
-type DeliveryWeekday int
+type DeliveryWeekday uint
 
 type DeliveryPlan struct {
 	RowNo                int64              `json:"-"`

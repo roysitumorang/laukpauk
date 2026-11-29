@@ -20,8 +20,8 @@ func init() {
 					id UUID NOT NULL PRIMARY KEY DEFAULT (UUID_v7())
 					, user_id UUID NOT NULL
 					, firebase_installation_id VARCHAR(255) NOT NULL COLLATE utf8mb4_bin
-					, created_at BIGINT NOT NULL
-					, updated_at BIGINT NOT NULL
+					, created_at BIGINT UNSIGNED NOT NULL
+					, updated_at BIGINT UNSIGNED NOT NULL
 					, CONSTRAINT notification_targets_user_id_fkey FOREIGN KEY (user_id) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, CONSTRAINT notification_targets_unique_firebase_installation_id UNIQUE (firebase_installation_id)
 				) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_as_ci;`,

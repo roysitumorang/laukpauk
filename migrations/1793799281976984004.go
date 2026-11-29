@@ -21,16 +21,16 @@ func init() {
 				ctx,
 				`CREATE TABLE point_earning_caps (
 					id UUID NOT NULL PRIMARY KEY DEFAULT (UUID_v7())
-					, record_status smallint NOT NULL
-					, shopping_cost_min BIGINT NOT NULL
-					, shopping_cost_max BIGINT NOT NULL
-					, earned_points bigint NOT NULL
+					, record_status smallint UNSIGNED NOT NULL
+					, shopping_cost_min BIGINT UNSIGNED NOT NULL
+					, shopping_cost_max BIGINT UNSIGNED NOT NULL
+					, earned_points bigint UNSIGNED NOT NULL
 					, created_by UUID NOT NULL
-					, created_at BIGINT NOT NULL
+					, created_at BIGINT UNSIGNED NOT NULL
 					, updated_by UUID NOT NULL
-					, updated_at BIGINT NOT NULL
+					, updated_at BIGINT UNSIGNED NOT NULL
 					, deleted_by UUID
-					, deleted_at BIGINT
+					, deleted_at BIGINT UNSIGNED
 					, deletion_reason TEXT
 					, CONSTRAINT point_earning_caps_created_by_fkey FOREIGN KEY (created_by) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, CONSTRAINT point_earning_caps_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT

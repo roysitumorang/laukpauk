@@ -524,7 +524,7 @@ func (q *pointEarningCapRepository) checkShoppingCost(
 	tx *sql.Tx,
 	excludeID *uuid.UUID,
 	minimum,
-	maximum int64,
+	maximum uint64,
 ) error {
 	ctxt := "PointEarningCapRepository-checkShoppingCost"
 	params := []any{maximum, minimum}

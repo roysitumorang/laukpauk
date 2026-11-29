@@ -21,7 +21,7 @@ type PointEarning struct {
 	UserID    uuid.UUID `json:"-"`
 	StartDate NanoTime  `json:"-"`
 	EndDate   NanoTime  `json:"-"`
-	Amount    int       `json:"-"`
+	Amount    uint      `json:"-"`
 	CreatedAt NanoTime  `json:"-"`
 	UpdatedAt NanoTime  `json:"-"`
 }

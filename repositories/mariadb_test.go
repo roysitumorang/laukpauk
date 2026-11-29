@@ -240,8 +240,8 @@ func TestMariaDBPointEarningCapOverlap(t *testing.T) {
 	ctx := context.Background()
 	seller := sellerID(t, db)
 	repo := NewPointEarningCapRepository(db, db)
-	limit := int64(1_000_000_000_000)
-	pointCap := func(minimum, maximum int64) *models.PointEarningCap {
+	limit := uint64(1_000_000_000_000)
+	pointCap := func(minimum, maximum uint64) *models.PointEarningCap {
 		now := time.Now()
 		return &models.PointEarningCap{
 			RecordStatus:        models.RecordStatusActive,
@@ -283,4 +283,34 @@ func TestMariaDBSetting(t *testing.T) {
 	if len(setting.ReferralPointsSlots) == 0 || setting.TransactionAutoWithdrawalWindowMin == nil {
 		t.Fatalf("setting = %+v", setting)
 	}
+}
+
+// Balances are BIGINT UNSIGNED: a negative delta works while the balance stays at or above zero, and MariaDB rejects
+// one that would take it below zero instead of storing a negative or wrapped value.
+func TestMariaDBUnsignedBalances(t *testing.T) {
+	db := testPool(t)
+	ctx := context.Background()
+	repo := NewUserRepository(db, db)
+	seller := sellerID(t, db)
+	inTx(t, db, func(tx *sql.Tx) {
+		user, err := repo.AddUserBalances(ctx, tx, seller, 0, 0, 100, time.Now())
+		if err != nil {
+			t.Fatalf("add: %v", err)
+		}
+		start := uint64(0)
+		if user.Wallet != nil {
+			start = *user.Wallet
+		}
+		if user, err = repo.AddUserBalances(ctx, tx, seller, 0, 0, -30, time.Now()); err != nil {
+			t.Fatalf("subtract: %v", err)
+		}
+		if user.Wallet == nil || *user.Wallet != start-30 {
+			t.Fatalf("wallet = %v, want %d", user.Wallet, start-30)
+		}
+	})
+	inTx(t, db, func(tx *sql.Tx) {
+		if _, err := repo.AddUserBalances(ctx, tx, seller, 0, 0, -1_000_000_000_000, time.Now()); err == nil {
+			t.Fatal("a delta below zero was accepted")
+		}
+	})
 }

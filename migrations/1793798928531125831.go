@@ -24,13 +24,13 @@ func init() {
 					, channel_code VARCHAR(255) NOT NULL
 					, country TEXT NOT NULL
 					, currency TEXT NOT NULL
-					, minimum_amount bigint NOT NULL
-					, maximum_amount bigint NOT NULL
+					, minimum_amount bigint UNSIGNED NOT NULL
+					, maximum_amount bigint UNSIGNED NOT NULL
 					, payment_request_expiry double precision NOT NULL
 					, refund BOOLEAN NOT NULL
 					, channel_type TEXT NOT NULL
 					, channel_category TEXT NOT NULL
-					, created_at BIGINT NOT NULL
+					, created_at BIGINT UNSIGNED NOT NULL
 					, CONSTRAINT payment_channels_unique_channel_code UNIQUE (channel_code)
 				) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_as_ci;`,
 			); err != nil {

@@ -56,7 +56,7 @@ type Point struct {
 	BuyerUsername              string       `json:"buyer_username"`
 	BuyerMobilePhone           string       `json:"buyer_mobile_phone"`
 	BuyerReferralCode          string       `json:"buyer_referral_code"`
-	Amount                     int64        `json:"amount"`
+	Amount                     uint64       `json:"amount"`
 	TransactionID              *uuid.UUID   `json:"transaction_id"`
 	TransactionReferenceNumber *string      `json:"transaction_reference_number"`
 	Description                string       `json:"description"`

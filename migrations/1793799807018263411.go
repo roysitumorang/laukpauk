@@ -18,17 +18,17 @@ func init() {
 				ctx,
 				`CREATE TABLE banners (
 					id UUID NOT NULL PRIMARY KEY DEFAULT (UUID_v7())
-					, record_status smallint NOT NULL
+					, record_status smallint UNSIGNED NOT NULL
 					, name TEXT NOT NULL
 					, description TEXT NOT NULL
 					, photo TEXT NOT NULL
 					, visible BOOLEAN NOT NULL
 					, created_by UUID NOT NULL
-					, created_at BIGINT NOT NULL
+					, created_at BIGINT UNSIGNED NOT NULL
 					, updated_by UUID NOT NULL
-					, updated_at BIGINT NOT NULL
+					, updated_at BIGINT UNSIGNED NOT NULL
 					, deleted_by UUID
-					, deleted_at BIGINT
+					, deleted_at BIGINT UNSIGNED
 					, deletion_reason TEXT
 					, CONSTRAINT banners_created_by_fkey FOREIGN KEY (created_by) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, CONSTRAINT banners_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT

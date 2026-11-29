@@ -30,7 +30,7 @@ func FindPaymentChannels(ctx context.Context, c fiber.Ctx) (*models.PaymentChann
 	if rawAmount := strings.TrimSpace(c.Query("amount")); rawAmount != "" {
 		if amount, _ := utils.ParseInt(rawAmount); amount > 0 {
 			urlValues.Set("amount", rawAmount)
-			response.WithAmount(amount)
+			response.WithAmount(uint64(amount))
 		}
 	}
 	if sortBy := urlValues["sort_by"]; len(sortBy) > 0 {

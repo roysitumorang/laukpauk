@@ -66,12 +66,12 @@ type User struct {
 	PasswordResetSentAt           *NanoTime  `json:"-"`
 	PasswordResetToken            *string    `json:"-"`
 	PasswordChangedAt             *NanoTime  `json:"password_changed_at"`
-	SignInCount                   int        `json:"sign_in_count"`
+	SignInCount                   uint       `json:"sign_in_count"`
 	CurrentSignInAt               *NanoTime  `json:"current_sign_in_at"`
 	LastSignInAt                  *NanoTime  `json:"last_sign_in_at"`
 	CurrentSignInIP               *string    `json:"current_sign_in_ip"`
 	LastSignInIP                  *string    `json:"last_sign_in_ip"`
-	FailedAttempts                int        `json:"failed_attempts"`
+	FailedAttempts                uint       `json:"failed_attempts"`
 	UnlockToken                   *string    `json:"-"`
 	LockedAt                      *NanoTime  `json:"locked_at"`
 	OtpSecret                     *string    `json:"-"`
@@ -80,9 +80,9 @@ type User struct {
 	UserLevel                     string     `json:"user_level"`
 	ReferralCode                  *string    `json:"referral_code"`
 	ReferrerID                    *uuid.UUID `json:"referrer_id"`
-	ReferralPoints                *int64     `json:"referral_points"`
-	RewardPoints                  *int64     `json:"reward_points"`
-	Wallet                        *int64     `json:"wallet"`
+	ReferralPoints                *uint64    `json:"referral_points"`
+	RewardPoints                  *uint64    `json:"reward_points"`
+	Wallet                        *uint64    `json:"wallet"`
 	CreatedBy                     *uuid.UUID `json:"-"`
 	CreatedAt                     NanoTime   `json:"created_at"`
 	UpdatedBy                     *uuid.UUID `json:"-"`

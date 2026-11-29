@@ -24,15 +24,15 @@ func init() {
 					, product_name TEXT NOT NULL
 					, product_photo TEXT NOT NULL
 					, stock_unit TEXT NOT NULL
-					, base_price bigint NOT NULL
-					, selling_price bigint NOT NULL
-					, discount_minimum_quantity bigint NOT NULL
-					, discount_amount bigint NOT NULL
-					, quantity bigint NOT NULL
-					, subtotal bigint NOT NULL
+					, base_price bigint UNSIGNED NOT NULL
+					, selling_price bigint UNSIGNED NOT NULL
+					, discount_minimum_quantity bigint UNSIGNED NOT NULL
+					, discount_amount bigint UNSIGNED NOT NULL
+					, quantity bigint UNSIGNED NOT NULL
+					, subtotal bigint UNSIGNED NOT NULL
 					, buyer_note TEXT NOT NULL
-					, revised_quantity bigint NOT NULL
-					, revised_subtotal bigint NOT NULL
+					, revised_quantity bigint UNSIGNED NOT NULL
+					, revised_subtotal bigint UNSIGNED NOT NULL
 					, revision_note TEXT NOT NULL
 					, out_of_stock BOOLEAN NOT NULL
 					, CONSTRAINT transaction_items_transaction_id_fkey FOREIGN KEY (transaction_id) REFERENCES transactions (id) ON UPDATE CASCADE ON DELETE RESTRICT
