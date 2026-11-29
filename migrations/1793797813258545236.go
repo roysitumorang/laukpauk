@@ -95,7 +95,7 @@ func init() {
 				PaymentTerms:                         models.Duration(24 * time.Hour),
 				MaximumDeliveryTime:                  models.Duration(4 * time.Hour),
 				TransactionAutoWithdrawalEnabled:     true,
-				TransactionAutoWithdrawalWindowMin: new(models.NewNanoTime(time.Date(
+				TransactionAutoWithdrawalWindowMin: new(models.NanoTime{Time: time.Date(
 					now.Year(),
 					now.Month(),
 					now.Day(),
@@ -104,8 +104,8 @@ func init() {
 					0,
 					0,
 					now.Location(),
-				))),
-				TransactionAutoWithdrawalWindowMax: new(models.NewNanoTime(time.Date(
+				)}),
+				TransactionAutoWithdrawalWindowMax: new(models.NanoTime{Time: time.Date(
 					now.Year(),
 					now.Month(),
 					now.Day(),
@@ -114,8 +114,8 @@ func init() {
 					59,
 					0,
 					now.Location(),
-				))),
-				CreatedAt: models.NewNanoTime(time.Date(
+				)}),
+				CreatedAt: models.NanoTime{Time: time.Date(
 					2021,
 					12,
 					16,
@@ -124,8 +124,8 @@ func init() {
 					51,
 					0,
 					now.Location(),
-				)),
-				UpdatedAt: models.NewNanoTime(time.Date(
+				)},
+				UpdatedAt: models.NanoTime{Time: time.Date(
 					2021,
 					12,
 					16,
@@ -134,7 +134,7 @@ func init() {
 					51,
 					0,
 					now.Location(),
-				)),
+				)},
 			}
 			if _, err = tx.Exec(
 				ctx,

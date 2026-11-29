@@ -202,7 +202,7 @@ func (q *settingRepository) UpdateSetting(
 			request.VacationEndDate == nil) ||
 		(response.VacationEndDate != nil &&
 			request.VacationEndDate != nil &&
-			!response.VacationEndDate.Equal(*request.VacationEndDate)) {
+			!response.VacationEndDate.Equal(request.VacationEndDate.Time)) {
 		params = append(params, request.VacationEndDate)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
@@ -326,8 +326,8 @@ func (q *settingRepository) UpdateSetting(
 	if response.TransactionAutoWithdrawalWindowMax != nil {
 		responseWindowMax = *response.TransactionAutoWithdrawalWindowMax
 	}
-	if !responseWindowMin.Equal(requestWindowMin) ||
-		!responseWindowMax.Equal(requestWindowMax) {
+	if !responseWindowMin.Equal(requestWindowMin.Time) ||
+		!responseWindowMax.Equal(requestWindowMax.Time) {
 		params = append(
 			params,
 			request.TransactionAutoWithdrawalWindowMin,
