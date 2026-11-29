@@ -5,41 +5,29 @@ on:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        pg: ["18", "19"]
-    services:
-      postgres:
-        image: postgres:${{ matrix.pg }}
-        env:
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: laukpauk
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 20
-    env:
-      DB_WRITE_URL: postgres://postgres:postgres@localhost:5432/laukpauk?sslmode=disable
-      DEFAULT_PASSWORD: c2VjcmV0LXBhc3N3b3Jk
-      ENCRYPTION_SECRET_KEY: 0123456789abcdef0123456789abcdef
-      TZ: Asia/Jakarta
     steps:
       - uses: actions/checkout@v4
         with:
-          path: probe-src
-      - uses: actions/checkout@v4
-        with:
-          ref: 381b18c91314fea443114b2f48c534bc04ffc79c
-          path: app
+          ref: 177fb0a3f12bc6cae2b09edc4c092c59d32cab18
       - run: sudo apt-get update >/dev/null && sudo apt-get install -y libwebp-dev >/dev/null
       - uses: actions/setup-go@v5
         with:
-          go-version-file: app/go.mod
-          cache-dependency-path: app/go.sum
-      - name: test
+          go-version-file: go.mod
+      - name: build
+        if: always()
         shell: bash
-        working-directory: app
         run: |
-          cp ../probe-src/probe/zz_pg_probe_test.go migrations/
-          go test -count=1 -v -run TestPgProbe ./migrations/ 2>&1 | grep -v '^{' | sed 's/^/TEST: /'
+          go build -gcflags=all=-e ./... 2>&1 | sed 's/^/BUILD: /'
+          exit ${PIPESTATUS[0]}
+      - name: vet
+        if: always()
+        shell: bash
+        run: |
+          go vet ./... 2>&1 | sed 's/^/VET: /'
+          exit ${PIPESTATUS[0]}
+      - name: test
+        if: always()
+        shell: bash
+        run: |
+          go test -count=1 ./... 2>&1 | sed 's/^/TEST: /'
           exit ${PIPESTATUS[0]}
