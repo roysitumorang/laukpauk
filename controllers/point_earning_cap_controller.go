@@ -56,7 +56,7 @@ func (q *pointEarningCapController) V1SellerIndex(c fiber.Ctx) (err error) {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPointEarningCaps")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
-			WriteResponse(c)
+			JSON(c)
 	}
 	rows, pagination, err := q.pointEarningCapService.FindPointEarningCaps(
 		ctx,
@@ -66,7 +66,7 @@ func (q *pointEarningCapController) V1SellerIndex(c fiber.Ctx) (err error) {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPointEarningCaps")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
-			WriteResponse(c)
+			JSON(c)
 	}
 	pagination.Rows = make([]any, len(rows))
 	for i := range rows {
@@ -74,7 +74,7 @@ func (q *pointEarningCapController) V1SellerIndex(c fiber.Ctx) (err error) {
 	}
 	return helper.NewResponse(fiber.StatusOK).
 		SetData(pagination).
-		WriteResponse(c)
+		JSON(c)
 }
 
 func (q *pointEarningCapController) V1SellerCreate(c fiber.Ctx) (err error) {
@@ -86,15 +86,15 @@ func (q *pointEarningCapController) V1SellerCreate(c fiber.Ctx) (err error) {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidatePointEarningCap")
 		return helper.NewResponse(statusCode).
 			SetMessage(err.Error()).
-			WriteResponse(c)
+			JSON(c)
 	}
 	createdBy := currentUser.ID
 	now := time.Now()
 	request.RecordStatus = models.RecordStatusActive
 	request.CreatedBy = createdBy
-	request.CreatedAt = now
+	request.CreatedAt = models.NewNanoTime(now)
 	request.UpdatedBy = createdBy
-	request.UpdatedAt = now
+	request.UpdatedAt = models.NewNanoTime(now)
 	if request.MinimumShoppingCost > 0 && request.MaximumShoppingCost > 0 {
 		pointEarningCap, err := q.pointEarningCapService.FindPointEarningCap(
 			ctx,
@@ -105,13 +105,13 @@ func (q *pointEarningCapController) V1SellerCreate(c fiber.Ctx) (err error) {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPointEarningCap")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
 				SetMessage(err.Error()).
-				WriteResponse(c)
+				JSON(c)
 		}
 		if pointEarningCap != nil {
 			if pointEarningCap.RecordStatus == models.RecordStatusActive {
 				return helper.NewResponse(fiber.StatusUnprocessableEntity).
 					SetMessage(models.ErrPointEarningCapShoppingCostOverlapping.Error()).
-					WriteResponse(c)
+					JSON(c)
 			}
 			request.ID = pointEarningCap.ID
 			request.DeletedBy = nil
@@ -124,7 +124,7 @@ func (q *pointEarningCapController) V1SellerCreate(c fiber.Ctx) (err error) {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
-			WriteResponse(c)
+			JSON(c)
 	}
 	defer func(ctx context.Context) {
 		if err = tx.Rollback(); errors.Is(err, sql.ErrTxDone) {
@@ -139,18 +139,18 @@ func (q *pointEarningCapController) V1SellerCreate(c fiber.Ctx) (err error) {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSavePointEarningCap")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
-			WriteResponse(c)
+			JSON(c)
 	}
 	if err = tx.Commit(); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
-			WriteResponse(c)
+			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
 		SetMessage("point earning cap created successfully").
 		SetData(saved).
-		WriteResponse(c)
+		JSON(c)
 }
 
 func (q *pointEarningCapController) V1SellerShow(c fiber.Ctx) (err error) {
@@ -161,7 +161,7 @@ func (q *pointEarningCapController) V1SellerShow(c fiber.Ctx) (err error) {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrPointEarningCapNotFound.Error()).
-			WriteResponse(c)
+			JSON(c)
 	}
 	pointEarningCap, err := q.pointEarningCapService.FindPointEarningCap(
 		ctx,
@@ -173,16 +173,16 @@ func (q *pointEarningCapController) V1SellerShow(c fiber.Ctx) (err error) {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPointEarningCap")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
-			WriteResponse(c)
+			JSON(c)
 	}
 	if pointEarningCap == nil {
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrPointEarningCapNotFound.Error()).
-			WriteResponse(c)
+			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
 		SetData(pointEarningCap).
-		WriteResponse(c)
+		JSON(c)
 }
 
 func (q *pointEarningCapController) V1SellerUpdate(c fiber.Ctx) (err error) {
@@ -194,7 +194,7 @@ func (q *pointEarningCapController) V1SellerUpdate(c fiber.Ctx) (err error) {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrPointEarningCapNotFound.Error()).
-			WriteResponse(c)
+			JSON(c)
 	}
 	pointEarningCap, err := q.pointEarningCapService.FindPointEarningCap(
 		ctx,
@@ -206,19 +206,19 @@ func (q *pointEarningCapController) V1SellerUpdate(c fiber.Ctx) (err error) {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPointEarningCap")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
-			WriteResponse(c)
+			JSON(c)
 	}
 	if pointEarningCap == nil {
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrPointEarningCapNotFound.Error()).
-			WriteResponse(c)
+			JSON(c)
 	}
 	request, statusCode, err := sanitizers.ValidatePointEarningCap(ctx, c)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidatePointEarningCap")
 		return helper.NewResponse(statusCode).
 			SetMessage(err.Error()).
-			WriteResponse(c)
+			JSON(c)
 	}
 	if (pointEarningCap.MinimumShoppingCost != request.MinimumShoppingCost) &&
 		(pointEarningCap.MaximumShoppingCost != request.MaximumShoppingCost) {
@@ -232,23 +232,23 @@ func (q *pointEarningCapController) V1SellerUpdate(c fiber.Ctx) (err error) {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPointEarningCap")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
 				SetMessage(err.Error()).
-				WriteResponse(c)
+				JSON(c)
 		}
 		if otherPointEarningCap != nil {
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
 				SetMessage(models.ErrPointEarningCapShoppingCostOverlapping.Error()).
-				WriteResponse(c)
+				JSON(c)
 		}
 	}
 	request.ID = pointEarningCap.ID
 	request.UpdatedBy = currentUser.ID
-	request.UpdatedAt = time.Now()
+	request.UpdatedAt = models.NewNanoTime(time.Now())
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
-			WriteResponse(c)
+			JSON(c)
 	}
 	defer func(ctx context.Context) {
 		if err = tx.Rollback(); errors.Is(err, sql.ErrTxDone) {
@@ -263,18 +263,18 @@ func (q *pointEarningCapController) V1SellerUpdate(c fiber.Ctx) (err error) {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePointEarningCap")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
-			WriteResponse(c)
+			JSON(c)
 	}
 	if err = tx.Commit(); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
-			WriteResponse(c)
+			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
 		SetMessage("point earning cap updated successfully").
 		SetData(saved).
-		WriteResponse(c)
+		JSON(c)
 }
 
 func (q *pointEarningCapController) V1SellerDelete(c fiber.Ctx) (err error) {
@@ -286,7 +286,7 @@ func (q *pointEarningCapController) V1SellerDelete(c fiber.Ctx) (err error) {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrPointEarningCapNotFound.Error()).
-			WriteResponse(c)
+			JSON(c)
 	}
 	pointEarningCap, err := q.pointEarningCapService.FindPointEarningCap(
 		ctx,
@@ -298,23 +298,23 @@ func (q *pointEarningCapController) V1SellerDelete(c fiber.Ctx) (err error) {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPointEarningCap")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
-			WriteResponse(c)
+			JSON(c)
 	}
 	if pointEarningCap == nil {
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrPointEarningCapNotFound.Error()).
-			WriteResponse(c)
+			JSON(c)
 	}
 	pointEarningCap.RecordStatus = models.RecordStatusDeleted
 	pointEarningCap.DeletedBy = &currentUser.ID
-	pointEarningCap.DeletedAt = new(time.Now())
+	pointEarningCap.DeletedAt = models.NewNanoTime(time.Now()).Pointer()
 	pointEarningCap.DeletionReason = nil
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
-			WriteResponse(c)
+			JSON(c)
 	}
 	defer func(ctx context.Context) {
 		if err = tx.Rollback(); errors.Is(err, sql.ErrTxDone) {
@@ -329,18 +329,18 @@ func (q *pointEarningCapController) V1SellerDelete(c fiber.Ctx) (err error) {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePointEarningCap")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
-			WriteResponse(c)
+			JSON(c)
 	}
 	if err = tx.Commit(); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
-			WriteResponse(c)
+			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
 		SetMessage("point earning cap deleted successfully").
 		SetData(saved).
-		WriteResponse(c)
+		JSON(c)
 }
 
 func (q *pointEarningCapController) V1BuyerIndex(c fiber.Ctx) (err error) {
@@ -355,9 +355,9 @@ func (q *pointEarningCapController) V1BuyerIndex(c fiber.Ctx) (err error) {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPointEarningCaps")
 		return helper.NewResponse(fiber.StatusBadRequest).
 			SetMessage(err.Error()).
-			WriteResponse(c)
+			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
 		SetData(response).
-		WriteResponse(c)
+		JSON(c)
 }

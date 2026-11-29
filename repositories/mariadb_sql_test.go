@@ -21,16 +21,17 @@ func TestMariaDBSQLRoundTrip(t *testing.T) {
 		t.Fatalf("conn: %v", err)
 	}
 	defer func() { _ = conn.Close() }()
-	if _, err = conn.ExecContext(ctx, "CREATE TEMPORARY TABLE sql_test (id UUID NOT NULL PRIMARY KEY DEFAULT (UUID_v7()), `code` VARCHAR(255) NOT NULL, ref_id UUID, slots JSON NOT NULL, at DATETIME(6) NOT NULL, done_at DATETIME(6), flag BOOLEAN NOT NULL, CONSTRAINT sql_test_code_key UNIQUE (`code`))"); err != nil {
+	if _, err = conn.ExecContext(ctx, "CREATE TEMPORARY TABLE sql_test (id UUID NOT NULL PRIMARY KEY DEFAULT (UUID_v7()), `code` VARCHAR(255) NOT NULL, ref_id UUID, slots JSON NOT NULL, at BIGINT NOT NULL, done_at BIGINT, flag BOOLEAN NOT NULL, CONSTRAINT sql_test_code_key UNIQUE (`code`))"); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	ref := newTestUUID(t)
-	at := time.Date(2026, 11, 28, 10, 47, 1, 123456000, time.Local)
+	// BIGINT Unix nanoseconds keep full precision, unlike DATETIME(6)
+	at := models.NewNanoTime(time.Date(2026, 11, 28, 10, 47, 1, 123456789, time.Local))
 	var id uuid.UUID
 	var gotRef *uuid.UUID
 	var slots models.Int64s
-	var gotAt time.Time
-	var doneAt *time.Time
+	var gotAt models.NanoTime
+	var doneAt *models.NanoTime
 	var flag bool
 	var code string
 	// a UUID, a JSON slice, a time and CONCAT
@@ -45,7 +46,7 @@ func TestMariaDBSQLRoundTrip(t *testing.T) {
 	}
 
 	// UPDATE ... RETURNING (MariaDB 13)
-	done := at.Add(time.Hour)
+	done := models.NewNanoTime(at.Time().Add(time.Hour))
 	if err = conn.QueryRowContext(ctx, `UPDATE sql_test SET done_at = ?, ref_id = ? WHERE id = ? RETURNING done_at, ref_id`,
 		done, nil, id).Scan(&doneAt, &gotRef); err != nil {
 		t.Fatalf("update returning: %v", err)

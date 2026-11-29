@@ -25,9 +25,9 @@ func init() {
 					, delivery_status VARCHAR(255)
 					, message_id bigint
 					, created_by UUID
-					, created_at DATETIME(6) NOT NULL
-					, updated_at DATETIME(6) NOT NULL
-					, sent_at DATETIME(6)
+					, created_at BIGINT NOT NULL
+					, updated_at BIGINT NOT NULL
+					, sent_at BIGINT
 					, CONSTRAINT text_messages_user_id_fkey FOREIGN KEY (user_id) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, CONSTRAINT text_messages_created_by_fkey FOREIGN KEY (created_by) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 				) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_as_ci;`,

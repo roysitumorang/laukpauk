@@ -19,13 +19,13 @@ func init() {
 				`CREATE TABLE point_earnings (
 					id UUID NOT NULL PRIMARY KEY DEFAULT (UUID_v7())
 					, user_id UUID NOT NULL
-					, start_date DATETIME(6) NOT NULL
-					, end_date DATETIME(6) NOT NULL
+					, start_date BIGINT NOT NULL
+					, end_date BIGINT NOT NULL
 					, amount bigint NOT NULL
-					, created_at DATETIME(6) NOT NULL
-					, updated_at DATETIME(6) NOT NULL
+					, created_at BIGINT NOT NULL
+					, updated_at BIGINT NOT NULL
 					, CONSTRAINT point_earnings_user_id_fkey FOREIGN KEY (user_id) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
-					, CONSTRAINT point_earnings_user_id_start_date_end_date_key UNIQUE (user_id, start_date, end_date)
+					, CONSTRAINT point_earnings_unique_user_id_start_date_end_date UNIQUE (user_id, start_date, end_date)
 				) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_as_ci;`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExecContext")

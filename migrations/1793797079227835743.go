@@ -23,11 +23,11 @@ func init() {
 					, description TEXT NOT NULL
 					, photo TEXT NOT NULL
 					, created_by UUID NOT NULL
-					, created_at DATETIME(6) NOT NULL
+					, created_at BIGINT NOT NULL
 					, updated_by UUID NOT NULL
-					, updated_at DATETIME(6) NOT NULL
+					, updated_at BIGINT NOT NULL
 					, deleted_by UUID
-					, deleted_at DATETIME(6)
+					, deleted_at BIGINT
 					, deletion_reason TEXT
 					, active_name_key VARCHAR(255) AS (IF(record_status = 0, name, NULL)) PERSISTENT INVISIBLE
 					, CONSTRAINT product_categories_created_by_fkey FOREIGN KEY (created_by) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT

@@ -6,7 +6,6 @@ import (
 	"errors"
 	"log/slog"
 	"slices"
-	"time"
 
 	"github.com/roysitumorang/laukpauk/helper"
 	"github.com/roysitumorang/laukpauk/models"
@@ -312,7 +311,7 @@ func (q *settingRepository) UpdateSetting(
 	var requestWindowMin,
 		responseWindowMin,
 		requestWindowMax,
-		responseWindowMax time.Time
+		responseWindowMax models.NanoTime
 	if request.TransactionAutoWithdrawalWindowMin != nil {
 		requestWindowMin = *request.TransactionAutoWithdrawalWindowMin
 	}

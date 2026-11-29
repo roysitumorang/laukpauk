@@ -28,7 +28,6 @@ import (
 	"os"
 	"time"
 
-	"github.com/joho/godotenv"
 	"github.com/robfig/cron/v3"
 	"github.com/roysitumorang/laukpauk/config"
 	"github.com/roysitumorang/laukpauk/helper"
@@ -57,12 +56,8 @@ func main() {
 				Name:  "run",
 				Usage: "run app",
 				Action: func(ctx context.Context, cmd *cli.Command) error {
-					err := godotenv.Load(".env")
+					err := helper.InitHelper()
 					if err != nil {
-						helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrLoad")
-						return err
-					}
-					if err = helper.InitHelper(); err != nil {
 						helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrInitHelper")
 						return err
 					}
@@ -153,12 +148,8 @@ func main() {
 						return errors.New("requires a parameter: new | run")
 					}
 					now := time.Now()
-					err := godotenv.Load(".env")
+					err := helper.InitHelper()
 					if err != nil {
-						helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrLoad")
-						return err
-					}
-					if err = helper.InitHelper(); err != nil {
 						helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrInitHelper")
 						return err
 					}
@@ -195,12 +186,8 @@ func main() {
 						return errors.New("requires a parameter: update")
 					}
 					now := time.Now()
-					err := godotenv.Load(".env")
+					err := helper.InitHelper()
 					if err != nil {
-						helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrLoad")
-						return err
-					}
-					if err = helper.InitHelper(); err != nil {
 						helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrInitHelper")
 						return err
 					}
@@ -226,12 +213,8 @@ func main() {
 						return errors.New("requires a parameter: autocomplete")
 					}
 					now := time.Now()
-					err := godotenv.Load(".env")
+					err := helper.InitHelper()
 					if err != nil {
-						helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrLoad")
-						return err
-					}
-					if err = helper.InitHelper(); err != nil {
 						helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrInitHelper")
 						return err
 					}

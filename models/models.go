@@ -1,7 +1,11 @@
 package models
 
 import (
+	"database/sql/driver"
 	"errors"
+	"fmt"
+	"math"
+	"strconv"
 	"strings"
 	"time"
 
@@ -174,5 +178,124 @@ func (d *Duration) UnmarshalJSONFrom(decoder *jsontext.Decoder) error {
 		return err
 	}
 	*d = Duration(parsed)
+	return nil
+}
+
+type NanoTime time.Time
+
+func NewNanoTime(t time.Time) NanoTime {
+	return NanoTime(t)
+}
+
+func ParseNanoTime(layout, value string) (NanoTime, error) {
+	t, err := time.Parse(layout, value)
+	if err != nil {
+		return NanoTime{}, err
+	}
+	return NewNanoTime(t), nil
+}
+
+func (nt NanoTime) Pointer() *NanoTime {
+	return &nt
+}
+
+// Scan implements sql.Scanner for BIGINT columns holding Unix nanoseconds; NULL scans as the zero time.
+// The MariaDB driver returns int64 from prepared statements and []byte from the text protocol.
+func (nt *NanoTime) Scan(src any) error {
+	var nanos int64
+	switch v := src.(type) {
+	case nil:
+		*nt = NanoTime{}
+		return nil
+	case int64:
+		nanos = v
+	case uint64:
+		if v > math.MaxInt64 {
+			return fmt.Errorf("NanoTime: %d overflows int64", v)
+		}
+		nanos = int64(v)
+	case []byte:
+		n, err := strconv.ParseInt(helper.ByteSlice2String(v), 10, 64)
+		if err != nil {
+			return fmt.Errorf("NanoTime: %w", err)
+		}
+		nanos = n
+	case string:
+		n, err := strconv.ParseInt(v, 10, 64)
+		if err != nil {
+			return fmt.Errorf("NanoTime: %w", err)
+		}
+		nanos = n
+	default:
+		return fmt.Errorf("NanoTime: cannot scan %T", src)
+	}
+	*nt = NanoTime(time.Unix(0, nanos))
+	return nil
+}
+
+// Value implements driver.Valuer: Unix nanoseconds, or NULL for the zero time.
+func (nt NanoTime) Value() (driver.Value, error) {
+	t := time.Time(nt)
+	if t.IsZero() {
+		return nil, nil
+	}
+	return t.UnixNano(), nil
+}
+
+// Helper to unwrap back to standard time.Time
+func (nt NanoTime) Time() time.Time {
+	return time.Time(nt)
+}
+
+func (nt NanoTime) Before(u NanoTime) bool {
+	return nt.Time().Before(u.Time())
+}
+
+func (nt NanoTime) After(u NanoTime) bool {
+	return nt.Time().After(u.Time())
+}
+
+func (nt NanoTime) Equal(u NanoTime) bool {
+	return nt.Time().Equal(u.Time())
+}
+
+func (nt NanoTime) IsZero() bool {
+	return nt.Time().IsZero()
+}
+
+// MarshalJSONTo writes an RFC 3339 string, as time.Time does.
+func (nt NanoTime) MarshalJSONTo(encoder *jsontext.Encoder) error {
+	return encoder.WriteToken(jsontext.String(nt.Time().Format(time.RFC3339Nano)))
+}
+
+// GobEncode lets gob (the product cache) encode NanoTime, as it does time.Time.
+func (nt NanoTime) GobEncode() ([]byte, error) {
+	return nt.Time().GobEncode()
+}
+
+func (nt *NanoTime) GobDecode(data []byte) error {
+	var t time.Time
+	if err := t.GobDecode(data); err != nil {
+		return err
+	}
+	*nt = NanoTime(t)
+	return nil
+}
+
+// UnmarshalJSONFrom reads an RFC 3339 string; null leaves the zero time.
+func (nt *NanoTime) UnmarshalJSONFrom(decoder *jsontext.Decoder) error {
+	token, err := decoder.ReadToken()
+	if err != nil {
+		return err
+	}
+	if token.Kind() == 'n' {
+		*nt = NanoTime{}
+		return nil
+	}
+	parsed, err := time.Parse(time.RFC3339, token.String())
+	if err != nil {
+		return err
+	}
+	*nt = NanoTime(parsed)
 	return nil
 }

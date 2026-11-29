@@ -28,17 +28,17 @@ func init() {
 					, discount bigint NOT NULL
 					, minimum_purchase bigint NOT NULL
 					, quota_per_buyer bigint NOT NULL
-					, effective_start_time DATETIME(6) NOT NULL
-					, effective_end_time DATETIME(6) NOT NULL
-					, effective_start_date DATETIME(6) NOT NULL
-					, effective_end_date DATETIME(6) NOT NULL
+					, effective_start_time BIGINT NOT NULL
+					, effective_end_time BIGINT NOT NULL
+					, effective_start_date BIGINT NOT NULL
+					, effective_end_date BIGINT NOT NULL
 					, description TEXT NOT NULL
 					, created_by UUID NOT NULL
-					, created_at DATETIME(6) NOT NULL
+					, created_at BIGINT NOT NULL
 					, updated_by UUID NOT NULL
-					, updated_at DATETIME(6) NOT NULL
+					, updated_at BIGINT NOT NULL
 					, deleted_by UUID
-					, deleted_at DATETIME(6)
+					, deleted_at BIGINT
 					, deletion_reason TEXT
 					, CONSTRAINT vouchers_created_by_fkey FOREIGN KEY (created_by) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, CONSTRAINT vouchers_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT

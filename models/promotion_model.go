@@ -28,14 +28,14 @@ type Promotion struct {
 	Description        string       `json:"description"`
 	Discount           int64        `json:"discount"`
 	QuotaPerBuyer      int64        `json:"quota_per_buyer"`
-	EffectiveStartDate time.Time    `json:"effective_start_date"`
-	EffectiveEndDate   time.Time    `json:"effective_end_date"`
+	EffectiveStartDate NanoTime     `json:"effective_start_date"`
+	EffectiveEndDate   NanoTime     `json:"effective_end_date"`
 	CreatedBy          uuid.UUID    `json:"created_by"`
-	CreatedAt          time.Time    `json:"created_at"`
+	CreatedAt          NanoTime     `json:"created_at"`
 	UpdatedBy          uuid.UUID    `json:"updated_by"`
-	UpdatedAt          time.Time    `json:"updated_at"`
+	UpdatedAt          NanoTime     `json:"updated_at"`
 	DeletedBy          *uuid.UUID   `json:"deleted_by"`
-	DeletedAt          *time.Time   `json:"deleted_at"`
+	DeletedAt          *NanoTime    `json:"deleted_at"`
 	DeletionReason     *string      `json:"deletion_reason"`
 	Usages             int64        `json:"usages"`
 }
@@ -58,27 +58,27 @@ func (q *Promotion) Validate() (err error) {
 	if q.Discount < 1 {
 		return errors.New("discount: is required")
 	}
-	q.EffectiveStartDate = time.Date(
-		q.EffectiveStartDate.Year(),
-		q.EffectiveStartDate.Month(),
-		q.EffectiveStartDate.Day(),
+	q.EffectiveStartDate = NewNanoTime(time.Date(
+		q.EffectiveStartDate.Time().Year(),
+		q.EffectiveStartDate.Time().Month(),
+		q.EffectiveStartDate.Time().Day(),
 		0,
 		0,
 		0,
 		0,
-		q.EffectiveStartDate.Location(),
-	)
-	q.EffectiveEndDate = time.Date(
-		q.EffectiveEndDate.Year(),
-		q.EffectiveEndDate.Month(),
-		q.EffectiveEndDate.Day(),
+		q.EffectiveStartDate.Time().Location(),
+	))
+	q.EffectiveEndDate = NewNanoTime(time.Date(
+		q.EffectiveEndDate.Time().Year(),
+		q.EffectiveEndDate.Time().Month(),
+		q.EffectiveEndDate.Time().Day(),
 		23,
 		59,
 		59,
 		999_999,
-		q.EffectiveEndDate.Location(),
-	)
-	if !q.EffectiveEndDate.After(q.EffectiveStartDate) {
+		q.EffectiveEndDate.Time().Location(),
+	))
+	if !q.EffectiveEndDate.Time().After(q.EffectiveStartDate.Time()) {
 		return errors.New("effective_end_date: should exceed effective_start_date")
 	}
 	q.Description = strings.TrimSpace(q.Description)
@@ -94,7 +94,7 @@ type PromotionFilter struct {
 	ExcludedPromotionIDs []uuid.UUID
 	RecordStatuses      []RecordStatus
 	Codes               []string
-	TransactionDatetime time.Time
+	TransactionDatetime NanoTime
 	Keyword,
 	PaginationURL string
 	Sortings    []Sorting
@@ -132,7 +132,7 @@ func (q *PromotionFilter) WithCodes(codes ...string) *PromotionFilter {
 }
 
 func (q *PromotionFilter) WithTransactionDatetime(transactionDatetime time.Time) *PromotionFilter {
-	q.TransactionDatetime = transactionDatetime
+	q.TransactionDatetime = NewNanoTime(transactionDatetime)
 	return q
 }
 

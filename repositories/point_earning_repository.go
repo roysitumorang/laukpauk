@@ -242,7 +242,7 @@ func (q *pointEarningRepository) CreatePointEarning(
 		&response.UpdatedAt,
 	)
 	if err != nil {
-		if isUniqueViolation(err, "point_earnings_user_id_start_date_end_date_key") {
+		if isUniqueViolation(err, "point_earnings_unique_user_id_start_date_end_date") {
 			err = models.ErrPointEarningUniqueBuyerIdStartDateEndDate
 		} else {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
@@ -332,7 +332,7 @@ func (q *pointEarningRepository) UpdatePointEarning(
 		&response.CreatedAt,
 		&response.UpdatedAt,
 	); err != nil {
-		if isUniqueViolation(err, "point_earnings_user_id_start_date_end_date_key") {
+		if isUniqueViolation(err, "point_earnings_unique_user_id_start_date_end_date") {
 			err = models.ErrPointEarningUniqueBuyerIdStartDateEndDate
 		} else {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")

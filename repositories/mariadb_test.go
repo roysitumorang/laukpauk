@@ -117,9 +117,9 @@ func TestMariaDBProductCategoryUniqueName(t *testing.T) {
 				Description:  "test",
 				Photo:        "test.webp",
 				CreatedBy:    seller,
-				CreatedAt:    now,
+				CreatedAt:    models.NewNanoTime(now),
 				UpdatedBy:    seller,
-				UpdatedAt:    now,
+				UpdatedAt:    models.NewNanoTime(now),
 			}
 		}
 		created, err := repo.CreateProductCategory(ctx, tx, category("Sayur Test 10"))
@@ -191,13 +191,13 @@ func TestMariaDBDeliveryPlanOverlap(t *testing.T) {
 			RecordStatus:         models.RecordStatusActive,
 			Name:                 "test",
 			Weekday:              weekday,
-			TransactionWindowMin: day.Add(time.Duration(from) * time.Hour),
-			TransactionWindowMax: day.Add(time.Duration(to) * time.Hour),
+			TransactionWindowMin: models.NewNanoTime(day.Add(time.Duration(from) * time.Hour)),
+			TransactionWindowMax: models.NewNanoTime(day.Add(time.Duration(to) * time.Hour)),
 			DeliveryTimeInterval: models.Duration(time.Hour),
 			CreatedBy:            seller,
-			CreatedAt:            now,
+			CreatedAt:            models.NewNanoTime(now),
 			UpdatedBy:            seller,
-			UpdatedAt:            now,
+			UpdatedAt:            models.NewNanoTime(now),
 		}
 	}
 	inTx(t, db, func(tx *sql.Tx) {
@@ -205,7 +205,7 @@ func TestMariaDBDeliveryPlanOverlap(t *testing.T) {
 		if err != nil {
 			t.Fatalf("create: %v", err)
 		}
-		if first.SameDayWindowMin != nil || !first.TransactionWindowMin.Equal(day.Add(time.Hour)) {
+		if first.SameDayWindowMin != nil || !first.TransactionWindowMin.Time().Equal(day.Add(time.Hour)) {
 			t.Fatalf("created = %+v", first)
 		}
 		if _, err = repo.CreateDeliveryPlan(ctx, tx, plan(99, 5, 8)); !errors.Is(err, models.ErrUniqueDeliveryPlanTransactionWindowViolation) {
@@ -249,9 +249,9 @@ func TestMariaDBPointEarningCapOverlap(t *testing.T) {
 			MaximumShoppingCost: maximum,
 			EarnedPoints:        1,
 			CreatedBy:           seller,
-			CreatedAt:           now,
+			CreatedAt:           models.NewNanoTime(now),
 			UpdatedBy:           seller,
-			UpdatedAt:           now,
+			UpdatedAt:           models.NewNanoTime(now),
 		}
 	}
 	inTx(t, db, func(tx *sql.Tx) {

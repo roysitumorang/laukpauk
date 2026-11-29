@@ -44,8 +44,8 @@ func fillValue(f reflect.Value, flag bool) {
 			f.Set(reflect.ValueOf(id))
 		}
 		return
-	case f.Type() == reflect.TypeFor[time.Time]():
-		f.Set(reflect.ValueOf(time.Now()))
+	case f.Type() == reflect.TypeFor[models.NanoTime]():
+		f.Set(reflect.ValueOf(models.NewNanoTime(time.Now())))
 		return
 	}
 	switch f.Kind() {

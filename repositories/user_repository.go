@@ -654,11 +654,11 @@ func (q *userRepository) CreateUser(
 	if err != nil {
 		if key, ok := uniqueViolationKey(err); ok {
 			switch key {
-			case "users_username_key":
+			case "users_unique_username":
 				err = models.ErrUniqueUserUsernameViolation
-			case "users_mobile_phone_key":
+			case "users_unique_mobile_phone":
 				err = models.ErrUniqueUserMobilePhoneViolation
-			case "users_email_key":
+			case "users_unique_email":
 				err = models.ErrUniqueUserEmailViolation
 			}
 		} else {
@@ -1168,11 +1168,11 @@ func (q *userRepository) UpdateUser(
 	if err != nil {
 		if key, ok := uniqueViolationKey(err); ok {
 			switch key {
-			case "users_username_key":
+			case "users_unique_username":
 				err = models.ErrUniqueUserUsernameViolation
-			case "users_mobile_phone_key":
+			case "users_unique_mobile_phone":
 				err = models.ErrUniqueUserMobilePhoneViolation
-			case "users_email_key":
+			case "users_unique_email":
 				err = models.ErrUniqueUserEmailViolation
 			}
 		} else {
@@ -1327,7 +1327,7 @@ func (q *userRepository) AddUserBalances(
 	if len(params) == 0 {
 		return &response, nil
 	}
-	params = append(params, now)
+	params = append(params, models.NewNanoTime(now))
 	if n = len(params); n > 1 {
 		_, _ = sb.WriteString(",")
 	}

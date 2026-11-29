@@ -26,6 +26,7 @@ import (
 	"github.com/godruoyi/go-snowflake"
 	"github.com/gofiber/fiber/v3"
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/joho/godotenv"
 	"github.com/kolesa-team/go-webp/encoder"
 	"github.com/kolesa-team/go-webp/webp"
 	"github.com/roysitumorang/laukpauk/keys"
@@ -49,6 +50,9 @@ var (
 	shortUniqueIDs *sqids.Sqids
 	privateKey     *rsa.PrivateKey
 	InitHelper     = sync.OnceValue(func() (err error) {
+		if err = godotenv.Load(".env"); err != nil {
+			return err
+		}
 		location, ok := os.LookupEnv("TZ")
 		if !ok || location == "" {
 			return errors.New("env TZ is required")

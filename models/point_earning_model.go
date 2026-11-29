@@ -4,7 +4,6 @@ import (
 	"errors"
 	"net/url"
 	"strings"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/roysitumorang/laukpauk/helper"
@@ -20,11 +19,11 @@ type PointEarning struct {
 	RowNo     int64     `json:"-"`
 	ID        uuid.UUID `json:"-"`
 	UserID    uuid.UUID `json:"-"`
-	StartDate time.Time `json:"-"`
-	EndDate   time.Time `json:"-"`
+	StartDate NanoTime  `json:"-"`
+	EndDate   NanoTime  `json:"-"`
 	Amount    int       `json:"-"`
-	CreatedAt time.Time `json:"-"`
-	UpdatedAt time.Time `json:"-"`
+	CreatedAt NanoTime  `json:"-"`
+	UpdatedAt NanoTime  `json:"-"`
 }
 
 func (q *PointEarning) Validate() error {
@@ -39,7 +38,7 @@ type PointEarningFilter struct {
 	PointEarningIDs,
 	UserIDs []uuid.UUID
 	StartDate,
-	EndDate time.Time
+	EndDate NanoTime
 	Keyword,
 	PaginationURL string
 	Sortings    []Sorting

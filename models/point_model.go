@@ -4,7 +4,6 @@ import (
 	"errors"
 	"net/url"
 	"strings"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/roysitumorang/laukpauk/helper"
@@ -62,11 +61,11 @@ type Point struct {
 	TransactionReferenceNumber *string      `json:"transaction_reference_number"`
 	Description                string       `json:"description"`
 	CreatedBy                  *uuid.UUID   `json:"created_by"`
-	CreatedAt                  time.Time    `json:"created_at"`
+	CreatedAt                  NanoTime     `json:"created_at"`
 	UpdatedBy                  *uuid.UUID   `json:"updated_by"`
-	UpdatedAt                  time.Time    `json:"updated_at"`
+	UpdatedAt                  NanoTime     `json:"updated_at"`
 	DeletedBy                  *uuid.UUID   `json:"deleted_by"`
-	DeletedAt                  *time.Time   `json:"deleted_at"`
+	DeletedAt                  *NanoTime    `json:"deleted_at"`
 	DeletionReason             *string      `json:"deletion_reason"`
 }
 

@@ -131,19 +131,19 @@ func (q *deliveryPlanService) AutoUpdateDate(ctx context.Context) error {
 			WithDeliveryWeekdays(weekday),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateDeliveryPlan")
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDeliveryPlans")
 		return err
 	}
 	var request []*models.DeliveryPlan
 	for _, deliveryPlan := range deliveryPlans {
-		if deliveryPlan.TransactionWindowMin.In(time.Local).Format(time.DateOnly) == now.Format(time.DateOnly) {
+		if deliveryPlan.TransactionWindowMin.Time().In(time.Local).Format(time.DateOnly) == now.Format(time.DateOnly) {
 			continue
 		}
 		if err = deliveryPlan.Validate(); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
 			return err
 		}
-		deliveryPlan.UpdatedAt = now
+		deliveryPlan.UpdatedAt = models.NewNanoTime(now)
 		request = append(request, deliveryPlan)
 	}
 	if len(request) == 0 {

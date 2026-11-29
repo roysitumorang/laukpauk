@@ -25,16 +25,16 @@ func init() {
 					, description TEXT NOT NULL
 					, discount bigint NOT NULL
 					, quota_per_buyer bigint NOT NULL
-					, effective_start_date DATETIME(6) NOT NULL
-					, effective_end_date DATETIME(6) NOT NULL
+					, effective_start_date BIGINT NOT NULL
+					, effective_end_date BIGINT NOT NULL
 					, created_by UUID NOT NULL
-					, created_at DATETIME(6) NOT NULL
+					, created_at BIGINT NOT NULL
 					, updated_by UUID NOT NULL
-					, updated_at DATETIME(6) NOT NULL
+					, updated_at BIGINT NOT NULL
 					, deleted_by UUID
-					, deleted_at DATETIME(6)
+					, deleted_at BIGINT
 					, deletion_reason TEXT
-					, CONSTRAINT promotions_code_key UNIQUE (code)
+					, CONSTRAINT promotions_unique_code UNIQUE (code)
 					, CONSTRAINT promotions_created_by_fkey FOREIGN KEY (created_by) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, CONSTRAINT promotions_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, CONSTRAINT promotions_deleted_by_fkey FOREIGN KEY (deleted_by) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT

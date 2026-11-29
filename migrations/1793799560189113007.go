@@ -26,11 +26,11 @@ func init() {
 					, shopping_cost_max BIGINT NOT NULL
 					, disposable_points bigint NOT NULL
 					, created_by UUID NOT NULL
-					, created_at DATETIME(6) NOT NULL
+					, created_at BIGINT NOT NULL
 					, updated_by UUID NOT NULL
-					, updated_at DATETIME(6) NOT NULL
+					, updated_at BIGINT NOT NULL
 					, deleted_by UUID
-					, deleted_at DATETIME(6)
+					, deleted_at BIGINT
 					, deletion_reason TEXT
 					, CONSTRAINT point_spending_caps_created_by_fkey FOREIGN KEY (created_by) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, CONSTRAINT point_spending_caps_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
@@ -86,7 +86,7 @@ func init() {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
 				return
 			}
-			now := time.Now().In(time.Local)
+			now := time.Now().UnixNano()
 			pointSpendingCaps := [][]any{
 				{
 					models.RecordStatusActive,

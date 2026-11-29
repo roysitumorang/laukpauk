@@ -4,7 +4,6 @@ import (
 	"errors"
 	"net/url"
 	"strings"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/roysitumorang/laukpauk/helper"
@@ -37,7 +36,7 @@ type (
 		Refund               bool      `json:"-"`
 		ChannelType          string    `json:"-"`
 		ChannelCategory      string    `json:"-"`
-		CreatedAt            time.Time `json:"-"`
+		CreatedAt            NanoTime  `json:"-"`
 	}
 
 	PaymentChannelFilter struct {

@@ -30,15 +30,15 @@ func init() {
 					, street_address_note TEXT NOT NULL
 					, label TEXT NOT NULL
 					, main BOOLEAN NOT NULL
-					, created_at DATETIME(6) NOT NULL
-					, updated_at DATETIME(6) NOT NULL
-					, deleted_at DATETIME(6)
+					, created_at BIGINT NOT NULL
+					, updated_at BIGINT NOT NULL
+					, deleted_at BIGINT
 					, deletion_reason TEXT
 					, main_user_id UUID AS (IF(main, user_id, NULL)) PERSISTENT INVISIBLE
 					, CONSTRAINT delivery_addresses_user_id_fkey FOREIGN KEY (user_id) REFERENCES users (id) ON UPDATE RESTRICT ON DELETE RESTRICT
 					-- RESTRICT, not CASCADE: MariaDB won't let a generated column read a column whose foreign key cascades
-					, CONSTRAINT delivery_addresses_user_id_destination_longitude_destination_lat UNIQUE (user_id, destination_longitude, destination_latitude)
-					, CONSTRAINT one_main_address_per_user_idx UNIQUE (main_user_id)
+					, CONSTRAINT delivery_addresses_unique_user_destination UNIQUE (user_id, destination_longitude, destination_latitude)
+					, CONSTRAINT delivery_addresses_unique_main_per_user_idx UNIQUE (main_user_id)
 				) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_as_ci;`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExecContext")

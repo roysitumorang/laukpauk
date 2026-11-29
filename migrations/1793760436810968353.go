@@ -23,29 +23,29 @@ func init() {
 					, role VARCHAR(255) NOT NULL
 					, status VARCHAR(255) NOT NULL
 					, name TEXT NOT NULL
-					, mobile_phone_confirmation_sent_at DATETIME(6)
+					, mobile_phone_confirmation_sent_at BIGINT
 					, mobile_phone_confirmation_token TEXT
-					, mobile_phone_confirmed_at DATETIME(6)
+					, mobile_phone_confirmed_at BIGINT
 					, mobile_phone VARCHAR(255) NOT NULL
 					, username VARCHAR(255)
-					, email_confirmation_sent_at DATETIME(6)
+					, email_confirmation_sent_at BIGINT
 					, email_confirmation_token TEXT
-					, email_confirmed_at DATETIME(6)
+					, email_confirmed_at BIGINT
 					, email VARCHAR(255)
 					, encrypted_password TEXT
-					, password_reset_sent_at DATETIME(6)
+					, password_reset_sent_at BIGINT
 					, password_reset_token TEXT
-					, password_changed_at DATETIME(6)
+					, password_changed_at BIGINT
 					, sign_in_count integer NOT NULL DEFAULT 0
-					, current_sign_in_at DATETIME(6)
-					, last_sign_in_at DATETIME(6)
+					, current_sign_in_at BIGINT
+					, last_sign_in_at BIGINT
 					, current_sign_in_ip TEXT
 					, last_sign_in_ip TEXT
 					, failed_attempts integer NOT NULL DEFAULT 0
 					, unlock_token TEXT
-					, locked_at DATETIME(6)
+					, locked_at BIGINT
 					, otp_secret TEXT
-					, otp_expired_at DATETIME(6)
+					, otp_expired_at BIGINT
 					, photo TEXT NOT NULL
 					, user_level TEXT NOT NULL
 					, referral_code VARCHAR(255)
@@ -54,16 +54,16 @@ func init() {
 					, reward_points bigint
 					, wallet bigint
 					, created_by UUID
-					, created_at DATETIME(6) NOT NULL
+					, created_at BIGINT NOT NULL
 					, updated_by UUID
-					, updated_at DATETIME(6) NOT NULL
+					, updated_at BIGINT NOT NULL
 					, deactivated_by UUID
-					, deactivated_at DATETIME(6)
+					, deactivated_at BIGINT
 					, deactivation_reason TEXT
-					, CONSTRAINT users_mobile_phone_key UNIQUE (mobile_phone)
-					, CONSTRAINT users_username_key UNIQUE (username)
-					, CONSTRAINT users_email_key UNIQUE (email)
-					, CONSTRAINT users_referral_code_key UNIQUE (referral_code)
+					, CONSTRAINT users_unique_mobile_phone UNIQUE (mobile_phone)
+					, CONSTRAINT users_unique_username UNIQUE (username)
+					, CONSTRAINT users_unique_email UNIQUE (email)
+					, CONSTRAINT users_unique_referral_code UNIQUE (referral_code)
 					, CONSTRAINT users_referrer_id_fkey FOREIGN KEY (referrer_id) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, CONSTRAINT users_created_by_fkey FOREIGN KEY (created_by) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, CONSTRAINT users_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT

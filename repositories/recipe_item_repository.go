@@ -327,7 +327,7 @@ func (q *recipeItemRepository) CreateRecipeItem(
 		&response.DeletedAt,
 		&response.DeletionReason,
 	); err != nil {
-		if isUniqueViolation(err, "recipe_items_recipe_id_product_id_idx") {
+		if isUniqueViolation(err, "recipe_items_unique_recipe_product_idx") {
 			err = models.ErrUniqueRecipeItemProductIdViolation
 		} else {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
@@ -555,7 +555,7 @@ func (q *recipeItemRepository) UpdateRecipeItem(
 		&response.DeletedAt,
 		&response.DeletionReason,
 	); err != nil {
-		if isUniqueViolation(err, "recipe_items_recipe_id_product_id_idx") {
+		if isUniqueViolation(err, "recipe_items_unique_recipe_product_idx") {
 			err = models.ErrUniqueRecipeItemProductIdViolation
 		} else {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")

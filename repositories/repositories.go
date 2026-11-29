@@ -19,7 +19,7 @@ func BeginTx(ctx context.Context) (*sql.Tx, error) {
 	ctxt := "Repositories-BeginTx"
 	tx, err := dbWrite.BeginTx(ctx, nil)
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrBegin")
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrBeginTx")
 	}
 	return tx, err
 }
