@@ -55,7 +55,7 @@ func (q *Setting) Validate() error {
 		if q.VacationEndDate == nil {
 			return errors.New("vacation_end_date: is required")
 		}
-		if !q.VacationEndDate.Time.After(now) {
+		if !q.VacationEndDate.After(now) {
 			return errors.New("vacation_end_date: should equal or exceed current date")
 		}
 	} else {
@@ -89,7 +89,7 @@ func (q *Setting) Validate() error {
 		if q.TransactionAutoWithdrawalWindowMax == nil {
 			return errors.New("transaction_auto_withdrawal_window_max: is required")
 		}
-		if !q.TransactionAutoWithdrawalWindowMax.Time.After(q.TransactionAutoWithdrawalWindowMin.Time) {
+		if !q.TransactionAutoWithdrawalWindowMax.After(q.TransactionAutoWithdrawalWindowMin.Time) {
 			return errors.New("transaction_auto_withdrawal_window_max: should exceed transaction_auto_withdrawal_window_min")
 		}
 	} else {

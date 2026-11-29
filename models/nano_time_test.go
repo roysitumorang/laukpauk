@@ -31,7 +31,7 @@ func TestNanoTimeJSON(t *testing.T) {
 	if !decoded.At.Equal(at) {
 		t.Fatalf("At = %v, want %v", decoded.At.Time, at)
 	}
-	if decoded.Optional == nil || !decoded.Optional.Time.Equal(time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC)) {
+	if decoded.Optional == nil || !decoded.Optional.Equal(time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC)) {
 		t.Fatalf("Optional = %v", decoded.Optional)
 	}
 	if err = json.Unmarshal([]byte(`{"at":null,"optional":null}`), &decoded); err != nil {
@@ -74,7 +74,7 @@ func TestNanoTimePgx(t *testing.T) {
 			t.Fatalf("format %d: Scan = %v, %v", format, scanned.Time, err)
 		}
 		var nanos int64
-		if err = m.Scan(pgtype.Int8OID, format, buf, &nanos); err != nil || nanos != at.Time.UnixNano() {
+		if err = m.Scan(pgtype.Int8OID, format, buf, &nanos); err != nil || nanos != at.UnixNano() {
 			t.Fatalf("format %d: stored %d, %v", format, nanos, err)
 		}
 		// pointer fields: set, nil and NULL

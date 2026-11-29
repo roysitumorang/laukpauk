@@ -191,7 +191,7 @@ func (q *Transaction) Validate() error {
 	if q.DeliveryDatetime.IsZero() {
 		return errors.New("delivery_datetime: is required")
 	}
-	if !q.DeliveryDatetime.Time.After(time.Now()) {
+	if !q.DeliveryDatetime.After(time.Now()) {
 		return errors.New("delivery_datetime: should exceed current date")
 	}
 	if len(q.Items) == 0 {

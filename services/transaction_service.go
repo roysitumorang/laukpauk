@@ -220,7 +220,7 @@ func (q *transactionService) CreateTransaction(
 	if deliveryPlan == nil {
 		return nil, nil, models.ErrDeliveryPlanNotFound
 	}
-	if _, ok := deliveryPlan.MapDeliveryTimes[request.DeliveryDatetime.Time.UnixNano()]; !ok {
+	if _, ok := deliveryPlan.MapDeliveryTimes[request.DeliveryDatetime.UnixNano()]; !ok {
 		return nil, nil, errors.New("delivery_time: not found")
 	}
 	request.DeliveryEstimatedCost = request.DeliveryDistanceKM * setting.DeliveryCostPerKM
@@ -660,7 +660,7 @@ func (q *transactionService) AutoCancelOverdueTransactions(ctx context.Context) 
 		}
 		if transaction.PaymentRequestID != nil &&
 			transaction.PaymentDueDate != nil &&
-			transaction.PaymentDueDate.Time.After(now) {
+			transaction.PaymentDueDate.After(now) {
 			if _, err = q.xenditClient.CancelPaymentRequest(ctx, *transaction.PaymentRequestID); err != nil {
 				return err
 			}
@@ -690,8 +690,8 @@ func (q *transactionService) RequestWithdrawal(
 	if setting.TransactionAutoWithdrawalEnabled &&
 		setting.TransactionAutoWithdrawalWindowMin != nil &&
 		setting.TransactionAutoWithdrawalWindowMax != nil &&
-		!request.CreatedAt.Time.Before(setting.TransactionAutoWithdrawalWindowMin.Time) &&
-		!request.CreatedAt.Time.After(setting.TransactionAutoWithdrawalWindowMax.Time) {
+		!request.CreatedAt.Before(setting.TransactionAutoWithdrawalWindowMin.Time) &&
+		!request.CreatedAt.After(setting.TransactionAutoWithdrawalWindowMax.Time) {
 		request.Status = models.TransactionStatusWithdrawn
 		request.WithdrawnAt = new(models.NanoTime{Time: now})
 	} else {
@@ -922,7 +922,7 @@ func (q *transactionService) AutoCompleteTransactions(ctx context.Context) error
 		}
 	}(ctx)
 	for _, transaction := range transactions {
-		if !transaction.ShippedAt.Time.Before(now.Add(time.Duration(-setting.MaximumDeliveryTime))) {
+		if !transaction.ShippedAt.Before(now.Add(time.Duration(-setting.MaximumDeliveryTime))) {
 			continue
 		}
 		transaction.Status = models.TransactionStatusCompleted
