@@ -349,7 +349,7 @@ func (q *DeliveryPlan) Populate() *DeliveryPlan {
 	}
 	q.MapDeliveryTimes = make(map[int64]struct{}, len(q.DeliveryTimes))
 	for i := range q.DeliveryTimes {
-		q.MapDeliveryTimes[q.DeliveryTimes[i].Time.UnixNano()] = struct{}{}
+		q.MapDeliveryTimes[q.DeliveryTimes[i].UnixNano()] = struct{}{}
 	}
 	return q
 }

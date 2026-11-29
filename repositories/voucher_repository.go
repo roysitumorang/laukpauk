@@ -938,11 +938,11 @@ func (q *voucherRepository) buildCondition(request *models.VoucherFilter, sb *st
 			1970,
 			1,
 			1,
-			request.TransactionDatetime.Time.Hour(),
-			request.TransactionDatetime.Time.Minute(),
-			request.TransactionDatetime.Time.Second(),
-			request.TransactionDatetime.Time.Nanosecond(),
-			request.TransactionDatetime.Time.Location(),
+			request.TransactionDatetime.Hour(),
+			request.TransactionDatetime.Minute(),
+			request.TransactionDatetime.Second(),
+			request.TransactionDatetime.Nanosecond(),
+			request.TransactionDatetime.Location(),
 		)
 		params = append(params, request.TransactionDatetime, models.NanoTime{Time: t})
 		n := len(params)
