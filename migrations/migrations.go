@@ -94,7 +94,7 @@ func (m *Migrator) Migrate(ctx context.Context) error {
 		}
 		if err = migration.Up(ctx, tx); err != nil {
 			if errRollback := migration.Down(ctx, tx); errRollback != nil {
-				helper.Capture(ctx, slog.LevelError, errRollback, ctxt, "ErrDown")
+				helper.Capture(ctx, slog.LevelError, errRollback, ctxt, "ErrUp")
 			}
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrUp")
 			return err
