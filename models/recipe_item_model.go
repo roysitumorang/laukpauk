@@ -26,7 +26,7 @@ type RecipeItem struct {
 	ProductReadyStock       bool         `json:"product_ready_stock"`
 	ProductVariantID        uuid.UUID    `json:"product_variant_id"`
 	ProductVariantStockUnit string       `json:"product_variant_stock_unit"`
-	Quantity                int64        `json:"quantity"`
+	Quantity                uint64       `json:"quantity"`
 	Note                    string       `json:"note"`
 	CreatedBy               uuid.UUID    `json:"created_by"`
 	CreatedAt               NanoTime     `json:"created_at"`

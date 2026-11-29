@@ -21,31 +21,31 @@ func init() {
 			if _, err = tx.ExecContext(
 				ctx,
 				`CREATE TABLE setting (
-					id bigint NOT NULL PRIMARY KEY DEFAULT 1 CHECK (id = 1)
+					id bigint UNSIGNED NOT NULL PRIMARY KEY DEFAULT 1 CHECK (id = 1)
 					, vacation_mode BOOLEAN NOT NULL
-					, vacation_end_date BIGINT
+					, vacation_end_date BIGINT UNSIGNED
 					, voucher_enabled BOOLEAN NOT NULL
 					, referral_points_enabled BOOLEAN NOT NULL
-					, referral_points_minimum_shopping_cost bigint NOT NULL
-					, referral_points_amount bigint NOT NULL
+					, referral_points_minimum_shopping_cost bigint UNSIGNED NOT NULL
+					, referral_points_amount bigint UNSIGNED NOT NULL
 					, referral_points_slots JSON NOT NULL
-					, referral_points_expense bigint NOT NULL
-					, reward_points_accumulation_window_in_days smallint NOT NULL
+					, referral_points_expense bigint UNSIGNED NOT NULL
+					, reward_points_accumulation_window_in_days smallint UNSIGNED NOT NULL
 					, delivery_origin_longitude TEXT NOT NULL
 					, delivery_origin_latitude TEXT NOT NULL
-					, delivery_cost_per_km bigint NOT NULL
-					, delivery_max_distance_km bigint NOT NULL
+					, delivery_cost_per_km bigint UNSIGNED NOT NULL
+					, delivery_max_distance_km bigint UNSIGNED NOT NULL
 					, whatsapp_phone_number VARCHAR(255) NOT NULL
-					, payment_terms bigint NOT NULL
-					, maximum_delivery_time bigint NOT NULL
+					, payment_terms bigint UNSIGNED NOT NULL
+					, maximum_delivery_time bigint UNSIGNED NOT NULL
 					, transaction_auto_withdrawal_enabled BOOLEAN NOT NULL
-					, transaction_auto_withdrawal_window_min BIGINT
-					, transaction_auto_withdrawal_window_max BIGINT
+					, transaction_auto_withdrawal_window_min BIGINT UNSIGNED
+					, transaction_auto_withdrawal_window_max BIGINT UNSIGNED
 					, otp_required_for_login BOOLEAN NOT NULL
 					, created_by UUID NOT NULL
-					, created_at BIGINT NOT NULL
+					, created_at BIGINT UNSIGNED NOT NULL
 					, updated_by UUID NOT NULL
-					, updated_at BIGINT NOT NULL
+					, updated_at BIGINT UNSIGNED NOT NULL
 					, CONSTRAINT setting_unique_whatsapp_phone_number UNIQUE (whatsapp_phone_number)
 					, CONSTRAINT setting_created_by_fkey FOREIGN KEY (created_by) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, CONSTRAINT setting_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT

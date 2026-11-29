@@ -181,6 +181,15 @@ func (d *Duration) UnmarshalJSONFrom(decoder *jsontext.Decoder) error {
 	return nil
 }
 
+// SubtractOrZero returns a - b, or 0 when b is larger: unsigned subtraction would otherwise wrap around to a huge
+// number, which max(0, a-b) cannot catch.
+func SubtractOrZero(a, b uint64) uint64 {
+	if b >= a {
+		return 0
+	}
+	return a - b
+}
+
 type NanoTime time.Time
 
 func NewNanoTime(t time.Time) NanoTime {

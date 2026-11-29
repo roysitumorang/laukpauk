@@ -673,7 +673,7 @@ func (q *productController) V1BuyerShow(c fiber.Ctx) (err error) {
 				JSON(c)
 		}
 	}
-	var counter atomic.Int64
+	var counter atomic.Uint64
 	counter.Store(response.Hits)
 	counter.Add(1)
 	if hits := counter.Load(); hits%10 != 0 {

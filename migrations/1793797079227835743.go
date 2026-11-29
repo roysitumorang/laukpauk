@@ -18,16 +18,16 @@ func init() {
 				ctx,
 				`CREATE TABLE product_categories (
 					id UUID NOT NULL PRIMARY KEY DEFAULT (UUID_v7())
-					, record_status smallint NOT NULL
+					, record_status smallint UNSIGNED NOT NULL
 					, name VARCHAR(255) NOT NULL
 					, description TEXT NOT NULL
 					, photo TEXT NOT NULL
 					, created_by UUID NOT NULL
-					, created_at BIGINT NOT NULL
+					, created_at BIGINT UNSIGNED NOT NULL
 					, updated_by UUID NOT NULL
-					, updated_at BIGINT NOT NULL
+					, updated_at BIGINT UNSIGNED NOT NULL
 					, deleted_by UUID
-					, deleted_at BIGINT
+					, deleted_at BIGINT UNSIGNED
 					, deletion_reason TEXT
 					, active_name_key VARCHAR(255) AS (IF(record_status = 0, name, NULL)) PERSISTENT INVISIBLE
 					, CONSTRAINT product_categories_created_by_fkey FOREIGN KEY (created_by) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT

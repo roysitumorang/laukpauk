@@ -46,7 +46,7 @@ type TextMessage struct {
 	MessageType    TextMessageType `json:"-"`
 	Body           string          `json:"-"`
 	DeliveryStatus *string         `json:"-"`
-	MessageID      *int64          `json:"-"`
+	MessageID      *uint64         `json:"-"`
 	CreatedBy      *uuid.UUID      `json:"-"`
 	CreatedAt      NanoTime        `json:"-"`
 	UpdatedAt      NanoTime        `json:"-"`

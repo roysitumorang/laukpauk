@@ -23,72 +23,72 @@ func init() {
 					, user_id UUID NOT NULL
 					, cart_id UUID NOT NULL
 					, reference_number VARCHAR(255) NOT NULL
-					, status smallint NOT NULL
+					, status smallint UNSIGNED NOT NULL
 					, recipient_name TEXT NOT NULL
 					, recipient_mobile_phone TEXT NOT NULL
 					, buyer_note TEXT NOT NULL
-					, unique_code bigint NOT NULL
-					, shopping_cost bigint NOT NULL
+					, unique_code bigint UNSIGNED NOT NULL
+					, shopping_cost bigint UNSIGNED NOT NULL
 					, referrer_id UUID
 					, referral_code TEXT
-					, referral_points bigint NOT NULL
+					, referral_points bigint UNSIGNED NOT NULL
 					, voucher_id UUID
-					, voucher_type smallint
-					, voucher_discount bigint NOT NULL
+					, voucher_type smallint UNSIGNED
+					, voucher_discount bigint UNSIGNED NOT NULL
 					, promotion_id UUID
 					, promotion_code TEXT
-					, promotion_discount bigint NOT NULL
+					, promotion_discount bigint UNSIGNED NOT NULL
 					, reward_points_discounted BOOLEAN NOT NULL
-					, reward_points_discount bigint NOT NULL
+					, reward_points_discount bigint UNSIGNED NOT NULL
 					, wallet_discounted BOOLEAN NOT NULL
-					, wallet_amount bigint NOT NULL
-					, wallet_discount bigint NOT NULL
-					, discounted_shopping_cost bigint NOT NULL
-					, delivery_estimated_cost bigint NOT NULL
-					, discounted_delivery_estimated_cost bigint NOT NULL
+					, wallet_amount bigint UNSIGNED NOT NULL
+					, wallet_discount bigint UNSIGNED NOT NULL
+					, discounted_shopping_cost bigint UNSIGNED NOT NULL
+					, delivery_estimated_cost bigint UNSIGNED NOT NULL
+					, discounted_delivery_estimated_cost bigint UNSIGNED NOT NULL
 					, delivery_address_id UUID NOT NULL
 					, delivery_destination_latitude TEXT NOT NULL
 					, delivery_destination_longitude TEXT NOT NULL
-					, delivery_distance_km bigint NOT NULL
+					, delivery_distance_km bigint UNSIGNED NOT NULL
 					, delivery_street_address TEXT NOT NULL
 					, delivery_street_address_note TEXT NOT NULL
 					, delivery_instruction TEXT NOT NULL
-					, delivery_datetime BIGINT NOT NULL
-					, payment_amount bigint NOT NULL
-					, payment_due_date BIGINT
+					, delivery_datetime BIGINT UNSIGNED NOT NULL
+					, payment_amount bigint UNSIGNED NOT NULL
+					, payment_due_date BIGINT UNSIGNED
 					, payment_channel_id UUID
 					, payment_channel_name TEXT
 					, payment_request_id VARCHAR(255)
 					, payment_token_id VARCHAR(255)
 					, payment_virtual_account_number TEXT
-					, payment_virtual_account_expired_at BIGINT
-					, created_at BIGINT NOT NULL
-					, updated_at BIGINT NOT NULL
-					, cancelled_at BIGINT
+					, payment_virtual_account_expired_at BIGINT UNSIGNED
+					, created_at BIGINT UNSIGNED NOT NULL
+					, updated_at BIGINT UNSIGNED NOT NULL
+					, cancelled_at BIGINT UNSIGNED
 					, payment_status TEXT
 					, payment_failure_code TEXT
-					, payment_captured_at BIGINT
+					, payment_captured_at BIGINT UNSIGNED
 					, payment_id VARCHAR(255)
-					, paid_at BIGINT
-					, withdrawal_requested_at BIGINT
+					, paid_at BIGINT UNSIGNED
+					, withdrawal_requested_at BIGINT UNSIGNED
 					, withdrawal_reason TEXT
 					, withdrawn_by UUID
-					, withdrawn_at BIGINT
+					, withdrawn_at BIGINT UNSIGNED
 					, processed_by UUID
-					, processed_at BIGINT
-					, revised_shopping_cost bigint NOT NULL
-					, revised_discounted_shopping_cost bigint NOT NULL
-					, revised_payment_amount bigint NOT NULL
-					, refund_amount bigint NOT NULL
-					, refunded_at BIGINT
+					, processed_at BIGINT UNSIGNED
+					, revised_shopping_cost bigint UNSIGNED NOT NULL
+					, revised_discounted_shopping_cost bigint UNSIGNED NOT NULL
+					, revised_payment_amount bigint UNSIGNED NOT NULL
+					, refund_amount bigint UNSIGNED NOT NULL
+					, refunded_at BIGINT UNSIGNED
 					, refund_id VARCHAR(255)
 					, shipped_by UUID
-					, shipped_at BIGINT
-					, delivery_actual_cost bigint NOT NULL
-					, complained_at BIGINT
+					, shipped_at BIGINT UNSIGNED
+					, delivery_actual_cost bigint UNSIGNED NOT NULL
+					, complained_at BIGINT UNSIGNED
 					, complaint TEXT
 					, completed_by UUID
-					, completed_at BIGINT
+					, completed_at BIGINT UNSIGNED
 					, CONSTRAINT transactions_parent_id_fkey FOREIGN KEY (parent_id) REFERENCES transactions (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, CONSTRAINT transactions_user_id_fkey FOREIGN KEY (user_id) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, CONSTRAINT transactions_cart_id_fkey FOREIGN KEY (cart_id) REFERENCES carts (id) ON UPDATE CASCADE ON DELETE RESTRICT

@@ -27,8 +27,8 @@ type DeliveryAddress struct {
 	OriginLatitude       decimal.Decimal `json:"origin_latitude"`
 	DestinationLongitude decimal.Decimal `json:"destination_longitude"`
 	DestinationLatitude  decimal.Decimal `json:"destination_latitude"`
-	DistanceMeters       int64           `json:"-"`
-	DistanceKM           int64           `json:"distance_km"`
+	DistanceMeters       uint64          `json:"-"`
+	DistanceKM           uint64          `json:"distance_km"`
 	StreetAddress        string          `json:"street_address"`
 	StreetAddressNote    string          `json:"street_address_note"`
 	Label                string          `json:"label"`

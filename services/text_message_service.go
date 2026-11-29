@@ -188,7 +188,7 @@ func (q *textMessageService) ConsumeMessage(
 		if messageID == nil {
 			return nil
 		}
-		textMessage.MessageID = messageID
+		textMessage.MessageID = new(uint64(*messageID))
 		textMessage.SentAt = models.NewNanoTime(time.Now()).Pointer()
 		tx, err := repositories.BeginTx(ctx)
 		if err != nil {
@@ -226,7 +226,7 @@ func (q *textMessageService) ConsumeMessage(
 			textMessage.MessageID == nil {
 			return nil
 		}
-		deliveryStatus, err := q.zenzivaClient.CheckReport(ctx, *textMessage.MessageID)
+		deliveryStatus, err := q.zenzivaClient.CheckReport(ctx, int64(*textMessage.MessageID))
 		if err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCheckReport")
 			return err
