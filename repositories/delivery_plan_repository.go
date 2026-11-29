@@ -466,8 +466,8 @@ func (q *deliveryPlanRepository) UpdateDeliveryPlan(
 		return nil, err
 	}
 	if response.Weekday != request.Weekday ||
-		!response.TransactionWindowMin.Equal(request.TransactionWindowMin) ||
-		!response.TransactionWindowMax.Equal(request.TransactionWindowMax) {
+		!response.TransactionWindowMin.Equal(request.TransactionWindowMin.Time) ||
+		!response.TransactionWindowMax.Equal(request.TransactionWindowMax.Time) {
 		if err = q.checkTransactionWindow(ctx, tx, &request.ID, request); err != nil {
 			return nil, err
 		}
@@ -502,8 +502,8 @@ func (q *deliveryPlanRepository) UpdateDeliveryPlan(
 		}
 		_, _ = sb.WriteString(" weekday = ?")
 	}
-	if !response.TransactionWindowMin.Equal(request.TransactionWindowMin) ||
-		!response.TransactionWindowMax.Equal(request.TransactionWindowMax) {
+	if !response.TransactionWindowMin.Equal(request.TransactionWindowMin.Time) ||
+		!response.TransactionWindowMax.Equal(request.TransactionWindowMax.Time) {
 		params = append(params, request.TransactionWindowMin, request.TransactionWindowMax)
 		if n = len(params); n > 2 {
 			_, _ = sb.WriteString(",")
@@ -527,11 +527,11 @@ func (q *deliveryPlanRepository) UpdateDeliveryPlan(
 	if (response.SameDayWindowMin != nil && request.SameDayWindowMin == nil) ||
 		(response.SameDayWindowMin == nil && request.SameDayWindowMin != nil) ||
 		(response.SameDayWindowMin != nil && request.SameDayWindowMin != nil &&
-			!response.SameDayWindowMin.Equal(*request.SameDayWindowMin)) ||
+			!response.SameDayWindowMin.Equal(request.SameDayWindowMin.Time)) ||
 		(response.SameDayWindowMax != nil && request.SameDayWindowMax == nil) ||
 		(response.SameDayWindowMax == nil && request.SameDayWindowMax != nil) ||
 		(response.SameDayWindowMax != nil && request.SameDayWindowMax != nil &&
-			!response.SameDayWindowMax.Equal(*request.SameDayWindowMax)) {
+			!response.SameDayWindowMax.Equal(request.SameDayWindowMax.Time)) {
 		params = append(params, request.SameDayWindowMin, request.SameDayWindowMax)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
@@ -548,11 +548,11 @@ func (q *deliveryPlanRepository) UpdateDeliveryPlan(
 	if (response.NextDayWindowMin != nil && request.NextDayWindowMin == nil) ||
 		(response.NextDayWindowMin == nil && request.NextDayWindowMin != nil) ||
 		(response.NextDayWindowMin != nil && request.NextDayWindowMin != nil &&
-			!response.NextDayWindowMin.Equal(*request.NextDayWindowMin)) ||
+			!response.NextDayWindowMin.Equal(request.NextDayWindowMin.Time)) ||
 		(response.NextDayWindowMax != nil && request.NextDayWindowMax == nil) ||
 		(response.NextDayWindowMax == nil && request.NextDayWindowMax != nil) ||
 		(response.NextDayWindowMax != nil && request.NextDayWindowMax != nil &&
-			!response.NextDayWindowMax.Equal(*request.NextDayWindowMax)) {
+			!response.NextDayWindowMax.Equal(request.NextDayWindowMax.Time)) {
 		params = append(params, request.NextDayWindowMin, request.NextDayWindowMax)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
@@ -569,11 +569,11 @@ func (q *deliveryPlanRepository) UpdateDeliveryPlan(
 	if (response.NextTwoDayWindowMin != nil && request.NextTwoDayWindowMin == nil) ||
 		(response.NextTwoDayWindowMin == nil && request.NextTwoDayWindowMin != nil) ||
 		(response.NextTwoDayWindowMin != nil && request.NextTwoDayWindowMin != nil &&
-			!response.NextTwoDayWindowMin.Equal(*request.NextTwoDayWindowMin)) ||
+			!response.NextTwoDayWindowMin.Equal(request.NextTwoDayWindowMin.Time)) ||
 		(response.NextTwoDayWindowMax != nil && request.NextTwoDayWindowMax == nil) ||
 		(response.NextTwoDayWindowMax == nil && request.NextTwoDayWindowMax != nil) ||
 		(response.NextTwoDayWindowMax != nil && request.NextTwoDayWindowMax != nil &&
-			!response.NextTwoDayWindowMax.Equal(*request.NextTwoDayWindowMax)) {
+			!response.NextTwoDayWindowMax.Equal(request.NextTwoDayWindowMax.Time)) {
 		params = append(params, request.NextTwoDayWindowMin, request.NextTwoDayWindowMax)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
