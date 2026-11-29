@@ -348,7 +348,7 @@ func (q *notificationRepository) UpdateNotification(
 	if (response.SentAt == nil && request.SentAt != nil) ||
 		(response.SentAt != nil && request.SentAt == nil) ||
 		(response.SentAt != nil && request.SentAt != nil &&
-			!response.SentAt.Equal(*request.SentAt)) {
+			!response.SentAt.Equal(request.SentAt.Time)) {
 		params = append(params, request.SentAt)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
@@ -358,7 +358,7 @@ func (q *notificationRepository) UpdateNotification(
 	if (response.ReadAt == nil && request.ReadAt != nil) ||
 		(response.ReadAt != nil && request.ReadAt == nil) ||
 		(response.ReadAt != nil && request.ReadAt != nil &&
-			!response.ReadAt.Equal(*request.ReadAt)) {
+			!response.ReadAt.Equal(request.ReadAt.Time)) {
 		params = append(params, request.ReadAt)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")

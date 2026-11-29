@@ -93,9 +93,9 @@ func (q *bannerController) V1SellerCreate(c fiber.Ctx) (err error) {
 	createdBy := currentUser.ID
 	request.RecordStatus = models.RecordStatusActive
 	request.CreatedBy = createdBy
-	request.CreatedAt = models.NewNanoTime(now)
+	request.CreatedAt = models.NanoTime{Time: now}
 	request.UpdatedBy = createdBy
-	request.UpdatedAt = models.NewNanoTime(now)
+	request.UpdatedAt = models.NanoTime{Time: now}
 	if photo == nil {
 		request.Photo = os.Getenv("BANNER_DEFAULT_PHOTO")
 	}
@@ -215,7 +215,7 @@ func (q *bannerController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	request.RecordStatus = banner.RecordStatus
 	request.Visible = banner.Visible
 	request.UpdatedBy = currentUser.ID
-	request.UpdatedAt = models.NewNanoTime(time.Now())
+	request.UpdatedAt = models.NanoTime{Time: time.Now()}
 	request.DeletedBy = nil
 	request.DeletedAt = nil
 	request.DeletionReason = nil
@@ -291,7 +291,7 @@ func (q *bannerController) V1SellerSwitchVisibility(c fiber.Ctx) (err error) {
 	}
 	banner.Visible = !banner.Visible
 	banner.UpdatedBy = currentUser.ID
-	banner.UpdatedAt = models.NewNanoTime(time.Now())
+	banner.UpdatedAt = models.NanoTime{Time: time.Now()}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
@@ -356,7 +356,7 @@ func (q *bannerController) V1SellerDelete(c fiber.Ctx) (err error) {
 	}
 	banner.RecordStatus = models.RecordStatusDeleted
 	banner.DeletedBy = &currentUser.ID
-	banner.DeletedAt = models.NewNanoTime(time.Now()).Pointer()
+	banner.DeletedAt = new(models.NanoTime{Time: time.Now()})
 	banner.DeletionReason = nil
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {

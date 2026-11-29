@@ -58,27 +58,27 @@ func (q *Promotion) Validate() (err error) {
 	if q.Discount < 1 {
 		return errors.New("discount: is required")
 	}
-	q.EffectiveStartDate = NewNanoTime(time.Date(
-		q.EffectiveStartDate.Time().Year(),
-		q.EffectiveStartDate.Time().Month(),
-		q.EffectiveStartDate.Time().Day(),
+	q.EffectiveStartDate = NanoTime{Time: time.Date(
+		q.EffectiveStartDate.Time.Year(),
+		q.EffectiveStartDate.Time.Month(),
+		q.EffectiveStartDate.Time.Day(),
 		0,
 		0,
 		0,
 		0,
-		q.EffectiveStartDate.Time().Location(),
-	))
-	q.EffectiveEndDate = NewNanoTime(time.Date(
-		q.EffectiveEndDate.Time().Year(),
-		q.EffectiveEndDate.Time().Month(),
-		q.EffectiveEndDate.Time().Day(),
+		q.EffectiveStartDate.Time.Location(),
+	)}
+	q.EffectiveEndDate = NanoTime{Time: time.Date(
+		q.EffectiveEndDate.Time.Year(),
+		q.EffectiveEndDate.Time.Month(),
+		q.EffectiveEndDate.Time.Day(),
 		23,
 		59,
 		59,
 		999_999,
-		q.EffectiveEndDate.Time().Location(),
-	))
-	if !q.EffectiveEndDate.Time().After(q.EffectiveStartDate.Time()) {
+		q.EffectiveEndDate.Time.Location(),
+	)}
+	if !q.EffectiveEndDate.Time.After(q.EffectiveStartDate.Time) {
 		return errors.New("effective_end_date: should exceed effective_start_date")
 	}
 	q.Description = strings.TrimSpace(q.Description)
@@ -132,7 +132,7 @@ func (q *PromotionFilter) WithCodes(codes ...string) *PromotionFilter {
 }
 
 func (q *PromotionFilter) WithTransactionDatetime(transactionDatetime time.Time) *PromotionFilter {
-	q.TransactionDatetime = NewNanoTime(transactionDatetime)
+	q.TransactionDatetime = NanoTime{Time: transactionDatetime}
 	return q
 }
 

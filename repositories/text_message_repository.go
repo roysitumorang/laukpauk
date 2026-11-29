@@ -353,7 +353,7 @@ func (q *textMessageRepository) UpdateTextMessage(
 		}
 		_, _ = fmt.Fprintf(sb, " message_id = $%d", n)
 	}
-	if !response.UpdatedAt.Equal(request.UpdatedAt) {
+	if !response.UpdatedAt.Equal(request.UpdatedAt.Time) {
 		params = append(params, request.UpdatedAt)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
@@ -363,7 +363,7 @@ func (q *textMessageRepository) UpdateTextMessage(
 	if (response.SentAt == nil && request.SentAt != nil) ||
 		(response.SentAt != nil && request.SentAt == nil) ||
 		(response.SentAt != nil && request.SentAt != nil &&
-			!response.SentAt.Equal(*request.SentAt)) {
+			!response.SentAt.Equal(request.SentAt.Time)) {
 		params = append(params, request.SentAt)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")

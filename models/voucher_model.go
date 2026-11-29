@@ -164,50 +164,50 @@ func (q *Voucher) Validate() (err error) {
 	if q.QuotaPerBuyer < 1 {
 		return errors.New("quota_per_buyer: is required")
 	}
-	q.EffectiveStartTime = NewNanoTime(time.Date(
+	q.EffectiveStartTime = NanoTime{Time: time.Date(
 		1970,
 		1,
 		1,
-		q.EffectiveStartTime.Time().Hour(),
-		q.EffectiveStartTime.Time().Minute(),
-		q.EffectiveStartTime.Time().Second(),
+		q.EffectiveStartTime.Time.Hour(),
+		q.EffectiveStartTime.Time.Minute(),
+		q.EffectiveStartTime.Time.Second(),
 		0,
-		q.EffectiveStartTime.Time().Location(),
-	))
-	q.EffectiveEndTime = NewNanoTime(time.Date(
+		q.EffectiveStartTime.Time.Location(),
+	)}
+	q.EffectiveEndTime = NanoTime{Time: time.Date(
 		1970,
 		1,
 		1,
-		q.EffectiveEndTime.Time().Hour(),
-		q.EffectiveEndTime.Time().Minute(),
-		q.EffectiveEndTime.Time().Second(),
+		q.EffectiveEndTime.Time.Hour(),
+		q.EffectiveEndTime.Time.Minute(),
+		q.EffectiveEndTime.Time.Second(),
 		999_999,
-		q.EffectiveEndTime.Time().Location(),
-	))
-	if !q.EffectiveEndTime.Time().After(q.EffectiveStartTime.Time()) {
+		q.EffectiveEndTime.Time.Location(),
+	)}
+	if !q.EffectiveEndTime.Time.After(q.EffectiveStartTime.Time) {
 		return errors.New("effective_end_time: should exceed effective_start_time")
 	}
-	q.EffectiveStartDate = NewNanoTime(time.Date(
-		q.EffectiveStartDate.Time().Year(),
-		q.EffectiveStartDate.Time().Month(),
-		q.EffectiveStartDate.Time().Day(),
+	q.EffectiveStartDate = NanoTime{Time: time.Date(
+		q.EffectiveStartDate.Time.Year(),
+		q.EffectiveStartDate.Time.Month(),
+		q.EffectiveStartDate.Time.Day(),
 		0,
 		0,
 		0,
 		0,
-		q.EffectiveStartDate.Time().Location(),
-	))
-	q.EffectiveEndDate = NewNanoTime(time.Date(
-		q.EffectiveEndDate.Time().Year(),
-		q.EffectiveEndDate.Time().Month(),
-		q.EffectiveEndDate.Time().Day(),
+		q.EffectiveStartDate.Time.Location(),
+	)}
+	q.EffectiveEndDate = NanoTime{Time: time.Date(
+		q.EffectiveEndDate.Time.Year(),
+		q.EffectiveEndDate.Time.Month(),
+		q.EffectiveEndDate.Time.Day(),
 		23,
 		59,
 		59,
 		999_999,
-		q.EffectiveEndDate.Time().Location(),
-	))
-	if !q.EffectiveEndDate.Time().After(q.EffectiveStartDate.Time()) {
+		q.EffectiveEndDate.Time.Location(),
+	)}
+	if !q.EffectiveEndDate.Time.After(q.EffectiveStartDate.Time) {
 		return errors.New("effective_end_date: should exceed effective_start_date")
 	}
 	q.Description = strings.TrimSpace(q.Description)
@@ -222,10 +222,10 @@ func (q *Voucher) New() bool {
 func (q *Voucher) Populate() *Voucher {
 	q.VoucherTypeName = q.VoucherType.String()
 	q.TargetAudienceName = q.TargetAudience.String()
-	q.EffectiveStartTime = NewNanoTime(q.EffectiveStartTime.Time().In(time.Local))
-	q.EffectiveEndTime = NewNanoTime(q.EffectiveEndTime.Time().In(time.Local))
-	q.EffectiveStartDate = NewNanoTime(q.EffectiveStartDate.Time().In(time.Local))
-	q.EffectiveEndDate = NewNanoTime(q.EffectiveEndDate.Time().In(time.Local))
+	q.EffectiveStartTime = NanoTime{Time: q.EffectiveStartTime.Time.In(time.Local)}
+	q.EffectiveEndTime = NanoTime{Time: q.EffectiveEndTime.Time.In(time.Local)}
+	q.EffectiveStartDate = NanoTime{Time: q.EffectiveStartDate.Time.In(time.Local)}
+	q.EffectiveEndDate = NanoTime{Time: q.EffectiveEndDate.Time.In(time.Local)}
 	return q
 }
 
@@ -235,10 +235,10 @@ func (q *Voucher) PhotoPath(baseURLs ...string) string {
 
 func (q *Voucher) Status() string {
 	now := time.Now()
-	if q.EffectiveEndDate.Time().Before(now) {
+	if q.EffectiveEndDate.Time.Before(now) {
 		return "expired"
 	}
-	if q.EffectiveStartDate.Time().After(now) {
+	if q.EffectiveStartDate.Time.After(now) {
 		return "pending"
 	}
 	return "active"
@@ -311,7 +311,7 @@ func (q *VoucherFilter) WithPurchase(purchase int64) *VoucherFilter {
 }
 
 func (q *VoucherFilter) WithTransactionDatetime(transactionDatetime time.Time) *VoucherFilter {
-	q.TransactionDatetime = NewNanoTime(transactionDatetime)
+	q.TransactionDatetime = NanoTime{Time: transactionDatetime}
 	return q
 }
 

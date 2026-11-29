@@ -98,7 +98,7 @@ func (q *userController) V1SellerSignIn(c fiber.Ctx) error {
 		if user.FailedAttempts >= loginMaxFailedAttempts {
 			user.Status = models.UserStatusLocked
 			user.UnlockToken = new(helper.RandomNumber(6))
-			user.LockedAt = models.NewNanoTime(now).Pointer()
+			user.LockedAt = new(models.NanoTime{Time: now})
 		}
 	} else {
 		user.SignInCount++
@@ -108,7 +108,7 @@ func (q *userController) V1SellerSignIn(c fiber.Ctx) error {
 		if user.CurrentSignInIP != nil {
 			user.LastSignInIP = new(*user.CurrentSignInIP)
 		}
-		user.CurrentSignInAt = models.NewNanoTime(now).Pointer()
+		user.CurrentSignInAt = new(models.NanoTime{Time: now})
 		user.CurrentSignInIP = new(c.IP())
 	}
 	tx, err := repositories.BeginTx(ctx)
@@ -155,8 +155,8 @@ func (q *userController) V1SellerSignIn(c fiber.Ctx) error {
 	expiredAt := now.Add(helper.GetAccessTokenAge()).Add(time.Nanosecond)
 	jsonWebTokenRequest := &models.JsonWebToken{
 		UserID:    user.ID,
-		CreatedAt: models.NewNanoTime(now),
-		ExpiredAt: models.NewNanoTime(expiredAt),
+		CreatedAt: models.NanoTime{Time: now},
+		ExpiredAt: models.NanoTime{Time: expiredAt},
 	}
 	jsonWebToken, err := q.jsonWebTokenService.CreateJsonWebToken(ctx, tx, jsonWebTokenRequest)
 	if err != nil {
@@ -165,7 +165,7 @@ func (q *userController) V1SellerSignIn(c fiber.Ctx) error {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	tokenString, err := helper.GenerateAccessToken(user.ID.String(), jsonWebToken.ID.String(), user.MobilePhone, jsonWebToken.CreatedAt.Time(), jsonWebToken.ExpiredAt.Time())
+	tokenString, err := helper.GenerateAccessToken(user.ID.String(), jsonWebToken.ID.String(), user.MobilePhone, jsonWebToken.CreatedAt.Time, jsonWebToken.ExpiredAt.Time)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrGenerateAccessToken")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
@@ -256,13 +256,13 @@ func (q *userController) V1BuyerSignUp(c fiber.Ctx) error {
 		Status:                        models.UserStatusActive,
 		Name:                          request.Name,
 		Username:                      &request.Username,
-		MobilePhoneConfirmationSentAt: models.NewNanoTime(now).Pointer(),
+		MobilePhoneConfirmationSentAt: new(models.NanoTime{Time: now}),
 		MobilePhoneConfirmationToken:  &encryptedMobilePhoneConfirmationToken,
 		MobilePhone:                   request.MobilePhone,
 		EncryptedPassword:             &encryptedPasword,
 		Photo:                         os.Getenv("BUYER_DEFAULT_PHOTO"),
-		CreatedAt:                     models.NewNanoTime(now),
-		UpdatedAt:                     models.NewNanoTime(now),
+		CreatedAt:                     models.NanoTime{Time: now},
+		UpdatedAt:                     models.NanoTime{Time: now},
 	}
 	if request.ReferralCode != "" {
 		referrer, err := q.userService.FindUser(
@@ -395,7 +395,7 @@ func (q *userController) V1BuyerSignIn(c fiber.Ctx) error {
 		if user.FailedAttempts >= loginMaxFailedAttempts {
 			user.Status = models.UserStatusLocked
 			user.UnlockToken = new(helper.RandomNumber(6))
-			user.LockedAt = models.NewNanoTime(now).Pointer()
+			user.LockedAt = new(models.NanoTime{Time: now})
 		}
 	} else {
 		user.SignInCount++
@@ -405,7 +405,7 @@ func (q *userController) V1BuyerSignIn(c fiber.Ctx) error {
 		if user.CurrentSignInIP != nil {
 			user.LastSignInIP = new(*user.CurrentSignInIP)
 		}
-		user.CurrentSignInAt = models.NewNanoTime(now).Pointer()
+		user.CurrentSignInAt = new(models.NanoTime{Time: now})
 		user.CurrentSignInIP = new(c.IP())
 	}
 	tx, err := repositories.BeginTx(ctx)
@@ -452,8 +452,8 @@ func (q *userController) V1BuyerSignIn(c fiber.Ctx) error {
 	expiredAt := now.Add(helper.GetAccessTokenAge()).Add(time.Nanosecond)
 	jsonWebTokenRequest := &models.JsonWebToken{
 		UserID:    user.ID,
-		CreatedAt: models.NewNanoTime(now),
-		ExpiredAt: models.NewNanoTime(expiredAt),
+		CreatedAt: models.NanoTime{Time: now},
+		ExpiredAt: models.NanoTime{Time: expiredAt},
 	}
 	jsonWebToken, err := q.jsonWebTokenService.CreateJsonWebToken(ctx, tx, jsonWebTokenRequest)
 	if err != nil {
@@ -462,7 +462,7 @@ func (q *userController) V1BuyerSignIn(c fiber.Ctx) error {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	tokenString, err := helper.GenerateAccessToken(user.ID.String(), jsonWebToken.ID.String(), user.MobilePhone, jsonWebToken.CreatedAt.Time(), jsonWebToken.ExpiredAt.Time())
+	tokenString, err := helper.GenerateAccessToken(user.ID.String(), jsonWebToken.ID.String(), user.MobilePhone, jsonWebToken.CreatedAt.Time, jsonWebToken.ExpiredAt.Time)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrGenerateAccessToken")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
@@ -520,7 +520,7 @@ func (q *userController) V1BuyerConfirmMobilePhone(c fiber.Ctx) error {
 			JSON(c)
 	}
 	currentUser.MobilePhoneConfirmationToken = nil
-	currentUser.MobilePhoneConfirmedAt = models.NewNanoTime(time.Now()).Pointer()
+	currentUser.MobilePhoneConfirmedAt = new(models.NanoTime{Time: time.Now()})
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")

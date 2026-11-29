@@ -145,9 +145,9 @@ func (q *productController) V1SellerCreate(c fiber.Ctx) (err error) {
 	request.ProductCategoryName = productCategory.Name
 	request.Hits = 0
 	request.CreatedBy = currentUser.ID
-	request.CreatedAt = models.NewNanoTime(now)
+	request.CreatedAt = models.NanoTime{Time: now}
 	request.UpdatedBy = currentUser.ID
-	request.UpdatedAt = models.NewNanoTime(now)
+	request.UpdatedAt = models.NanoTime{Time: now}
 	var productVariants []*models.ProductVariant
 	var recipeItems []*models.RecipeItem
 	if product != nil {
@@ -394,7 +394,7 @@ func (q *productController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	request.ProductCategoryName = productCategory.Name
 	request.Hits = product.Hits
 	request.UpdatedBy = currentUser.ID
-	request.UpdatedAt = models.NewNanoTime(time.Now())
+	request.UpdatedAt = models.NanoTime{Time: time.Now()}
 	request.DeletedBy = nil
 	request.DeletedAt = nil
 	request.DeletionReason = nil
@@ -524,7 +524,7 @@ func (q *productController) V1SellerDelete(c fiber.Ctx) (err error) {
 	}
 	request.RecordStatus = models.RecordStatusDeleted
 	request.DeletedBy = &currentUser.ID
-	request.DeletedAt = models.NewNanoTime(time.Now()).Pointer()
+	request.DeletedAt = new(models.NanoTime{Time: time.Now()})
 	request.DeletionReason = nil
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
