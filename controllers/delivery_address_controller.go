@@ -150,7 +150,7 @@ func (q *deliveryAddressController) V1BuyerCreate(c fiber.Ctx) (err error) {
 				SetMessage(err.Error()).
 				JSON(c)
 		}
-		distanceMeters, err := decimal.New(request.DistanceMeters, 0)
+		distanceMeters, err := decimal.New(int64(request.DistanceMeters), 0)
 		if err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNew")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
@@ -168,7 +168,8 @@ func (q *deliveryAddressController) V1BuyerCreate(c fiber.Ctx) (err error) {
 		request.UserID = currentUser.ID
 		request.OriginLongitude = setting.DeliveryOriginLongitude
 		request.OriginLatitude = setting.DeliveryOriginLatitude
-		request.DistanceKM, _, _ = distanceKM.Ceil(0).Int64(0)
+		distanceKM64, _, _ := distanceKM.Ceil(0).Int64(0)
+		request.DistanceKM = uint64(distanceKM64)
 		request.CreatedAt = models.NewNanoTime(now)
 		request.UpdatedAt = models.NewNanoTime(now)
 		if request.DistanceKM > setting.DeliveryMaxDistanceKM {
@@ -322,7 +323,7 @@ func (q *deliveryAddressController) V1BuyerUpdate(c fiber.Ctx) (err error) {
 				SetMessage(err.Error()).
 				JSON(c)
 		}
-		distanceMeters, err := decimal.New(deliveryAddress.DistanceMeters, 0)
+		distanceMeters, err := decimal.New(int64(deliveryAddress.DistanceMeters), 0)
 		if err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNew")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
@@ -338,7 +339,8 @@ func (q *deliveryAddressController) V1BuyerUpdate(c fiber.Ctx) (err error) {
 		}
 		deliveryAddress.DestinationLatitude = request.DestinationLatitude
 		deliveryAddress.DestinationLongitude = request.DestinationLongitude
-		deliveryAddress.DistanceKM, _, _ = distanceKM.Ceil(0).Int64(0)
+		distanceKM64, _, _ := distanceKM.Ceil(0).Int64(0)
+		deliveryAddress.DistanceKM = uint64(distanceKM64)
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {

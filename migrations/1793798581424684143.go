@@ -20,8 +20,8 @@ func init() {
 					id UUID NOT NULL PRIMARY KEY DEFAULT (UUID_v7())
 					, user_id UUID
 					, deleted_user_id UUID
-					, created_at BIGINT NOT NULL
-					, updated_at BIGINT NOT NULL
+					, created_at BIGINT UNSIGNED NOT NULL
+					, updated_at BIGINT UNSIGNED NOT NULL
 					, CONSTRAINT carts_user_id_fkey FOREIGN KEY (user_id) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, CONSTRAINT carts_unique_user_id UNIQUE (user_id)
 					, CONSTRAINT carts_deleted_user_id_fkey FOREIGN KEY (deleted_user_id) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT

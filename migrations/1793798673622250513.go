@@ -27,18 +27,18 @@ func init() {
 					, product_photo TEXT NOT NULL
 					, product_ready_stock BOOLEAN NOT NULL
 					, stock_unit TEXT NOT NULL
-					, base_price bigint NOT NULL
-					, selling_price bigint NOT NULL
-					, discount_type smallint NOT NULL
-					, discount_rate bigint NOT NULL
-					, discount_minimum_quantity bigint NOT NULL
-					, discount_amount bigint NOT NULL
-					, sale_price bigint NOT NULL
+					, base_price bigint UNSIGNED NOT NULL
+					, selling_price bigint UNSIGNED NOT NULL
+					, discount_type smallint UNSIGNED NOT NULL
+					, discount_rate bigint UNSIGNED NOT NULL
+					, discount_minimum_quantity bigint UNSIGNED NOT NULL
+					, discount_amount bigint UNSIGNED NOT NULL
+					, sale_price bigint UNSIGNED NOT NULL
 					, description TEXT NOT NULL
-					, quantity bigint NOT NULL
+					, quantity bigint UNSIGNED NOT NULL
 					, note TEXT NOT NULL
-					, created_at BIGINT NOT NULL
-					, updated_at BIGINT NOT NULL
+					, created_at BIGINT UNSIGNED NOT NULL
+					, updated_at BIGINT UNSIGNED NOT NULL
 					, CONSTRAINT cart_items_cart_id_fkey FOREIGN KEY (cart_id) REFERENCES carts (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, CONSTRAINT cart_items_product_variant_id_fkey FOREIGN KEY (product_variant_id) REFERENCES product_variants (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, CONSTRAINT cart_items_product_category_id_fkey FOREIGN KEY (product_category_id) REFERENCES product_categories (id) ON UPDATE CASCADE ON DELETE RESTRICT

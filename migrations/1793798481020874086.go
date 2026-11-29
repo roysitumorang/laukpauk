@@ -20,7 +20,7 @@ func init() {
 					id UUID NOT NULL PRIMARY KEY DEFAULT (UUID_v7())
 					, voucher_id UUID NOT NULL
 					, user_id UUID NOT NULL
-					, created_at BIGINT NOT NULL
+					, created_at BIGINT UNSIGNED NOT NULL
 					, CONSTRAINT vouchers_users_voucher_id_fkey FOREIGN KEY (voucher_id) REFERENCES vouchers (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, CONSTRAINT vouchers_users_user_id_fkey FOREIGN KEY (user_id) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, CONSTRAINT vouchers_users_unique_voucher_id_user_id UNIQUE (voucher_id, user_id)

@@ -34,7 +34,7 @@ func FindVouchers(ctx context.Context, c fiber.Ctx) (*models.VoucherFilter, erro
 	purchase, _ := strconv.ParseInt(c.Query("purchase"), 10, 64)
 	if purchase > 0 {
 		urlValues.Set("purchase", strconv.FormatInt(purchase, 10))
-		response.WithPurchase(purchase)
+		response.WithPurchase(uint64(purchase))
 	}
 	if sortBy := urlValues["sort_by"]; len(sortBy) > 0 {
 		urlValues.Set("sort_by", c.Query("sort_by"))

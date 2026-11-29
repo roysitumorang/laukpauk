@@ -18,27 +18,27 @@ func init() {
 				ctx,
 				`CREATE TABLE vouchers (
 					id UUID NOT NULL PRIMARY KEY DEFAULT (UUID_v7())
-					, record_status smallint NOT NULL
-					, voucher_type smallint NOT NULL
-					, target_audience smallint NOT NULL
+					, record_status smallint UNSIGNED NOT NULL
+					, voucher_type smallint UNSIGNED NOT NULL
+					, target_audience smallint UNSIGNED NOT NULL
 					, code VARCHAR(255)
 					, deleted_code TEXT
 					, photo TEXT NOT NULL
 					, name TEXT NOT NULL
-					, discount bigint NOT NULL
-					, minimum_purchase bigint NOT NULL
-					, quota_per_buyer bigint NOT NULL
-					, effective_start_time BIGINT NOT NULL
-					, effective_end_time BIGINT NOT NULL
-					, effective_start_date BIGINT NOT NULL
-					, effective_end_date BIGINT NOT NULL
+					, discount bigint UNSIGNED NOT NULL
+					, minimum_purchase bigint UNSIGNED NOT NULL
+					, quota_per_buyer bigint UNSIGNED NOT NULL
+					, effective_start_time BIGINT UNSIGNED NOT NULL
+					, effective_end_time BIGINT UNSIGNED NOT NULL
+					, effective_start_date BIGINT UNSIGNED NOT NULL
+					, effective_end_date BIGINT UNSIGNED NOT NULL
 					, description TEXT NOT NULL
 					, created_by UUID NOT NULL
-					, created_at BIGINT NOT NULL
+					, created_at BIGINT UNSIGNED NOT NULL
 					, updated_by UUID NOT NULL
-					, updated_at BIGINT NOT NULL
+					, updated_at BIGINT UNSIGNED NOT NULL
 					, deleted_by UUID
-					, deleted_at BIGINT
+					, deleted_at BIGINT UNSIGNED
 					, deletion_reason TEXT
 					, CONSTRAINT vouchers_created_by_fkey FOREIGN KEY (created_by) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, CONSTRAINT vouchers_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT

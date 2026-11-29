@@ -21,13 +21,13 @@ func init() {
 					, user_id UUID NOT NULL
 					, recipient_name TEXT NOT NULL
 					, bank_account TEXT NOT NULL
-					, amount bigint NOT NULL
+					, amount bigint UNSIGNED NOT NULL
 					, description TEXT NOT NULL
 					, status TEXT NOT NULL
 					, reviewed_by UUID
-					, reviewed_at BIGINT
+					, reviewed_at BIGINT UNSIGNED
 					, rejection_reason TEXT
-					, created_at BIGINT NOT NULL
+					, created_at BIGINT UNSIGNED NOT NULL
 					, CONSTRAINT withdrawals_user_id_fkey FOREIGN KEY (user_id) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, CONSTRAINT withdrawals_reviewed_by_fkey FOREIGN KEY (reviewed_by) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 				) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_as_ci;`,

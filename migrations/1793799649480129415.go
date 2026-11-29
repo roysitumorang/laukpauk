@@ -18,18 +18,18 @@ func init() {
 				ctx,
 				`CREATE TABLE points (
 					id UUID NOT NULL PRIMARY KEY DEFAULT (UUID_v7())
-					, record_status smallint NOT NULL
-					, point_type smallint NOT NULL
+					, record_status smallint UNSIGNED NOT NULL
+					, point_type smallint UNSIGNED NOT NULL
 					, user_id UUID NOT NULL
-					, amount bigint NOT NULL
+					, amount bigint UNSIGNED NOT NULL
 					, transaction_id UUID
 					, description TEXT NOT NULL
 					, created_by UUID
-					, created_at BIGINT NOT NULL
+					, created_at BIGINT UNSIGNED NOT NULL
 					, updated_by UUID
-					, updated_at BIGINT NOT NULL
+					, updated_at BIGINT UNSIGNED NOT NULL
 					, deleted_by UUID
-					, deleted_at BIGINT
+					, deleted_at BIGINT UNSIGNED
 					, deletion_reason TEXT
 					, CONSTRAINT points_user_id_fkey FOREIGN KEY (user_id) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, CONSTRAINT points_transaction_id_fkey FOREIGN KEY (transaction_id) REFERENCES transactions (id) ON UPDATE CASCADE ON DELETE RESTRICT

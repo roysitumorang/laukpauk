@@ -18,21 +18,21 @@ func init() {
 				ctx,
 				`CREATE TABLE delivery_addresses (
 					id UUID NOT NULL PRIMARY KEY DEFAULT (UUID_v7())
-					, record_status smallint NOT NULL
+					, record_status smallint UNSIGNED NOT NULL
 					, user_id UUID NOT NULL
 					, origin_longitude VARCHAR(255) NOT NULL
 					, origin_latitude VARCHAR(255) NOT NULL
 					, destination_longitude VARCHAR(255) NOT NULL
 					, destination_latitude VARCHAR(255) NOT NULL
-					, distance_meters bigint NOT NULL
-					, distance_km bigint NOT NULL
+					, distance_meters bigint UNSIGNED NOT NULL
+					, distance_km bigint UNSIGNED NOT NULL
 					, street_address TEXT NOT NULL
 					, street_address_note TEXT NOT NULL
 					, label TEXT NOT NULL
 					, main BOOLEAN NOT NULL
-					, created_at BIGINT NOT NULL
-					, updated_at BIGINT NOT NULL
-					, deleted_at BIGINT
+					, created_at BIGINT UNSIGNED NOT NULL
+					, updated_at BIGINT UNSIGNED NOT NULL
+					, deleted_at BIGINT UNSIGNED
 					, deletion_reason TEXT
 					, main_user_id UUID AS (IF(main, user_id, NULL)) PERSISTENT INVISIBLE
 					, CONSTRAINT delivery_addresses_user_id_fkey FOREIGN KEY (user_id) REFERENCES users (id) ON UPDATE RESTRICT ON DELETE RESTRICT

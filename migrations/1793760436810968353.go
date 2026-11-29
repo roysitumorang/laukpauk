@@ -23,42 +23,42 @@ func init() {
 					, role VARCHAR(255) NOT NULL
 					, status VARCHAR(255) NOT NULL
 					, name TEXT NOT NULL
-					, mobile_phone_confirmation_sent_at BIGINT
+					, mobile_phone_confirmation_sent_at BIGINT UNSIGNED
 					, mobile_phone_confirmation_token TEXT
-					, mobile_phone_confirmed_at BIGINT
+					, mobile_phone_confirmed_at BIGINT UNSIGNED
 					, mobile_phone VARCHAR(255) NOT NULL
 					, username VARCHAR(255)
-					, email_confirmation_sent_at BIGINT
+					, email_confirmation_sent_at BIGINT UNSIGNED
 					, email_confirmation_token TEXT
-					, email_confirmed_at BIGINT
+					, email_confirmed_at BIGINT UNSIGNED
 					, email VARCHAR(255)
 					, encrypted_password TEXT
-					, password_reset_sent_at BIGINT
+					, password_reset_sent_at BIGINT UNSIGNED
 					, password_reset_token TEXT
-					, password_changed_at BIGINT
-					, sign_in_count integer NOT NULL DEFAULT 0
-					, current_sign_in_at BIGINT
-					, last_sign_in_at BIGINT
+					, password_changed_at BIGINT UNSIGNED
+					, sign_in_count integer UNSIGNED NOT NULL DEFAULT 0
+					, current_sign_in_at BIGINT UNSIGNED
+					, last_sign_in_at BIGINT UNSIGNED
 					, current_sign_in_ip TEXT
 					, last_sign_in_ip TEXT
-					, failed_attempts integer NOT NULL DEFAULT 0
+					, failed_attempts integer UNSIGNED NOT NULL DEFAULT 0
 					, unlock_token TEXT
-					, locked_at BIGINT
+					, locked_at BIGINT UNSIGNED
 					, otp_secret TEXT
-					, otp_expired_at BIGINT
+					, otp_expired_at BIGINT UNSIGNED
 					, photo TEXT NOT NULL
 					, user_level TEXT NOT NULL
 					, referral_code VARCHAR(255)
 					, referrer_id UUID
-					, referral_points bigint
-					, reward_points bigint
-					, wallet bigint
+					, referral_points bigint UNSIGNED
+					, reward_points bigint UNSIGNED
+					, wallet bigint UNSIGNED
 					, created_by UUID
-					, created_at BIGINT NOT NULL
+					, created_at BIGINT UNSIGNED NOT NULL
 					, updated_by UUID
-					, updated_at BIGINT NOT NULL
+					, updated_at BIGINT UNSIGNED NOT NULL
 					, deactivated_by UUID
-					, deactivated_at BIGINT
+					, deactivated_at BIGINT UNSIGNED
 					, deactivation_reason TEXT
 					, CONSTRAINT users_unique_mobile_phone UNIQUE (mobile_phone)
 					, CONSTRAINT users_unique_username UNIQUE (username)

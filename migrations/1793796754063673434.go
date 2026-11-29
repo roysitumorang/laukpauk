@@ -19,8 +19,8 @@ func init() {
 				`CREATE TABLE json_web_tokens (
 					id UUID NOT NULL PRIMARY KEY DEFAULT (UUID_v7())
 					, user_id UUID NOT NULL
-					, created_at BIGINT NOT NULL
-					, expired_at BIGINT NOT NULL
+					, created_at BIGINT UNSIGNED NOT NULL
+					, expired_at BIGINT UNSIGNED NOT NULL
 					, CONSTRAINT json_web_tokens_user_id_fkey FOREIGN KEY (user_id) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 				) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_as_ci;`,
 			); err != nil {

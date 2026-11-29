@@ -18,7 +18,7 @@ func init() {
 				ctx,
 				`CREATE TABLE recipe_items (
 					id UUID NOT NULL PRIMARY KEY DEFAULT (UUID_v7())
-					, record_status smallint NOT NULL
+					, record_status smallint UNSIGNED NOT NULL
 					, recipe_id UUID NOT NULL
 					, product_id UUID NOT NULL
 					, product_name TEXT NOT NULL
@@ -26,14 +26,14 @@ func init() {
 					, product_ready_stock BOOLEAN NOT NULL
 					, product_variant_id UUID NOT NULL
 					, product_variant_stock_unit TEXT NOT NULL
-					, quantity bigint NOT NULL
+					, quantity bigint UNSIGNED NOT NULL
 					, note TEXT NOT NULL
 					, created_by UUID NOT NULL
-					, created_at BIGINT NOT NULL
+					, created_at BIGINT UNSIGNED NOT NULL
 					, updated_by UUID NOT NULL
-					, updated_at BIGINT NOT NULL
+					, updated_at BIGINT UNSIGNED NOT NULL
 					, deleted_by UUID
-					, deleted_at BIGINT
+					, deleted_at BIGINT UNSIGNED
 					, deletion_reason TEXT
 					, active_recipe_id UUID AS (IF(record_status = 0, recipe_id, NULL)) PERSISTENT INVISIBLE
 					, CONSTRAINT recipe_items_recipe_id_fkey FOREIGN KEY (recipe_id) REFERENCES recipes (id) ON UPDATE RESTRICT ON DELETE RESTRICT

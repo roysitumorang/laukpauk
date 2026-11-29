@@ -18,7 +18,7 @@ func init() {
 				ctx,
 				`CREATE TABLE product_variants (
 					id UUID NOT NULL PRIMARY KEY DEFAULT (UUID_v7())
-					, record_status smallint NOT NULL
+					, record_status smallint UNSIGNED NOT NULL
 					, product_category_id UUID NOT NULL
 					, product_category_name TEXT NOT NULL
 					, product_id UUID NOT NULL
@@ -26,21 +26,21 @@ func init() {
 					, product_photo TEXT NOT NULL
 					, product_ready_stock BOOLEAN NOT NULL
 					, stock_unit VARCHAR(255) NOT NULL
-					, weight_in_grams bigint NOT NULL
-					, base_price bigint NOT NULL
-					, selling_price bigint NOT NULL
-					, discount_type smallint NOT NULL
-					, discount_rate bigint NOT NULL
-					, discount_minimum_quantity bigint NOT NULL
-					, discount_amount bigint NOT NULL
-					, sale_price bigint NOT NULL
+					, weight_in_grams bigint UNSIGNED NOT NULL
+					, base_price bigint UNSIGNED NOT NULL
+					, selling_price bigint UNSIGNED NOT NULL
+					, discount_type smallint UNSIGNED NOT NULL
+					, discount_rate bigint UNSIGNED NOT NULL
+					, discount_minimum_quantity bigint UNSIGNED NOT NULL
+					, discount_amount bigint UNSIGNED NOT NULL
+					, sale_price bigint UNSIGNED NOT NULL
 					, description TEXT NOT NULL
 					, created_by UUID NOT NULL
-					, created_at BIGINT NOT NULL
+					, created_at BIGINT UNSIGNED NOT NULL
 					, updated_by UUID NOT NULL
-					, updated_at BIGINT NOT NULL
+					, updated_at BIGINT UNSIGNED NOT NULL
 					, deleted_by UUID
-					, deleted_at BIGINT
+					, deleted_at BIGINT UNSIGNED
 					, deletion_reason TEXT
 					, active_stock_unit_key VARCHAR(255) AS (IF(record_status = 0, stock_unit, NULL)) PERSISTENT INVISIBLE
 					, CONSTRAINT product_variants_product_category_id_fkey FOREIGN KEY (product_category_id) REFERENCES product_categories (id) ON UPDATE CASCADE ON DELETE RESTRICT
