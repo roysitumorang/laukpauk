@@ -191,7 +191,7 @@ func (q *Transaction) Validate() error {
 	if q.DeliveryDatetime.IsZero() {
 		return errors.New("delivery_datetime: is required")
 	}
-	if !q.DeliveryDatetime.Time().After(time.Now()) {
+	if !q.DeliveryDatetime.Time.After(time.Now()) {
 		return errors.New("delivery_datetime: should exceed current date")
 	}
 	if len(q.Items) == 0 {
@@ -452,22 +452,22 @@ func (q *TransactionFilter) WithPaymentIDs(paymentIDs ...string) *TransactionFil
 }
 
 func (q *TransactionFilter) WithPaymentDueDate(paymentDueDate time.Time) *TransactionFilter {
-	q.PaymentDueDate = NewNanoTime(paymentDueDate)
+	q.PaymentDueDate = NanoTime{Time: paymentDueDate}
 	return q
 }
 
 func (q *TransactionFilter) WithCreatedAtStart(createdAtStart time.Time) *TransactionFilter {
-	q.CreatedAtStart = NewNanoTime(createdAtStart)
+	q.CreatedAtStart = NanoTime{Time: createdAtStart}
 	return q
 }
 
 func (q *TransactionFilter) WithCreatedAtEnd(createdAtEnd time.Time) *TransactionFilter {
-	q.CreatedAtEnd = NewNanoTime(createdAtEnd)
+	q.CreatedAtEnd = NanoTime{Time: createdAtEnd}
 	return q
 }
 
 func (q *TransactionFilter) WithShippedAt(shippedAt time.Time) *TransactionFilter {
-	q.ShippedAt = NewNanoTime(shippedAt)
+	q.ShippedAt = NanoTime{Time: shippedAt}
 	return q
 }
 

@@ -70,7 +70,7 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 			JSON(c)
 	}
 	request.UpdatedBy = currentUser.ID
-	request.UpdatedAt = models.NewNanoTime(time.Now())
+	request.UpdatedAt = models.NanoTime{Time: time.Now()}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")

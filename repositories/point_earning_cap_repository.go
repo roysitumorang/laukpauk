@@ -378,7 +378,7 @@ func (q *pointEarningCapRepository) UpdatePointEarningCap(
 		}
 		_, _ = fmt.Fprintf(sb, " updated_by = $%d", n)
 	}
-	if !response.UpdatedAt.Equal(request.UpdatedAt) {
+	if !response.UpdatedAt.Equal(request.UpdatedAt.Time) {
 		params = append(params, request.UpdatedAt)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")

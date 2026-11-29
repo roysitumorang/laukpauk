@@ -183,7 +183,7 @@ func (q *notificationService) ConsumeMessage(
 				return err
 			}
 		}
-		notification.SentAt = models.NewNanoTime(time.Now()).Pointer()
+		notification.SentAt = new(models.NanoTime{Time: time.Now()})
 		tx, err := repositories.BeginTx(ctx)
 		if err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
