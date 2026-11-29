@@ -125,6 +125,17 @@ func init() {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrHashPassword")
 				return
 			}
+			// the seed user's original timestamps
+			createdAt, err := models.ParseNanoTime("2006-01-02 15:04:05.000 -0700", "2021-12-16 17:26:51.000 +0700")
+			if err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrParseNanoTime")
+				return
+			}
+			updatedAt, err := models.ParseNanoTime("2006-01-02 15:04:05.000 -0700", "2024-12-11 07:41:55.000 +0700")
+			if err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrParseNanoTime")
+				return
+			}
 			if _, err = tx.ExecContext(
 				ctx,
 				`INSERT INTO users (
@@ -145,16 +156,16 @@ func init() {
 				models.RoleSeller,
 				models.UserStatusActive,
 				"Ben",
-				seedTime("2024-12-11 07:41:55.000 +0700"),
+				updatedAt,
 				"+6281265688889",
 				"bigben",
-				seedTime("2024-12-11 07:41:55.000 +0700"),
+				updatedAt,
 				"benni.surbakti@gmail.com",
 				encryptedPassword,
 				"seller-default.png",
 				models.UserLevelSellerOwner,
-				seedTime("2021-12-16 17:26:51.000 +0700"),
-				seedTime("2024-12-11 07:41:55.000 +0700"),
+				createdAt,
+				updatedAt,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExecContext")
 			}

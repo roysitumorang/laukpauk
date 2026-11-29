@@ -145,13 +145,3 @@ func init() {
 		0600,
 	)
 }
-
-// seedTime parses a seed timestamp such as "2024-12-11 07:41:55.000 +0700" into Unix nanoseconds, as the BIGINT time
-// columns store them.
-func seedTime(value string) int64 {
-	t, err := time.Parse("2006-01-02 15:04:05.000 -0700", value)
-	if err != nil {
-		panic(err)
-	}
-	return t.UnixNano()
-}
