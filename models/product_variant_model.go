@@ -2,6 +2,7 @@ package models
 
 import (
 	"errors"
+	"math"
 	"net/url"
 	"strings"
 
@@ -24,15 +25,15 @@ type ProductVariant struct {
 	ProductPhoto            string       `json:"product_photo"`
 	ProductReadyStock       bool         `json:"product_ready_stock"`
 	StockUnit               string       `json:"stock_unit"`
-	WeightInGrams           int64        `json:"weight_in_grams"`
-	BasePrice               int64        `json:"base_price"`
-	SellingPrice            int64        `json:"selling_price"`
+	WeightInGrams           uint64       `json:"weight_in_grams"`
+	BasePrice               uint64       `json:"base_price"`
+	SellingPrice            uint64       `json:"selling_price"`
 	DiscountType            DiscountType `json:"discount_type"`
 	DiscountTypeName        string       `json:"discount_type_name"`
-	DiscountRate            int64        `json:"discount_rate"`
-	DiscountMinimumQuantity int64        `json:"discount_minimum_quantity"`
-	DiscountAmount          int64        `json:"discount_amount"`
-	SalePrice               int64        `json:"sale_price"`
+	DiscountRate            uint64       `json:"discount_rate"`
+	DiscountMinimumQuantity uint64       `json:"discount_minimum_quantity"`
+	DiscountAmount          uint64       `json:"discount_amount"`
+	SalePrice               uint64       `json:"sale_price"`
 	Description             string       `json:"description"`
 	CreatedBy               uuid.UUID    `json:"created_by"`
 	CreatedAt               NanoTime     `json:"created_at"`
@@ -64,23 +65,23 @@ func (q *ProductVariant) Validate() error {
 	}
 	switch q.DiscountType {
 	case DiscountTypeFixedAmount:
-		if q.DiscountRate < 0 {
-			return errors.New("discount_rate: requires a positive integer minimum 0")
-		}
 		if q.DiscountRate >= q.SellingPrice {
 			return errors.New("discount_rate: cannot equal or exceed price")
 		}
 		q.DiscountAmount = q.DiscountRate
 		q.SalePrice = q.SellingPrice - q.DiscountAmount
 	case DiscountTypePercentage:
-		if q.DiscountRate < 0 || q.DiscountRate > 99 {
+		if q.DiscountRate > 99 {
 			return errors.New("discount_rate: requires a positive integer minimum 0 maximum 99")
 		}
-		sellingPrice, err := decimal.New(q.SellingPrice, 0)
+		if q.SellingPrice > math.MaxInt64 {
+			return errors.New("selling_price: is too large")
+		}
+		sellingPrice, err := decimal.New(int64(q.SellingPrice), 0)
 		if err != nil {
 			return err
 		}
-		discountRate, err := decimal.New(q.DiscountRate, 0)
+		discountRate, err := decimal.New(int64(q.DiscountRate), 0)
 		if err != nil {
 			return err
 		}
@@ -91,13 +92,11 @@ func (q *ProductVariant) Validate() error {
 		if discount, err = discount.Quo(decimal.Hundred); err != nil {
 			return err
 		}
-		q.DiscountAmount, _, _ = discount.Ceil(0).Int64(0)
+		discountAmount, _, _ := discount.Ceil(0).Int64(0)
+		q.DiscountAmount = uint64(discountAmount)
 		q.SalePrice = q.SellingPrice - q.DiscountAmount
 	default:
 		return errors.New("discount_type: not found")
-	}
-	if q.DiscountMinimumQuantity < 0 {
-		return errors.New("discount_minimum_quantity: requires a positive integer minimum 0")
 	}
 	return nil
 }

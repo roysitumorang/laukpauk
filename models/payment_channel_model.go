@@ -30,8 +30,8 @@ type (
 		ChannelCode          string    `json:"channel_code"`
 		Country              string    `json:"-"`
 		Currency             string    `json:"-"`
-		MinimumAmount        int64     `json:"-"`
-		MaximumAmount        int64     `json:"-"`
+		MinimumAmount        uint64    `json:"-"`
+		MaximumAmount        uint64    `json:"-"`
 		PaymentRequestExpiry float64   `json:"-"`
 		Refund               bool      `json:"-"`
 		ChannelType          string    `json:"-"`
@@ -41,7 +41,7 @@ type (
 
 	PaymentChannelFilter struct {
 		PaymentChannelIDs []uuid.UUID
-		Amount            int64
+		Amount            uint64
 		Keyword,
 		PaginationURL string
 		Sortings    []Sorting
@@ -64,7 +64,7 @@ func (q *PaymentChannelFilter) WithPaymentChannelIDs(paymentChannelIDs ...uuid.U
 	return q
 }
 
-func (q *PaymentChannelFilter) WithAmount(amount int64) *PaymentChannelFilter {
+func (q *PaymentChannelFilter) WithAmount(amount uint64) *PaymentChannelFilter {
 	q.Amount = amount
 	return q
 }

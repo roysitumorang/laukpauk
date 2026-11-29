@@ -17,7 +17,7 @@ type Cart struct {
 	ID            uuid.UUID   `json:"id"`
 	UserID        *uuid.UUID  `json:"user_id"`
 	DeletedUserID *uuid.UUID  `json:"-"`
-	Quantity      int64       `json:"quantity"`
+	Quantity      uint64      `json:"quantity"`
 	CreatedAt     NanoTime    `json:"-"`
 	UpdatedAt     NanoTime    `json:"-"`
 	Items         []*CartItem `json:"items"`
@@ -51,16 +51,16 @@ type CartItem struct {
 	ProductPhoto            string       `json:"product_photo"`
 	ProductReadyStock       bool         `json:"product_ready_stock"`
 	StockUnit               string       `json:"stock_unit"`
-	BasePrice               int64        `json:"base_price,omitempty"`
-	SellingPrice            int64        `json:"selling_price"`
+	BasePrice               uint64       `json:"base_price,omitempty"`
+	SellingPrice            uint64       `json:"selling_price"`
 	DiscountType            DiscountType `json:"discount_type"`
 	DiscountTypeName        string       `json:"discount_type_name"`
-	DiscountRate            int64        `json:"discount_rate"`
-	DiscountMinimumQuantity int64        `json:"discount_minimum_quantity"`
-	DiscountAmount          int64        `json:"discount_amount"`
-	SalePrice               int64        `json:"sale_price"`
+	DiscountRate            uint64       `json:"discount_rate"`
+	DiscountMinimumQuantity uint64       `json:"discount_minimum_quantity"`
+	DiscountAmount          uint64       `json:"discount_amount"`
+	SalePrice               uint64       `json:"sale_price"`
 	Description             string       `json:"description"`
-	Quantity                int64        `json:"quantity"`
+	Quantity                uint64       `json:"quantity"`
 	Note                    string       `json:"note"`
 	CreatedAt               NanoTime     `json:"-"`
 	UpdatedAt               NanoTime     `json:"-"`

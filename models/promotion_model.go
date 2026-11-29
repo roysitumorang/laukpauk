@@ -26,8 +26,8 @@ type Promotion struct {
 	Code               *string      `json:"code"`
 	DeletedCode        *string      `json:"deleted_code"`
 	Description        string       `json:"description"`
-	Discount           int64        `json:"discount"`
-	QuotaPerBuyer      int64        `json:"quota_per_buyer"`
+	Discount           uint64       `json:"discount"`
+	QuotaPerBuyer      uint64       `json:"quota_per_buyer"`
 	EffectiveStartDate NanoTime     `json:"effective_start_date"`
 	EffectiveEndDate   NanoTime     `json:"effective_end_date"`
 	CreatedBy          uuid.UUID    `json:"created_by"`
@@ -37,7 +37,7 @@ type Promotion struct {
 	DeletedBy          *uuid.UUID   `json:"deleted_by"`
 	DeletedAt          *NanoTime    `json:"deleted_at"`
 	DeletionReason     *string      `json:"deletion_reason"`
-	Usages             int64        `json:"usages"`
+	Usages             uint64       `json:"usages"`
 }
 
 func (q *Promotion) Validate() (err error) {

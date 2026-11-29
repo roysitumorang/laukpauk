@@ -95,7 +95,7 @@ func (q *userController) V1SellerSignIn(c fiber.Ctx) error {
 	if !matched {
 		user.FailedAttempts++
 		loginMaxFailedAttempts, _ := strconv.Atoi(os.Getenv("LOGIN_MAX_FAILED_ATTEMPTS"))
-		if user.FailedAttempts >= loginMaxFailedAttempts {
+		if user.FailedAttempts >= uint(max(0, loginMaxFailedAttempts)) {
 			user.Status = models.UserStatusLocked
 			user.UnlockToken = new(helper.RandomNumber(6))
 			user.LockedAt = models.NewNanoTime(now).Pointer()
@@ -392,7 +392,7 @@ func (q *userController) V1BuyerSignIn(c fiber.Ctx) error {
 	if !matched {
 		user.FailedAttempts++
 		loginMaxFailedAttempts, _ := strconv.Atoi(os.Getenv("LOGIN_MAX_FAILED_ATTEMPTS"))
-		if user.FailedAttempts >= loginMaxFailedAttempts {
+		if user.FailedAttempts >= uint(max(0, loginMaxFailedAttempts)) {
 			user.Status = models.UserStatusLocked
 			user.UnlockToken = new(helper.RandomNumber(6))
 			user.LockedAt = models.NewNanoTime(now).Pointer()

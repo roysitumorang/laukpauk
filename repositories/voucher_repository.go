@@ -922,7 +922,7 @@ func (q *voucherRepository) buildCondition(request *models.VoucherFilter, sb *st
 		t := time.Date(
 			1970,
 			1,
-			1,
+			2,
 			request.TransactionDatetime.Time().Hour(),
 			request.TransactionDatetime.Time().Minute(),
 			request.TransactionDatetime.Time().Second(),

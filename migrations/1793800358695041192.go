@@ -20,7 +20,7 @@ func init() {
 					id UUID NOT NULL PRIMARY KEY DEFAULT (UUID_v7())
 					, message_id UUID NOT NULL
 					, user_id UUID NOT NULL
-					, read_at BIGINT NOT NULL
+					, read_at BIGINT UNSIGNED NOT NULL
 					, CONSTRAINT message_receipts_message_id_fkey FOREIGN KEY (message_id) REFERENCES messages (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, CONSTRAINT message_receipts_user_id_fkey FOREIGN KEY (user_id) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, CONSTRAINT message_receipts_unique_message_id_user_id UNIQUE (message_id, user_id)

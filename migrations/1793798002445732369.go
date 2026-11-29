@@ -21,27 +21,27 @@ func init() {
 				ctx,
 				`CREATE TABLE delivery_plans (
 					id UUID NOT NULL PRIMARY KEY DEFAULT (UUID_v7())
-					, record_status smallint NOT NULL
+					, record_status smallint UNSIGNED NOT NULL
 					, name TEXT
-					, weekday bigint NOT NULL
-					, transaction_window_min BIGINT NOT NULL
-					, transaction_window_max BIGINT NOT NULL
-					, delivery_time_interval bigint NOT NULL
+					, weekday bigint UNSIGNED NOT NULL
+					, transaction_window_min BIGINT UNSIGNED NOT NULL
+					, transaction_window_max BIGINT UNSIGNED NOT NULL
+					, delivery_time_interval bigint UNSIGNED NOT NULL
 					, same_day BOOLEAN NOT NULL
-					, same_day_window_min BIGINT
-					, same_day_window_max BIGINT
+					, same_day_window_min BIGINT UNSIGNED
+					, same_day_window_max BIGINT UNSIGNED
 					, next_day BOOLEAN NOT NULL
-					, next_day_window_min BIGINT
-					, next_day_window_max BIGINT
+					, next_day_window_min BIGINT UNSIGNED
+					, next_day_window_max BIGINT UNSIGNED
 					, next_two_day BOOLEAN NOT NULL
-					, next_two_day_window_min BIGINT
-					, next_two_day_window_max BIGINT
+					, next_two_day_window_min BIGINT UNSIGNED
+					, next_two_day_window_max BIGINT UNSIGNED
 					, created_by UUID NOT NULL
-					, created_at BIGINT NOT NULL
+					, created_at BIGINT UNSIGNED NOT NULL
 					, updated_by UUID NOT NULL
-					, updated_at BIGINT NOT NULL
+					, updated_at BIGINT UNSIGNED NOT NULL
 					, deleted_by UUID
-					, deleted_at BIGINT
+					, deleted_at BIGINT UNSIGNED
 					, deletion_reason TEXT
 					, CONSTRAINT delivery_plans_created_by_fkey FOREIGN KEY (created_by) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, CONSTRAINT delivery_plans_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT

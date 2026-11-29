@@ -38,12 +38,12 @@ type TransactionRepository interface {
 		ctx context.Context,
 		userID uuid.UUID,
 		voucherIDs ...uuid.UUID,
-	) (map[uuid.UUID]int64, error)
+	) (map[uuid.UUID]uint64, error)
 	FindPromotionsUsages(
 		ctx context.Context,
 		userID uuid.UUID,
 		promotionIDs ...uuid.UUID,
-	) (map[uuid.UUID]int64, error)
+	) (map[uuid.UUID]uint64, error)
 }
 
 type transactionRepository struct {
@@ -1680,9 +1680,9 @@ func (q *transactionRepository) FindVouchersUsages(
 	ctx context.Context,
 	userID uuid.UUID,
 	voucherIDs ...uuid.UUID,
-) (map[uuid.UUID]int64, error) {
+) (map[uuid.UUID]uint64, error) {
 	ctxt := "TransactionRepository-FindVouchersUsages"
-	response := map[uuid.UUID]int64{}
+	response := map[uuid.UUID]uint64{}
 	var params []any
 	sb := pools.BuilderPool.Get()
 	defer func() {
@@ -1724,7 +1724,7 @@ func (q *transactionRepository) FindVouchersUsages(
 	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var voucherID uuid.UUID
-		var usages int64
+		var usages uint64
 		if err = rows.Scan(
 			&voucherID,
 			&usages,
@@ -1745,9 +1745,9 @@ func (q *transactionRepository) FindPromotionsUsages(
 	ctx context.Context,
 	userID uuid.UUID,
 	promotionIDs ...uuid.UUID,
-) (map[uuid.UUID]int64, error) {
+) (map[uuid.UUID]uint64, error) {
 	ctxt := "TransactionRepository-FindPromotionsUsages"
-	response := map[uuid.UUID]int64{}
+	response := map[uuid.UUID]uint64{}
 	var params []any
 	sb := pools.BuilderPool.Get()
 	defer func() {
@@ -1789,7 +1789,7 @@ func (q *transactionRepository) FindPromotionsUsages(
 	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var promotionID uuid.UUID
-		var usages int64
+		var usages uint64
 		if err = rows.Scan(
 			&promotionID,
 			&usages,

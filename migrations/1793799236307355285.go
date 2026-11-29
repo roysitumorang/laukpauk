@@ -19,9 +19,9 @@ func init() {
 				`CREATE TABLE transaction_counters (
 					id UUID NOT NULL PRIMARY KEY DEFAULT (UUID_v7())
 					, transaction_window TEXT NOT NULL
-					, hits bigint NOT NULL CHECK (hits >= 0)
-					, created_at BIGINT NOT NULL
-					, updated_at BIGINT NOT NULL
+					, hits bigint UNSIGNED NOT NULL CHECK (hits >= 0)
+					, created_at BIGINT UNSIGNED NOT NULL
+					, updated_at BIGINT UNSIGNED NOT NULL
 					, CONSTRAINT transaction_counters_unique_transaction_window UNIQUE (transaction_window)
 				) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_as_ci;`,
 			); err != nil {

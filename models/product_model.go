@@ -27,8 +27,8 @@ type Product struct {
 	Description         string            `json:"description"`
 	ReadyStock          bool              `json:"ready_stock"`
 	Pinned              bool              `json:"pinned"`
-	Hits                int64             `json:"hits"`
-	LowestSellingPrice  int64             `json:"lowest_selling_price"`
+	Hits                uint64            `json:"hits"`
+	LowestSellingPrice  uint64            `json:"lowest_selling_price"`
 	CreatedBy           uuid.UUID         `json:"created_by"`
 	CreatedAt           NanoTime          `json:"created_at"`
 	UpdatedBy           uuid.UUID         `json:"updated_by"`

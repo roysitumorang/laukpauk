@@ -55,7 +55,7 @@ func (m *Migrator) Migrate(ctx context.Context) error {
 	}(ctx)
 	if _, err = tx.ExecContext(
 		ctx,
-		"CREATE TABLE IF NOT EXISTS `migrations` (`version` bigint NOT NULL PRIMARY KEY) ENGINE=InnoDB",
+		"CREATE TABLE IF NOT EXISTS `migrations` (`version` bigint UNSIGNED NOT NULL PRIMARY KEY) ENGINE=InnoDB",
 	); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExecContext")
 		return err
