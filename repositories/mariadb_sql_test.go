@@ -26,7 +26,7 @@ func TestMariaDBSQLRoundTrip(t *testing.T) {
 	}
 	ref := newTestUUID(t)
 	// BIGINT Unix nanoseconds keep full precision, unlike DATETIME(6)
-	at := models.NewNanoTime(time.Date(2026, 11, 28, 10, 47, 1, 123456789, time.Local))
+	at := models.NanoTime{Time: time.Date(2026, 11, 28, 10, 47, 1, 123456789, time.Local)}
 	var id uuid.UUID
 	var gotRef *uuid.UUID
 	var slots models.Int64s
@@ -41,17 +41,17 @@ func TestMariaDBSQLRoundTrip(t *testing.T) {
 		t.Fatalf("insert: %v", err)
 	}
 	if id == uuid.Nil || code != "A-A" || gotRef == nil || *gotRef != ref ||
-		len(slots) != 2 || slots[1] != 10 || !gotAt.Equal(at) || doneAt != nil || !flag {
+		len(slots) != 2 || slots[1] != 10 || !gotAt.Equal(at.Time) || doneAt != nil || !flag {
 		t.Fatalf("got id=%v code=%q ref=%v slots=%v at=%v done=%v flag=%v", id, code, gotRef, slots, gotAt, doneAt, flag)
 	}
 
 	// UPDATE ... RETURNING (MariaDB 13)
-	done := models.NewNanoTime(at.Time().Add(time.Hour))
+	done := models.NanoTime{Time: at.Add(time.Hour)}
 	if err = conn.QueryRowContext(ctx, `UPDATE sql_test SET done_at = ?, ref_id = ? WHERE id = ? RETURNING done_at, ref_id`,
 		done, nil, id).Scan(&doneAt, &gotRef); err != nil {
 		t.Fatalf("update returning: %v", err)
 	}
-	if doneAt == nil || !doneAt.Equal(done) || gotRef != nil {
+	if doneAt == nil || !doneAt.Equal(done.Time) || gotRef != nil {
 		t.Fatalf("after update done=%v ref=%v", doneAt, gotRef)
 	}
 

@@ -384,7 +384,7 @@ func (q *productCategoryRepository) UpdateProductCategory(
 		}
 		_, _ = sb.WriteString(" updated_by = ?")
 	}
-	if !response.UpdatedAt.Equal(request.UpdatedAt) {
+	if !response.UpdatedAt.Equal(request.UpdatedAt.Time) {
 		params = append(params, request.UpdatedAt)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
@@ -404,7 +404,7 @@ func (q *productCategoryRepository) UpdateProductCategory(
 	if (response.DeletedAt == nil && request.DeletedAt != nil) ||
 		(response.DeletedAt != nil && request.DeletedAt == nil) ||
 		(response.DeletedAt != nil && request.DeletedAt != nil &&
-			!response.DeletedAt.Equal(*request.DeletedAt)) {
+			!response.DeletedAt.Equal(request.DeletedAt.Time)) {
 		params = append(params, request.DeletedAt)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")

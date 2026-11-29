@@ -604,28 +604,28 @@ func (q *voucherRepository) UpdateVoucher(
 		}
 		_, _ = sb.WriteString(" quota_per_buyer = ?")
 	}
-	if !response.EffectiveStartTime.Equal(request.EffectiveStartTime) {
+	if !response.EffectiveStartTime.Equal(request.EffectiveStartTime.Time) {
 		params = append(params, request.EffectiveStartTime)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
 		}
 		_, _ = sb.WriteString(" effective_start_time = ?")
 	}
-	if !response.EffectiveEndTime.Equal(request.EffectiveEndTime) {
+	if !response.EffectiveEndTime.Equal(request.EffectiveEndTime.Time) {
 		params = append(params, request.EffectiveEndTime)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
 		}
 		_, _ = sb.WriteString(" effective_end_time = ?")
 	}
-	if !response.EffectiveStartDate.Equal(request.EffectiveStartDate) {
+	if !response.EffectiveStartDate.Equal(request.EffectiveStartDate.Time) {
 		params = append(params, request.EffectiveStartDate)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
 		}
 		_, _ = sb.WriteString(" effective_start_date = ?")
 	}
-	if !response.EffectiveEndDate.Equal(request.EffectiveEndDate) {
+	if !response.EffectiveEndDate.Equal(request.EffectiveEndDate.Time) {
 		params = append(params, request.EffectiveEndDate)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
@@ -647,7 +647,7 @@ func (q *voucherRepository) UpdateVoucher(
 			}
 			_, _ = sb.WriteString(" updated_by = ?")
 		}
-		if !response.UpdatedAt.Equal(request.UpdatedAt) {
+		if !response.UpdatedAt.Equal(request.UpdatedAt.Time) {
 			params = append(params, request.UpdatedAt)
 			if n = len(params); n > 1 {
 				_, _ = sb.WriteString(",")
@@ -667,7 +667,7 @@ func (q *voucherRepository) UpdateVoucher(
 		if (response.DeletedAt == nil && request.DeletedAt != nil) ||
 			(response.DeletedAt != nil && request.DeletedAt == nil) ||
 			(response.DeletedAt != nil && request.DeletedAt != nil &&
-				!response.DeletedAt.Equal(*request.DeletedAt)) {
+				!response.DeletedAt.Equal(request.DeletedAt.Time)) {
 			params = append(params, request.DeletedAt)
 			if n = len(params); n > 1 {
 				_, _ = sb.WriteString(",")
@@ -923,13 +923,13 @@ func (q *voucherRepository) buildCondition(request *models.VoucherFilter, sb *st
 			1970,
 			1,
 			2,
-			request.TransactionDatetime.Time().Hour(),
-			request.TransactionDatetime.Time().Minute(),
-			request.TransactionDatetime.Time().Second(),
-			request.TransactionDatetime.Time().Nanosecond(),
-			request.TransactionDatetime.Time().Location(),
+			request.TransactionDatetime.Hour(),
+			request.TransactionDatetime.Minute(),
+			request.TransactionDatetime.Second(),
+			request.TransactionDatetime.Nanosecond(),
+			request.TransactionDatetime.Location(),
 		)
-		params = append(params, request.TransactionDatetime, models.NewNanoTime(t))
+		params = append(params, request.TransactionDatetime, models.NanoTime{Time: t})
 		sb.Reset()
 		_, _ = sb.WriteString(`(? BETWEEN effective_start_date AND effective_end_date
 			AND ? BETWEEN effective_start_time AND effective_end_time)`)

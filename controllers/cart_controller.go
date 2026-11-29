@@ -132,13 +132,13 @@ func (q *cartController) V1BuyerSave(c fiber.Ctx) (err error) {
 		cartItem.DiscountAmount = productVariant.DiscountAmount
 		cartItem.SalePrice = productVariant.SalePrice
 		cartItem.Description = productVariant.Description
-		cartItem.CreatedAt = models.NewNanoTime(now)
-		cartItem.UpdatedAt = models.NewNanoTime(now)
+		cartItem.CreatedAt = models.NanoTime{Time: now}
+		cartItem.UpdatedAt = models.NanoTime{Time: now}
 		request.Items[i] = cartItem
 	}
 	request.UserID = &currentUser.ID
-	request.CreatedAt = models.NewNanoTime(now)
-	request.UpdatedAt = models.NewNanoTime(now)
+	request.CreatedAt = models.NanoTime{Time: now}
+	request.UpdatedAt = models.NanoTime{Time: now}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
