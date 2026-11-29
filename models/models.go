@@ -1,14 +1,17 @@
 package models
 
 import (
+	"database/sql/driver"
 	"errors"
+	"fmt"
+	"math"
+	"strconv"
 	"strings"
 	"time"
-	"uuid"
 
 	"github.com/coregx/coregex"
 	"github.com/goccy/go-json/jsontext"
-	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/google/uuid"
 	"github.com/roysitumorang/laukpauk/helper"
 )
 
@@ -178,6 +181,15 @@ func (d *Duration) UnmarshalJSONFrom(decoder *jsontext.Decoder) error {
 	return nil
 }
 
+// SubtractOrZero returns a - b, or 0 when b is larger: unsigned subtraction would otherwise wrap around to a huge
+// number, which max(0, a-b) cannot catch.
+func SubtractOrZero(a, b uint64) uint64 {
+	if b >= a {
+		return 0
+	}
+	return a - b
+}
+
 type NanoTime struct {
 	time.Time
 }
@@ -190,25 +202,46 @@ func ParseNanoTime(layout, value string) (NanoTime, error) {
 	return NanoTime{t}, nil
 }
 
-// ScanInt64 implements pgtype.Int64Scanner, which pgx uses to scan int8 (bigint) columns.
-func (nt *NanoTime) ScanInt64(v pgtype.Int8) error {
-	if !v.Valid {
+// Scan implements sql.Scanner for BIGINT columns holding Unix nanoseconds; NULL scans as the zero time.
+// The MariaDB driver returns int64 from prepared statements and []byte from the text protocol.
+func (nt *NanoTime) Scan(src any) error {
+	var nanos int64
+	switch v := src.(type) {
+	case nil:
 		*nt = NanoTime{}
 		return nil
+	case int64:
+		nanos = v
+	case uint64:
+		if v > math.MaxInt64 {
+			return fmt.Errorf("NanoTime: %d overflows int64", v)
+		}
+		nanos = int64(v)
+	case []byte:
+		n, err := strconv.ParseInt(helper.ByteSlice2String(v), 10, 64)
+		if err != nil {
+			return fmt.Errorf("NanoTime: %w", err)
+		}
+		nanos = n
+	case string:
+		n, err := strconv.ParseInt(v, 10, 64)
+		if err != nil {
+			return fmt.Errorf("NanoTime: %w", err)
+		}
+		nanos = n
+	default:
+		return fmt.Errorf("NanoTime: cannot scan %T", src)
 	}
-	*nt = NanoTime{time.Unix(0, v.Int64)}
+	*nt = NanoTime{Time: time.Unix(0, nanos)}
 	return nil
 }
 
-// Int64Value implements pgtype.Int64Valuer, which pgx uses to encode int8 (bigint) parameters.
-func (nt NanoTime) Int64Value() (pgtype.Int8, error) {
+// Value implements driver.Valuer: Unix nanoseconds, or NULL for the zero time.
+func (nt NanoTime) Value() (driver.Value, error) {
 	if nt.IsZero() {
-		return pgtype.Int8{Valid: false}, nil
+		return nil, nil
 	}
-	return pgtype.Int8{
-		Int64: nt.UnixNano(),
-		Valid: true,
-	}, nil
+	return nt.UnixNano(), nil
 }
 
 // MarshalJSONTo writes an RFC 3339 string, as time.Time does.

@@ -25,7 +25,7 @@ type (
 	}
 
 	RoutesApiResponse struct {
-		DistanceMeters int64 `json:"distanceMeters"`
+		DistanceMeters uint64 `json:"distanceMeters"`
 	}
 )
 
@@ -50,7 +50,7 @@ func (q *RoutesApiClient) ComputeDistanceMeters(
 	originLatitude,
 	destinationLongitude,
 	destinationLatitude string,
-) (int64, error) {
+) (uint64, error) {
 	ctxt := "RoutesApiClient-ComputeDistanceMeters"
 	sb := pools.BufferPool.Get()
 	defer func() {

@@ -6,8 +6,8 @@ import (
 	"net/mail"
 	"net/url"
 	"strings"
-	"uuid"
 
+	"github.com/google/uuid"
 	"github.com/nyaruka/phonenumbers"
 	"github.com/roysitumorang/laukpauk/helper"
 )
@@ -66,12 +66,12 @@ type User struct {
 	PasswordResetSentAt           *NanoTime  `json:"-"`
 	PasswordResetToken            *string    `json:"-"`
 	PasswordChangedAt             *NanoTime  `json:"password_changed_at"`
-	SignInCount                   int        `json:"sign_in_count"`
+	SignInCount                   uint       `json:"sign_in_count"`
 	CurrentSignInAt               *NanoTime  `json:"current_sign_in_at"`
 	LastSignInAt                  *NanoTime  `json:"last_sign_in_at"`
 	CurrentSignInIP               *string    `json:"current_sign_in_ip"`
 	LastSignInIP                  *string    `json:"last_sign_in_ip"`
-	FailedAttempts                int        `json:"failed_attempts"`
+	FailedAttempts                uint       `json:"failed_attempts"`
 	UnlockToken                   *string    `json:"-"`
 	LockedAt                      *NanoTime  `json:"locked_at"`
 	OtpSecret                     *string    `json:"-"`
@@ -80,9 +80,9 @@ type User struct {
 	UserLevel                     string     `json:"user_level"`
 	ReferralCode                  *string    `json:"referral_code"`
 	ReferrerID                    *uuid.UUID `json:"referrer_id"`
-	ReferralPoints                *int64     `json:"referral_points"`
-	RewardPoints                  *int64     `json:"reward_points"`
-	Wallet                        *int64     `json:"wallet"`
+	ReferralPoints                *uint64    `json:"referral_points"`
+	RewardPoints                  *uint64    `json:"reward_points"`
+	Wallet                        *uint64    `json:"wallet"`
 	CreatedBy                     *uuid.UUID `json:"-"`
 	CreatedAt                     NanoTime   `json:"created_at"`
 	UpdatedBy                     *uuid.UUID `json:"-"`
@@ -132,14 +132,14 @@ func (q *User) Validate() error {
 			*q.ReferralCode = strings.ToUpper(*q.ReferralCode)
 		}
 	}
-	if q.ReferrerID != nil && q.ReferrerID.Compare(uuid.Nil()) == 0 {
+	if q.ReferrerID != nil && *q.ReferrerID == uuid.Nil {
 		q.ReferrerID = nil
 	}
 	return nil
 }
 
 func (q *User) New() bool {
-	return q.ID.Compare(uuid.Nil()) == 0
+	return q.ID == uuid.Nil
 }
 
 func (q *User) SetPhoto(photo string) *User {
@@ -379,7 +379,7 @@ func (q *UserAccount) Validate(passwordRequired, addressRequired bool) error {
 	if q.Address == nil && addressRequired {
 		return errors.New("address: is required")
 	}
-	if q.ReferrerID != nil && q.ReferrerID.Compare(uuid.Nil()) == 0 {
+	if q.ReferrerID != nil && *q.ReferrerID == uuid.Nil {
 		q.ReferrerID = nil
 	}
 	if q.Base64Password = strings.TrimSpace(q.Base64Password); q.Base64Password == "" {

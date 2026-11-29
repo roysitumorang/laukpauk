@@ -2,15 +2,15 @@ package services
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
 	"time"
-	"uuid"
 
 	"github.com/dustin/go-humanize"
-	"github.com/jackc/pgx/v5"
+	"github.com/google/uuid"
 	"github.com/roysitumorang/laukpauk/externals"
 	"github.com/roysitumorang/laukpauk/helper"
 	"github.com/roysitumorang/laukpauk/models"
@@ -34,7 +34,7 @@ type TransactionService interface {
 	) (*models.Transaction, []uuid.UUID, error)
 	UpdateTransaction(
 		ctx context.Context,
-		tx pgx.Tx,
+		tx *sql.Tx,
 		request *models.Transaction,
 	) (*models.Transaction, error)
 	AutoCancelOverdueTransactions(ctx context.Context) error
@@ -55,12 +55,12 @@ type TransactionService interface {
 		ctx context.Context,
 		userID uuid.UUID,
 		voucherIDs ...uuid.UUID,
-	) (map[uuid.UUID]int64, error)
+	) (map[uuid.UUID]uint64, error)
 	FindPromotionsUsages(
 		ctx context.Context,
 		userID uuid.UUID,
 		promotionIDs ...uuid.UUID,
-	) (map[uuid.UUID]int64, error)
+	) (map[uuid.UUID]uint64, error)
 }
 
 type transactionService struct {
@@ -179,7 +179,7 @@ func (q *transactionService) CreateTransaction(
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindCart")
 		return nil, nil, err
 	}
-	if cart == nil || request.CartID == nil || request.CartID.Compare(cart.ID) != 0 {
+	if cart == nil || request.CartID == nil || *request.CartID != cart.ID {
 		return nil, nil, errors.New("cart_id: not found")
 	}
 	mapCartItems := map[uuid.UUID]*models.CartItem{}
@@ -277,7 +277,7 @@ func (q *transactionService) CreateTransaction(
 	if setting.ReferralPointsEnabled {
 		if request.ReferralCode != nil {
 			if request.ShoppingCost < setting.ReferralPointsMinimumShoppingCost {
-				return nil, nil, fmt.Errorf("referral_code: requires shopping cost minimum %s", humanize.Comma(setting.ReferralPointsMinimumShoppingCost))
+				return nil, nil, fmt.Errorf("referral_code: requires shopping cost minimum %s", humanize.Comma(int64(setting.ReferralPointsMinimumShoppingCost)))
 			}
 			referrer, err := q.userRepository.FindUser(
 				ctx,
@@ -312,12 +312,13 @@ func (q *transactionService) CreateTransaction(
 				return nil, nil, err
 			}
 			if (buyer.ReferrerID != nil &&
-				buyer.ReferrerID.Compare(referrer.ID) != 0) ||
+				*buyer.ReferrerID != referrer.ID) ||
 				int(total) >= len(setting.ReferralPointsSlots) {
 				return nil, nil, errors.New("referral_code: is invalid")
 			}
 			request.ReferrerID = &referrer.ID
-			request.ReferralPoints = setting.ReferralPointsSlots[total]
+			// the slots are validated to exceed 0
+			request.ReferralPoints = uint64(setting.ReferralPointsSlots[total])
 		} else {
 			request.ReferrerID = nil
 			request.ReferralPoints = 0
@@ -391,7 +392,7 @@ func (q *transactionService) CreateTransaction(
 				return nil, nil, models.ErrVoucherNotFound
 			}
 			// the items' subtotal, without the unique code added to ShoppingCost
-			if request.ShoppingCost-request.UniqueCode < voucher.MinimumPurchase {
+			if models.SubtractOrZero(request.ShoppingCost, request.UniqueCode) < voucher.MinimumPurchase {
 				return nil, nil, errors.New("voucher_id: minimum purchase not reached")
 			}
 			if voucher.QuotaPerBuyer > 0 {
@@ -433,7 +434,7 @@ func (q *transactionService) CreateTransaction(
 		return nil, nil, err
 	}
 	defer func(ctx context.Context) {
-		if err = tx.Rollback(ctx); errors.Is(err, pgx.ErrTxClosed) {
+		if err = tx.Rollback(); errors.Is(err, sql.ErrTxDone) {
 			err = nil
 		}
 		if err != nil {
@@ -449,19 +450,19 @@ func (q *transactionService) CreateTransaction(
 	}
 	request.WalletAmount = 0
 	if balances.Wallet != nil {
-		request.WalletAmount = max(0, *balances.Wallet)
+		request.WalletAmount = *balances.Wallet
 	}
 	if request.RewardPointsDiscounted {
-		var rewardPoints int64
+		var rewardPoints uint64
 		if balances.RewardPoints != nil {
-			rewardPoints = max(0, *balances.RewardPoints)
+			rewardPoints = *balances.RewardPoints
 		}
 		request.RewardPointsDiscount = min(request.RewardPointsDiscount, rewardPoints)
 	}
 	request.CalculateDiscount()
 	var paymentChannel *models.PaymentChannel
 	if request.PaymentAmount > 0 {
-		if request.PaymentChannelID == nil || request.PaymentChannelID.Compare(uuid.Nil()) == 0 {
+		if request.PaymentChannelID == nil || *request.PaymentChannelID == uuid.Nil {
 			return nil, nil, errors.New("payment_channel_id: is required")
 		}
 		paymentChannel, err = q.paymentChannelRepository.FindPaymentChannel(
@@ -481,7 +482,8 @@ func (q *transactionService) CreateTransaction(
 		if !ok {
 			return nil, nil, errors.New("payment_channel_id: payment amount out of the channel's range")
 		}
-		request.ApplyUniqueCode(from + helper.RandomInteger(to-from+1))
+		// to-from+1 is at most 1000
+		request.ApplyUniqueCode(from + uint64(helper.RandomInteger(int64(to-from+1))))
 	}
 	sb := pools.BuilderPool.Get()
 	defer func() {
@@ -532,7 +534,7 @@ func (q *transactionService) CreateTransaction(
 			helper.Sprintf("Transaksi %s", response.ReferenceNumber),
 			paymentChannel.Country,
 			paymentChannel.Currency,
-			request.PaymentAmount,
+			int64(request.PaymentAmount),
 			"AUTOMATIC",
 			paymentChannel.ChannelCode,
 			helper.Sprintf("Pembayaran Transaksi %s", response.ReferenceNumber),
@@ -561,7 +563,7 @@ func (q *transactionService) CreateTransaction(
 	}
 	// the points and wallet this order uses (refunded when it is cancelled or withdrawn)
 	if request.RewardPointsDiscount > 0 || request.WalletDiscount > 0 {
-		if _, err = q.userRepository.AddUserBalances(ctx, tx, buyer.ID, 0, -request.RewardPointsDiscount, -request.WalletDiscount, now); err != nil {
+		if _, err = q.userRepository.AddUserBalances(ctx, tx, buyer.ID, 0, -int64(request.RewardPointsDiscount), -int64(request.WalletDiscount), now); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
 			return nil, nil, err
 		}
@@ -599,7 +601,7 @@ func (q *transactionService) CreateTransaction(
 		}
 		notificationIDs[i] = notification.ID
 	}
-	if err = tx.Commit(ctx); err != nil {
+	if err = tx.Commit(); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return nil, nil, err
 	}
@@ -607,7 +609,7 @@ func (q *transactionService) CreateTransaction(
 }
 func (q *transactionService) UpdateTransaction(
 	ctx context.Context,
-	tx pgx.Tx,
+	tx *sql.Tx,
 	request *models.Transaction,
 ) (*models.Transaction, error) {
 	ctxt := "TransactionService-UpdateTransaction"
@@ -640,7 +642,7 @@ func (q *transactionService) AutoCancelOverdueTransactions(ctx context.Context) 
 		return err
 	}
 	defer func(ctx context.Context) {
-		if err = tx.Rollback(ctx); errors.Is(err, pgx.ErrTxClosed) {
+		if err = tx.Rollback(); errors.Is(err, sql.ErrTxDone) {
 			err = nil
 		}
 		if err != nil {
@@ -666,7 +668,7 @@ func (q *transactionService) AutoCancelOverdueTransactions(ctx context.Context) 
 			}
 		}
 	}
-	if err = tx.Commit(ctx); err != nil {
+	if err = tx.Commit(); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return err
 	}
@@ -704,7 +706,7 @@ func (q *transactionService) RequestWithdrawal(
 		return nil, err
 	}
 	defer func(ctx context.Context) {
-		if err = tx.Rollback(ctx); errors.Is(err, pgx.ErrTxClosed) {
+		if err = tx.Rollback(); errors.Is(err, sql.ErrTxDone) {
 			err = nil
 		}
 		if err != nil {
@@ -722,7 +724,7 @@ func (q *transactionService) RequestWithdrawal(
 			return nil, err
 		}
 	}
-	if err = tx.Commit(ctx); err != nil {
+	if err = tx.Commit(); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return nil, err
 	}
@@ -746,7 +748,7 @@ func (q *transactionService) WithdrawTransaction(
 		return nil, err
 	}
 	defer func(ctx context.Context) {
-		if err = tx.Rollback(ctx); errors.Is(err, pgx.ErrTxClosed) {
+		if err = tx.Rollback(); errors.Is(err, sql.ErrTxDone) {
 			err = nil
 		}
 		if err != nil {
@@ -764,7 +766,7 @@ func (q *transactionService) WithdrawTransaction(
 			return nil, err
 		}
 	}
-	if err = tx.Commit(ctx); err != nil {
+	if err = tx.Commit(); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return nil, err
 	}
@@ -773,7 +775,7 @@ func (q *transactionService) WithdrawTransaction(
 
 // refundBalances gives the buyer back the reward points and wallet a cancelled or withdrawn transaction used
 // (CreateTransaction debited them).
-func (q *transactionService) refundBalances(ctx context.Context, tx pgx.Tx, transaction *models.Transaction, now time.Time) error {
+func (q *transactionService) refundBalances(ctx context.Context, tx *sql.Tx, transaction *models.Transaction, now time.Time) error {
 	if transaction.RewardPointsDiscount <= 0 && transaction.WalletDiscount <= 0 {
 		return nil
 	}
@@ -782,8 +784,8 @@ func (q *transactionService) refundBalances(ctx context.Context, tx pgx.Tx, tran
 		tx,
 		transaction.UserID,
 		0,
-		max(0, transaction.RewardPointsDiscount),
-		max(0, transaction.WalletDiscount),
+		int64(transaction.RewardPointsDiscount),
+		int64(transaction.WalletDiscount),
 		now,
 	)
 	return err
@@ -817,7 +819,7 @@ func (q *transactionService) CompleteTransaction(
 		return nil, err
 	}
 	defer func(ctx context.Context) {
-		if err = tx.Rollback(ctx); errors.Is(err, pgx.ErrTxClosed) {
+		if err = tx.Rollback(); errors.Is(err, sql.ErrTxDone) {
 			err = nil
 		}
 		if err != nil {
@@ -838,20 +840,20 @@ func (q *transactionService) CompleteTransaction(
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
 			return nil, err
 		}
-		if _, err = q.userRepository.AddUserBalances(ctx, tx, buyer.ID, 0, 0, max(0, response.RefundAmount), now); err != nil {
+		if _, err = q.userRepository.AddUserBalances(ctx, tx, buyer.ID, 0, 0, int64(response.RefundAmount), now); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
 			return nil, err
 		}
 	}
 	if response.ReferrerID != nil {
 		if buyer, ok := mapBuyers[*response.ReferrerID]; ok {
-			if _, err = q.userRepository.AddUserBalances(ctx, tx, buyer.ID, -response.ReferralPoints, response.RewardPointsDiscount, 0, now); err != nil {
+			if _, err = q.userRepository.AddUserBalances(ctx, tx, buyer.ID, -int64(response.ReferralPoints), int64(response.RewardPointsDiscount), 0, now); err != nil {
 				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
 				return nil, err
 			}
 		}
 	}
-	if err = tx.Commit(ctx); err != nil {
+	if err = tx.Commit(); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return nil, err
 	}
@@ -914,7 +916,7 @@ func (q *transactionService) AutoCompleteTransactions(ctx context.Context) error
 		return err
 	}
 	defer func(ctx context.Context) {
-		if err = tx.Rollback(ctx); errors.Is(err, pgx.ErrTxClosed) {
+		if err = tx.Rollback(); errors.Is(err, sql.ErrTxDone) {
 			err = nil
 		}
 		if err != nil {
@@ -938,21 +940,21 @@ func (q *transactionService) AutoCompleteTransactions(ctx context.Context) error
 				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
 				return err
 			}
-			if _, err = q.userRepository.AddUserBalances(ctx, tx, buyer.ID, 0, 0, max(0, response.RefundAmount), now); err != nil {
+			if _, err = q.userRepository.AddUserBalances(ctx, tx, buyer.ID, 0, 0, int64(response.RefundAmount), now); err != nil {
 				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
 				return err
 			}
 		}
 		if response.ReferrerID != nil {
 			if buyer, ok := mapBuyers[*response.ReferrerID]; ok {
-				if _, err = q.userRepository.AddUserBalances(ctx, tx, buyer.ID, -response.ReferralPoints, response.RewardPointsDiscount, 0, now); err != nil {
+				if _, err = q.userRepository.AddUserBalances(ctx, tx, buyer.ID, -int64(response.ReferralPoints), int64(response.RewardPointsDiscount), 0, now); err != nil {
 					helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
 					return err
 				}
 			}
 		}
 	}
-	if err = tx.Commit(ctx); err != nil {
+	if err = tx.Commit(); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return err
 	}
@@ -963,7 +965,7 @@ func (q *transactionService) FindVouchersUsages(
 	ctx context.Context,
 	userID uuid.UUID,
 	voucherIDs ...uuid.UUID,
-) (map[uuid.UUID]int64, error) {
+) (map[uuid.UUID]uint64, error) {
 	ctxt := "TransactionService-FindVouchersUsages"
 	response, err := q.transactionRepository.FindVouchersUsages(
 		ctx,
@@ -980,7 +982,7 @@ func (q *transactionService) FindPromotionsUsages(
 	ctx context.Context,
 	userID uuid.UUID,
 	promotionIDs ...uuid.UUID,
-) (map[uuid.UUID]int64, error) {
+) (map[uuid.UUID]uint64, error) {
 	ctxt := "TransactionService-FindPromotionsUsages"
 	response, err := q.transactionRepository.FindPromotionsUsages(
 		ctx,

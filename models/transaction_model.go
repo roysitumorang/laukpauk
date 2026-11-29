@@ -6,8 +6,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
-	"uuid"
 
+	"github.com/google/uuid"
 	"github.com/govalues/decimal"
 	"github.com/roysitumorang/laukpauk/helper"
 )
@@ -79,34 +79,34 @@ type Transaction struct {
 	RecipientName                   string             `json:"recipient_name"`
 	RecipientMobilePhone            string             `json:"recipient_mobile_phone"`
 	BuyerNote                       string             `json:"buyer_note"`
-	UniqueCode                      int64              `json:"unique_code"`
-	ShoppingCost                    int64              `json:"shopping_cost"`
+	UniqueCode                      uint64             `json:"unique_code"`
+	ShoppingCost                    uint64             `json:"shopping_cost"`
 	ReferrerID                      *uuid.UUID         `json:"referrer_id"`
 	ReferralCode                    *string            `json:"referral_code"`
-	ReferralPoints                  int64              `json:"referral_points"`
+	ReferralPoints                  uint64             `json:"referral_points"`
 	VoucherID                       *uuid.UUID         `json:"voucher_id"`
 	VoucherType                     *VoucherType       `json:"voucher_type"`
-	VoucherDiscount                 int64              `json:"voucher_discount"`
+	VoucherDiscount                 uint64             `json:"voucher_discount"`
 	PromotionID                     *uuid.UUID         `json:"promotion_id"`
 	PromotionCode                   *string            `json:"promotion_code"`
-	PromotionDiscount               int64              `json:"promotion_discount"`
+	PromotionDiscount               uint64             `json:"promotion_discount"`
 	RewardPointsDiscounted          bool               `json:"reward_points_discounted"`
-	RewardPointsDiscount            int64              `json:"reward_points_discount"`
+	RewardPointsDiscount            uint64             `json:"reward_points_discount"`
 	WalletDiscounted                bool               `json:"wallet_discounted"`
-	WalletAmount                    int64              `json:"wallet_amount"`
-	WalletDiscount                  int64              `json:"wallet_discount"`
-	DiscountedShoppingCost          int64              `json:"discounted_shopping_cost"`
-	DeliveryEstimatedCost           int64              `json:"delivery_estimated_cost"`
-	DiscountedDeliveryEstimatedCost int64              `json:"discounted_delivery_estimated_cost"`
+	WalletAmount                    uint64             `json:"wallet_amount"`
+	WalletDiscount                  uint64             `json:"wallet_discount"`
+	DiscountedShoppingCost          uint64             `json:"discounted_shopping_cost"`
+	DeliveryEstimatedCost           uint64             `json:"delivery_estimated_cost"`
+	DiscountedDeliveryEstimatedCost uint64             `json:"discounted_delivery_estimated_cost"`
 	DeliveryAddressID               uuid.UUID          `json:"delivery_address_id"`
 	DeliveryDestinationLatitude     decimal.Decimal    `json:"delivery_destination_latitude"`
 	DeliveryDestinationLongitude    decimal.Decimal    `json:"delivery_destination_longitude"`
-	DeliveryDistanceKM              int64              `json:"delivery_distance_km"`
+	DeliveryDistanceKM              uint64             `json:"delivery_distance_km"`
 	DeliveryStreetAddress           string             `json:"delivery_street_address"`
 	DeliveryStreetAddressNote       string             `json:"delivery_street_address_note"`
 	DeliveryInstruction             string             `json:"delivery_instruction"`
 	DeliveryDatetime                NanoTime           `json:"delivery_datetime"`
-	PaymentAmount                   int64              `json:"payment_amount"`
+	PaymentAmount                   uint64             `json:"payment_amount"`
 	PaymentDueDate                  *NanoTime          `json:"payment_due_date"`
 	PaymentChannelID                *uuid.UUID         `json:"payment_channel_id"`
 	PaymentRequestID                *string            `json:"payment_request_id"`
@@ -128,15 +128,15 @@ type Transaction struct {
 	WithdrawnAt                     *NanoTime          `json:"withdrawn_at"`
 	ProcessedBy                     *uuid.UUID         `json:"processed_by"`
 	ProcessedAt                     *NanoTime          `json:"processed_at"`
-	RevisedShoppingCost             int64              `json:"revised_shopping_cost"`
-	RevisedDiscountedShoppingCost   int64              `json:"revised_discounted_shopping_cost"`
-	RevisedPaymentAmount            int64              `json:"revised_payment_amount"`
-	RefundAmount                    int64              `json:"refund_amount"`
+	RevisedShoppingCost             uint64             `json:"revised_shopping_cost"`
+	RevisedDiscountedShoppingCost   uint64             `json:"revised_discounted_shopping_cost"`
+	RevisedPaymentAmount            uint64             `json:"revised_payment_amount"`
+	RefundAmount                    uint64             `json:"refund_amount"`
 	RefundedAt                      *NanoTime          `json:"refunded_at"`
 	RefundID                        *string            `json:"refund_id"`
 	ShippedBy                       *uuid.UUID         `json:"shipped_by"`
 	ShippedAt                       *NanoTime          `json:"shipped_at"`
-	DeliveryActualCost              int64              `json:"delivery_actual_cost"`
+	DeliveryActualCost              uint64             `json:"delivery_actual_cost"`
 	CompletedBy                     *uuid.UUID         `json:"completed_by"`
 	CompletedAt                     *NanoTime          `json:"completed_at"`
 	Items                           []*TransactionItem `json:"items"`
@@ -154,15 +154,15 @@ type TransactionItem struct {
 	ProductName             string     `json:"product_name"`
 	ProductPhoto            string     `json:"product_photo"`
 	StockUnit               string     `json:"stock_unit"`
-	BasePrice               int64      `json:"-"`
-	SellingPrice            int64      `json:"selling_price"`
-	DiscountMinimumQuantity int64      `json:"discount_minimum_quantity"`
-	DiscountAmount          int64      `json:"discount_amount"`
-	Quantity                int64      `json:"quantity"`
-	Subtotal                int64      `json:"subtotal"`
+	BasePrice               uint64     `json:"-"`
+	SellingPrice            uint64     `json:"selling_price"`
+	DiscountMinimumQuantity uint64     `json:"discount_minimum_quantity"`
+	DiscountAmount          uint64     `json:"discount_amount"`
+	Quantity                uint64     `json:"quantity"`
+	Subtotal                uint64     `json:"subtotal"`
 	BuyerNote               string     `json:"buyer_note"`
-	RevisedQuantity         int64      `json:"revised_quantity"`
-	RevisedSubtotal         int64      `json:"revised_subtotal"`
+	RevisedQuantity         uint64     `json:"revised_quantity"`
+	RevisedSubtotal         uint64     `json:"revised_subtotal"`
 	RevisionNote            string     `json:"revision_note"`
 	OutOfStock              bool       `json:"out_of_stock"`
 }
@@ -170,7 +170,7 @@ type TransactionItem struct {
 func (q *Transaction) Validate() error {
 	if q.New() &&
 		(q.CartID == nil ||
-			q.CartID.Compare(uuid.Nil()) == 0) {
+			*q.CartID == uuid.Nil) {
 		return errors.New("cart_id: is required")
 	}
 	q.BuyerNote = strings.TrimSpace(q.BuyerNote)
@@ -181,10 +181,10 @@ func (q *Transaction) Validate() error {
 	}
 	if !q.RewardPointsDiscounted &&
 		q.VoucherID != nil &&
-		q.VoucherID.Compare(uuid.Nil()) == 0 {
+		*q.VoucherID == uuid.Nil {
 		q.VoucherID = nil
 	}
-	if q.DeliveryAddressID.Compare(uuid.Nil()) == 0 {
+	if q.DeliveryAddressID == uuid.Nil {
 		return errors.New("delivery_address_id: is required")
 	}
 	q.DeliveryInstruction = strings.TrimSpace(q.DeliveryInstruction)
@@ -198,7 +198,7 @@ func (q *Transaction) Validate() error {
 		return errors.New("items: is required")
 	}
 	for i, item := range q.Items {
-		if item.CartItemID == nil || item.CartItemID.Compare(uuid.Nil()) == 0 {
+		if item.CartItemID == nil || *item.CartItemID == uuid.Nil {
 			return fmt.Errorf("items[%d].cart_item_id: is required", i)
 		}
 		item.BuyerNote = strings.TrimSpace(item.BuyerNote)
@@ -207,7 +207,7 @@ func (q *Transaction) Validate() error {
 }
 
 func (q *Transaction) New() bool {
-	return q.ID.Compare(uuid.Nil()) == 0
+	return q.ID == uuid.Nil
 }
 
 // CalculateShoppingCost sums the items. The unique code is added later by ApplyUniqueCode, once the payment amount
@@ -221,7 +221,7 @@ func (q *Transaction) CalculateShoppingCost() {
 		} else if (item.DiscountMinimumQuantity > 0 &&
 			item.Quantity >= item.DiscountMinimumQuantity) ||
 			item.DiscountAmount > 0 {
-			item.Subtotal = max(0, item.SellingPrice-item.DiscountAmount) * item.Quantity
+			item.Subtotal = SubtractOrZero(item.SellingPrice, item.DiscountAmount) * item.Quantity
 		} else {
 			item.Subtotal = item.SellingPrice * item.Quantity
 		}
@@ -257,9 +257,9 @@ func (q *Transaction) CalculateDiscount() {
 		q.RewardPointsDiscount -= rewardPointsAmount
 	} else if q.VoucherID != nil && q.VoucherType != nil {
 		if *q.VoucherType == VoucherTypeShoppingCost {
-			q.DiscountedShoppingCost = max(0, q.DiscountedShoppingCost-q.VoucherDiscount)
+			q.DiscountedShoppingCost = SubtractOrZero(q.DiscountedShoppingCost, q.VoucherDiscount)
 		} else {
-			q.DiscountedDeliveryEstimatedCost = max(0, q.DeliveryEstimatedCost-q.VoucherDiscount)
+			q.DiscountedDeliveryEstimatedCost = SubtractOrZero(q.DeliveryEstimatedCost, q.VoucherDiscount)
 		}
 	}
 	q.WalletDiscount = 0
@@ -285,17 +285,20 @@ func (q *Transaction) CalculateDiscount() {
 
 // UniqueCodeRange returns the unique codes (at most 999) that keep amount+code within the payment channel's
 // minimum and maximum amount (a maximum of 0 means no maximum); ok is false when no code fits.
-func UniqueCodeRange(amount, minimumAmount, maximumAmount int64) (from, to int64, ok bool) {
-	from = max(0, minimumAmount-amount)
-	to = int64(999)
+func UniqueCodeRange(amount, minimumAmount, maximumAmount uint64) (from, to uint64, ok bool) {
+	from = SubtractOrZero(minimumAmount, amount)
+	to = 999
 	if maximumAmount > 0 {
+		if maximumAmount < amount {
+			return 0, 0, false
+		}
 		to = min(to, maximumAmount-amount)
 	}
 	return from, to, from <= to
 }
 
 // ApplyUniqueCode adds the unique code after the discounts, so the buyer always pays it.
-func (q *Transaction) ApplyUniqueCode(code int64) {
+func (q *Transaction) ApplyUniqueCode(code uint64) {
 	q.UniqueCode = code
 	q.ShoppingCost += code
 	q.DiscountedShoppingCost += code
@@ -313,7 +316,7 @@ func (q *Transaction) Revise() {
 		} else if (item.DiscountMinimumQuantity > 0 &&
 			item.RevisedQuantity >= item.DiscountMinimumQuantity) ||
 			item.DiscountAmount > 0 {
-			item.RevisedSubtotal = max(0, item.SellingPrice-item.DiscountAmount) * item.RevisedQuantity
+			item.RevisedSubtotal = SubtractOrZero(item.SellingPrice, item.DiscountAmount) * item.RevisedQuantity
 		} else {
 			item.RevisedSubtotal = item.SellingPrice * item.RevisedQuantity
 		}
@@ -323,7 +326,7 @@ func (q *Transaction) Revise() {
 	q.RevisedDiscountedShoppingCost = q.RevisedShoppingCost
 	q.DiscountedDeliveryEstimatedCost = q.DeliveryEstimatedCost
 	// the promotion never covers the unique code, which the buyer always pays
-	q.RevisedDiscountedShoppingCost -= q.promotionDeduction(max(0, q.RevisedDiscountedShoppingCost-q.UniqueCode))
+	q.RevisedDiscountedShoppingCost -= q.promotionDeduction(SubtractOrZero(q.RevisedDiscountedShoppingCost, q.UniqueCode))
 	if q.RewardPointsDiscounted && q.RewardPointsDiscount > 0 {
 		rewardPointsAmount := q.RewardPointsDiscount
 		if q.RevisedDiscountedShoppingCost > 0 {
@@ -337,9 +340,9 @@ func (q *Transaction) Revise() {
 		}
 	} else if q.VoucherID != nil && q.VoucherType != nil {
 		if *q.VoucherType == VoucherTypeShoppingCost {
-			q.RevisedDiscountedShoppingCost = max(0, q.RevisedDiscountedShoppingCost-q.VoucherDiscount)
+			q.RevisedDiscountedShoppingCost = SubtractOrZero(q.RevisedDiscountedShoppingCost, q.VoucherDiscount)
 		} else {
-			q.DiscountedDeliveryEstimatedCost = max(0, q.DeliveryEstimatedCost-q.VoucherDiscount)
+			q.DiscountedDeliveryEstimatedCost = SubtractOrZero(q.DeliveryEstimatedCost, q.VoucherDiscount)
 		}
 	}
 	q.WalletDiscount = 0
@@ -358,12 +361,12 @@ func (q *Transaction) Revise() {
 		}
 	}
 	q.RevisedPaymentAmount = q.RevisedDiscountedShoppingCost + q.DiscountedDeliveryEstimatedCost
-	q.RefundAmount = q.PaymentAmount - q.RevisedPaymentAmount
+	q.RefundAmount = SubtractOrZero(q.PaymentAmount, q.RevisedPaymentAmount)
 }
 
 // promotionDeduction is the promotion's discount taken off a shopping cost: at most that cost, 0 without a promotion.
-func (q *Transaction) promotionDeduction(shoppingCost int64) int64 {
-	if q.PromotionID == nil || q.PromotionDiscount <= 0 || shoppingCost <= 0 {
+func (q *Transaction) promotionDeduction(shoppingCost uint64) uint64 {
+	if q.PromotionID == nil || q.PromotionDiscount == 0 || shoppingCost == 0 {
 		return 0
 	}
 	return min(shoppingCost, q.PromotionDiscount)
@@ -536,7 +539,7 @@ type TransactionPaymentEvent struct {
 			BusinessID        string         `json:"business_id"`
 			Status            string         `json:"status"`
 			PaymentRequestID  string         `json:"payment_request_id"`
-			RequestAmount     int64          `json:"request_amount"`
+			RequestAmount     uint64         `json:"request_amount"`
 			CustomerID        string         `json:"customer_id"`
 			ChannelCode       string         `json:"channel_code"`
 			Country           string         `json:"country"`
@@ -564,7 +567,7 @@ func (q *TransactionWithdrawal) Validate() error {
 }
 
 type TransactionShipment struct {
-	DeliveryActualCost int64 `json:"delivery_actual_cost"`
+	DeliveryActualCost uint64 `json:"delivery_actual_cost"`
 }
 
 func (q *TransactionShipment) Validate() error {

@@ -4,8 +4,8 @@ import (
 	"errors"
 	"net/url"
 	"strings"
-	"uuid"
 
+	"github.com/google/uuid"
 	"github.com/roysitumorang/laukpauk/helper"
 )
 
@@ -56,7 +56,7 @@ type Point struct {
 	BuyerUsername              string       `json:"buyer_username"`
 	BuyerMobilePhone           string       `json:"buyer_mobile_phone"`
 	BuyerReferralCode          string       `json:"buyer_referral_code"`
-	Amount                     int64        `json:"amount"`
+	Amount                     uint64       `json:"amount"`
 	TransactionID              *uuid.UUID   `json:"transaction_id"`
 	TransactionReferenceNumber *string      `json:"transaction_reference_number"`
 	Description                string       `json:"description"`
@@ -73,7 +73,7 @@ func (q *Point) Validate() error {
 	if _, ok := MapPointTypes[q.PointType]; !ok {
 		return errors.New("point_type: not found")
 	}
-	if q.UserID.Compare(uuid.Nil()) == 0 {
+	if q.UserID == uuid.Nil {
 		return errors.New("user_id: is required")
 	}
 	if q.Amount < 1 {
@@ -86,7 +86,7 @@ func (q *Point) Validate() error {
 }
 
 func (q *Point) New() bool {
-	return q.ID.Compare(uuid.Nil()) == 0
+	return q.ID == uuid.Nil
 }
 
 func (q *Point) Spendable() bool {

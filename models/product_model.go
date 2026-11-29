@@ -4,8 +4,8 @@ import (
 	"errors"
 	"net/url"
 	"strings"
-	"uuid"
 
+	"github.com/google/uuid"
 	"github.com/roysitumorang/laukpauk/helper"
 )
 
@@ -27,8 +27,8 @@ type Product struct {
 	Description         string            `json:"description"`
 	ReadyStock          bool              `json:"ready_stock"`
 	Pinned              bool              `json:"pinned"`
-	Hits                int64             `json:"hits"`
-	LowestSellingPrice  int64             `json:"lowest_selling_price"`
+	Hits                uint64            `json:"hits"`
+	LowestSellingPrice  uint64            `json:"lowest_selling_price"`
 	CreatedBy           uuid.UUID         `json:"created_by"`
 	CreatedAt           NanoTime          `json:"created_at"`
 	UpdatedBy           uuid.UUID         `json:"updated_by"`
@@ -40,7 +40,7 @@ type Product struct {
 }
 
 func (q *Product) Validate() error {
-	if q.ProductCategoryID.Compare(uuid.Nil()) == 0 {
+	if q.ProductCategoryID == uuid.Nil {
 		return errors.New("product_category_id: is required")
 	}
 	if q.Name = strings.TrimSpace(q.Name); q.Name == "" {
@@ -51,7 +51,7 @@ func (q *Product) Validate() error {
 }
 
 func (q *Product) New() bool {
-	return q.ID.Compare(uuid.Nil()) == 0
+	return q.ID == uuid.Nil
 }
 
 func (q *Product) SetPhoto(photo string) *Product {

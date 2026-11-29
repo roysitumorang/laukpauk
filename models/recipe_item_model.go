@@ -4,8 +4,8 @@ import (
 	"errors"
 	"net/url"
 	"strings"
-	"uuid"
 
+	"github.com/google/uuid"
 	"github.com/roysitumorang/laukpauk/helper"
 )
 
@@ -26,7 +26,7 @@ type RecipeItem struct {
 	ProductReadyStock       bool         `json:"product_ready_stock"`
 	ProductVariantID        uuid.UUID    `json:"product_variant_id"`
 	ProductVariantStockUnit string       `json:"product_variant_stock_unit"`
-	Quantity                int64        `json:"quantity"`
+	Quantity                uint64       `json:"quantity"`
 	Note                    string       `json:"note"`
 	CreatedBy               uuid.UUID    `json:"created_by"`
 	CreatedAt               NanoTime     `json:"created_at"`
@@ -38,10 +38,10 @@ type RecipeItem struct {
 }
 
 func (q *RecipeItem) Validate() error {
-	if q.RecipeID.Compare(uuid.Nil()) == 0 {
+	if q.RecipeID == uuid.Nil {
 		return errors.New("recipe_id: is required")
 	}
-	if q.ProductVariantID.Compare(uuid.Nil()) == 0 {
+	if q.ProductVariantID == uuid.Nil {
 		return errors.New("product_variant_id: is required")
 	}
 	if q.Quantity < 1 {
@@ -52,7 +52,7 @@ func (q *RecipeItem) Validate() error {
 }
 
 func (q *RecipeItem) New() bool {
-	return q.ID.Compare(uuid.Nil()) == 0
+	return q.ID == uuid.Nil
 }
 
 func (q *RecipeItem) ProductPhotoPath(baseURLs ...string) string {

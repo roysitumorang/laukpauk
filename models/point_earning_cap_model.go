@@ -4,8 +4,8 @@ import (
 	"errors"
 	"net/url"
 	"strings"
-	"uuid"
 
+	"github.com/google/uuid"
 	"github.com/roysitumorang/laukpauk/helper"
 )
 
@@ -19,9 +19,9 @@ type PointEarningCap struct {
 	RowNo               int64        `json:"-"`
 	ID                  uuid.UUID    `json:"id"`
 	RecordStatus        RecordStatus `json:"record_status"`
-	MinimumShoppingCost int64        `json:"minimum_shopping_cost"`
-	MaximumShoppingCost int64        `json:"maximum_shopping_cost"`
-	EarnedPoints        int64        `json:"earned_points"`
+	MinimumShoppingCost uint64       `json:"minimum_shopping_cost"`
+	MaximumShoppingCost uint64       `json:"maximum_shopping_cost"`
+	EarnedPoints        uint64       `json:"earned_points"`
 	CreatedBy           uuid.UUID    `json:"created_by"`
 	CreatedAt           NanoTime     `json:"created_at"`
 	UpdatedBy           uuid.UUID    `json:"updated_by"`
@@ -48,7 +48,7 @@ func (q *PointEarningCap) Validate() error {
 }
 
 func (q *PointEarningCap) New() bool {
-	return q.ID.Compare(uuid.Nil()) == 0
+	return q.ID == uuid.Nil
 }
 
 type PointEarningCapFilter struct {
@@ -56,7 +56,7 @@ type PointEarningCapFilter struct {
 	ExcludedPointEarningCapIDs []uuid.UUID
 	RecordStatuses []RecordStatus
 	MinimumShoppingCost,
-	MaximumShoppingCost int64
+	MaximumShoppingCost uint64
 	Keyword,
 	PaginationURL string
 	Sortings    []Sorting
@@ -88,7 +88,7 @@ func (q *PointEarningCapFilter) WithRecordStatuses(recordStatuses ...RecordStatu
 	return q
 }
 
-func (q *PointEarningCapFilter) WithShoppingCost(minimumShoppingCost, maximumShoppingCost int64) *PointEarningCapFilter {
+func (q *PointEarningCapFilter) WithShoppingCost(minimumShoppingCost, maximumShoppingCost uint64) *PointEarningCapFilter {
 	q.MinimumShoppingCost = minimumShoppingCost
 	q.MaximumShoppingCost = maximumShoppingCost
 	return q

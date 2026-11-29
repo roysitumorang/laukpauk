@@ -44,7 +44,7 @@ func (q *paymentChannelController) V1BuyerIndex(c fiber.Ctx) (err error) {
 	response, _, err := q.paymentChannelService.FindPaymentChannels(
 		c,
 		models.NewPaymentChannelFilter().
-			WithAmount(max(0, amount)),
+			WithAmount(uint64(max(0, amount))),
 	)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPaymentChannels")

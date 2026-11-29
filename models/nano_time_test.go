@@ -2,12 +2,15 @@ package models
 
 import (
 	"bytes"
+	"database/sql"
+	"database/sql/driver"
 	"encoding/gob"
+	"math"
+	"strconv"
 	"testing"
 	"time"
 
 	"github.com/goccy/go-json/v2"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type nanoTimeHolder struct {
@@ -60,46 +63,37 @@ func TestNanoTimeGob(t *testing.T) {
 	}
 }
 
-// TestNanoTimePgx encodes and scans through pgx's own plans, as a query does.
-func TestNanoTimePgx(t *testing.T) {
-	m := pgtype.NewMap()
+// TestNanoTimeSQL covers what the MariaDB driver hands to Scan: int64 (prepared statements),
+// []byte (text protocol), uint64, string and NULL.
+func TestNanoTimeSQL(t *testing.T) {
 	at := NanoTime{Time: time.Date(2026, 11, 29, 0, 31, 0, 1, time.UTC)}
-	for _, format := range []int16{pgtype.BinaryFormatCode, pgtype.TextFormatCode} {
-		buf, err := m.Encode(pgtype.Int8OID, format, at, nil)
-		if err != nil {
-			t.Fatalf("format %d: Encode: %v", format, err)
-		}
-		var scanned NanoTime
-		if err = m.Scan(pgtype.Int8OID, format, buf, &scanned); err != nil || !scanned.Equal(at.Time) {
-			t.Fatalf("format %d: Scan = %v, %v", format, scanned.Time, err)
-		}
-		var nanos int64
-		if err = m.Scan(pgtype.Int8OID, format, buf, &nanos); err != nil || nanos != at.UnixNano() {
-			t.Fatalf("format %d: stored %d, %v", format, nanos, err)
-		}
-		// pointer fields: set, nil and NULL
-		if buf, err = m.Encode(pgtype.Int8OID, format, &at, nil); err != nil {
-			t.Fatalf("format %d: Encode pointer: %v", format, err)
-		}
-		var pointer *NanoTime
-		if err = m.Scan(pgtype.Int8OID, format, buf, &pointer); err != nil || pointer == nil || !pointer.Equal(at.Time) {
-			t.Fatalf("format %d: Scan pointer = %v, %v", format, pointer, err)
-		}
-		if buf, err = m.Encode(pgtype.Int8OID, format, (*NanoTime)(nil), nil); err != nil || buf != nil {
-			t.Fatalf("format %d: nil pointer = %v, %v", format, buf, err)
-		}
-		if err = m.Scan(pgtype.Int8OID, format, nil, &pointer); err != nil || pointer != nil {
-			t.Fatalf("format %d: Scan NULL = %v, %v", format, pointer, err)
-		}
+	nanos := at.UnixNano()
+	value, err := at.Value()
+	if err != nil || value != nanos {
+		t.Fatalf("Value = %v, %v; want %d", value, err, nanos)
 	}
-}
-
-func TestNanoTimeZero(t *testing.T) {
-	if value, err := (NanoTime{}).Int64Value(); err != nil || value.Valid {
-		t.Fatalf("zero time = %v, %v; want NULL", value, err)
+	if value, err = (NanoTime{}).Value(); err != nil || value != nil {
+		t.Fatalf("zero Value = %v, %v; want NULL", value, err)
+	}
+	for _, src := range []any{nanos, uint64(nanos), []byte(strconv.FormatInt(nanos, 10)), strconv.FormatInt(nanos, 10)} {
+		var scanned NanoTime
+		if err = scanned.Scan(src); err != nil || !scanned.Equal(at.Time) {
+			t.Fatalf("Scan(%T) = %v, %v", src, scanned.Time, err)
+		}
 	}
 	scanned := NanoTime{Time: time.Now()}
-	if err := scanned.ScanInt64(pgtype.Int8{}); err != nil || !scanned.IsZero() {
-		t.Fatalf("NULL = %v, %v", scanned.Time, err)
+	if err = scanned.Scan(nil); err != nil || !scanned.IsZero() {
+		t.Fatalf("Scan(nil) = %v, %v", scanned.Time, err)
+	}
+	for _, src := range []any{[]byte("yesterday"), 1.5, uint64(math.MaxUint64)} {
+		if err = scanned.Scan(src); err == nil {
+			t.Fatalf("Scan(%T %v): no error", src, src)
+		}
+	}
+	// database/sql converts pointer arguments through Value, nil pointers to NULL
+	var _ driver.Valuer = at
+	var _ sql.Scanner = &scanned
+	if converted, err := driver.DefaultParameterConverter.ConvertValue(&at); err != nil || converted != nanos {
+		t.Fatalf("pointer = %v, %v", converted, err)
 	}
 }

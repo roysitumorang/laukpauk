@@ -4,8 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"uuid"
 
+	"github.com/google/uuid"
 	"github.com/nyaruka/phonenumbers"
 )
 

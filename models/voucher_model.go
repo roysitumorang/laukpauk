@@ -5,9 +5,9 @@ import (
 	"net/url"
 	"strings"
 	"time"
-	"uuid"
 
 	"github.com/coregx/coregex"
+	"github.com/google/uuid"
 	"github.com/roysitumorang/laukpauk/helper"
 )
 
@@ -115,9 +115,9 @@ type Voucher struct {
 	DeletedCode        *string               `json:"deleted_code"`
 	Photo              string                `json:"photo"`
 	Name               string                `json:"name"`
-	Discount           int64                 `json:"discount"`
-	MinimumPurchase    int64                 `json:"minimum_purchase"`
-	QuotaPerBuyer      int64                 `json:"quota_per_buyer"`
+	Discount           uint64                `json:"discount"`
+	MinimumPurchase    uint64                `json:"minimum_purchase"`
+	QuotaPerBuyer      uint64                `json:"quota_per_buyer"`
 	EffectiveStartTime NanoTime              `json:"effective_start_time"`
 	EffectiveEndTime   NanoTime              `json:"effective_end_time"`
 	EffectiveStartDate NanoTime              `json:"effective_start_date"`
@@ -130,7 +130,7 @@ type Voucher struct {
 	DeletedBy          *uuid.UUID            `json:"deleted_by"`
 	DeletedAt          *NanoTime             `json:"deleted_at"`
 	DeletionReason     *string               `json:"deletion_reason"`
-	Usages             int64                 `json:"usages"`
+	Usages             uint64                `json:"usages"`
 	UserIDs            []uuid.UUID           `json:"-"`
 }
 
@@ -167,7 +167,7 @@ func (q *Voucher) Validate() (err error) {
 	q.EffectiveStartTime = NanoTime{Time: time.Date(
 		1970,
 		1,
-		1,
+		2,
 		q.EffectiveStartTime.Hour(),
 		q.EffectiveStartTime.Minute(),
 		q.EffectiveStartTime.Second(),
@@ -177,7 +177,7 @@ func (q *Voucher) Validate() (err error) {
 	q.EffectiveEndTime = NanoTime{Time: time.Date(
 		1970,
 		1,
-		1,
+		2,
 		q.EffectiveEndTime.Hour(),
 		q.EffectiveEndTime.Minute(),
 		q.EffectiveEndTime.Second(),
@@ -216,7 +216,7 @@ func (q *Voucher) Validate() (err error) {
 }
 
 func (q *Voucher) New() bool {
-	return q.ID.Compare(uuid.Nil()) == 0
+	return q.ID == uuid.Nil
 }
 
 func (q *Voucher) Populate() *Voucher {
@@ -252,7 +252,7 @@ type VoucherFilter struct {
 	VoucherTypes        []VoucherType
 	TargetAudiences     []VoucherTargetAudience
 	Codes               []string
-	Purchase            int64
+	Purchase            uint64
 	TransactionDatetime NanoTime
 	Keyword,
 	PaginationURL string
@@ -305,7 +305,7 @@ func (q *VoucherFilter) WithCodes(codes ...string) *VoucherFilter {
 	return q
 }
 
-func (q *VoucherFilter) WithPurchase(purchase int64) *VoucherFilter {
+func (q *VoucherFilter) WithPurchase(purchase uint64) *VoucherFilter {
 	q.Purchase = purchase
 	return q
 }

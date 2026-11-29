@@ -4,8 +4,8 @@ import (
 	"errors"
 	"net/url"
 	"strings"
-	"uuid"
 
+	"github.com/google/uuid"
 	"github.com/roysitumorang/laukpauk/helper"
 )
 
@@ -46,7 +46,7 @@ type TextMessage struct {
 	MessageType    TextMessageType `json:"-"`
 	Body           string          `json:"-"`
 	DeliveryStatus *string         `json:"-"`
-	MessageID      *int64          `json:"-"`
+	MessageID      *uint64         `json:"-"`
 	CreatedBy      *uuid.UUID      `json:"-"`
 	CreatedAt      NanoTime        `json:"-"`
 	UpdatedAt      NanoTime        `json:"-"`
@@ -54,7 +54,7 @@ type TextMessage struct {
 }
 
 func (q *TextMessage) Validate() error {
-	if q.UserID.Compare(uuid.Nil()) == 0 {
+	if q.UserID == uuid.Nil {
 		return errors.New("user_id: is required")
 	}
 	if q.Body = strings.TrimSpace(q.Body); q.Body == "" {

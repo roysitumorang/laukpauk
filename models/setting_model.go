@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
-	"uuid"
 
+	"github.com/google/uuid"
 	"github.com/govalues/decimal"
 	"github.com/nyaruka/phonenumbers"
 )
@@ -19,15 +19,15 @@ type Setting struct {
 	VacationEndDate                      *NanoTime       `json:"vacation_end_date"`
 	VoucherEnabled                       bool            `json:"voucher_enabled"`
 	ReferralPointsEnabled                bool            `json:"referral_points_enabled"`
-	ReferralPointsMinimumShoppingCost    int64           `json:"referral_points_minimum_shopping_cost"`
-	ReferralPointsAmount                 int64           `json:"referral_points_amount"`
-	ReferralPointsSlots                  []int64         `json:"referral_points_slots"`
-	ReferralPointsExpense                int64           `json:"referral_points_expense"`
-	RewardPointsAccumulationWindowInDays int16           `json:"reward_points_accumulation_window_in_days"`
+	ReferralPointsMinimumShoppingCost    uint64          `json:"referral_points_minimum_shopping_cost"`
+	ReferralPointsAmount                 uint64          `json:"referral_points_amount"`
+	ReferralPointsSlots                  Int64s          `json:"referral_points_slots"`
+	ReferralPointsExpense                uint64          `json:"referral_points_expense"`
+	RewardPointsAccumulationWindowInDays uint16          `json:"reward_points_accumulation_window_in_days"`
 	DeliveryOriginLongitude              decimal.Decimal `json:"delivery_origin_longitude"`
 	DeliveryOriginLatitude               decimal.Decimal `json:"delivery_origin_latitude"`
-	DeliveryCostPerKM                    int64           `json:"delivery_cost_per_km"`
-	DeliveryMaxDistanceKM                int64           `json:"delivery_max_distance_km"`
+	DeliveryCostPerKM                    uint64          `json:"delivery_cost_per_km"`
+	DeliveryMaxDistanceKM                uint64          `json:"delivery_max_distance_km"`
 	WhatsappPhoneNumber                  string          `json:"whatsapp_phone_number"`
 	PaymentTerms                         Duration        `json:"payment_terms"`
 	MaximumDeliveryTime                  Duration        `json:"maximum_delivery_time"`
@@ -65,12 +65,12 @@ func (q *Setting) Validate() error {
 		if q.ReferralPointsAmount > 0 && len(q.ReferralPointsSlots) == 0 {
 			return errors.New("referral_points_slots: is required")
 		}
-		var referralPointsSlots int64
+		var referralPointsSlots uint64
 		for i, referralPointSlot := range q.ReferralPointsSlots {
 			if referralPointSlot < 1 {
 				return fmt.Errorf("referral_points_slots[%d]: should exceed 0", i)
 			}
-			referralPointsSlots += referralPointSlot
+			referralPointsSlots += uint64(referralPointSlot)
 		}
 		if q.ReferralPointsAmount != referralPointsSlots {
 			return errors.New("referral_points_slots: should match referral_points_amount")
