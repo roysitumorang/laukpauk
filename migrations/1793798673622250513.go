@@ -37,13 +37,13 @@ func init() {
 					, description TEXT NOT NULL
 					, quantity bigint NOT NULL
 					, note TEXT NOT NULL
-					, created_at DATETIME(6) NOT NULL
-					, updated_at DATETIME(6) NOT NULL
+					, created_at BIGINT NOT NULL
+					, updated_at BIGINT NOT NULL
 					, CONSTRAINT cart_items_cart_id_fkey FOREIGN KEY (cart_id) REFERENCES carts (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, CONSTRAINT cart_items_product_variant_id_fkey FOREIGN KEY (product_variant_id) REFERENCES product_variants (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, CONSTRAINT cart_items_product_category_id_fkey FOREIGN KEY (product_category_id) REFERENCES product_categories (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, CONSTRAINT cart_items_product_id_fkey FOREIGN KEY (product_id) REFERENCES products (id) ON UPDATE CASCADE ON DELETE RESTRICT
-					, CONSTRAINT cart_items_cart_id_product_variant_id_key UNIQUE (cart_id, product_variant_id)
+					, CONSTRAINT cart_items_unique_cart_id_product_variant_id UNIQUE (cart_id, product_variant_id)
 				) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_as_ci;`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExecContext")

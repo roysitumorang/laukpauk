@@ -4,7 +4,6 @@ import (
 	"errors"
 	"net/url"
 	"strings"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/roysitumorang/laukpauk/helper"
@@ -17,8 +16,8 @@ type JsonWebToken struct {
 	RowNo     int64     `json:"-"`
 	ID        uuid.UUID `json:"-"`
 	UserID    uuid.UUID `json:"user_id"`
-	CreatedAt time.Time `json:"-"`
-	ExpiredAt time.Time `json:"-"`
+	CreatedAt NanoTime  `json:"-"`
+	ExpiredAt NanoTime  `json:"-"`
 }
 
 type JsonWebTokenFilter struct {

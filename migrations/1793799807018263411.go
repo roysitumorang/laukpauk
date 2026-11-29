@@ -24,11 +24,11 @@ func init() {
 					, photo TEXT NOT NULL
 					, visible BOOLEAN NOT NULL
 					, created_by UUID NOT NULL
-					, created_at DATETIME(6) NOT NULL
+					, created_at BIGINT NOT NULL
 					, updated_by UUID NOT NULL
-					, updated_at DATETIME(6) NOT NULL
+					, updated_at BIGINT NOT NULL
 					, deleted_by UUID
-					, deleted_at DATETIME(6)
+					, deleted_at BIGINT
 					, deletion_reason TEXT
 					, CONSTRAINT banners_created_by_fkey FOREIGN KEY (created_by) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, CONSTRAINT banners_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT

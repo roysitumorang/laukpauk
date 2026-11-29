@@ -25,9 +25,9 @@ func init() {
 					, description TEXT NOT NULL
 					, status TEXT NOT NULL
 					, reviewed_by UUID
-					, reviewed_at DATETIME(6)
+					, reviewed_at BIGINT
 					, rejection_reason TEXT
-					, created_at DATETIME(6) NOT NULL
+					, created_at BIGINT NOT NULL
 					, CONSTRAINT withdrawals_user_id_fkey FOREIGN KEY (user_id) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, CONSTRAINT withdrawals_reviewed_by_fkey FOREIGN KEY (reviewed_by) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 				) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_as_ci;`,

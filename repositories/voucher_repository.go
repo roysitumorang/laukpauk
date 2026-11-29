@@ -920,16 +920,16 @@ func (q *voucherRepository) buildCondition(request *models.VoucherFilter, sb *st
 	}
 	if !request.TransactionDatetime.IsZero() {
 		t := time.Date(
+			1970,
 			1,
 			1,
-			1,
-			request.TransactionDatetime.Hour(),
-			request.TransactionDatetime.Minute(),
-			request.TransactionDatetime.Second(),
-			request.TransactionDatetime.Nanosecond(),
-			request.TransactionDatetime.Location(),
+			request.TransactionDatetime.Time().Hour(),
+			request.TransactionDatetime.Time().Minute(),
+			request.TransactionDatetime.Time().Second(),
+			request.TransactionDatetime.Time().Nanosecond(),
+			request.TransactionDatetime.Time().Location(),
 		)
-		params = append(params, request.TransactionDatetime, t)
+		params = append(params, request.TransactionDatetime, models.NewNanoTime(t))
 		sb.Reset()
 		_, _ = sb.WriteString(`(? BETWEEN effective_start_date AND effective_end_date
 			AND ? BETWEEN effective_start_time AND effective_end_time)`)

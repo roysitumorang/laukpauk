@@ -23,7 +23,7 @@ func init() {
 				`CREATE TABLE setting (
 					id bigint NOT NULL PRIMARY KEY DEFAULT 1 CHECK (id = 1)
 					, vacation_mode BOOLEAN NOT NULL
-					, vacation_end_date DATETIME(6)
+					, vacation_end_date BIGINT
 					, voucher_enabled BOOLEAN NOT NULL
 					, referral_points_enabled BOOLEAN NOT NULL
 					, referral_points_minimum_shopping_cost bigint NOT NULL
@@ -39,14 +39,14 @@ func init() {
 					, payment_terms bigint NOT NULL
 					, maximum_delivery_time bigint NOT NULL
 					, transaction_auto_withdrawal_enabled BOOLEAN NOT NULL
-					, transaction_auto_withdrawal_window_min DATETIME(6)
-					, transaction_auto_withdrawal_window_max DATETIME(6)
+					, transaction_auto_withdrawal_window_min BIGINT
+					, transaction_auto_withdrawal_window_max BIGINT
 					, otp_required_for_login BOOLEAN NOT NULL
 					, created_by UUID NOT NULL
-					, created_at DATETIME(6) NOT NULL
+					, created_at BIGINT NOT NULL
 					, updated_by UUID NOT NULL
-					, updated_at DATETIME(6) NOT NULL
-					, CONSTRAINT setting_whatsapp_phone_number_key UNIQUE (whatsapp_phone_number)
+					, updated_at BIGINT NOT NULL
+					, CONSTRAINT setting_unique_whatsapp_phone_number UNIQUE (whatsapp_phone_number)
 					, CONSTRAINT setting_created_by_fkey FOREIGN KEY (created_by) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, CONSTRAINT setting_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 				) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_as_ci;`,
@@ -73,6 +73,7 @@ func init() {
 				return
 			}
 			now := time.Now().In(time.Local)
+			nowNano := now.UnixNano()
 			longitude, err := decimal.Parse("98.64455685385735")
 			if err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrParse")
@@ -98,7 +99,7 @@ func init() {
 				PaymentTerms:                         models.Duration(24 * time.Hour),
 				MaximumDeliveryTime:                  models.Duration(4 * time.Hour),
 				TransactionAutoWithdrawalEnabled:     true,
-				TransactionAutoWithdrawalWindowMin: new(time.Date(
+				TransactionAutoWithdrawalWindowMin: new(models.NewNanoTime(time.Date(
 					now.Year(),
 					now.Month(),
 					now.Day(),
@@ -107,8 +108,8 @@ func init() {
 					0,
 					0,
 					now.Location(),
-				)),
-				TransactionAutoWithdrawalWindowMax: new(time.Date(
+				))),
+				TransactionAutoWithdrawalWindowMax: new(models.NewNanoTime(time.Date(
 					now.Year(),
 					now.Month(),
 					now.Day(),
@@ -117,8 +118,18 @@ func init() {
 					59,
 					0,
 					now.Location(),
+				))),
+				CreatedAt: models.NewNanoTime(time.Date(
+					2021,
+					12,
+					16,
+					17,
+					26,
+					51,
+					0,
+					now.Location(),
 				)),
-				CreatedAt: time.Date(
+				UpdatedAt: models.NewNanoTime(time.Date(
 					2021,
 					12,
 					16,
@@ -127,17 +138,7 @@ func init() {
 					51,
 					0,
 					now.Location(),
-				),
-				UpdatedAt: time.Date(
-					2021,
-					12,
-					16,
-					17,
-					26,
-					51,
-					0,
-					now.Location(),
-				),
+				)),
 			}
 			if _, err = tx.ExecContext(
 				ctx,
@@ -192,9 +193,9 @@ func init() {
 				setting.TransactionAutoWithdrawalWindowMax,
 				setting.OtpRequiredForLogin,
 				sellerID,
-				now,
+				nowNano,
 				sellerID,
-				now,
+				nowNano,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExecContext")
 			}

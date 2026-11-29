@@ -4,7 +4,6 @@ import (
 	"errors"
 	"net/url"
 	"strings"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/roysitumorang/laukpauk/helper"
@@ -40,9 +39,9 @@ type Notification struct {
 	Photo            *string          `json:"photo"`
 	Params           StringMap        `json:"params"`
 	CreatedBy        uuid.UUID        `json:"created_by"`
-	CreatedAt        time.Time        `json:"created_at"`
-	SentAt           *time.Time       `json:"sent_at"`
-	ReadAt           *time.Time       `json:"read_at"`
+	CreatedAt        NanoTime         `json:"created_at"`
+	SentAt           *NanoTime        `json:"sent_at"`
+	ReadAt           *NanoTime        `json:"read_at"`
 }
 
 func (q *Notification) New() bool {

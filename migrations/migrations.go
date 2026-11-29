@@ -94,7 +94,7 @@ func (m *Migrator) Migrate(ctx context.Context) error {
 		}
 		if err = migration.Up(ctx, tx); err != nil {
 			if errRollback := migration.Down(ctx, tx); errRollback != nil {
-				helper.Capture(ctx, slog.LevelError, errRollback, ctxt, "ErrUp")
+				helper.Capture(ctx, slog.LevelError, errRollback, ctxt, "ErrDown")
 			}
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrUp")
 			return err
@@ -146,12 +146,12 @@ func init() {
 	)
 }
 
-// seedTime parses a seed timestamp such as "2024-12-11 07:41:55.000 +0700": MariaDB doesn't take time zone offsets in
-// DATETIME text, so seeds pass time.Time values.
-func seedTime(value string) time.Time {
+// seedTime parses a seed timestamp such as "2024-12-11 07:41:55.000 +0700" into Unix nanoseconds, as the BIGINT time
+// columns store them.
+func seedTime(value string) int64 {
 	t, err := time.Parse("2006-01-02 15:04:05.000 -0700", value)
 	if err != nil {
 		panic(err)
 	}
-	return t
+	return t.UnixNano()
 }

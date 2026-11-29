@@ -29,11 +29,11 @@ func init() {
 					, hits bigint NOT NULL
 					, lowest_selling_price bigint NOT NULL DEFAULT 0
 					, created_by UUID NOT NULL
-					, created_at DATETIME(6) NOT NULL
+					, created_at BIGINT NOT NULL
 					, updated_by UUID NOT NULL
-					, updated_at DATETIME(6) NOT NULL
+					, updated_at BIGINT NOT NULL
 					, deleted_by UUID
-					, deleted_at DATETIME(6)
+					, deleted_at BIGINT
 					, deletion_reason TEXT
 					, active_name_key VARCHAR(255) AS (IF(record_status = 0, name, NULL)) PERSISTENT INVISIBLE
 					, CONSTRAINT products_product_category_id_fkey FOREIGN KEY (product_category_id) REFERENCES product_categories (id) ON UPDATE CASCADE ON DELETE RESTRICT

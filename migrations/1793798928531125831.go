@@ -30,8 +30,8 @@ func init() {
 					, refund BOOLEAN NOT NULL
 					, channel_type TEXT NOT NULL
 					, channel_category TEXT NOT NULL
-					, created_at DATETIME(6) NOT NULL
-					, CONSTRAINT payment_channels_channel_code_key UNIQUE (channel_code)
+					, created_at BIGINT NOT NULL
+					, CONSTRAINT payment_channels_unique_channel_code UNIQUE (channel_code)
 				) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_as_ci;`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExecContext")
@@ -51,7 +51,7 @@ func init() {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExecContext")
 				return
 			}
-			now := time.Now().In(time.Local)
+			now := time.Now().UnixNano()
 			params := [][]any{
 				{
 					"5f9e7c05d72844407e5289a3",

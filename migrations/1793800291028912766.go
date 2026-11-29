@@ -29,11 +29,11 @@ func init() {
 					, quantity bigint NOT NULL
 					, note TEXT NOT NULL
 					, created_by UUID NOT NULL
-					, created_at DATETIME(6) NOT NULL
+					, created_at BIGINT NOT NULL
 					, updated_by UUID NOT NULL
-					, updated_at DATETIME(6) NOT NULL
+					, updated_at BIGINT NOT NULL
 					, deleted_by UUID
-					, deleted_at DATETIME(6)
+					, deleted_at BIGINT
 					, deletion_reason TEXT
 					, active_recipe_id UUID AS (IF(record_status = 0, recipe_id, NULL)) PERSISTENT INVISIBLE
 					, CONSTRAINT recipe_items_recipe_id_fkey FOREIGN KEY (recipe_id) REFERENCES recipes (id) ON UPDATE RESTRICT ON DELETE RESTRICT
@@ -43,7 +43,7 @@ func init() {
 					, CONSTRAINT recipe_items_created_by_fkey FOREIGN KEY (created_by) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, CONSTRAINT recipe_items_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, CONSTRAINT recipe_items_deleted_by_fkey FOREIGN KEY (deleted_by) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
-					, CONSTRAINT recipe_items_recipe_id_product_id_idx UNIQUE (active_recipe_id, product_id)
+					, CONSTRAINT recipe_items_unique_recipe_product_idx UNIQUE (active_recipe_id, product_id)
 				) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_as_ci;`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExecContext")

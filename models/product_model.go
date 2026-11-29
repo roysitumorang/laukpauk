@@ -4,7 +4,6 @@ import (
 	"errors"
 	"net/url"
 	"strings"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/roysitumorang/laukpauk/helper"
@@ -15,24 +14,6 @@ var ErrUniqueProductNameViolation = errors.New("name: already exists")
 var MapProductSortings = map[string]struct{}{
 	SortingFieldID:   {},
 	SortingFieldName: {},
-}
-
-type ProductType uint8
-
-const (
-	ProductTypeStandalone ProductType = iota
-	ProductTypeBundled
-)
-
-func (q ProductType) Int() uint8 {
-	return uint8(q)
-}
-
-func (q ProductType) String() string {
-	if q == ProductTypeBundled {
-		return "paket"
-	}
-	return "non paket"
 }
 
 type Product struct {
@@ -49,11 +30,11 @@ type Product struct {
 	Hits                int64             `json:"hits"`
 	LowestSellingPrice  int64             `json:"lowest_selling_price"`
 	CreatedBy           uuid.UUID         `json:"created_by"`
-	CreatedAt           time.Time         `json:"created_at"`
+	CreatedAt           NanoTime          `json:"created_at"`
 	UpdatedBy           uuid.UUID         `json:"updated_by"`
-	UpdatedAt           time.Time         `json:"updated_at"`
+	UpdatedAt           NanoTime          `json:"updated_at"`
 	DeletedBy           *uuid.UUID        `json:"deleted_by"`
-	DeletedAt           *time.Time        `json:"deleted_at"`
+	DeletedAt           *NanoTime         `json:"deleted_at"`
 	DeletionReason      *string           `json:"deletion_reason"`
 	Variants            []*ProductVariant `json:"variants"`
 }
@@ -99,7 +80,6 @@ type ProductFilter struct {
 	ProductIDs,
 	ExcludedProductIDs []uuid.UUID
 	RecordStatuses []RecordStatus
-	ProductTypes   []ProductType
 	Names          []string
 	ReadyStock     *bool
 	Keyword,
@@ -140,11 +120,6 @@ func (q *ProductFilter) WithExcludedProductIDs(excludedProductIDs ...uuid.UUID) 
 
 func (q *ProductFilter) WithRecordStatuses(recordStatuses ...RecordStatus) *ProductFilter {
 	q.RecordStatuses = recordStatuses
-	return q
-}
-
-func (q *ProductFilter) WithProductTypes(productTypes ...ProductType) *ProductFilter {
-	q.ProductTypes = productTypes
 	return q
 }
 

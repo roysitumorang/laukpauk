@@ -36,6 +36,7 @@ import (
 	"github.com/roysitumorang/laukpauk/middlewares"
 	"github.com/roysitumorang/laukpauk/pools"
 	slogfiber "github.com/samber/slog-fiber"
+	"github.com/shamaton/msgpack/v3"
 )
 
 const DefaultPort uint16 = 8080
@@ -43,6 +44,7 @@ const DefaultPort uint16 = 8080
 func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error {
 	ctxt := "Router-HTTPServerMain"
 	debug := helper.GetEnv() == "development"
+	msgpack.SetDecodedTimeAsLocal()
 	app := fiber.New(fiber.Config{
 		StrictRouting: true,
 		RegexHandler:  coregex.MustCompile,
@@ -60,12 +62,14 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 		JSONDecoder: func(data []byte, v any) error {
 			return json.Unmarshal(data, v)
 		},
+		MsgPackEncoder: msgpack.Marshal,
+		MsgPackDecoder: msgpack.Unmarshal,
 		ErrorHandler: func(ctx fiber.Ctx, err error) error {
 			statusCode := fiber.StatusInternalServerError
 			if e, ok := errors.AsType[*fiber.Error](err); ok {
 				statusCode = e.Code
 			}
-			return helper.NewResponse(statusCode).SetMessage(err.Error()).WriteResponse(ctx)
+			return helper.NewResponse(statusCode).SetMessage(err.Error()).JSON(ctx)
 		},
 		TrustProxy: true,
 		TrustProxyConfig: fiber.TrustProxyConfig{
@@ -202,7 +206,7 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 				"build":   config.Build,
 				"upsince": config.Now.Format(time.RFC3339),
 				"uptime":  time.Since(config.Now).String(),
-			}).WriteResponse(c)
+			}).JSON(c)
 	}).
 		Get("/metrics", basicAuth, monitor.New(monitor.Config{
 			APIOnly: true,
@@ -211,10 +215,10 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 			envMap, err := godotenv.Read(".env")
 			if err != nil {
 				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRead")
-				return helper.NewResponse(fiber.StatusBadRequest).SetMessage(err.Error()).WriteResponse(c)
+				return helper.NewResponse(fiber.StatusBadRequest).SetMessage(err.Error()).JSON(c)
 			}
 			envMap["GO_VERSION"] = runtime.Version()
-			return helper.NewResponse(fiber.StatusOK).SetData(envMap).WriteResponse(c)
+			return helper.NewResponse(fiber.StatusOK).SetData(envMap).JSON(c)
 		}).
 		Get("/assets*", static.New("", static.Config{
 			FS: os.DirFS("assets"),
@@ -353,10 +357,13 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 		q.UserService,
 		q.TransactionService,
 	).Mount(app.Group("/promotions"))
+	controllers.NewWhatsappController(
+		q.WhatsappClient,
+	).Mount(app.Group("/whatsapp"))
 	app.Use(func(c fiber.Ctx) error {
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(utils.StatusMessage(fiber.StatusNotFound)).
-			WriteResponse(c)
+			JSON(c)
 	})
 	port := DefaultPort
 	if envPort, ok := os.LookupEnv("PORT"); ok && envPort != "" {

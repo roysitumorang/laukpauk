@@ -53,56 +53,56 @@ func init() {
 					, delivery_street_address TEXT NOT NULL
 					, delivery_street_address_note TEXT NOT NULL
 					, delivery_instruction TEXT NOT NULL
-					, delivery_datetime DATETIME(6) NOT NULL
+					, delivery_datetime BIGINT NOT NULL
 					, payment_amount bigint NOT NULL
-					, payment_due_date DATETIME(6)
+					, payment_due_date BIGINT
 					, payment_channel_id UUID
 					, payment_channel_name TEXT
 					, payment_request_id VARCHAR(255)
 					, payment_token_id VARCHAR(255)
 					, payment_virtual_account_number TEXT
-					, payment_virtual_account_expired_at DATETIME(6)
-					, created_at DATETIME(6) NOT NULL
-					, updated_at DATETIME(6) NOT NULL
-					, cancelled_at DATETIME(6)
+					, payment_virtual_account_expired_at BIGINT
+					, created_at BIGINT NOT NULL
+					, updated_at BIGINT NOT NULL
+					, cancelled_at BIGINT
 					, payment_status TEXT
 					, payment_failure_code TEXT
-					, payment_captured_at DATETIME(6)
+					, payment_captured_at BIGINT
 					, payment_id VARCHAR(255)
-					, paid_at DATETIME(6)
-					, withdrawal_requested_at DATETIME(6)
+					, paid_at BIGINT
+					, withdrawal_requested_at BIGINT
 					, withdrawal_reason TEXT
 					, withdrawn_by UUID
-					, withdrawn_at DATETIME(6)
+					, withdrawn_at BIGINT
 					, processed_by UUID
-					, processed_at DATETIME(6)
+					, processed_at BIGINT
 					, revised_shopping_cost bigint NOT NULL
 					, revised_discounted_shopping_cost bigint NOT NULL
 					, revised_payment_amount bigint NOT NULL
 					, refund_amount bigint NOT NULL
-					, refunded_at DATETIME(6)
+					, refunded_at BIGINT
 					, refund_id VARCHAR(255)
 					, shipped_by UUID
-					, shipped_at DATETIME(6)
+					, shipped_at BIGINT
 					, delivery_actual_cost bigint NOT NULL
-					, complained_at DATETIME(6)
+					, complained_at BIGINT
 					, complaint TEXT
 					, completed_by UUID
-					, completed_at DATETIME(6)
+					, completed_at BIGINT
 					, CONSTRAINT transactions_parent_id_fkey FOREIGN KEY (parent_id) REFERENCES transactions (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, CONSTRAINT transactions_user_id_fkey FOREIGN KEY (user_id) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, CONSTRAINT transactions_cart_id_fkey FOREIGN KEY (cart_id) REFERENCES carts (id) ON UPDATE CASCADE ON DELETE RESTRICT
-					, CONSTRAINT transactions_cart_id_key UNIQUE (cart_id)
+					, CONSTRAINT transactions_unique_cart_id UNIQUE (cart_id)
 					, CONSTRAINT transactions_referrer_id_fkey FOREIGN KEY (referrer_id) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, CONSTRAINT transactions_voucher_id_fkey FOREIGN KEY (voucher_id) REFERENCES vouchers (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, CONSTRAINT transactions_delivery_address_id_fkey FOREIGN KEY (delivery_address_id) REFERENCES delivery_addresses (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, CONSTRAINT transactions_payment_channel_id_fkey FOREIGN KEY (payment_channel_id) REFERENCES payment_channels (id) ON UPDATE CASCADE ON DELETE RESTRICT
-					, CONSTRAINT transactions_payment_request_id_key UNIQUE (payment_request_id)
-					, CONSTRAINT transactions_payment_token_id_key UNIQUE (payment_token_id)
-					, CONSTRAINT transactions_payment_id_key UNIQUE (payment_id)
+					, CONSTRAINT transactions_unique_payment_request_id UNIQUE (payment_request_id)
+					, CONSTRAINT transactions_unique_payment_token_id UNIQUE (payment_token_id)
+					, CONSTRAINT transactions_unique_payment_id UNIQUE (payment_id)
 					, CONSTRAINT transactions_withdrawn_by_fkey FOREIGN KEY (withdrawn_by) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, CONSTRAINT transactions_processed_by_fkey FOREIGN KEY (processed_by) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
-					, CONSTRAINT transactions_refund_id_key UNIQUE (refund_id)
+					, CONSTRAINT transactions_unique_refund_id UNIQUE (refund_id)
 					, CONSTRAINT transactions_shipped_by_fkey FOREIGN KEY (shipped_by) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, CONSTRAINT transactions_completed_by_fkey FOREIGN KEY (completed_by) REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, CONSTRAINT transactions_unique_reference_number_idx UNIQUE (reference_number)

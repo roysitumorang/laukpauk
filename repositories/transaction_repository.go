@@ -865,7 +865,7 @@ func (q *transactionRepository) CreateTransaction(
 	if err != nil {
 		if key, ok := uniqueViolationKey(err); ok {
 			switch key {
-			case "transactions_cart_id_key":
+			case "transactions_unique_cart_id":
 				err = models.ErrUniqueTransactionCartIdViolation
 			case "transactions_unique_reference_number_idx":
 				err = models.ErrUniqueTransactionReferenceNumberViolation
@@ -984,7 +984,7 @@ func (q *transactionRepository) CreateTransaction(
 			&transactionItem.RevisionNote,
 			&transactionItem.OutOfStock,
 		); err != nil {
-			if isUniqueViolation(err, "transaction_items_transaction_id_product_variant_id_key") {
+			if isUniqueViolation(err, "transaction_items_unique_transaction_id_product_variant_id") {
 				err = models.ErrUniqueTransactionProductVariantIdViolation
 			} else {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")

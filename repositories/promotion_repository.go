@@ -315,7 +315,7 @@ func (q *promotionRepository) CreatePromotion(
 		&response.DeletedAt,
 		&response.DeletionReason,
 	); err != nil {
-		if isUniqueViolation(err, "promotions_code_key") {
+		if isUniqueViolation(err, "promotions_unique_code") {
 			err = models.ErrUniquePromotionCodeViolation
 		} else {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
@@ -545,7 +545,7 @@ func (q *promotionRepository) UpdatePromotion(
 		&response.DeletedAt,
 		&response.DeletionReason,
 	); err != nil {
-		if isUniqueViolation(err, "promotions_code_key") {
+		if isUniqueViolation(err, "promotions_unique_code") {
 			err = models.ErrUniquePromotionCodeViolation
 		} else {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")

@@ -36,11 +36,11 @@ func init() {
 					, sale_price bigint NOT NULL
 					, description TEXT NOT NULL
 					, created_by UUID NOT NULL
-					, created_at DATETIME(6) NOT NULL
+					, created_at BIGINT NOT NULL
 					, updated_by UUID NOT NULL
-					, updated_at DATETIME(6) NOT NULL
+					, updated_at BIGINT NOT NULL
 					, deleted_by UUID
-					, deleted_at DATETIME(6)
+					, deleted_at BIGINT
 					, deletion_reason TEXT
 					, active_stock_unit_key VARCHAR(255) AS (IF(record_status = 0, stock_unit, NULL)) PERSISTENT INVISIBLE
 					, CONSTRAINT product_variants_product_category_id_fkey FOREIGN KEY (product_category_id) REFERENCES product_categories (id) ON UPDATE CASCADE ON DELETE RESTRICT
