@@ -809,7 +809,7 @@ func (q *userRepository) UpdateUser(
 	if (response.MobilePhoneConfirmationSentAt != nil && request.MobilePhoneConfirmationSentAt == nil) ||
 		(response.MobilePhoneConfirmationSentAt == nil && request.MobilePhoneConfirmationSentAt != nil) ||
 		(response.MobilePhoneConfirmationSentAt != nil && request.MobilePhoneConfirmationSentAt != nil &&
-			!response.MobilePhoneConfirmationSentAt.Equal(*request.MobilePhoneConfirmationSentAt)) {
+			!response.MobilePhoneConfirmationSentAt.Equal(request.MobilePhoneConfirmationSentAt.Time)) {
 		params = append(params, request.MobilePhoneConfirmationSentAt)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
@@ -829,7 +829,7 @@ func (q *userRepository) UpdateUser(
 	if (response.MobilePhoneConfirmedAt != nil && request.MobilePhoneConfirmedAt == nil) ||
 		(response.MobilePhoneConfirmedAt == nil && request.MobilePhoneConfirmedAt != nil) ||
 		(response.MobilePhoneConfirmedAt != nil && request.MobilePhoneConfirmedAt != nil &&
-			!response.MobilePhoneConfirmedAt.Equal(*request.MobilePhoneConfirmedAt)) {
+			!response.MobilePhoneConfirmedAt.Equal(request.MobilePhoneConfirmedAt.Time)) {
 		params = append(params, request.MobilePhoneConfirmedAt)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
@@ -853,7 +853,7 @@ func (q *userRepository) UpdateUser(
 	if (response.EmailConfirmationSentAt != nil && request.EmailConfirmationSentAt == nil) ||
 		(response.EmailConfirmationSentAt == nil && request.EmailConfirmationSentAt != nil) ||
 		(response.EmailConfirmationSentAt != nil && request.EmailConfirmationSentAt != nil &&
-			!response.EmailConfirmationSentAt.Equal(*request.EmailConfirmationSentAt)) {
+			!response.EmailConfirmationSentAt.Equal(request.EmailConfirmationSentAt.Time)) {
 		params = append(params, request.EmailConfirmationSentAt)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
@@ -873,7 +873,7 @@ func (q *userRepository) UpdateUser(
 	if (response.EmailConfirmedAt != nil && request.EmailConfirmedAt == nil) ||
 		(response.EmailConfirmedAt == nil && request.EmailConfirmedAt != nil) ||
 		(response.EmailConfirmedAt != nil && request.EmailConfirmedAt != nil &&
-			!response.EmailConfirmedAt.Equal(*request.EmailConfirmedAt)) {
+			!response.EmailConfirmedAt.Equal(request.EmailConfirmedAt.Time)) {
 		params = append(params, request.EmailConfirmedAt)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
@@ -900,7 +900,7 @@ func (q *userRepository) UpdateUser(
 	if (response.PasswordResetSentAt != nil && request.PasswordResetSentAt == nil) ||
 		(response.PasswordResetSentAt == nil && request.PasswordResetSentAt != nil) ||
 		(response.PasswordResetSentAt != nil && request.PasswordResetSentAt != nil &&
-			!response.PasswordResetSentAt.Equal(*request.PasswordResetSentAt)) {
+			!response.PasswordResetSentAt.Equal(request.PasswordResetSentAt.Time)) {
 		params = append(params, request.PasswordResetSentAt)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
@@ -920,7 +920,7 @@ func (q *userRepository) UpdateUser(
 	if (response.PasswordChangedAt != nil && request.PasswordChangedAt == nil) ||
 		(response.PasswordChangedAt == nil && request.PasswordChangedAt != nil) ||
 		(response.PasswordChangedAt != nil && request.PasswordChangedAt != nil &&
-			!response.PasswordChangedAt.Equal(*request.PasswordChangedAt)) {
+			!response.PasswordChangedAt.Equal(request.PasswordChangedAt.Time)) {
 		params = append(params, request.PasswordChangedAt)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
@@ -937,7 +937,7 @@ func (q *userRepository) UpdateUser(
 	if (response.CurrentSignInAt != nil && request.CurrentSignInAt == nil) ||
 		(response.CurrentSignInAt == nil && request.CurrentSignInAt != nil) ||
 		(response.CurrentSignInAt != nil && request.CurrentSignInAt != nil &&
-			!response.CurrentSignInAt.Equal(*request.CurrentSignInAt)) {
+			!response.CurrentSignInAt.Equal(request.CurrentSignInAt.Time)) {
 		params = append(params, request.CurrentSignInAt)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
@@ -947,7 +947,7 @@ func (q *userRepository) UpdateUser(
 	if (response.LastSignInAt != nil && request.LastSignInAt == nil) ||
 		(response.LastSignInAt == nil && request.LastSignInAt != nil) ||
 		(response.LastSignInAt != nil && request.LastSignInAt != nil &&
-			!response.LastSignInAt.Equal(*request.LastSignInAt)) {
+			!response.LastSignInAt.Equal(request.LastSignInAt.Time)) {
 		params = append(params, request.LastSignInAt)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
@@ -994,7 +994,7 @@ func (q *userRepository) UpdateUser(
 	if (response.LockedAt != nil && request.LockedAt == nil) ||
 		(response.LockedAt == nil && request.LockedAt != nil) ||
 		(response.LockedAt != nil && request.LockedAt != nil &&
-			!response.LockedAt.Equal(*request.LockedAt)) {
+			!response.LockedAt.Equal(request.LockedAt.Time)) {
 		params = append(params, request.LockedAt)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
@@ -1014,7 +1014,7 @@ func (q *userRepository) UpdateUser(
 	if (response.OtpExpiredAt != nil && request.OtpExpiredAt == nil) ||
 		(response.OtpExpiredAt == nil && request.OtpExpiredAt != nil) ||
 		(response.OtpExpiredAt != nil && request.OtpExpiredAt != nil &&
-			!response.OtpExpiredAt.Equal(*request.OtpExpiredAt)) {
+			!response.OtpExpiredAt.Equal(request.OtpExpiredAt.Time)) {
 		params = append(params, request.OtpExpiredAt)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
@@ -1051,7 +1051,7 @@ func (q *userRepository) UpdateUser(
 		}
 		_, _ = fmt.Fprintf(sb, " updated_by = $%d", n)
 	}
-	if !response.UpdatedAt.Equal(request.UpdatedAt) {
+	if !response.UpdatedAt.Equal(request.UpdatedAt.Time) {
 		params = append(params, request.UpdatedAt)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
@@ -1071,7 +1071,7 @@ func (q *userRepository) UpdateUser(
 	if (response.DeactivatedAt != nil && request.DeactivatedAt == nil) ||
 		(response.DeactivatedAt == nil && request.DeactivatedAt != nil) ||
 		(response.DeactivatedAt != nil && request.DeactivatedAt != nil &&
-			!response.DeactivatedAt.Equal(*request.DeactivatedAt)) {
+			!response.DeactivatedAt.Equal(request.DeactivatedAt.Time)) {
 		params = append(params, request.DeactivatedAt)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
@@ -1341,7 +1341,7 @@ func (q *userRepository) AddUserBalances(
 	if len(params) == 0 {
 		return &response, nil
 	}
-	params = append(params, models.NewNanoTime(now))
+	params = append(params, models.NanoTime{Time: now})
 	if n = len(params); n > 1 {
 		_, _ = sb.WriteString(",")
 	}
