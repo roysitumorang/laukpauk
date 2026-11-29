@@ -190,10 +190,8 @@ func SubtractOrZero(a, b uint64) uint64 {
 	return a - b
 }
 
-type NanoTime time.Time
-
-func NewNanoTime(t time.Time) NanoTime {
-	return NanoTime(t)
+type NanoTime struct {
+	time.Time
 }
 
 func ParseNanoTime(layout, value string) (NanoTime, error) {
@@ -201,11 +199,7 @@ func ParseNanoTime(layout, value string) (NanoTime, error) {
 	if err != nil {
 		return NanoTime{}, err
 	}
-	return NewNanoTime(t), nil
-}
-
-func (nt NanoTime) Pointer() *NanoTime {
-	return &nt
+	return NanoTime{t}, nil
 }
 
 // Scan implements sql.Scanner for BIGINT columns holding Unix nanoseconds; NULL scans as the zero time.
@@ -238,57 +232,21 @@ func (nt *NanoTime) Scan(src any) error {
 	default:
 		return fmt.Errorf("NanoTime: cannot scan %T", src)
 	}
-	*nt = NanoTime(time.Unix(0, nanos))
+	*nt = NanoTime{Time: time.Unix(0, nanos)}
 	return nil
 }
 
 // Value implements driver.Valuer: Unix nanoseconds, or NULL for the zero time.
 func (nt NanoTime) Value() (driver.Value, error) {
-	t := time.Time(nt)
-	if t.IsZero() {
+	if nt.IsZero() {
 		return nil, nil
 	}
-	return t.UnixNano(), nil
-}
-
-// Helper to unwrap back to standard time.Time
-func (nt NanoTime) Time() time.Time {
-	return time.Time(nt)
-}
-
-func (nt NanoTime) Before(u NanoTime) bool {
-	return nt.Time().Before(u.Time())
-}
-
-func (nt NanoTime) After(u NanoTime) bool {
-	return nt.Time().After(u.Time())
-}
-
-func (nt NanoTime) Equal(u NanoTime) bool {
-	return nt.Time().Equal(u.Time())
-}
-
-func (nt NanoTime) IsZero() bool {
-	return nt.Time().IsZero()
+	return nt.UnixNano(), nil
 }
 
 // MarshalJSONTo writes an RFC 3339 string, as time.Time does.
 func (nt NanoTime) MarshalJSONTo(encoder *jsontext.Encoder) error {
-	return encoder.WriteToken(jsontext.String(nt.Time().Format(time.RFC3339Nano)))
-}
-
-// GobEncode lets gob (the product cache) encode NanoTime, as it does time.Time.
-func (nt NanoTime) GobEncode() ([]byte, error) {
-	return nt.Time().GobEncode()
-}
-
-func (nt *NanoTime) GobDecode(data []byte) error {
-	var t time.Time
-	if err := t.GobDecode(data); err != nil {
-		return err
-	}
-	*nt = NanoTime(t)
-	return nil
+	return encoder.WriteToken(jsontext.String(nt.Format(time.RFC3339Nano)))
 }
 
 // UnmarshalJSONFrom reads an RFC 3339 string; null leaves the zero time.
@@ -305,6 +263,6 @@ func (nt *NanoTime) UnmarshalJSONFrom(decoder *jsontext.Decoder) error {
 	if err != nil {
 		return err
 	}
-	*nt = NanoTime(parsed)
+	*nt = NanoTime{parsed}
 	return nil
 }

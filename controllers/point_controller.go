@@ -107,9 +107,9 @@ func (q *pointController) V1SellerCreate(c fiber.Ctx) (err error) {
 	now := time.Now()
 	request.RecordStatus = models.RecordStatusActive
 	request.CreatedBy = &createdBy
-	request.CreatedAt = models.NewNanoTime(now)
+	request.CreatedAt = models.NanoTime{Time: now}
 	request.UpdatedBy = &createdBy
-	request.UpdatedAt = models.NewNanoTime(now)
+	request.UpdatedAt = models.NanoTime{Time: now}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
@@ -217,7 +217,7 @@ func (q *pointController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	request.UserID = point.UserID
 	request.TransactionID = point.TransactionID
 	request.UpdatedBy = &currentUser.ID
-	request.UpdatedAt = models.NewNanoTime(time.Now())
+	request.UpdatedAt = models.NanoTime{Time: time.Now()}
 	request.DeletedBy = nil
 	request.DeletedAt = nil
 	request.DeletionReason = nil
@@ -285,7 +285,7 @@ func (q *pointController) V1SellerDelete(c fiber.Ctx) (err error) {
 	}
 	point.RecordStatus = models.RecordStatusDeleted
 	point.DeletedBy = &currentUser.ID
-	point.DeletedAt = models.NewNanoTime(time.Now()).Pointer()
+	point.DeletedAt = new(models.NanoTime{Time: time.Now()})
 	point.DeletionReason = nil
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {

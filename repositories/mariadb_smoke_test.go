@@ -42,7 +42,7 @@ func fillValue(f reflect.Value, flag bool) {
 		}
 		return
 	case f.Type() == reflect.TypeFor[models.NanoTime]():
-		f.Set(reflect.ValueOf(models.NewNanoTime(time.Now())))
+		f.Set(reflect.ValueOf(models.NanoTime{Time: time.Now()}))
 		return
 	}
 	switch f.Kind() {
@@ -337,7 +337,7 @@ func TestMariaDBInfiniteScrollProducts(t *testing.T) {
 	}
 	category, err := NewProductCategoryRepository(db, db).CreateProductCategory(ctx, tx, &models.ProductCategory{
 		RecordStatus: models.RecordStatusActive, Name: "Scroll Test", Description: "test", Photo: "test.webp",
-		CreatedBy: seller, CreatedAt: models.NewNanoTime(now), UpdatedBy: seller, UpdatedAt: models.NewNanoTime(now),
+		CreatedBy: seller, CreatedAt: models.NanoTime{Time: now}, UpdatedBy: seller, UpdatedAt: models.NanoTime{Time: now},
 	})
 	if err != nil {
 		_ = tx.Rollback()
@@ -347,7 +347,7 @@ func TestMariaDBInfiniteScrollProducts(t *testing.T) {
 		if _, err = NewProductRepository(db, db).CreateProduct(ctx, tx, &models.Product{
 			RecordStatus: models.RecordStatusActive, ProductCategoryID: category.ID, ProductCategoryName: category.Name,
 			Name: name, Photo: "test.webp", Description: "test", ReadyStock: true,
-			CreatedBy: seller, CreatedAt: models.NewNanoTime(now), UpdatedBy: seller, UpdatedAt: models.NewNanoTime(now),
+			CreatedBy: seller, CreatedAt: models.NanoTime{Time: now}, UpdatedBy: seller, UpdatedAt: models.NanoTime{Time: now},
 		}); err != nil {
 			_ = tx.Rollback()
 			t.Fatalf("product %q: %v", name, err)

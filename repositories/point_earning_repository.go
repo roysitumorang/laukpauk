@@ -307,7 +307,7 @@ func (q *pointEarningRepository) UpdatePointEarning(
 	if len(params) == 0 {
 		return &response, nil
 	}
-	if !response.UpdatedAt.Equal(request.UpdatedAt) {
+	if !response.UpdatedAt.Equal(request.UpdatedAt.Time) {
 		params = append(params, request.UpdatedAt)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
