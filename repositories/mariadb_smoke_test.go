@@ -28,9 +28,6 @@ func fillFilter(v reflect.Value, flag bool) {
 		switch name {
 		case "Sortings", "MapSortings", "Limit", "Page", "UrlValues", "PaginationURL", "NextRowNo":
 			continue
-		case "ProductTypes":
-			// nothing sets it, and products has no product_type column (on PostgreSQL either)
-			continue
 		}
 		fillValue(f, flag)
 	}
@@ -340,7 +337,7 @@ func TestMariaDBInfiniteScrollProducts(t *testing.T) {
 	}
 	category, err := NewProductCategoryRepository(db, db).CreateProductCategory(ctx, tx, &models.ProductCategory{
 		RecordStatus: models.RecordStatusActive, Name: "Scroll Test", Description: "test", Photo: "test.webp",
-		CreatedBy: seller, CreatedAt: now, UpdatedBy: seller, UpdatedAt: now,
+		CreatedBy: seller, CreatedAt: models.NewNanoTime(now), UpdatedBy: seller, UpdatedAt: models.NewNanoTime(now),
 	})
 	if err != nil {
 		_ = tx.Rollback()
@@ -350,7 +347,7 @@ func TestMariaDBInfiniteScrollProducts(t *testing.T) {
 		if _, err = NewProductRepository(db, db).CreateProduct(ctx, tx, &models.Product{
 			RecordStatus: models.RecordStatusActive, ProductCategoryID: category.ID, ProductCategoryName: category.Name,
 			Name: name, Photo: "test.webp", Description: "test", ReadyStock: true,
-			CreatedBy: seller, CreatedAt: now, UpdatedBy: seller, UpdatedAt: now,
+			CreatedBy: seller, CreatedAt: models.NewNanoTime(now), UpdatedBy: seller, UpdatedAt: models.NewNanoTime(now),
 		}); err != nil {
 			_ = tx.Rollback()
 			t.Fatalf("product %q: %v", name, err)

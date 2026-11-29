@@ -90,11 +90,11 @@ func TestMariaDBTransactionCounterUpsert(t *testing.T) {
 	_, _ = sb.WriteString(time.Now().Format("150405.000000000"))
 	window := sb.String()
 	now := time.Now()
-	first, err := repo.SaveTransactionCounter(ctx, &models.TransactionCounter{TransactionWindow: window, CreatedAt: now, UpdatedAt: now})
+	first, err := repo.SaveTransactionCounter(ctx, &models.TransactionCounter{TransactionWindow: window, CreatedAt: models.NewNanoTime(now), UpdatedAt: models.NewNanoTime(now)})
 	if err != nil {
 		t.Fatalf("first save: %v", err)
 	}
-	second, err := repo.SaveTransactionCounter(ctx, &models.TransactionCounter{TransactionWindow: window, CreatedAt: now, UpdatedAt: now})
+	second, err := repo.SaveTransactionCounter(ctx, &models.TransactionCounter{TransactionWindow: window, CreatedAt: models.NewNanoTime(now), UpdatedAt: models.NewNanoTime(now)})
 	if err != nil {
 		t.Fatalf("second save: %v", err)
 	}
@@ -138,7 +138,7 @@ func TestMariaDBProductCategoryUniqueName(t *testing.T) {
 		for _, name := range []string{"Item 10", "Item 2", "Item 1"} {
 			if _, err := repo.CreateProductCategory(ctx, tx, &models.ProductCategory{
 				RecordStatus: models.RecordStatusActive, Name: name, Description: "test", Photo: "test.webp",
-				CreatedBy: seller, CreatedAt: now, UpdatedBy: seller, UpdatedAt: now,
+				CreatedBy: seller, CreatedAt: models.NewNanoTime(now), UpdatedBy: seller, UpdatedAt: models.NewNanoTime(now),
 			}); err != nil {
 				t.Fatalf("create %q: %v", name, err)
 			}
