@@ -72,6 +72,12 @@ export async function request(method, path, { query, json, form, auth = true } =
 
 export const api = {
   get: (path, query) => request('GET', path, { query }),
+  // Paged lists. The app counts pages from 1, the API from 0.
+  list: async (path, { page = 1, ...query } = {}) => {
+    const data = await request('GET', path, { query: { ...query, page: Math.max(page, 1) - 1 } });
+    if (data?.info) data.info = { ...data.info, page: data.info.page + 1 };
+    return data;
+  },
   post: (path, json) => request('POST', path, { json }),
   put: (path, json) => request('PUT', path, { json }),
   del: (path) => request('DELETE', path),

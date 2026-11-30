@@ -13,7 +13,7 @@ export async function renderCategories(_params, query, isCurrent) {
   const page = Number(query.get('page')) || 1;
   let data;
   try {
-    data = await api.get(PATH, { q, page, limit: 25, sort_by: 'name' });
+    data = await api.list(PATH, { q, page, limit: 25, sort_by: 'name' });
   } catch (error) {
     if (isCurrent()) pageError(error, () => renderCategories(_params, currentQuery(), isCurrent));
     return;

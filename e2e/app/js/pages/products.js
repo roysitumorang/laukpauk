@@ -15,7 +15,7 @@ const DISCOUNT_PERCENTAGE = 1;
 async function loadAllCategories() {
   const categories = [];
   for (let page = 1; page <= 50; page++) {
-    const data = await api.get('/v1/seller/product_categories', { limit: 100, page, sort_by: 'name' });
+    const data = await api.list('/v1/seller/product_categories', { limit: 100, page, sort_by: 'name' });
     categories.push(...(data?.rows ?? []));
     if (!data?.info || page >= data.info.pages) break;
   }
@@ -34,7 +34,7 @@ export async function renderProducts(_params, query, isCurrent) {
   const page = Number(query.get('page')) || 1;
   let data;
   try {
-    data = await api.get(PATH, { q, page, limit: 25, sort_by: 'name' });
+    data = await api.list(PATH, { q, page, limit: 25, sort_by: 'name' });
   } catch (error) {
     if (isCurrent()) pageError(error, () => renderProducts(_params, currentQuery(), isCurrent));
     return;

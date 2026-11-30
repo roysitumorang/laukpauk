@@ -68,7 +68,7 @@ export async function renderTransactions(_params, query, isCurrent) {
   const page = Number(query.get('page')) || 1;
   let data;
   try {
-    data = await api.get(PATH, {
+    data = await api.list(PATH, {
       q,
       status,
       page,
