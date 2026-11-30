@@ -6,14 +6,14 @@ jobs:
   e2e:
     runs-on: ubuntu-latest
     services:
-      postgres:
-        image: postgres:18
+      mariadb:
+        image: mariadb:latest
         env:
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: laukpauk
-        ports: ["5432:5432"]
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: laukpauk
+        ports: ["3306:3306"]
         options: >-
-          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 20
+          --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 5s --health-timeout 5s --health-retries 30
       valkey:
         image: valkey/valkey:8
         ports: ["6379:6379"]
@@ -21,16 +21,17 @@ jobs:
         image: apache/kafka:latest
         ports: ["9092:9092"]
     env:
-      DB_WRITE_URL: postgres://postgres:postgres@localhost:5432/laukpauk?sslmode=disable
+      DB_WRITE_URL: root:root@tcp(127.0.0.1:3306)/laukpauk
+      DB_KIND: mariadb
     steps:
       - uses: actions/checkout@v4
         with:
           path: probe-src
       - uses: actions/checkout@v4
         with:
-          ref: 8f752c67a3abf5fb86b583bf2730e5234c780f07
+          ref: b804977e32b027a16b2d66d124e4f2fdad01d7a0
           path: backend
-      - run: sudo apt-get update >/dev/null && sudo apt-get install -y libwebp-dev postgresql-client >/dev/null
+      - run: sudo apt-get update >/dev/null && sudo apt-get install -y libwebp-dev mariadb-client >/dev/null
       - uses: actions/setup-go@v5
         with:
           go-version-file: backend/go.mod
@@ -42,6 +43,13 @@ jobs:
         working-directory: backend
         run: |
           go build -ldflags "-X github.com/roysitumorang/laukpauk/config.AppName=laukpauk" -o laukpauk . 2>&1 | sed 's/^/BUILD: /'
+      - name: lint
+        working-directory: backend
+        shell: bash
+        run: |
+          curl -sSfL https://golangci-lint.run/install.sh | sh -s -- -b $(go env GOPATH)/bin >/dev/null 2>&1
+          golangci-lint run ./... 2>&1 | sed 's/^/LINT: /'
+          mariadb -h 127.0.0.1 -u root -proot -N -e 'SELECT VERSION()' | sed 's/^/DB: /'
       - name: configure backend
         working-directory: backend
         shell: bash
