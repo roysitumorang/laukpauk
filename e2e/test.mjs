@@ -434,6 +434,7 @@ await step('vouchers: validates, adds with a photo, rejects a duplicate code, ed
   await modal().getByLabel('Sampai pukul').fill('20:00');
   await modal().getByRole('button', { name: 'Simpan' }).click();
   await toast('Voucher diperbarui.');
+  await page.waitForFunction(() => [...document.querySelectorAll('tr')].find((tr) => tr.textContent.includes('HEMAT10'))?.textContent.includes('15.000'), null, { timeout: 5000 }).catch(() => {});
   const edited = (await page.locator('tr', { hasText: 'HEMAT10' }).innerText()).replace(/\u00a0/g, ' ');
   if (!edited.includes('Rp 15.000') || !edited.includes('06.00') || !edited.includes('20.00')) throw new Error(`edit not shown: ${edited.replace(/\s+/g, ' ')}`);
   await shot('11-vouchers');
