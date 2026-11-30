@@ -2070,8 +2070,7 @@ Response (`BuyerTransactionResponses.Page`):
         "reference_number": "LP26330001ABCD",
         "status": 6,
         "buyer_note": "Titip satpam",
-        "unique_code": 123,
-        "shopping_cost": 50123,
+        "shopping_cost": 50000,
         "voucher_type": 0,
         "voucher_discount": 5000,
         "reward_points_discount": 0,
@@ -2080,13 +2079,13 @@ Response (`BuyerTransactionResponses.Page`):
         "delivery_street_address": "Jl. Merdeka No. 1, Medan",
         "delivery_street_address_note": "Pagar hijau",
         "delivery_datetime": "2026-11-26T07:00:00+07:00",
-        "payment_amount": 50123,
+        "payment_amount": 50000,
         "payment_due_date": null,
         "payment_channel_name": "BCA Virtual Account",
         "payment_virtual_account_number": null,
         "created_at": "2026-11-25T21:00:00+07:00",
         "withdrawal_reason": null,
-        "revised_payment_amount": 45123,
+        "revised_payment_amount": 45000,
         "refund_amount": 5000,
         "items": [
           {
@@ -2119,7 +2118,7 @@ The next page, requested as is when the list is scrolled to the end. Same respon
 
 App method: `TransactionApi.buyerTransaction`.
 
-"Detail Transaksi" and its "Daftar Belanjaan" (also opened from the order success screen). It shows the status, `reference_number`, `payment_channel_name`, `buyer_note`, `delivery_street_address` (+ `delivery_street_address_note`), the delivery day and time, and the breakdown: items total (`shopping_cost` − `unique_code`), the voucher on the shopping or delivery cost (`voucher_type`), points, wallet, delivery cost, unique code, `payment_amount`, and when different the revised total and `refund_amount`; while unpaid also `payment_virtual_account_number` and `payment_due_date`. Cancelled or withdrawn orders show `withdrawal_reason`. Each item shows its name, quantity and unit, `revised_subtotal` (struck through when `out_of_stock`), the revised quantity when it changed, and the buyer's and seller's notes. `404` shows "not found".
+"Detail Transaksi" and its "Daftar Belanjaan" (also opened from the order success screen). It shows the status, `reference_number`, `payment_channel_name`, `buyer_note`, `delivery_street_address` (+ `delivery_street_address_note`), the delivery day and time, and the breakdown: items total (`shopping_cost`), the voucher on the shopping or delivery cost (`voucher_type`), points, wallet, delivery cost, `payment_amount`, and when different the revised total and `refund_amount`; while unpaid also `payment_virtual_account_number` and `payment_due_date`. Cancelled or withdrawn orders show `withdrawal_reason`. Each item shows its name, quantity and unit, `revised_subtotal` (struck through when `out_of_stock`), the revised quantity when it changed, and the buyer's and seller's notes. `404` shows "not found".
 
 Request:
 
