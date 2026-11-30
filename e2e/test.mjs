@@ -617,6 +617,58 @@ await step('recipes API: JSON create, photo upload and replacement', async () =>
   if (oldStatus !== 404) throw new Error('old recipe photo was not removed');
 });
 
+await step('notifications API: drafts, photo, send', async () => {
+  const result = await page.evaluate(async (photoB64) => {
+    const token = JSON.parse(localStorage.getItem('laukpauk.seller.session')).token;
+    const api = 'http://localhost:19000';
+    const call = async (method, path, body, type = 'application/json', auth = true) => {
+      const headers = { 'Content-Type': type };
+      if (auth) headers.Authorization = `Bearer ${token}`;
+      const r = await fetch(api + path, { method, headers, body });
+      return { status: r.status, json: r.status === 204 ? null : await r.json().catch(() => null) };
+    };
+    const out = {};
+    const signUp = await call('POST', '/v1/buyer/users', JSON.stringify({ name: 'Rina Pembeli', username: 'rina', mobile_phone: '081299990001', password: btoa('rahasia123') }), 'application/json', false);
+    out.signUp = signUp.status;
+    const buyerId = signUp.json?.data?.id ?? signUp.json?.data?.user?.id;
+    const base = '/v1/seller/notifications';
+    const body = (subject) => JSON.stringify({ user_id: buyerId, subject, body: 'Ada diskon sayur hari ini' });
+    out.noRecipient = (await call('POST', base, JSON.stringify({ subject: 'x' }))).status;
+    out.sellerRecipient = (await call('POST', base, JSON.stringify({ user_id: JSON.parse(localStorage.getItem('laukpauk.seller.session')).user.id, subject: 'x' }))).status;
+    out.multipart = (await call('POST', base, (() => { const f = new FormData(); f.set('subject', 'x'); return f; })(), undefined)).status;
+    const draft = await call('POST', base, body('Promo pagi'));
+    out.create = draft.status;
+    out.draftQueued = draft.json?.data?.queued_at;
+    out.recipient = draft.json?.data?.recipient?.name;
+    const id = draft.json?.data?.id;
+    const png = Uint8Array.from(atob(photoB64), (c) => c.charCodeAt(0));
+    const photo = await call('PUT', `${base}/${id}/photo`, png, 'image/png');
+    out.photo = photo.status;
+    out.photoName = photo.json?.data?.photo;
+    out.edit = (await call('PUT', `${base}/${id}`, body('Promo pagi ini'))).status;
+    const drafts = await call('GET', `${base}/outbox?status=draft`);
+    out.draftsListed = drafts.json?.data?.rows?.map((n) => n.subject);
+    const sent = await call('PUT', `${base}/${id}/send`);
+    out.send = sent.status;
+    out.queued = Boolean(sent.json?.data?.queued_at);
+    out.editAfterSend = (await call('PUT', `${base}/${id}`, body('late'))).status;
+    out.sendAgain = (await call('PUT', `${base}/${id}/send`)).status;
+    out.deleteSent = (await call('DELETE', `${base}/${id}`)).status;
+    out.queuedListed = (await call('GET', `${base}/outbox?status=queued`)).json?.data?.rows?.map((n) => n.subject);
+    const other = await call('POST', base, body('Hapus saya'));
+    out.deleteDraft = (await call('DELETE', `${base}/${other.json?.data?.id}`)).status;
+    out.deletedShow = (await call('GET', `${base}/${other.json?.data?.id}`)).status;
+    out.inbox = (await call('GET', base)).status;
+    out.buyerId = buyerId;
+    return out;
+  }, readPhoto(PHOTO).toString('base64'));
+  console.log(`   notifications: ${JSON.stringify(result)}`);
+  const expect = { signUp: 201, noRecipient: 400, sellerRecipient: 422, multipart: 400, create: 201, draftQueued: null, recipient: 'Rina Pembeli', photo: 200, edit: 200, send: 200, queued: true, editAfterSend: 409, sendAgain: 409, deleteSent: 409, deleteDraft: 204, deletedShow: 404, inbox: 200 };
+  for (const [k, v] of Object.entries(expect)) if (result[k] !== v) throw new Error(`${k}: ${result[k]} (want ${v})`);
+  if (JSON.stringify(result.draftsListed) !== '["Promo pagi ini"]') throw new Error(`drafts: ${result.draftsListed}`);
+  if (!result.queuedListed?.includes('Promo pagi ini')) throw new Error(`queued: ${result.queuedListed}`);
+});
+
 await step('works on a phone-sized screen', async () => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(APP + '#/transactions');
