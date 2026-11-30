@@ -799,6 +799,13 @@ func (q *userRepository) UpdateUser(
 		}
 		_, _ = fmt.Fprintf(sb, " status = $%d", n)
 	}
+	if response.UserLevel != request.UserLevel {
+		params = append(params, request.UserLevel)
+		if n = len(params); n > 1 {
+			_, _ = sb.WriteString(",")
+		}
+		_, _ = fmt.Fprintf(sb, " user_level = $%d", n)
+	}
 	if response.Name != request.Name {
 		params = append(params, request.Name)
 		if n = len(params); n > 1 {

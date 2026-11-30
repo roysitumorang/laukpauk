@@ -41,8 +41,8 @@ func (q *pointController) Mount(r fiber.Router) {
 		Get("", q.V1SellerIndex).
 		Post("", q.V1SellerCreate).
 		Get("/:id", q.V1SellerShow).
-		Post("/:id", q.V1SellerUpdate).
-		Post("/:id/delete", q.V1SellerDelete)
+		Put("/:id", q.V1SellerUpdate).
+		Delete("/:id", q.V1SellerDelete)
 }
 
 func (q *pointController) V1SellerIndex(c fiber.Ctx) (err error) {

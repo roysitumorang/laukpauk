@@ -3,10 +3,12 @@ package controllers
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"os"
 	"strconv"
 	"time"
+	"uuid"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
@@ -45,9 +47,17 @@ func NewUserController(
 
 func (q *userController) Mount(r fiber.Router) {
 	sellerKeyAuth := middlewares.KeyAuthMiddleware(models.RoleSeller, q.userService, q.jsonWebTokenService)
+	sellerOwnerKeyAuth := middlewares.KeyAuthMiddleware(models.RoleSeller, q.userService, q.jsonWebTokenService, models.UserLevelSellerOwner)
 	r.Group("/v1/seller").
 		Post("/sign_in", q.V1SellerSignIn).
-		Get("/me", sellerKeyAuth, q.V1SellerMe)
+		Get("/me", sellerKeyAuth, q.V1SellerMe).
+		Get("", sellerKeyAuth, q.V1SellerIndex).
+		Post("", sellerOwnerKeyAuth, q.V1SellerCreate).
+		Get("/:id", sellerKeyAuth, q.V1SellerShow).
+		Put("/:id", sellerOwnerKeyAuth, q.V1SellerUpdate).
+		Put("/:id/password", sellerOwnerKeyAuth, q.V1SellerUpdatePassword).
+		Put("/:id/deactivate", sellerKeyAuth, q.V1SellerDeactivate).
+		Put("/:id/activate", sellerKeyAuth, q.V1SellerActivate)
 	buyerKeyAuth := middlewares.KeyAuthMiddleware(models.RoleBuyer, q.userService, q.jsonWebTokenService)
 	r.Group("/v1/buyer").
 		Post("", q.V1BuyerSignUp).
@@ -560,3 +570,403 @@ func (q *userController) V1BuyerConfirmMobilePhone(c fiber.Ctx) error {
 		SetData(response).
 		JSON(c)
 }
+
+// V1SellerIndex lists sellers and buyers: q, role, status, sort_by, limit and page.
+func (q *userController) V1SellerIndex(c fiber.Ctx) (err error) {
+	ctx := c.Context()
+	ctxt := "UserController-V1SellerIndex"
+	request, err := sanitizers.FindUsers(ctx, c)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUsers")
+		return helper.NewResponse(fiber.StatusBadRequest).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	rows, pagination, err := q.userService.FindUsers(ctx, request)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUsers")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	pagination.Rows = make([]any, len(rows))
+	for i := range rows {
+		pagination.Rows[i] = rows[i]
+	}
+	return helper.NewResponse(fiber.StatusOK).
+		SetData(pagination).
+		JSON(c)
+}
+
+func (q *userController) V1SellerShow(c fiber.Ctx) (err error) {
+	user, statusCode, err := q.findUserByParam(c)
+	if err != nil {
+		return helper.NewResponse(statusCode).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	return helper.NewResponse(fiber.StatusOK).
+		SetData(user).
+		JSON(c)
+}
+
+// V1SellerCreate adds a seller account (owners only); buyers sign up themselves.
+func (q *userController) V1SellerCreate(c fiber.Ctx) (err error) {
+	ctx := c.Context()
+	ctxt := "UserController-V1SellerCreate"
+	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
+	request, statusCode, err := sanitizers.ValidateSellerAccount(ctx, c, true)
+	if err != nil {
+		return helper.NewResponse(statusCode).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err = q.checkAccountIsUnique(ctx, request, nil); err != nil {
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	encryptedPassword, err := helper.HashPassword(request.Password)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrHashPassword")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	now := models.NanoTime{Time: time.Now()}
+	user := &models.User{
+		Role:              models.RoleSeller,
+		Status:            models.UserStatusActive,
+		Name:              request.Name,
+		MobilePhone:       request.MobilePhone,
+		Username:          &request.Username,
+		Email:             request.Email,
+		EncryptedPassword: &encryptedPassword,
+		PasswordChangedAt: &now,
+		Photo:             os.Getenv("SELLER_DEFAULT_PHOTO"),
+		UserLevel:         request.UserLevel,
+		CreatedBy:         &currentUser.ID,
+		CreatedAt:         now,
+		UpdatedBy:         &currentUser.ID,
+		UpdatedAt:         now,
+	}
+	if err = user.Validate(); err != nil {
+		return helper.NewResponse(fiber.StatusBadRequest).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	response, statusCode, err := q.saveUser(ctx, ctxt, user, true)
+	if err != nil {
+		return helper.NewResponse(statusCode).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	return helper.NewResponse(fiber.StatusCreated).
+		SetMessage("seller created successfully").
+		SetData(response).
+		JSON(c)
+}
+
+// V1SellerUpdate edits a seller account (owners only). An owner can't make themselves staff, so a shop always has
+// an owner.
+func (q *userController) V1SellerUpdate(c fiber.Ctx) (err error) {
+	ctx := c.Context()
+	ctxt := "UserController-V1SellerUpdate"
+	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
+	user, statusCode, err := q.findUserByParam(c)
+	if err != nil {
+		return helper.NewResponse(statusCode).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if user.Role != models.RoleSeller {
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage("buyers edit their own accounts").
+			JSON(c)
+	}
+	request, statusCode, err := sanitizers.ValidateSellerAccount(ctx, c, false)
+	if err != nil {
+		return helper.NewResponse(statusCode).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if user.ID == currentUser.ID && request.UserLevel != models.UserLevelSellerOwner {
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage("user_level: you can't remove your own owner level").
+			JSON(c)
+	}
+	if err = q.checkAccountIsUnique(ctx, request, &user.ID); err != nil {
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	now := models.NanoTime{Time: time.Now()}
+	user.Name = request.Name
+	user.Username = &request.Username
+	if user.MobilePhone != request.MobilePhone {
+		user.MobilePhone = request.MobilePhone
+		user.MobilePhoneConfirmedAt = nil
+	}
+	if !equalStrings(user.Email, request.Email) {
+		user.Email = request.Email
+		user.EmailConfirmedAt = nil
+	}
+	user.UserLevel = request.UserLevel
+	if request.Password != "" {
+		encryptedPassword, err := helper.HashPassword(request.Password)
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrHashPassword")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+		user.EncryptedPassword = &encryptedPassword
+		user.PasswordChangedAt = &now
+	}
+	user.UpdatedBy = &currentUser.ID
+	user.UpdatedAt = now
+	if err = user.Validate(); err != nil {
+		return helper.NewResponse(fiber.StatusBadRequest).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	response, statusCode, err := q.saveUser(ctx, ctxt, user, false)
+	if err != nil {
+		return helper.NewResponse(statusCode).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	return helper.NewResponse(fiber.StatusOK).
+		SetMessage("seller updated successfully").
+		SetData(response).
+		JSON(c)
+}
+
+// V1SellerUpdatePassword sets a seller's password (owners only).
+func (q *userController) V1SellerUpdatePassword(c fiber.Ctx) (err error) {
+	ctx := c.Context()
+	ctxt := "UserController-V1SellerUpdatePassword"
+	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
+	user, statusCode, err := q.findUserByParam(c)
+	if err != nil {
+		return helper.NewResponse(statusCode).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if user.Role != models.RoleSeller {
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage("buyers set their own passwords").
+			JSON(c)
+	}
+	request, statusCode, err := sanitizers.ValidatePasswordChange(ctx, c)
+	if err != nil {
+		return helper.NewResponse(statusCode).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	encryptedPassword, err := helper.HashPassword(request.Password)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrHashPassword")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	now := models.NanoTime{Time: time.Now()}
+	user.EncryptedPassword = &encryptedPassword
+	user.PasswordChangedAt = &now
+	user.UpdatedBy = &currentUser.ID
+	user.UpdatedAt = now
+	response, statusCode, err := q.saveUser(ctx, ctxt, user, false)
+	if err != nil {
+		return helper.NewResponse(statusCode).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	return helper.NewResponse(fiber.StatusOK).
+		SetMessage("password updated successfully").
+		SetData(response).
+		JSON(c)
+}
+
+// V1SellerDeactivate deactivates a buyer, or (owners only) a seller; their tokens stop working at once.
+func (q *userController) V1SellerDeactivate(c fiber.Ctx) (err error) {
+	ctx := c.Context()
+	ctxt := "UserController-V1SellerDeactivate"
+	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
+	user, statusCode, err := q.findManageableUser(c, currentUser)
+	if err != nil {
+		return helper.NewResponse(statusCode).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if user.ID == currentUser.ID {
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage("you can't deactivate yourself").
+			JSON(c)
+	}
+	if user.Status == models.UserStatusDeactivated {
+		return helper.NewResponse(fiber.StatusConflict).
+			SetMessage("user: already deactivated").
+			JSON(c)
+	}
+	request, statusCode, err := sanitizers.ValidateDeactivation(ctx, c)
+	if err != nil {
+		return helper.NewResponse(statusCode).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	now := models.NanoTime{Time: time.Now()}
+	user.Status = models.UserStatusDeactivated
+	user.DeactivatedBy = &currentUser.ID
+	user.DeactivatedAt = &now
+	user.DeactivationReason = &request.Reason
+	user.UpdatedBy = &currentUser.ID
+	user.UpdatedAt = now
+	response, statusCode, err := q.saveUser(ctx, ctxt, user, false)
+	if err != nil {
+		return helper.NewResponse(statusCode).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	return helper.NewResponse(fiber.StatusOK).
+		SetMessage("user deactivated successfully").
+		SetData(response).
+		JSON(c)
+}
+
+// V1SellerActivate reactivates a deactivated or locked buyer, or (owners only) seller.
+func (q *userController) V1SellerActivate(c fiber.Ctx) (err error) {
+	ctx := c.Context()
+	ctxt := "UserController-V1SellerActivate"
+	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
+	user, statusCode, err := q.findManageableUser(c, currentUser)
+	if err != nil {
+		return helper.NewResponse(statusCode).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if user.Status == models.UserStatusActive {
+		return helper.NewResponse(fiber.StatusConflict).
+			SetMessage("user: already active").
+			JSON(c)
+	}
+	user.Status = models.UserStatusActive
+	user.FailedAttempts = 0
+	user.LockedAt = nil
+	user.UnlockToken = nil
+	user.DeactivatedBy = nil
+	user.DeactivatedAt = nil
+	user.DeactivationReason = nil
+	user.UpdatedBy = &currentUser.ID
+	user.UpdatedAt = models.NanoTime{Time: time.Now()}
+	response, statusCode, err := q.saveUser(ctx, ctxt, user, false)
+	if err != nil {
+		return helper.NewResponse(statusCode).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	return helper.NewResponse(fiber.StatusOK).
+		SetMessage("user activated successfully").
+		SetData(response).
+		JSON(c)
+}
+
+// findUserByParam finds the seller or buyer whose id is in the path.
+func (q *userController) findUserByParam(c fiber.Ctx) (*models.User, int, error) {
+	ctx := c.Context()
+	ctxt := "UserController-findUserByParam"
+	userID, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return nil, fiber.StatusNotFound, models.ErrUserNotFound
+	}
+	user, err := q.userService.FindUser(ctx, models.NewUserFilter().WithUserIDs(userID))
+	if errors.Is(err, models.ErrUserNotFound) {
+		return nil, fiber.StatusNotFound, err
+	}
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+		return nil, fiber.StatusUnprocessableEntity, err
+	}
+	return user, fiber.StatusOK, nil
+}
+
+// findManageableUser is findUserByParam, limited to buyers unless the current seller is an owner.
+func (q *userController) findManageableUser(c fiber.Ctx, currentUser *models.User) (*models.User, int, error) {
+	user, statusCode, err := q.findUserByParam(c)
+	if err != nil {
+		return nil, statusCode, err
+	}
+	if user.Role == models.RoleSeller && !currentUser.SellerOwner() {
+		return nil, fiber.StatusForbidden, models.ErrAccessDenied
+	}
+	return user, fiber.StatusOK, nil
+}
+
+// checkAccountIsUnique rejects a username, mobile phone or email that another user already has.
+func (q *userController) checkAccountIsUnique(ctx context.Context, request *models.SellerAccount, excludeID *uuid.UUID) error {
+	ctxt := "UserController-checkAccountIsUnique"
+	checks := []struct {
+		field  string
+		filter *models.UserFilter
+	}{
+		{"username", models.NewUserFilter().WithUsername(request.Username)},
+		{"mobile_phone", models.NewUserFilter().WithMobilePhone(request.MobilePhone)},
+	}
+	if request.Email != nil {
+		checks = append(checks, struct {
+			field  string
+			filter *models.UserFilter
+		}{"email", models.NewUserFilter().WithEmail(*request.Email)})
+	}
+	for _, check := range checks {
+		if excludeID != nil {
+			check.filter.WithExcludedUserIDs(*excludeID)
+		}
+		_, err := q.userService.FindUser(ctx, check.filter)
+		if err == nil {
+			return fmt.Errorf("%s: already exists", check.field)
+		}
+		if !errors.Is(err, models.ErrUserNotFound) {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+			return err
+		}
+	}
+	return nil
+}
+
+// saveUser creates or updates a user in its own transaction.
+func (q *userController) saveUser(ctx context.Context, ctxt string, user *models.User, creating bool) (*models.User, int, error) {
+	tx, err := repositories.BeginTx(ctx)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		return nil, fiber.StatusUnprocessableEntity, err
+	}
+	defer func(ctx context.Context) {
+		if err = tx.Rollback(ctx); errors.Is(err, pgx.ErrTxClosed) {
+			err = nil
+		}
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
+		}
+	}(ctx)
+	var response *models.User
+	if creating {
+		response, err = q.userService.CreateUser(ctx, tx, user)
+	} else {
+		response, err = q.userService.UpdateUser(ctx, tx, user)
+	}
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSaveUser")
+		return nil, fiber.StatusUnprocessableEntity, err
+	}
+	if err = tx.Commit(ctx); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		return nil, fiber.StatusUnprocessableEntity, err
+	}
+	return response, fiber.StatusOK, nil
+}
+
+func equalStrings(a, b *string) bool {
+	return (a == nil && b == nil) || (a != nil && b != nil && *a == *b)
+}
+

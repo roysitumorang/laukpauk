@@ -48,6 +48,8 @@ func KeyAuthMiddleware(
 				ctx,
 				models.NewUserFilter().
 					WithRoles(role).
+					// a deactivated user's tokens stop working at once
+					WithStatuses(models.UserStatusActive, models.UserStatusLocked).
 					WithUserIDs(userID),
 			)
 			if err != nil || currentUser == nil {
