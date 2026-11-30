@@ -544,6 +544,31 @@ func (q *TransactionWithdrawal) Validate() error {
 	return nil
 }
 
+// TransactionRevision is what a seller sends to process a paid transaction: the quantity each item can be supplied
+// with, and a note when that is less than ordered. Items left out keep their quantity.
+type TransactionRevision struct {
+	Items []*TransactionItemRevision `json:"items"`
+}
+
+type TransactionItemRevision struct {
+	ID           uuid.UUID `json:"id"`
+	Quantity     int64     `json:"quantity"`
+	RevisionNote string    `json:"revision_note"`
+}
+
+func (q *TransactionRevision) Validate() error {
+	for i, item := range q.Items {
+		if item == nil || item.ID.Compare(uuid.Nil()) == 0 {
+			return fmt.Errorf("items[%d].id: is required", i)
+		}
+		if item.Quantity < 0 {
+			return fmt.Errorf("items[%d].quantity: requires a positive integer minimum 0", i)
+		}
+		item.RevisionNote = strings.TrimSpace(item.RevisionNote)
+	}
+	return nil
+}
+
 type TransactionShipment struct {
 	DeliveryActualCost int64 `json:"delivery_actual_cost"`
 }
