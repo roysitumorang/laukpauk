@@ -100,8 +100,10 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 			RuleList: []rewrite.Rule{
 				{From: "/v1/seller/product_categories", To: "/product_categories/v1/seller"},
 				{From: "/v1/seller/product_categories/*", To: "/product_categories/v1/seller/$1"},
+				{From: "/v1/seller/product_categories/*/*", To: "/product_categories/v1/seller/$1/$2"},
 				{From: "/v1/seller/products", To: "/products/v1/seller"},
 				{From: "/v1/seller/products/*", To: "/products/v1/seller/$1"},
+				{From: "/v1/seller/products/*/*", To: "/products/v1/seller/$1/$2"},
 				{From: "/v1/seller/product_variants", To: "/product_variants/v1/seller"},
 				{From: "/v1/seller/product_variants/*", To: "/product_variants/v1/seller/$1"},
 				{From: "/v1/seller/vouchers", To: "/vouchers/v1/seller"},
