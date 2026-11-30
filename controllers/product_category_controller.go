@@ -413,11 +413,12 @@ func (q *productCategoryController) V1SellerUpdatePhoto(c fiber.Ctx) (err error)
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	request := *productCategory
-	request.Photo = helper.Sprintf("%s.webp", uuid.NewV7().String())
-	request.UpdatedBy = currentUser.ID
-	request.UpdatedAt = models.NanoTime{Time: time.Now()}
-	if err = helper.SavePhoto(photo, mimetype, request.Photo); err != nil {
+	oldPhoto := productCategory.Photo
+	newPhoto := helper.Sprintf("%s.webp", uuid.NewV7().String())
+	productCategory.Photo = newPhoto
+	productCategory.UpdatedBy = currentUser.ID
+	productCategory.UpdatedAt = models.NanoTime{Time: time.Now()}
+	if err = helper.SavePhoto(photo, mimetype, newPhoto); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSavePhoto")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
@@ -426,7 +427,7 @@ func (q *productCategoryController) V1SellerUpdatePhoto(c fiber.Ctx) (err error)
 	committed := false
 	defer func() {
 		if !committed {
-			_ = os.Remove(helper.PhotoLocation(request.Photo))
+			_ = os.Remove(helper.PhotoLocation(newPhoto))
 		}
 	}()
 	tx, err := repositories.BeginTx(ctx)
@@ -444,7 +445,7 @@ func (q *productCategoryController) V1SellerUpdatePhoto(c fiber.Ctx) (err error)
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
 		}
 	}(ctx)
-	response, err := q.productCategoryService.UpdateProductCategory(ctx, tx, &request)
+	response, err := q.productCategoryService.UpdateProductCategory(ctx, tx, productCategory)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateProductCategory")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
@@ -458,8 +459,9 @@ func (q *productCategoryController) V1SellerUpdatePhoto(c fiber.Ctx) (err error)
 			JSON(c)
 	}
 	committed = true
-	if productCategory.Photo != os.Getenv("PRODUCT_CATEGORY_DEFAULT_PHOTO") {
-		if err = os.RemoveAll(helper.PhotoLocation(productCategory.Photo)); err != nil {
+	// an empty name would resolve to the photo directory itself
+	if oldPhoto != "" && oldPhoto != os.Getenv("PRODUCT_CATEGORY_DEFAULT_PHOTO") {
+		if err = os.RemoveAll(helper.PhotoLocation(oldPhoto)); err != nil {
 			// the new photo is already in place; a leftover file is only logged
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRemoveAll")
 		}
