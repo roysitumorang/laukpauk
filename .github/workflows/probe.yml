@@ -41,7 +41,7 @@ jobs:
       - name: build backend
         working-directory: backend
         run: |
-          go build -o laukpauk . 2>&1 | sed 's/^/BUILD: /'
+          go build -ldflags "-X github.com/roysitumorang/laukpauk/config.AppName=laukpauk" -o laukpauk . 2>&1 | sed 's/^/BUILD: /'
       - name: configure backend
         working-directory: backend
         shell: bash
