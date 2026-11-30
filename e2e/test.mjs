@@ -50,6 +50,10 @@ const shot = (name) => page.screenshot({ path: `shots/${name}.png`, fullPage: tr
 const toast = (text) => page.locator('.toast', { hasText: text }).first().waitFor();
 const modal = () => page.locator('.modal.show');
 const closeToasts = () => page.evaluate(() => document.querySelectorAll('.toast').forEach((t) => t.remove()));
+const catalog = async (item) => {
+  await page.locator('#topbar').getByRole('button', { name: 'Katalog' }).click();
+  await page.locator('#topbar .dropdown-menu.show').getByRole('link', { name: item, exact: true }).click();
+};
 
 await step('redirects to login when signed out', async () => {
   await page.goto(APP + '#/products');
@@ -74,7 +78,7 @@ await step('signs in and returns to the page asked for', async () => {
 });
 
 await step('creates a category with a photo', async () => {
-  await page.locator('#topbar').getByRole('link', { name: 'Kategori', exact: true }).click();
+  await catalog('Kategori');
   await page.getByRole('heading', { name: 'Kategori Produk' }).waitFor();
   await page.getByRole('button', { name: 'Tambah kategori' }).click();
   await modal().getByLabel('Nama').fill('Sayur');
@@ -154,7 +158,7 @@ await step('searches categories', async () => {
 
 let productUrl;
 await step('creates a product with a photo and opens it', async () => {
-  await page.locator('#topbar').getByRole('link', { name: 'Produk', exact: true }).click();
+  await catalog('Produk');
   await page.getByRole('button', { name: 'Tambah produk' }).click();
   await modal().getByLabel('Kategori').selectOption({ label: 'Sayur' });
   await modal().getByLabel('Nama').fill('Bayam');
@@ -222,7 +226,7 @@ await step('edits the product without a new photo', async () => {
 });
 
 await step('lists products with prices', async () => {
-  await page.locator('#topbar').getByRole('link', { name: 'Produk', exact: true }).click();
+  await catalog('Produk');
   const row = page.locator('tr', { hasText: 'Bayam' });
   await row.waitFor();
   console.log(`   row: ${(await row.innerText()).replace(/\s+/g, ' ')}`);
@@ -759,7 +763,7 @@ await step('users: an owner adds, edits and deactivates a staff seller', async (
 });
 
 await step('recipes: adds a recipe with a photo, ingredients and steps', async () => {
-  await nav('Resep');
+  await catalog('Resep');
   await page.getByRole('heading', { name: 'Resep' }).waitFor();
   await page.getByRole('button', { name: 'Tambah resep' }).click();
   await modal().getByLabel('Nama').fill('Tumis Bayam');
@@ -872,7 +876,7 @@ await step('works on a phone-sized screen', async () => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(APP + '#/transactions');
   await page.getByRole('button', { name: 'Menu' }).click();
-  await page.locator('#topbar').getByRole('link', { name: 'Produk', exact: true }).click();
+  await catalog('Produk');
   await page.getByRole('heading', { name: 'Produk' }).waitFor();
   await page.locator('#mainNav.show').waitFor({ state: 'detached' }).catch(() => {});
   await shot('09-mobile-products');

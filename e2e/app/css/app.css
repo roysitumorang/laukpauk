@@ -82,3 +82,7 @@ body {
 .guide-text {
   white-space: pre-line;
 }
+
+#topbar .nav-link {
+  white-space: nowrap;
+}
