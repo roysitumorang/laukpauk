@@ -74,3 +74,11 @@ body {
 .col-banner {
   width: 8rem;
 }
+
+.col-desc {
+  max-width: 28rem;
+}
+
+.guide-text {
+  white-space: pre-line;
+}

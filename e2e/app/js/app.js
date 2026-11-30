@@ -12,6 +12,11 @@ import { renderVouchers } from './pages/vouchers.js';
 import { renderPromotions } from './pages/promotions.js';
 import { renderPointEarningCaps, renderPointSpendingCaps } from './pages/points.js';
 import { renderDeliveryPlans } from './pages/delivery-plans.js';
+import { renderRecipes } from './pages/recipes.js';
+import { renderRecipeDetail } from './pages/recipe-detail.js';
+import { renderNotifications } from './pages/notifications.js';
+import { renderBuyerPoints } from './pages/buyer-points.js';
+import { renderUsers } from './pages/users.js';
 
 const PUBLIC_ROUTES = new Set(['/login']);
 
@@ -67,6 +72,11 @@ route('/promotions', renderPromotions);
 route('/point-earning-caps', renderPointEarningCaps);
 route('/point-spending-caps', renderPointSpendingCaps);
 route('/delivery-plans', renderDeliveryPlans);
+route('/recipes', renderRecipes);
+route('/recipes/:id', renderRecipeDetail);
+route('/notifications', renderNotifications);
+route('/buyer-points', renderBuyerPoints);
+route('/users', renderUsers);
 fallback(() => mount(html`<div class="text-center py-5"><h1 class="h4">Halaman tidak ditemukan</h1>
   <a class="btn btn-success mt-2" href="#/transactions">Ke daftar transaksi</a></div>`));
 

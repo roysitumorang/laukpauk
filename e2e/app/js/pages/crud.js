@@ -9,6 +9,11 @@ import {
 /**
  * @param {object} cfg
  * @param {string} cfg.path API path, e.g. "/v1/seller/banners"
+ * @param {string} [cfg.listPath] API path for the list, when it differs from cfg.path
+ * @param {(query: URLSearchParams) => object} [cfg.listQuery] extra list parameters from the page's query
+ * @param {(query: URLSearchParams) => unknown} [cfg.header] content between the heading and the list, e.g. tabs
+ * @param {(row) => boolean} [cfg.editable] whether a row can be edited and deleted (default: always)
+ * @param {string} [cfg.addLabel] add button text (default "Tambah <noun>")
  * @param {string} cfg.title page heading
  * @param {string} cfg.noun capitalised name for buttons and toasts, e.g. "Banner"
  * @param {boolean} [cfg.search] show a search box (default true)
@@ -34,7 +39,7 @@ export function crudPage(cfg) {
     const page = Number(query.get('page')) || 1;
     let data;
     try {
-      data = await api.list(cfg.path, { q, page, limit: 25, sort_by: cfg.sortBy });
+      data = await api.list(cfg.listPath ?? cfg.path, { q, page, limit: 25, sort_by: cfg.sortBy, ...(cfg.listQuery?.(query) ?? {}) });
     } catch (error) {
       if (isCurrent()) pageError(error, () => render(params, currentQuery(), isCurrent));
       return;
@@ -46,8 +51,9 @@ export function crudPage(cfg) {
     const root = mount(html`
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h1 class="h3 mb-0">${cfg.title}</h1>
-        <button class="btn btn-success" id="${addId}" type="button"><i class="fa-solid fa-plus me-1"></i>Tambah ${lower}</button>
+        <button class="btn btn-success" id="${addId}" type="button"><i class="fa-solid fa-plus me-1"></i>${cfg.addLabel ?? `Tambah ${lower}`}</button>
       </div>
+      ${cfg.header ? cfg.header(query) : ''}
       <div class="card shadow-sm">
         <div class="card-body">
           ${search ? html`<div class="input-group mb-3 search-box">
@@ -62,8 +68,9 @@ export function crudPage(cfg) {
                 ${cfg.columns.map((c) => html`<td class="${c.className ?? ''}">${c.cell(row)}</td>`)}
                 <td class="table-actions text-nowrap">
                   ${cfg.rowActions ? cfg.rowActions(row) : ''}
+                  ${cfg.editable && !cfg.editable(row) ? '' : html`
                   <button class="btn btn-sm btn-outline-secondary" data-edit="${row.id}" type="button" aria-label="Ubah ${cfg.rowName(row)}"><i class="fa-solid fa-pen"></i></button>
-                  <button class="btn btn-sm btn-outline-danger" data-delete="${row.id}" type="button" aria-label="Hapus ${cfg.rowName(row)}"><i class="fa-solid fa-trash"></i></button>
+                  <button class="btn btn-sm btn-outline-danger" data-delete="${row.id}" type="button" aria-label="Hapus ${cfg.rowName(row)}"><i class="fa-solid fa-trash"></i></button>`}
                 </td></tr>`)}</tbody></table></div>`}
           <div id="pager">${pagination(data?.info)}</div>
         </div>
