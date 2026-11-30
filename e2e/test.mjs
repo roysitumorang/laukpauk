@@ -135,7 +135,9 @@ await step('replaces a category photo', async () => {
     const el = [...document.querySelectorAll('tr')].find((tr) => tr.textContent.includes('Sayur'))?.querySelector('img');
     return el && el.getAttribute('src') !== old && el.complete && el.naturalWidth > 0;
   }, before, { timeout: 5000 });
-  const gone = await page.evaluate((url) => fetch(url).then((r) => r.status), before);
+  // the static handler keeps files open for up to 10s; skip the browser cache too
+  await page.waitForTimeout(11000);
+  const gone = await page.evaluate((url) => fetch(url, { cache: 'no-store' }).then((r) => r.status), before);
   console.log(`   old photo now answers ${gone}`);
   if (gone === 200) throw new Error('old photo was not removed');
 });
