@@ -695,7 +695,7 @@ await step('users: deactivates and reactivates a buyer', async () => {
   await page.locator('tr', { hasText: 'Rina Pembeli' }).locator('.badge', { hasText: 'Nonaktif' }).waitFor();
   const signIn = await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login: 'rina', password: Buffer.from('rahasia123').toString('base64') });
   console.log(`   deactivated buyer sign-in: ${signIn.status}`);
-  if (signIn.status === 200) throw new Error('a deactivated buyer could sign in');
+  if (signIn.status < 300) throw new Error('a deactivated buyer could sign in');
   await shot('20-users-buyers');
   await closeToasts();
   await page.locator('tr', { hasText: 'Rina Pembeli' }).getByRole('button', { name: 'Aktifkan Rina Pembeli' }).click();
@@ -703,7 +703,7 @@ await step('users: deactivates and reactivates a buyer', async () => {
   await toast('Pengguna diaktifkan.');
   await page.locator('tr', { hasText: 'Rina Pembeli' }).locator('.badge', { hasText: 'Aktif' }).waitFor();
   const again = await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login: 'rina', password: Buffer.from('rahasia123').toString('base64') });
-  if (again.status !== 200) throw new Error(`reactivated buyer can't sign in: ${again.status}`);
+  if (again.status >= 300) throw new Error(`reactivated buyer can't sign in: ${again.status}`);
 });
 
 await step('users: an owner adds, edits and deactivates a staff seller', async () => {
@@ -725,7 +725,7 @@ await step('users: an owner adds, edits and deactivates a staff seller', async (
   await toast('Penjual ditambahkan.');
   await page.locator('tr', { hasText: 'Sari Staf' }).locator('td', { hasText: 'Staf' }).first().waitFor();
   const signIn = await apiAs(null, 'POST', '/v1/seller/users/sign_in', { login: 'sari', password: Buffer.from('rahasia123').toString('base64') });
-  if (signIn.status !== 200) throw new Error(`new seller can't sign in: ${signIn.status}`);
+  if (signIn.status >= 300) throw new Error(`new seller can't sign in: ${signIn.status}`);
   const staffToken = signIn.json.data.id_token;
   const staffAdds = await apiAs(staffToken, 'POST', '/v1/seller/users', { name: 'X', username: 'x', mobile_phone: '081299990003', user_level: 'staff', password: Buffer.from('rahasia123').toString('base64') });
   console.log(`   staff adding a seller: ${staffAdds.status}`);
@@ -744,7 +744,7 @@ await step('users: an owner adds, edits and deactivates a staff seller', async (
   await modal().getByRole('button', { name: 'Simpan' }).click();
   await toast('Kata sandi diganti.');
   const newPassword = await apiAs(null, 'POST', '/v1/seller/users/sign_in', { login: 'sari', password: Buffer.from('baru12345').toString('base64') });
-  if (newPassword.status !== 200) throw new Error(`new password doesn't work: ${newPassword.status}`);
+  if (newPassword.status >= 300) throw new Error(`new password doesn't work: ${newPassword.status}`);
   const token2 = newPassword.json.data.id_token;
   await shot('21-users-sellers');
   await closeToasts();
@@ -772,7 +772,7 @@ await step('recipes: adds a recipe with a photo, ingredients and steps', async (
   await modal().locator('input[type=file]').setInputFiles(PHOTO);
   await modal().getByRole('button', { name: 'Simpan' }).click();
   await toast('Resep ditambahkan.');
-  await page.getByRole('link', { name: 'Tumis Bayam' }).click();
+  await page.getByRole('link', { name: 'Tumis Bayam', exact: true }).click();
   await page.getByRole('heading', { name: 'Tumis Bayam' }).waitFor();
   await page.waitForFunction(() => document.querySelector('.card img')?.naturalWidth > 0, null, { timeout: 5000 });
   await page.getByRole('button', { name: 'Tambah bahan' }).click();
