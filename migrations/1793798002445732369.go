@@ -42,7 +42,7 @@ func init() {
 					, CONSTRAINT delivery_plans_no_overlapping_transaction_window EXCLUDE USING gist (
 						weekday WITH =,
 						transaction_window WITH &&
-					)
+					) WHERE (record_status = 0)
 				);`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
