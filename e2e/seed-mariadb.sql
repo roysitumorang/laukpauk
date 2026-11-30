@@ -1,4 +1,5 @@
 -- MariaDB version of seed.sql: two paid transactions for the seller app's action tests.
+DELIMITER //
 BEGIN NOT ATOMIC
   DECLARE now_ns BIGINT UNSIGNED DEFAULT CAST(UNIX_TIMESTAMP(NOW(6)) * 1000000 AS UNSIGNED) * 1000;
   DECLARE tomorrow_ns BIGINT UNSIGNED DEFAULT now_ns + 86400 * 1000000000;
@@ -54,4 +55,5 @@ BEGIN NOT ATOMIC
   IF n = 0 THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'no product variant to seed transaction items with';
   END IF;
-END
+END //
+DELIMITER ;
