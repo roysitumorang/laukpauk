@@ -55,6 +55,7 @@ func (q *recipeController) Mount(r fiber.Router) {
 		Post("", q.V1SellerCreate).
 		Get("/:id", q.V1SellerShow).
 		Put("/:id", q.V1SellerUpdate).
+		Put("/:id/photo", q.V1SellerUpdatePhoto).
 		Delete("/:id", q.V1SellerDelete)
 	r.Group("/v1/buyer").
 		Get("", q.V1BuyerIndex).
@@ -94,17 +95,15 @@ func (q *recipeController) V1SellerCreate(c fiber.Ctx) (err error) {
 	ctxt := "RecipeController-V1SellerCreate"
 	ctx := c.Context()
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
-	request, photo, mimetype, statusCode, err := sanitizers.ValidateRecipe(ctx, c)
-	if photo == nil {
-		request.SetPhoto(os.Getenv("RECIPE_DEFAULT_PHOTO"))
-	}
+	request, statusCode, err := sanitizers.ValidateRecipe(ctx, c)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateRecipe")
-		request.SetPhoto(os.Getenv("RECIPE_DEFAULT_PHOTO"))
 		return helper.NewResponse(statusCode).
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	// photos are set through PUT /:id/photo
+	request.SetPhoto(os.Getenv("RECIPE_DEFAULT_PHOTO"))
 	var recipe *models.Recipe
 	if request.Name != nil {
 		recipe, err = q.recipeService.FindRecipe(
@@ -117,7 +116,6 @@ func (q *recipeController) V1SellerCreate(c fiber.Ctx) (err error) {
 		}
 		if err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindRecipe")
-			request.SetPhoto(os.Getenv("RECIPE_DEFAULT_PHOTO"))
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
 				SetMessage(err.Error()).
 				JSON(c)
@@ -131,7 +129,6 @@ func (q *recipeController) V1SellerCreate(c fiber.Ctx) (err error) {
 	request.UpdatedAt = models.NanoTime{Time: now}
 	if recipe != nil {
 		if recipe.RecordStatus == models.RecordStatusActive {
-			request.SetPhoto(os.Getenv("RECIPE_DEFAULT_PHOTO"))
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
 				SetMessage(models.ErrUniqueRecipeNameViolation.Error()).
 				JSON(c)
@@ -144,14 +141,11 @@ func (q *recipeController) V1SellerCreate(c fiber.Ctx) (err error) {
 		request.DeletedBy = nil
 		request.DeletedAt = nil
 		request.DeletionReason = nil
-		if photo == nil {
-			request.SetPhoto(recipe.Photo)
-		}
+		request.SetPhoto(recipe.Photo)
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
-		request.SetPhoto(os.Getenv("RECIPE_DEFAULT_PHOTO"))
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
 			JSON(c)
@@ -167,32 +161,12 @@ func (q *recipeController) V1SellerCreate(c fiber.Ctx) (err error) {
 	response, err := q.recipeService.SaveRecipe(ctx, tx, request)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSaveRecipe")
-		request.SetPhoto(os.Getenv("RECIPE_DEFAULT_PHOTO"))
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
 			JSON(c)
-	}
-	if err = helper.SaveFile(c, photo, mimetype, request.Photo); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSaveFile")
-		request.SetPhoto(os.Getenv("RECIPE_DEFAULT_PHOTO"))
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	if recipe != nil &&
-		recipe.Photo != os.Getenv("RECIPE_DEFAULT_PHOTO") &&
-		recipe.Photo != request.Photo {
-		if err = os.RemoveAll(helper.PhotoLocation(recipe.Photo)); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRemoveAll")
-			request.SetPhoto(recipe.Photo)
-			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
-				JSON(c)
-		}
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
-		request.SetPhoto(os.Getenv("RECIPE_DEFAULT_PHOTO"))
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
 			JSON(c)
@@ -287,16 +261,15 @@ func (q *recipeController) V1SellerUpdate(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	request, photo, mimetype, statusCode, err := sanitizers.ValidateRecipe(ctx, c)
-	if photo == nil {
-		request.SetPhoto(recipe.Photo)
-	}
+	request, statusCode, err := sanitizers.ValidateRecipe(ctx, c)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateRecipe")
 		return helper.NewResponse(statusCode).
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	// photos are set through PUT /:id/photo
+	request.SetPhoto(recipe.Photo)
 	if recipe.Name != nil && request.Name != nil && *recipe.Name != *request.Name {
 		otherRecipe, err := q.recipeService.FindRecipe(
 			ctx,
@@ -345,21 +318,6 @@ func (q *recipeController) V1SellerUpdate(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if err = helper.SaveFile(c, photo, mimetype, request.Photo); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSaveFile")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	if recipe.Photo != os.Getenv("RECIPE_DEFAULT_PHOTO") &&
-		recipe.Photo != request.Photo {
-		if err = os.RemoveAll(helper.PhotoLocation(recipe.Photo)); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRemoveAll")
-			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
-				JSON(c)
-		}
-	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
@@ -368,6 +326,102 @@ func (q *recipeController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	}
 	return helper.NewResponse(fiber.StatusOK).
 		SetMessage("recipe updated successfully").
+		SetData(response).
+		JSON(c)
+}
+
+// V1SellerUpdatePhoto replaces a recipe's photo. The request body is
+// the raw JPG, PNG or WEBP image; it is stored as WEBP.
+func (q *recipeController) V1SellerUpdatePhoto(c fiber.Ctx) (err error) {
+	ctxt := "RecipeController-V1SellerUpdatePhoto"
+	ctx := c.Context()
+	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
+	recipeID, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+		return helper.NewResponse(fiber.StatusNotFound).
+			SetMessage(models.ErrRecipeNotFound.Error()).
+			JSON(c)
+	}
+	recipe, err := q.recipeService.FindRecipe(
+		ctx,
+		models.NewRecipeFilter().
+			WithRecordStatuses(models.RecordStatusActive).
+			WithRecipeIDs(recipeID),
+	)
+	if errors.Is(err, models.ErrRecipeNotFound) {
+		return helper.NewResponse(fiber.StatusNotFound).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindRecipe")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	photo, mimetype, err := sanitizers.ValidatePhoto(c)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidatePhoto")
+		return helper.NewResponse(fiber.StatusBadRequest).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	oldPhoto := recipe.Photo
+	newPhoto := helper.Sprintf("%s.webp", uuid.NewV4().String())
+	recipe.Photo = newPhoto
+	recipe.UpdatedBy = currentUser.ID
+	recipe.UpdatedAt = models.NanoTime{Time: time.Now()}
+	if err = helper.SavePhoto(photo, mimetype, newPhoto); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSavePhoto")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	committed := false
+	defer func() {
+		if !committed {
+			_ = os.Remove(helper.PhotoLocation(newPhoto))
+		}
+	}()
+	tx, err := repositories.BeginTx(ctx)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	defer func(ctx context.Context) {
+		if err = tx.Rollback(ctx); errors.Is(err, pgx.ErrTxClosed) {
+			err = nil
+		}
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
+		}
+	}(ctx)
+	response, err := q.recipeService.UpdateRecipe(ctx, tx, recipe)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateRecipe")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err = tx.Commit(ctx); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	committed = true
+	// an empty name would resolve to the photo directory itself
+	if oldPhoto != "" && oldPhoto != os.Getenv("RECIPE_DEFAULT_PHOTO") {
+		if err = os.RemoveAll(helper.PhotoLocation(oldPhoto)); err != nil {
+			// the new photo is already in place; a leftover file is only logged
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRemoveAll")
+		}
+	}
+	return helper.NewResponse(fiber.StatusOK).
+		SetMessage("recipe photo updated successfully").
 		SetData(response).
 		JSON(c)
 }
