@@ -181,7 +181,7 @@ func (q *Voucher) Validate() (err error) {
 		q.EffectiveEndTime.Hour(),
 		q.EffectiveEndTime.Minute(),
 		q.EffectiveEndTime.Second(),
-		999_999,
+		999_999_999,
 		q.EffectiveEndTime.Location(),
 	)}
 	if !q.EffectiveEndTime.After(q.EffectiveStartTime.Time) {
@@ -204,7 +204,7 @@ func (q *Voucher) Validate() (err error) {
 		23,
 		59,
 		59,
-		999_999,
+		999_999_999,
 		q.EffectiveEndDate.Location(),
 	)}
 	if !q.EffectiveEndDate.After(q.EffectiveStartDate.Time) {
