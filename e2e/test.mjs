@@ -575,7 +575,7 @@ await step('delivery plans: rejects an overlap, needs a delivery day, replaces a
 
 await step('recipes API: JSON create, photo upload and replacement', async () => {
   const result = await page.evaluate(async (photoB64) => {
-    const token = JSON.parse(localStorage.getItem('laukpauk.seller.session')).id_token;
+    const token = JSON.parse(localStorage.getItem('laukpauk.seller.session')).token;
     const base = 'http://localhost:19000/v1/seller/recipes';
     const call = async (method, path, body, type = 'application/json') => {
       const r = await fetch(base + path, { method, headers: { Authorization: `Bearer ${token}`, 'Content-Type': type }, body });
