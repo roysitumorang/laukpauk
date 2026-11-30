@@ -220,10 +220,10 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 			envMap["GO_VERSION"] = runtime.Version()
 			return helper.NewResponse(fiber.StatusOK).SetData(envMap).JSON(c)
 		}).
-		Get("/assets*", static.New("", static.Config{
+		Get("/assets*", allowCrossOriginEmbedding, static.New("", static.Config{
 			FS: os.DirFS("assets"),
 		})).
-		Get("/images*", static.New("", static.Config{
+		Get("/images*", allowCrossOriginEmbedding, static.New("", static.Config{
 			FS: os.DirFS("images"),
 		}))
 	controllers.NewProductCategoryController(
@@ -379,4 +379,11 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrListen")
 	}
 	return err
+}
+
+// allowCrossOriginEmbedding lets pages on other origins, such as the seller app,
+// show these files. helmet answers same-origin for everything else.
+func allowCrossOriginEmbedding(c fiber.Ctx) error {
+	c.Set("Cross-Origin-Resource-Policy", "cross-origin")
+	return c.Next()
 }
