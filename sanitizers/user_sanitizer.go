@@ -4,8 +4,12 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net/url"
+	"strconv"
+	"strings"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/utils/v2"
 	"github.com/roysitumorang/laukpauk/helper"
 	"github.com/roysitumorang/laukpauk/models"
 )
@@ -53,4 +57,88 @@ func ConfirmMobilePhone(ctx context.Context, c fiber.Ctx) (*models.MobilePhoneCo
 		return &response, fiber.StatusBadRequest, err
 	}
 	return &response, fiber.StatusOK, nil
+}
+
+// FindUsers reads a seller's user list query: q, role (seller or buyer), status, sort_by, limit and page.
+func FindUsers(ctx context.Context, c fiber.Ctx) (*models.UserFilter, error) {
+	ctxt := "UserSanitizer-FindUsers"
+	response := models.NewUserFilter()
+	originalURL, err := url.ParseRequestURI(c.OriginalURL())
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParseRequestURI")
+		return response, err
+	}
+	urlValues := originalURL.Query()
+	response.WithPaginationURL(helper.Sprintf("%s%s", c.BaseURL(), originalURL.Path))
+	if keyword := strings.TrimSpace(c.Query("q")); keyword != "" {
+		urlValues.Set("q", keyword)
+		response.WithKeyword(keyword)
+	}
+	if role := c.Query("role"); role != "" {
+		if _, ok := models.MapRoles[role]; !ok {
+			return response, errors.New("role: not found")
+		}
+		urlValues.Set("role", role)
+		response.WithRoles(role)
+	}
+	if status := c.Query("status"); status != "" {
+		if status != models.UserStatusActive && status != models.UserStatusLocked && status != models.UserStatusDeactivated {
+			return response, errors.New("status: not found")
+		}
+		urlValues.Set("status", status)
+		response.WithStatuses(status)
+	}
+	var sortings []models.Sorting
+	for _, sorting := range urlValues["sort_by"] {
+		field, order, found := strings.Cut(sorting, ":")
+		if !found {
+			order = string(models.SortingDirectionAsc)
+		}
+		if _, ok := models.MapUserSortings[field]; ok &&
+			(models.SortingDirectionAsc.Equal(order) || models.SortingDirectionDesc.Equal(order)) {
+			sortings = append(sortings, models.Sorting{Field: field, Direction: models.SortingDirection(order)})
+		}
+	}
+	if len(sortings) > 0 {
+		response.WithSortings(sortings...)
+	} else {
+		response.WithSortings(models.DefaultSortBy)
+	}
+	limit, _ := utils.ParseInt(c.Query("limit"))
+	if _, ok := models.MapLimits[limit]; !ok {
+		limit = models.Limits[0]
+	}
+	urlValues.Set("limit", strconv.FormatInt(limit, 10))
+	response.WithLimit(limit)
+	page, _ := utils.ParseInt(c.Query("page"))
+	page = max(page, 0)
+	response.WithPage(page).
+		WithUrlValues(urlValues)
+	return response, nil
+}
+
+// bindJSON decodes a JSON body and runs validate on it.
+func bindJSON[T any](ctx context.Context, c fiber.Ctx, ctxt string, validate func(*T) error) (*T, int, error) {
+	var response T
+	if err := c.Bind().JSON(&response); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrJSON")
+		return nil, fiber.StatusBadRequest, err
+	}
+	if err := validate(&response); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
+		return nil, fiber.StatusBadRequest, err
+	}
+	return &response, fiber.StatusOK, nil
+}
+
+func ValidateSellerAccount(ctx context.Context, c fiber.Ctx, creating bool) (*models.SellerAccount, int, error) {
+	return bindJSON(ctx, c, "UserSanitizer-ValidateSellerAccount", func(q *models.SellerAccount) error { return q.Validate(creating) })
+}
+
+func ValidatePasswordChange(ctx context.Context, c fiber.Ctx) (*models.PasswordChange, int, error) {
+	return bindJSON(ctx, c, "UserSanitizer-ValidatePasswordChange", (*models.PasswordChange).Validate)
+}
+
+func ValidateDeactivation(ctx context.Context, c fiber.Ctx) (*models.Deactivation, int, error) {
+	return bindJSON(ctx, c, "UserSanitizer-ValidateDeactivation", (*models.Deactivation).Validate)
 }
