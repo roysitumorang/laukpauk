@@ -66,3 +66,14 @@ $('#signOut').addEventListener('click', () => {
 });
 
 start();
+
+// A photo that fails to load (missing file, blocked) becomes the same placeholder as no photo.
+document.addEventListener('error', (event) => {
+  const img = event.target;
+  if (!(img instanceof HTMLImageElement) || !img.classList.contains('thumb')) return;
+  const placeholder = document.createElement('div');
+  placeholder.className = `${img.className} d-flex align-items-center justify-content-center text-secondary`;
+  placeholder.title = img.alt;
+  placeholder.innerHTML = '<i class="fa-regular fa-image"></i>';
+  img.replaceWith(placeholder);
+}, true);
