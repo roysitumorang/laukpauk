@@ -137,3 +137,23 @@ func TestRevisePromotionComesOffTheRevisedItems(t *testing.T) {
 		t.Fatalf("RevisedPaymentAmount = %d, RefundAmount = %d, want 0 and 20000", q.RevisedPaymentAmount, q.RefundAmount)
 	}
 }
+
+func TestTransactionRevisionValidate(t *testing.T) {
+	itemID := uuid.NewV7()
+	ok := TransactionRevision{Items: []*TransactionItemRevision{{ID: itemID, Quantity: 1, RevisionNote: "  stok tinggal 1  "}}}
+	if err := ok.Validate(); err != nil || ok.Items[0].RevisionNote != "stok tinggal 1" {
+		t.Fatalf("valid revision: %v, note %q", err, ok.Items[0].RevisionNote)
+	}
+	if err := (&TransactionRevision{}).Validate(); err != nil {
+		t.Fatalf("no items: %v", err)
+	}
+	for name, items := range map[string][]*TransactionItemRevision{
+		"missing id":        {{Quantity: 1}},
+		"negative quantity": {{ID: itemID, Quantity: -1}},
+		"nil item":          {nil},
+	} {
+		if err := (&TransactionRevision{Items: items}).Validate(); err == nil {
+			t.Fatalf("%s: no error", name)
+		}
+	}
+}

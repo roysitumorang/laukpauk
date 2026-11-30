@@ -1405,13 +1405,6 @@ func (q *transactionRepository) UpdateTransaction(
 		}
 		_, _ = fmt.Fprintf(sb, " completed_at = $%d", n)
 	}
-	if response.CompletedAt == nil && request.CompletedAt != nil {
-		params = append(params, request.CompletedAt)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " completed_at = $%d", n)
-	}
 	if len(params) > 0 {
 		params = append(params, request.UpdatedAt, request.ID)
 		n = len(params)
