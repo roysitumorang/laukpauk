@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"strings"
 	"time"
 	"uuid"
 
@@ -415,9 +414,9 @@ func (q *transactionController) V1SellerProcess(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	request, statusCode, err := sanitizers.ValidateTransaction(ctx, c)
+	request, statusCode, err := sanitizers.ValidateTransactionRevision(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateTransaction")
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateTransactionRevision")
 		return helper.NewResponse(statusCode).
 			SetMessage(err.Error()).
 			JSON(c)
@@ -435,18 +434,18 @@ func (q *transactionController) V1SellerProcess(c fiber.Ctx) (err error) {
 				JSON(c)
 		}
 		transactionItem := transaction.Items[j]
-		requestItem.RevisionNote = strings.TrimSpace(requestItem.RevisionNote)
 		if requestItem.Quantity > transactionItem.Quantity {
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
 				SetMessage(helper.Sprintf("items[%d].quantity: cannot exceed %d", i, transactionItem.Quantity)).
 				JSON(c)
 		} else if requestItem.Quantity < transactionItem.Quantity && requestItem.RevisionNote == "" {
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(helper.Sprintf("items[%d].revison_note: is required", i)).
+				SetMessage(helper.Sprintf("items[%d].revision_note: is required", i)).
 				JSON(c)
 		}
-		transactionItem.Quantity = max(requestItem.Quantity, 0)
-		transactionItem.OutOfStock = transactionItem.Quantity == 0
+		// the ordered quantity stays; Revise and the repository work from the revised one
+		transactionItem.RevisedQuantity = requestItem.Quantity
+		transactionItem.OutOfStock = transactionItem.RevisedQuantity == 0
 		transactionItem.RevisionNote = requestItem.RevisionNote
 		transaction.Items[j] = transactionItem
 	}
