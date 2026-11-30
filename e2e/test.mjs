@@ -256,7 +256,11 @@ await step('settings: referral slots must add up', async () => {
 });
 
 await step('seeds transactions', async () => {
-  execFileSync('psql', [process.env.DB_WRITE_URL, '-q', '-f', 'seed.sql'], { stdio: 'inherit' });
+  if (process.env.DB_KIND === 'mariadb') {
+    execFileSync('sh', ['-c', 'mariadb -h 127.0.0.1 -u root -proot laukpauk < seed-mariadb.sql'], { stdio: 'inherit' });
+  } else {
+    execFileSync('psql', [process.env.DB_WRITE_URL, '-q', '-f', 'seed.sql'], { stdio: 'inherit' });
+  }
 });
 
 await step('lists transactions and filters by status', async () => {
