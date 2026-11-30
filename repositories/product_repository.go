@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"uuid"
 
 	"github.com/govalues/decimal"
 	"github.com/jackc/pgerrcode"
@@ -45,6 +46,11 @@ type ProductRepository interface {
 		tx pgx.Tx,
 		request *models.Product,
 	) (*models.Product, error)
+	RefreshLowestSellingPrice(
+		ctx context.Context,
+		tx pgx.Tx,
+		productID uuid.UUID,
+	) error
 }
 
 type productRepository struct {
@@ -812,4 +818,30 @@ func (q *productRepository) buildCondition(request *models.ProductFilter, sb *st
 		condition = sb.String()
 	}
 	return
+}
+
+// RefreshLowestSellingPrice sets a product's lowest_selling_price from its active
+// variants, or 0 when it has none.
+func (q *productRepository) RefreshLowestSellingPrice(
+	ctx context.Context,
+	tx pgx.Tx,
+	productID uuid.UUID,
+) error {
+	ctxt := "ProductRepository-RefreshLowestSellingPrice"
+	if _, err := tx.Exec(
+		ctx,
+		`UPDATE products SET lowest_selling_price = COALESCE((
+			SELECT MIN(selling_price)
+			FROM product_variants
+			WHERE product_id = $1
+				AND record_status = $2
+		), 0)
+		WHERE id = $1`,
+		productID,
+		models.RecordStatusActive,
+	); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+		return err
+	}
+	return nil
 }
