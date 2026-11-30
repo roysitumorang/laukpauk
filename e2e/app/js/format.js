@@ -69,3 +69,40 @@ export function durationToMinutes(value) {
 }
 
 export const minutesToDuration = (minutes) => `${Math.max(0, Math.round(Number(minutes) || 0))}m`;
+
+const dateFormat = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' });
+
+export function date(value) {
+  const d = toDate(value);
+  return d ? dateFormat.format(d) : '–';
+}
+
+// RFC 3339 from the API → value for <input type="date"> / <input type="time"> in the browser's time zone.
+export function toDateInput(value) {
+  const d = toDate(value) ?? (value ? new Date(value) : null);
+  if (!d || Number.isNaN(d.getTime())) return '';
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+export function toTimeInput(value) {
+  if (!value) return '';
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? '' : `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+// <input type="time"> value ("HH:MM") → RFC 3339 for that time today, or null when empty. The backend only keeps
+// the hour and minute (in the offset sent).
+export function fromTime(value) {
+  if (!value) return null;
+  const d = new Date();
+  const [h, m] = value.split(':').map(Number);
+  d.setHours(h, m, 0, 0);
+  return rfc3339(d);
+}
+
+// Time of day from an RFC 3339 value, e.g. "07.30", including values whose date part is 1970-01-01.
+export function timeOfDay(value) {
+  if (!value) return '–';
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? '–' : timeFormat.format(d);
+}

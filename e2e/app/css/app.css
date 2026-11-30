@@ -65,3 +65,12 @@ body {
 .col-qty {
   width: 8rem;
 }
+
+.thumb-wide {
+  width: 7rem;
+  height: 3.5rem;
+}
+
+.col-banner {
+  width: 8rem;
+}

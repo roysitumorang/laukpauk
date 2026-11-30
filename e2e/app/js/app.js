@@ -7,6 +7,11 @@ import { renderTransactions, renderTransaction } from './pages/transactions.js';
 import { renderProducts, renderProduct } from './pages/products.js';
 import { renderCategories } from './pages/categories.js';
 import { renderSettings } from './pages/settings.js';
+import { renderBanners } from './pages/banners.js';
+import { renderVouchers } from './pages/vouchers.js';
+import { renderPromotions } from './pages/promotions.js';
+import { renderPointEarningCaps, renderPointSpendingCaps } from './pages/points.js';
+import { renderDeliveryPlans } from './pages/delivery-plans.js';
 
 const PUBLIC_ROUTES = new Set(['/login']);
 
@@ -17,11 +22,12 @@ function showChrome(signedIn) {
   $('#currentUser span').textContent = user?.name || user?.username || '';
   const section = currentPath().split('/')[1] || '';
   for (const link of $$('[data-nav]')) {
-    const active = link.dataset.nav === section;
+    const active = link.dataset.nav.split(' ').includes(section);
     link.classList.toggle('active', active);
     if (active) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
+  for (const open of $$('#mainNav .dropdown-menu.show')) bootstrap.Dropdown.getOrCreateInstance(open.previousElementSibling).hide();
   // collapse the mobile menu after navigating
   const menu = $('#mainNav');
   if (menu.classList.contains('show')) bootstrap.Collapse.getOrCreateInstance(menu).hide();
@@ -55,6 +61,12 @@ route('/products', renderProducts);
 route('/products/:id', renderProduct);
 route('/categories', renderCategories);
 route('/settings', renderSettings);
+route('/banners', renderBanners);
+route('/vouchers', renderVouchers);
+route('/promotions', renderPromotions);
+route('/point-earning-caps', renderPointEarningCaps);
+route('/point-spending-caps', renderPointSpendingCaps);
+route('/delivery-plans', renderDeliveryPlans);
 fallback(() => mount(html`<div class="text-center py-5"><h1 class="h4">Halaman tidak ditemukan</h1>
   <a class="btn btn-success mt-2" href="#/transactions">Ke daftar transaksi</a></div>`));
 

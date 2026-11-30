@@ -331,6 +331,242 @@ await step('deletes a category', async () => {
   await page.locator('td', { hasText: 'Buah' }).waitFor({ state: 'detached' });
 });
 
+
+const promo = async (item) => {
+  await closeToasts();
+  await page.locator('#topbar').getByRole('button', { name: 'Promosi' }).click();
+  await page.locator('#topbar .dropdown-menu').getByRole('link', { name: item, exact: true }).click();
+};
+const isoDay = (offset) => {
+  const d = new Date(Date.now() + offset * 86400000);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const buyerApi = (path) => page.evaluate((p) => fetch(`http://localhost:19000${p}`).then((r) => r.json()), path);
+
+await step('banners: needs a photo, adds, hides, edits, replaces the photo', async () => {
+  await promo('Banner');
+  await page.getByRole('heading', { name: 'Banner' }).waitFor();
+  await page.getByRole('button', { name: 'Tambah banner' }).click();
+  await modal().getByLabel('Nama').fill('Panen Raya');
+  await modal().getByRole('button', { name: 'Simpan' }).click();
+  await modal().locator('.invalid-feedback', { hasText: 'Foto wajib dipilih.' }).waitFor({ state: 'visible' });
+  await modal().locator('input[type=file]').setInputFiles(PHOTO);
+  await modal().getByLabel('Deskripsi').fill('Sayur segar setiap pagi');
+  await modal().getByRole('button', { name: 'Simpan' }).click();
+  await toast('Banner ditambahkan.');
+  const row = page.locator('tr', { hasText: 'Panen Raya' });
+  await row.locator('.badge', { hasText: 'Tampil' }).waitFor();
+  await page.waitForFunction(() => [...document.querySelectorAll('tr')].find((tr) => tr.textContent.includes('Panen Raya'))?.querySelector('img')?.naturalWidth > 0, null, { timeout: 5000 });
+  let buyer = await buyerApi('/v1/buyer/banners');
+  if (!JSON.stringify(buyer.data).includes('Panen Raya')) throw new Error('visible banner missing from the buyer list');
+  await row.getByRole('button', { name: 'Sembunyikan Panen Raya' }).click();
+  await toast('Banner disembunyikan.');
+  await page.locator('tr', { hasText: 'Panen Raya' }).locator('.badge', { hasText: 'Disembunyikan' }).waitFor();
+  buyer = await buyerApi('/v1/buyer/banners');
+  if (JSON.stringify(buyer.data).includes('Panen Raya')) throw new Error('hidden banner still in the buyer list');
+  await closeToasts();
+  await page.getByRole('button', { name: 'Ubah Panen Raya' }).click();
+  await modal().getByLabel('Nama').fill('Panen Raya Desember');
+  await modal().getByRole('button', { name: 'Simpan' }).click();
+  await toast('Banner diperbarui.');
+  await closeToasts();
+  const before = await page.locator('tr', { hasText: 'Panen Raya Desember' }).locator('img').getAttribute('src');
+  await page.getByRole('button', { name: 'Ubah Panen Raya Desember' }).click();
+  await modal().locator('input[type=file]').setInputFiles(PHOTO);
+  await modal().getByRole('button', { name: 'Simpan' }).click();
+  await toast('Banner diperbarui.');
+  await page.waitForFunction((old) => {
+    const img = [...document.querySelectorAll('tr')].find((tr) => tr.textContent.includes('Panen Raya Desember'))?.querySelector('img');
+    return img && img.getAttribute('src') !== old && img.naturalWidth > 0;
+  }, before, { timeout: 5000 });
+  await shot('10-banners');
+});
+
+await step('banners: deletes', async () => {
+  await closeToasts();
+  await page.getByRole('button', { name: 'Hapus Panen Raya Desember' }).click();
+  await modal().getByRole('button', { name: 'Hapus' }).click();
+  await toast('Banner dihapus.');
+  await page.locator('tr', { hasText: 'Panen Raya Desember' }).waitFor({ state: 'detached' });
+});
+
+await step('vouchers: validates, adds with a photo, rejects a duplicate code, edits, deletes', async () => {
+  await promo('Voucher');
+  await page.getByRole('heading', { name: 'Voucher' }).waitFor();
+  await page.getByRole('button', { name: 'Tambah voucher' }).click();
+  await modal().getByLabel('Kode').fill('hemat10');
+  await modal().getByLabel('Nama').fill('Hemat Sepuluh Ribu');
+  await modal().getByLabel('Potongan untuk').selectOption({ label: 'Belanja' });
+  await modal().getByLabel('Untuk pembeli').selectOption({ label: 'Pembeli baru' });
+  await modal().getByLabel('Potongan', { exact: true }).fill('10000');
+  await modal().getByLabel('Minimal belanja').fill('50000');
+  await modal().getByLabel('Kuota per pembeli').fill('2');
+  await modal().getByLabel('Mulai tanggal').fill(isoDay(0));
+  await modal().getByLabel('Sampai tanggal').fill(isoDay(-1));
+  await modal().getByRole('button', { name: 'Simpan' }).click();
+  await modal().locator('.invalid-feedback', { hasText: 'tidak sebelum tanggal mulai' }).waitFor({ state: 'visible' });
+  await modal().getByLabel('Sampai tanggal').fill(isoDay(30));
+  await modal().locator('input[type=file]').setInputFiles(PHOTO);
+  await modal().getByRole('button', { name: 'Simpan' }).click();
+  await toast('Voucher ditambahkan.');
+  const row = page.locator('tr', { hasText: 'HEMAT10' });
+  await row.waitFor();
+  console.log(`   row: ${(await row.innerText()).replace(/\s+/g, ' ')}`);
+  for (const text of ['Rp 10.000', 'Belanja', 'Pembeli baru', '00.00', '23.59']) {
+    if (!(await row.innerText()).includes(text)) throw new Error(`row lacks ${text}`);
+  }
+  await page.waitForFunction(() => [...document.querySelectorAll('tr')].find((tr) => tr.textContent.includes('HEMAT10'))?.querySelector('img')?.naturalWidth > 0, null, { timeout: 5000 });
+  await closeToasts();
+  await page.getByRole('button', { name: 'Tambah voucher' }).click();
+  await modal().getByLabel('Kode').fill('HEMAT10');
+  await modal().getByLabel('Nama').fill('Duplikat');
+  await modal().getByLabel('Potongan', { exact: true }).fill('5000');
+  await modal().getByLabel('Minimal belanja').fill('20000');
+  await modal().getByLabel('Mulai tanggal').fill(isoDay(0));
+  await modal().getByLabel('Sampai tanggal').fill(isoDay(7));
+  await modal().getByRole('button', { name: 'Simpan' }).click();
+  await modal().locator('.alert', { hasText: 'code: already exists' }).waitFor();
+  await modal().getByRole('button', { name: 'Batal' }).click();
+  await modal().waitFor({ state: 'detached' });
+  await page.getByRole('button', { name: 'Ubah HEMAT10' }).click();
+  await modal().getByLabel('Potongan', { exact: true }).fill('15000');
+  await modal().getByLabel('Setiap hari mulai pukul').fill('06:00');
+  await modal().getByLabel('Sampai pukul').fill('20:00');
+  await modal().getByRole('button', { name: 'Simpan' }).click();
+  await toast('Voucher diperbarui.');
+  const edited = await page.locator('tr', { hasText: 'HEMAT10' }).innerText();
+  if (!edited.includes('Rp 15.000') || !edited.includes('06.00') || !edited.includes('20.00')) throw new Error(`edit not shown: ${edited.replace(/\s+/g, ' ')}`);
+  await shot('11-vouchers');
+  await closeToasts();
+  await page.getByRole('button', { name: 'Hapus HEMAT10' }).click();
+  await modal().getByRole('button', { name: 'Hapus' }).click();
+  await toast('Voucher dihapus.');
+  await page.locator('tr', { hasText: 'HEMAT10' }).waitFor({ state: 'detached' });
+});
+
+await step('promotions: adds, edits, deletes', async () => {
+  await promo('Promo');
+  await page.getByRole('heading', { name: 'Promo' }).waitFor();
+  await page.getByRole('button', { name: 'Tambah promo' }).click();
+  await modal().getByLabel('Kode').fill('akhirtahun');
+  await modal().getByLabel('Nama').fill('Promo Akhir Tahun');
+  await modal().getByLabel('Potongan belanja').fill('7500');
+  await modal().getByLabel('Mulai tanggal').fill(isoDay(0));
+  await modal().getByLabel('Sampai tanggal').fill(isoDay(31));
+  await modal().getByRole('button', { name: 'Simpan' }).click();
+  await toast('Promo ditambahkan.');
+  const row = page.locator('tr', { hasText: 'AKHIRTAHUN' });
+  await row.waitFor();
+  console.log(`   row: ${(await row.innerText()).replace(/\s+/g, ' ')}`);
+  await closeToasts();
+  await page.getByRole('button', { name: 'Ubah AKHIRTAHUN' }).click();
+  await modal().getByLabel('Kuota per pembeli').fill('3');
+  await modal().getByRole('button', { name: 'Simpan' }).click();
+  await toast('Promo diperbarui.');
+  await page.locator('tr', { hasText: 'AKHIRTAHUN' }).locator('td', { hasText: /^3$/ }).waitFor();
+  await shot('12-promotions');
+  await closeToasts();
+  await page.getByRole('button', { name: 'Hapus AKHIRTAHUN' }).click();
+  await modal().getByRole('button', { name: 'Hapus' }).click();
+  await toast('Promo dihapus.');
+  await page.locator('tr', { hasText: 'AKHIRTAHUN' }).waitFor({ state: 'detached' });
+});
+
+for (const [menu, heading, noun, pointsLabel] of [
+  ['Poin didapat', 'Poin Didapat', 'aturan poin', 'Poin didapat'],
+  ['Poin dipakai', 'Poin Dipakai', 'batas poin', 'Poin maksimal dipakai'],
+]) {
+  await step(`${menu}: validates the range, adds, edits, deletes`, async () => {
+    await promo(menu);
+    await page.getByRole('heading', { name: heading }).waitFor();
+    const before = await page.locator('tbody tr').count();
+    console.log(`   seeded rows: ${before}`);
+    await page.getByRole('button', { name: `Tambah ${noun}` }).click();
+    await modal().getByLabel('Belanja dari').fill('900000000');
+    await modal().getByLabel('Sampai').fill('800000000');
+    await modal().getByLabel(pointsLabel).fill('40');
+    await modal().getByRole('button', { name: 'Simpan' }).click();
+    await modal().locator('.invalid-feedback', { hasText: 'Harus lebih dari batas bawah.' }).waitFor({ state: 'visible' });
+    await modal().getByLabel('Sampai').fill('950000000');
+    await modal().getByRole('button', { name: 'Simpan' }).click();
+    const outcome = await Promise.race([
+      page.locator('.toast', { hasText: `${noun.charAt(0).toUpperCase()}${noun.slice(1)} ditambahkan.` }).waitFor().then(() => 'ok'),
+      modal().locator('.alert').waitFor().then(async () => `error: ${await modal().locator('.alert').innerText()}`),
+    ]);
+    if (outcome !== 'ok') throw new Error(outcome);
+    const row = page.locator('tr', { hasText: 'Rp 900.000.000' });
+    await row.waitFor();
+    await closeToasts();
+    await row.getByRole('button', { name: /^Ubah / }).click();
+    await modal().getByLabel(pointsLabel).fill('45');
+    await modal().getByRole('button', { name: 'Simpan' }).click();
+    await toast('diperbarui.');
+    await page.locator('tr', { hasText: 'Rp 900.000.000' }).locator('td', { hasText: '45 poin' }).waitFor();
+    await shot(`13-${menu.replace(/\W+/g, '-')}`);
+    await closeToasts();
+    await page.locator('tr', { hasText: 'Rp 900.000.000' }).getByRole('button', { name: /^Hapus / }).click();
+    await modal().getByRole('button', { name: 'Hapus' }).click();
+    await toast('dihapus.');
+    await page.locator('tr', { hasText: 'Rp 900.000.000' }).waitFor({ state: 'detached' });
+  });
+}
+
+await step('delivery plans: rejects an overlap, needs a delivery day, replaces a plan, edits it', async () => {
+  await closeToasts();
+  await page.locator('#topbar').getByRole('link', { name: 'Jadwal Kirim', exact: true }).click();
+  await page.getByRole('heading', { name: 'Jadwal Pengiriman' }).waitFor();
+  console.log(`   seeded rows: ${await page.locator('tbody tr').count()}`);
+  await shot('14-delivery-plans');
+  // the Sunday plan for orders from 22:00
+  const sunday = page.locator('tr', { hasText: 'Minggu' }).filter({ hasText: 'mulai jam 22:00' });
+  const name = (await sunday.locator('td').first().innerText()).trim();
+  await page.getByRole('button', { name: 'Tambah jadwal' }).click();
+  await modal().getByLabel('Nama').fill('Minggu malam');
+  await modal().getByLabel('Untuk pesanan hari').selectOption({ label: 'Minggu' });
+  await modal().getByLabel('Pesanan masuk dari pukul').fill('22:00');
+  await modal().getByLabel('Sampai pukul').first().fill('23:59');
+  await modal().getByRole('button', { name: 'Simpan' }).click();
+  await modal().locator('#planDaysFeedback').waitFor({ state: 'visible' });
+  await modal().getByLabel('Antar besok').check();
+  await modal().locator('[data-when="next_day"]').getByLabel('Antar dari pukul').fill('08:00');
+  await modal().locator('[data-when="next_day"]').getByLabel('Sampai pukul').fill('12:00');
+  await modal().getByRole('button', { name: 'Simpan' }).click();
+  await modal().locator('.alert').waitFor();
+  console.log(`   overlap: ${(await modal().locator('.alert').innerText()).trim()}`);
+  await modal().getByRole('button', { name: 'Batal' }).click();
+  await modal().waitFor({ state: 'detached' });
+  await sunday.getByRole('button', { name: /^Hapus / }).click();
+  await modal().getByRole('button', { name: 'Hapus' }).click();
+  await toast('Jadwal dihapus.');
+  await page.locator('tr', { hasText: 'Minggu' }).filter({ hasText: 'mulai jam 22:00' }).waitFor({ state: 'detached' });
+  await closeToasts();
+  await page.getByRole('button', { name: 'Tambah jadwal' }).click();
+  await modal().getByLabel('Nama').fill('Minggu malam');
+  await modal().getByLabel('Untuk pesanan hari').selectOption({ label: 'Minggu' });
+  await modal().getByLabel('Pesanan masuk dari pukul').fill('22:00');
+  await modal().getByLabel('Sampai pukul').first().fill('23:59');
+  await modal().getByLabel('Pilihan jam antar tiap').fill('120');
+  await modal().getByLabel('Antar besok').check();
+  await modal().locator('[data-when="next_day"]').getByLabel('Antar dari pukul').fill('08:00');
+  await modal().locator('[data-when="next_day"]').getByLabel('Sampai pukul').fill('12:00');
+  await modal().getByRole('button', { name: 'Simpan' }).click();
+  await toast('Jadwal ditambahkan.');
+  const row = page.locator('tr', { hasText: 'Minggu malam' });
+  await row.waitFor();
+  console.log(`   row: ${(await row.innerText()).replace(/\s+/g, ' ')} (replaced "${name}")`);
+  if (!(await row.innerText()).includes('Besok: 08.00 – 12.00')) throw new Error('delivery window not shown');
+  await closeToasts();
+  await page.getByRole('button', { name: 'Ubah Minggu malam' }).click();
+  await modal().getByLabel('Pilihan jam antar tiap').fill('60');
+  await modal().getByLabel('Antar lusa').check();
+  await modal().locator('[data-when="next_two_day"]').getByLabel('Antar dari pukul').fill('09:00');
+  await modal().locator('[data-when="next_two_day"]').getByLabel('Sampai pukul').fill('11:00');
+  await modal().getByRole('button', { name: 'Simpan' }).click();
+  await toast('Jadwal diperbarui.');
+  const edited = await page.locator('tr', { hasText: 'Minggu malam' }).innerText();
+  if (!edited.includes('tiap 60 menit') || !edited.includes('Lusa: 09.00 – 11.00')) throw new Error(`edit not shown: ${edited.replace(/\s+/g, ' ')}`);
+});
+
 await step('works on a phone-sized screen', async () => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(APP + '#/transactions');
