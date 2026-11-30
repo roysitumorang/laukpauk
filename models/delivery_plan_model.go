@@ -175,6 +175,10 @@ func (q *DeliveryPlan) Validate() (err error) {
 	if _, ok := MapDeliveryWeekdays[q.Weekday]; !ok {
 		return errors.New("weekday: not found")
 	}
+	// Populate steps through the delivery windows by this interval, so it must move forward
+	if time.Duration(q.DeliveryTimeInterval) < time.Minute {
+		return errors.New("delivery_time_interval: requires at least 1 minute")
+	}
 	transactionWindowMin := q.TransactionWindowMin.Time
 	q.TransactionWindowMin = NanoTime{Time: time.Date(
 		now.Year(),

@@ -2,15 +2,11 @@ package sanitizers
 
 import (
 	"context"
-	"errors"
 	"log/slog"
-	"mime/multipart"
 	"net/url"
 	"strconv"
 	"strings"
-	"uuid"
 
-	"github.com/gabriel-vasile/mimetype"
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/utils/v2"
 	"github.com/roysitumorang/laukpauk/helper"
@@ -71,36 +67,16 @@ func FindBanners(ctx context.Context, c fiber.Ctx) (*models.BannerFilter, error)
 	return response, nil
 }
 
-func ValidateBanner(ctx context.Context, c fiber.Ctx) (*models.Banner, *multipart.FileHeader, *string, int, error) {
+func ValidateBanner(ctx context.Context, c fiber.Ctx) (*models.Banner, int, error) {
 	ctxt := "BannerSanitizer-ValidateBanner"
 	var response models.Banner
-	err := c.Bind().Body(&response)
-	if fiberErr, ok := errors.AsType[*fiber.Error](err); ok {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBody")
-		return &response, nil, nil, fiberErr.Code, err
+	if err := c.Bind().JSON(&response); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrJSON")
+		return nil, fiber.StatusBadRequest, err
 	}
-	var mimeType *string
-	photo, err := c.FormFile("photo")
-	if err == nil {
-		file, err := photo.Open()
-		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrOpen")
-			return &response, nil, nil, fiber.StatusBadRequest, err
-		}
-		mtype, err := mimetype.DetectReader(file)
-		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDetectReader")
-			return &response, nil, nil, fiber.StatusBadRequest, err
-		}
-		if _, ok := mimeTypes[mtype.String()]; !ok {
-			return &response, nil, nil, fiber.StatusBadRequest, errors.New("photo: invalid JPG/PNG/WEBP file")
-		}
-		mimeType = new(mtype.String())
-		response.Photo = helper.Sprintf("%s.webp", uuid.NewV7().String())
-	}
-	if err = (&response).Validate(); err != nil {
+	if err := (&response).Validate(); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
-		return &response, nil, nil, fiber.StatusBadRequest, err
+		return nil, fiber.StatusBadRequest, err
 	}
-	return &response, photo, mimeType, fiber.StatusOK, nil
+	return &response, fiber.StatusOK, nil
 }
