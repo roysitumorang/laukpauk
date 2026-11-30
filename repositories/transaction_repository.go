@@ -98,6 +98,7 @@ func (q *transactionRepository) FindTransactions(
 		, cart_id
 		, reference_number
 		, status
+		, sub_status
 		, recipient_name
 		, recipient_mobile_phone
 		, buyer_note
@@ -246,6 +247,7 @@ func (q *transactionRepository) FindTransactions(
 			&transaction.CartID,
 			&transaction.ReferenceNumber,
 			&transaction.Status,
+			&transaction.SubStatus,
 			&transaction.RecipientName,
 			&transaction.RecipientMobilePhone,
 			&transaction.BuyerNote,
@@ -400,6 +402,7 @@ func (q *transactionRepository) FindTransaction(
 			, cart_id
 			, reference_number
 			, status
+			, sub_status
 			, recipient_name
 			, recipient_mobile_phone
 			, buyer_note
@@ -476,6 +479,7 @@ func (q *transactionRepository) FindTransaction(
 		&response.CartID,
 		&response.ReferenceNumber,
 		&response.Status,
+		&response.SubStatus,
 		&response.RecipientName,
 		&response.RecipientMobilePhone,
 		&response.BuyerNote,
@@ -632,6 +636,7 @@ func (q *transactionRepository) CreateTransaction(
 			, cart_id
 			, reference_number
 			, status
+			, sub_status
 			, recipient_name
 			, recipient_mobile_phone
 			, buyer_note
@@ -676,7 +681,7 @@ func (q *transactionRepository) CreateTransaction(
 			, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20
 			, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30
 			, $31, $32, $33, $34, $35, $36, $37, $38, $39, $40
-			, $41, $42, $43, $44, $45
+			, $41, $42, $43, $44, $45, $46
 		)
 		RETURNING id
 			, parent_id
@@ -685,6 +690,7 @@ func (q *transactionRepository) CreateTransaction(
 			, cart_id
 			, reference_number
 			, status
+			, sub_status
 			, recipient_name
 			, recipient_mobile_phone
 			, buyer_note
@@ -754,6 +760,7 @@ func (q *transactionRepository) CreateTransaction(
 		request.CartID,
 		request.ReferenceNumber,
 		request.Status,
+		request.SubStatus,
 		request.RecipientName,
 		request.RecipientMobilePhone,
 		request.BuyerNote,
@@ -801,6 +808,7 @@ func (q *transactionRepository) CreateTransaction(
 		&response.CartID,
 		&response.ReferenceNumber,
 		&response.Status,
+		&response.SubStatus,
 		&response.RecipientName,
 		&response.RecipientMobilePhone,
 		&response.BuyerNote,
@@ -1029,6 +1037,7 @@ func (q *transactionRepository) UpdateTransaction(
 			, cart_id
 			, reference_number
 			, status
+			, sub_status
 			, recipient_name
 			, recipient_mobile_phone
 			, buyer_note
@@ -1104,6 +1113,7 @@ func (q *transactionRepository) UpdateTransaction(
 		&response.CartID,
 		&response.ReferenceNumber,
 		&response.Status,
+		&response.SubStatus,
 		&response.RecipientName,
 		&response.RecipientMobilePhone,
 		&response.BuyerNote,
@@ -1181,12 +1191,19 @@ func (q *transactionRepository) UpdateTransaction(
 	}()
 	sb.Reset()
 	_, _ = sb.WriteString("UPDATE transactions SET")
-	if response.Status < request.Status {
+	if response.Status != request.Status {
 		params = append(params, request.Status)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
 		}
 		_, _ = fmt.Fprintf(sb, " status = $%d", n)
+	}
+	if response.SubStatus != request.SubStatus {
+		params = append(params, request.SubStatus)
+		if n = len(params); n > 1 {
+			_, _ = sb.WriteString(",")
+		}
+		_, _ = fmt.Fprintf(sb, " sub_status = $%d", n)
 	}
 	if response.PaymentDueDate == nil && request.PaymentDueDate != nil {
 		params = append(params, request.PaymentDueDate)
@@ -1419,6 +1436,7 @@ func (q *transactionRepository) UpdateTransaction(
 				, cart_id
 				, reference_number
 				, status
+				, sub_status
 				, recipient_name
 				, recipient_mobile_phone
 				, buyer_note
@@ -1490,6 +1508,7 @@ func (q *transactionRepository) UpdateTransaction(
 			&response.CartID,
 			&response.ReferenceNumber,
 			&response.Status,
+			&response.SubStatus,
 			&response.RecipientName,
 			&response.RecipientMobilePhone,
 			&response.BuyerNote,
@@ -1985,6 +2004,19 @@ func (q *transactionRepository) buildCondition(request *models.TransactionFilter
 		_, _ = sb.WriteString("status NOT IN (")
 		for i, excludedTransactionStatus := range request.ExcludedTransactionStatuses {
 			params = append(params, excludedTransactionStatus)
+			if i > 0 {
+				_, _ = sb.WriteString(",")
+			}
+			_, _ = fmt.Fprintf(sb, "$%d", len(params))
+		}
+		_, _ = sb.WriteString(")")
+		conds = append(conds, sb.String())
+	}
+	if len(request.TransactionSubStatuses) > 0 {
+		sb.Reset()
+		_, _ = sb.WriteString("sub_status IN (")
+		for i, transactionSubStatus := range request.TransactionSubStatuses {
+			params = append(params, transactionSubStatus)
 			if i > 0 {
 				_, _ = sb.WriteString(",")
 			}

@@ -213,12 +213,12 @@ func (q *transactionService) CreateTransaction(
 			WithRecordStatuses(models.RecordStatusActive).
 			WithTransactionDatetime(now),
 	)
-	if err != nil && !errors.Is(err, models.ErrDeliveryPlanNotFound) {
+	if errors.Is(err, models.ErrDeliveryPlanNotFound) {
+		return nil, nil, models.ErrDeliveryPlanNotFound
+	}
+	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDeliveryPlan")
 		return nil, nil, err
-	}
-	if deliveryPlan == nil {
-		return nil, nil, models.ErrDeliveryPlanNotFound
 	}
 	if _, ok := deliveryPlan.MapDeliveryTimes[request.DeliveryDatetime.UnixNano()]; !ok {
 		return nil, nil, errors.New("delivery_time: not found")
@@ -301,8 +301,6 @@ func (q *transactionService) CreateTransaction(
 					WithUserIDs(buyer.ID).
 					WithExcludedTransactionStatuses(
 						models.TransactionStatusCancelled,
-						models.TransactionStatusWithdrawalPending,
-						models.TransactionStatusWithdrawn,
 					).
 					WithReferrerIDs(referrer.ID).
 					WithReturnCountOnly(true),
@@ -366,7 +364,10 @@ func (q *transactionService) CreateTransaction(
 				WithRecordStatuses(models.RecordStatusActive).
 				WithShoppingCost(request.ShoppingCost, request.ShoppingCost),
 		)
-		if err != nil && !errors.Is(err, models.ErrPointSpendingCapNotFound) {
+		if errors.Is(err, models.ErrPointSpendingCapNotFound) {
+			err = nil
+		}
+		if err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPointSpendingCap")
 			return nil, nil, err
 		}
@@ -383,7 +384,10 @@ func (q *transactionService) CreateTransaction(
 					WithTransactionDatetime(now).
 					WithVoucherIDs(*request.VoucherID),
 			)
-			if err != nil && !errors.Is(err, models.ErrVoucherNotFound) {
+			if errors.Is(err, models.ErrVoucherNotFound) {
+				err = nil
+			}
+			if err != nil {
 				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindVoucher")
 				return nil, nil, err
 			}
@@ -469,12 +473,12 @@ func (q *transactionService) CreateTransaction(
 			models.NewPaymentChannelFilter().
 				WithPaymentChannelIDs(*request.PaymentChannelID),
 		)
-		if err != nil && !errors.Is(err, models.ErrPaymentChannelNotFound) {
+		if errors.Is(err, models.ErrPaymentChannelNotFound) {
+			return nil, nil, errors.New("payment_channel_id: not found")
+		}
+		if err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPaymentChannel")
 			return nil, nil, err
-		}
-		if paymentChannel == nil {
-			return nil, nil, errors.New("payment_channel_id: not found")
 		}
 		// the unique code is picked so the payment amount stays within the channel's limits
 		from, to, ok := models.UniqueCodeRange(request.PaymentAmount, paymentChannel.MinimumAmount, paymentChannel.MaximumAmount)
@@ -512,8 +516,10 @@ func (q *transactionService) CreateTransaction(
 	)
 	if request.PaymentAmount > 0 {
 		request.Status = models.TransactionStatusPending
+		request.SubStatus = models.TransactionStatusPending
 	} else {
 		request.Status = models.TransactionStatusPaid
+		request.SubStatus = models.TransactionStatusPaid
 		request.PaidAt = new(models.NanoTime{Time: now})
 	}
 	request.ReferenceNumber = sb.String()
@@ -605,6 +611,7 @@ func (q *transactionService) CreateTransaction(
 	}
 	return response, notificationIDs, nil
 }
+
 func (q *transactionService) UpdateTransaction(
 	ctx context.Context,
 	tx pgx.Tx,
@@ -649,6 +656,7 @@ func (q *transactionService) AutoCancelOverdueTransactions(ctx context.Context) 
 	}(ctx)
 	for _, transaction := range transactions {
 		transaction.Status = models.TransactionStatusCancelled
+		transaction.SubStatus = models.TransactionStatusCancelled
 		transaction.CancelledAt = new(models.NanoTime{Time: now})
 		if _, err = q.transactionRepository.UpdateTransaction(ctx, tx, transaction); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateTransaction")
@@ -679,12 +687,12 @@ func (q *transactionService) RequestWithdrawal(
 ) (*models.Transaction, error) {
 	ctxt := "TransactionService-RequestWithdrawal"
 	setting, err := q.settingRepository.FindSetting(ctx)
-	if err != nil && !errors.Is(err, models.ErrSettingNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
+	if errors.Is(err, models.ErrSettingNotFound) {
 		return nil, err
 	}
-	if setting == nil {
-		return nil, models.ErrSettingNotFound
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
+		return nil, err
 	}
 	now := time.Now().In(time.Local)
 	if setting.TransactionAutoWithdrawalEnabled &&
@@ -692,10 +700,11 @@ func (q *transactionService) RequestWithdrawal(
 		setting.TransactionAutoWithdrawalWindowMax != nil &&
 		!request.CreatedAt.Before(setting.TransactionAutoWithdrawalWindowMin.Time) &&
 		!request.CreatedAt.After(setting.TransactionAutoWithdrawalWindowMax.Time) {
-		request.Status = models.TransactionStatusWithdrawn
+		request.Status = models.TransactionStatusCancelled
+		request.SubStatus = models.TransactionSubStatusWithdrawn
 		request.WithdrawnAt = new(models.NanoTime{Time: now})
 	} else {
-		request.Status = models.TransactionStatusWithdrawalPending
+		request.SubStatus = models.TransactionSubStatusWithdrawalPending
 		request.WithdrawalRequestedAt = new(models.NanoTime{Time: now})
 	}
 	tx, err := repositories.BeginTx(ctx)
@@ -716,7 +725,7 @@ func (q *transactionService) RequestWithdrawal(
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateTransaction")
 		return nil, err
 	}
-	if response.Status == models.TransactionStatusWithdrawn {
+	if response.Status == models.TransactionStatusCancelled {
 		if err = q.refundBalances(ctx, tx, response, time.Now()); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRefundBalances")
 			return nil, err
@@ -758,7 +767,7 @@ func (q *transactionService) WithdrawTransaction(
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateTransaction")
 		return nil, err
 	}
-	if response.Status == models.TransactionStatusWithdrawn {
+	if response.Status == models.TransactionStatusCancelled {
 		if err = q.refundBalances(ctx, tx, response, time.Now()); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRefundBalances")
 			return nil, err
@@ -826,6 +835,7 @@ func (q *transactionService) CompleteTransaction(
 	}(ctx)
 	now := time.Now()
 	request.Status = models.TransactionStatusCompleted
+	request.SubStatus = models.TransactionStatusCompleted
 	request.CompletedAt = new(models.NanoTime{Time: now})
 	response, err := q.transactionRepository.UpdateTransaction(ctx, tx, request)
 	if err != nil {
@@ -888,12 +898,12 @@ func (q *transactionService) AutoCompleteTransactions(ctx context.Context) error
 		}
 	}
 	setting, err := q.settingRepository.FindSetting(ctx)
-	if err != nil && !errors.Is(err, models.ErrSettingNotFound) {
+	if errors.Is(err, models.ErrSettingNotFound) {
+		err = nil
+	}
+	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
 		return err
-	}
-	if setting == nil {
-		return nil
 	}
 	buyers, _, _, err := q.userRepository.FindUsers(
 		ctx,
@@ -926,6 +936,7 @@ func (q *transactionService) AutoCompleteTransactions(ctx context.Context) error
 			continue
 		}
 		transaction.Status = models.TransactionStatusCompleted
+		transaction.SubStatus = models.TransactionStatusCompleted
 		transaction.CompletedAt = new(models.NanoTime{Time: now})
 		response, err := q.transactionRepository.UpdateTransaction(ctx, tx, transaction)
 		if err != nil {

@@ -24,6 +24,7 @@ func init() {
 					, cart_id UUID NOT NULL REFERENCES carts (id) ON UPDATE CASCADE ON DELETE RESTRICT CONSTRAINT transactions_unique_cart_id UNIQUE
 					, reference_number text NOT NULL COLLATE "case_insensitive"
 					, status smallint NOT NULL
+					, sub_status smallint NOT NULL
 					, recipient_name text NOT NULL
 					, recipient_mobile_phone text NOT NULL
 					, buyer_note text NOT NULL
@@ -125,6 +126,13 @@ func init() {
 			if _, err = tx.Exec(
 				ctx,
 				`CREATE INDEX transactions_status_idx ON transactions (status);`,
+			); err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+				return
+			}
+			if _, err = tx.Exec(
+				ctx,
+				`CREATE INDEX transactions_status_idx ON transactions (sub_status);`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 				return
