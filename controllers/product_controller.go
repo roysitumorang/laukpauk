@@ -573,7 +573,8 @@ func (q *productController) V1SellerUpdatePhoto(c fiber.Ctx) (err error) {
 			JSON(c)
 	}
 	committed = true
-	if oldPhoto != os.Getenv("PRODUCT_DEFAULT_PHOTO") {
+	// an empty name would resolve to the photo directory itself
+	if oldPhoto != "" && oldPhoto != os.Getenv("PRODUCT_DEFAULT_PHOTO") {
 		if err = os.RemoveAll(helper.PhotoLocation(oldPhoto)); err != nil {
 			// the new photo is already in place; a leftover file is only logged
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRemoveAll")
