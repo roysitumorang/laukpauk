@@ -845,31 +845,15 @@ await step('notifications: writes a draft with a photo and sends it', async () =
   if (await sent.getByRole('button', { name: /^Ubah / }).count()) throw new Error('a sent notification can still be edited');
 });
 
-await step('points: gives a buyer points, edits, deletes', async () => {
+await step('points: the history is read-only', async () => {
   await promo('Riwayat poin');
   await page.getByRole('heading', { name: 'Riwayat Poin' }).waitFor();
-  await page.getByRole('button', { name: 'Beri poin' }).click();
-  await modal().getByPlaceholder('Cari nama, username, atau nomor HP').fill('rina');
-  await page.waitForFunction(() => document.querySelector('#buyerSelect')?.value, null, { timeout: 5000 });
-  await modal().getByLabel('Jumlah poin').fill('50');
-  await modal().getByLabel('Keterangan').fill('Hadiah pelanggan setia');
-  await modal().getByRole('button', { name: 'Simpan' }).click();
-  await toast('Poin ditambahkan.');
-  const row = page.locator('tr', { hasText: 'Hadiah pelanggan setia' });
-  await row.waitFor();
-  console.log(`   row: ${(await row.innerText()).replace(/\s+/g, ' ')}`);
-  await closeToasts();
-  await row.getByRole('button', { name: /^Ubah / }).click();
-  await modal().getByLabel('Jumlah poin').fill('60');
-  await modal().getByRole('button', { name: 'Simpan' }).click();
-  await toast('Poin diperbarui.');
-  await page.waitForFunction(() => [...document.querySelectorAll('tr')].find((tr) => tr.textContent.includes('Hadiah pelanggan setia'))?.textContent.includes('60'), null, { timeout: 5000 });
-  await shot('24-points');
-  await closeToasts();
-  await page.locator('tr', { hasText: 'Hadiah pelanggan setia' }).getByRole('button', { name: /^Hapus / }).click();
-  await modal().getByRole('button', { name: 'Hapus' }).click();
-  await toast('Poin dihapus.');
-  await page.locator('tr', { hasText: 'Hadiah pelanggan setia' }).waitFor({ state: 'detached' });
+  await page.getByText('Belum ada poin.').waitFor();
+  if (await page.getByRole('button', { name: /Tambah|Beri poin/ }).count()) throw new Error('points can still be added');
+  const create = await apiAs(JSON.parse(await page.evaluate(() => localStorage.getItem('laukpauk.seller.session'))).token,
+    'POST', '/v1/seller/points', { point_type: 1, user_id: '00000000-0000-4000-8000-000000000000', amount: 5, description: 'x' });
+  console.log(`   POST /v1/seller/points: ${create.status}`);
+  if (create.status < 400) throw new Error('the API still accepts points from sellers');
 });
 
 await step('works on a phone-sized screen', async () => {

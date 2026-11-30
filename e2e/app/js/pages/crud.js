@@ -14,6 +14,7 @@ import {
  * @param {(query: URLSearchParams) => unknown} [cfg.header] content between the heading and the list, e.g. tabs
  * @param {(row) => boolean} [cfg.editable] whether a row can be edited and deleted (default: always)
  * @param {string} [cfg.addLabel] add button text (default "Tambah <noun>")
+ * @param {boolean} [cfg.readOnly] list only: no add, edit or delete
  * @param {string} cfg.title page heading
  * @param {string} cfg.noun capitalised name for buttons and toasts, e.g. "Banner"
  * @param {boolean} [cfg.search] show a search box (default true)
@@ -51,7 +52,7 @@ export function crudPage(cfg) {
     const root = mount(html`
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h1 class="h3 mb-0">${cfg.title}</h1>
-        <button class="btn btn-success" id="${addId}" type="button"><i class="fa-solid fa-plus me-1"></i>${cfg.addLabel ?? `Tambah ${lower}`}</button>
+        ${cfg.readOnly ? '' : html`<button class="btn btn-success" id="${addId}" type="button"><i class="fa-solid fa-plus me-1"></i>${cfg.addLabel ?? `Tambah ${lower}`}</button>`}
       </div>
       ${cfg.header ? cfg.header(query) : ''}
       <div class="card shadow-sm">
@@ -68,7 +69,7 @@ export function crudPage(cfg) {
                 ${cfg.columns.map((c) => html`<td class="${c.className ?? ''}">${c.cell(row)}</td>`)}
                 <td class="table-actions text-nowrap">
                   ${cfg.rowActions ? cfg.rowActions(row) : ''}
-                  ${cfg.editable && !cfg.editable(row) ? '' : html`
+                  ${cfg.readOnly || (cfg.editable && !cfg.editable(row)) ? '' : html`
                   <button class="btn btn-sm btn-outline-secondary" data-edit="${row.id}" type="button" aria-label="Ubah ${cfg.rowName(row)}"><i class="fa-solid fa-pen"></i></button>
                   <button class="btn btn-sm btn-outline-danger" data-delete="${row.id}" type="button" aria-label="Hapus ${cfg.rowName(row)}"><i class="fa-solid fa-trash"></i></button>`}
                 </td></tr>`)}</tbody></table></div>`}
@@ -79,7 +80,7 @@ export function crudPage(cfg) {
     const reload = () => render(params, currentQuery(), isCurrent);
     if (search) $('#search').addEventListener('input', debounce((event) => setQuery({ q: event.target.value.trim(), page: '' })));
     onPageClick($('#pager'), (n) => setQuery({ page: n }));
-    $(`#${addId}`).addEventListener('click', async () => {
+    $(`#${addId}`)?.addEventListener('click', async () => {
       if (await openForm()) reload();
     });
     root.addEventListener('click', async (event) => {
