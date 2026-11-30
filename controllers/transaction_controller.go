@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"log/slog"
-	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -143,15 +142,15 @@ func (q *transactionController) V1BuyerShow(c fiber.Ctx) (err error) {
 			WithUserIDs(currentUser.ID).
 			WithTransactionIDs(transactionID),
 	)
-	if err != nil && !errors.Is(err, models.ErrTransactionNotFound) {
+	if errors.Is(err, models.ErrTransactionNotFound) {
+		return helper.NewResponse(fiber.StatusNotFound).
+			SetMessage(models.ErrTransactionNotFound.Error()).
+			JSON(c)
+	}
+	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindTransaction")
 		return helper.NewResponse(fiber.StatusBadRequest).
 			SetMessage(err.Error()).
-			JSON(c)
-	}
-	if response == nil {
-		return helper.NewResponse(fiber.StatusNotFound).
-			SetMessage(models.ErrTransactionNotFound.Error()).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
@@ -182,19 +181,20 @@ func (q *transactionController) V1Pay(c fiber.Ctx) (err error) {
 			WithTransactionIDs(transactionID).
 			WithTransactionStatuses(models.TransactionStatusPending),
 	)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindTransaction")
-		return helper.NewResponse(fiber.StatusBadRequest).
+	if errors.Is(err, models.ErrTransactionNotFound) {
+		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if transaction == nil {
-		return helper.NewResponse(fiber.StatusNotFound).
-			SetMessage(models.ErrTransactionNotFound.Error()).
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindTransaction")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
 			JSON(c)
 	}
 	if transaction.PaymentStatus = &request.PaymentCapture.Value.Data.Status; *transaction.PaymentStatus == "SUCCEEDED" {
 		transaction.Status = models.TransactionStatusPaid
+		transaction.SubStatus = models.TransactionStatusPaid
 		transaction.PaidAt = &request.PaymentCapture.Value.Data.Created
 	} else {
 		transaction.PaymentFailureCode = &request.PaymentFailure.Value.Data.FailureCode
@@ -250,15 +250,15 @@ func (q *transactionController) V1BuyerWithdraw(c fiber.Ctx) (err error) {
 			WithTransactionIDs(transactionID).
 			WithTransactionStatuses(models.TransactionStatusPaid),
 	)
-	if err != nil && !errors.Is(err, models.ErrTransactionNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindTransaction")
-		return helper.NewResponse(fiber.StatusBadRequest).
+	if errors.Is(err, models.ErrTransactionNotFound) {
+		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if transaction == nil {
-		return helper.NewResponse(fiber.StatusNotFound).
-			SetMessage(models.ErrTransactionNotFound.Error()).
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindTransaction")
+		return helper.NewResponse(fiber.StatusBadRequest).
+			SetMessage(err.Error()).
 			JSON(c)
 	}
 	request, statusCode, err := sanitizers.ValidateTransactionWithdrawal(ctx, c)
@@ -356,11 +356,11 @@ func (q *transactionController) V1SellerWithdraw(c fiber.Ctx) (err error) {
 		ctx,
 		models.NewTransactionFilter().
 			WithTransactionIDs(transactionID).
-			WithTransactionStatuses(models.TransactionStatusWithdrawalPending),
+			WithTransactionSubStatuses(models.TransactionSubStatusWithdrawalPending),
 	)
 	if errors.Is(err, models.ErrTransactionNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
-			SetMessage(models.ErrTransactionNotFound.Error()).
+			SetMessage(err.Error()).
 			JSON(c)
 	}
 	if err != nil {
@@ -369,7 +369,8 @@ func (q *transactionController) V1SellerWithdraw(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	transaction.Status = models.TransactionStatusWithdrawn
+	transaction.Status = models.TransactionStatusCancelled
+	transaction.SubStatus = models.TransactionSubStatusWithdrawn
 	transaction.WithdrawnBy = &currentUser.ID
 	transaction.WithdrawnAt = new(models.NanoTime{Time: time.Now().In(time.Local)})
 	response, err := q.transactionService.WithdrawTransaction(ctx, transaction)
@@ -404,7 +405,7 @@ func (q *transactionController) V1SellerProcess(c fiber.Ctx) (err error) {
 	)
 	if errors.Is(err, models.ErrTransactionNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
-			SetMessage(models.ErrTransactionNotFound.Error()).
+			SetMessage(err.Error()).
 			JSON(c)
 	}
 	if err != nil {
@@ -413,9 +414,9 @@ func (q *transactionController) V1SellerProcess(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	request, statusCode, err := sanitizers.ValidateTransaction(ctx, c)
+	request, statusCode, err := sanitizers.ValidateTransactionRevision(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateTransaction")
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateTransactionRevision")
 		return helper.NewResponse(statusCode).
 			SetMessage(err.Error()).
 			JSON(c)
@@ -433,24 +434,25 @@ func (q *transactionController) V1SellerProcess(c fiber.Ctx) (err error) {
 				JSON(c)
 		}
 		transactionItem := transaction.Items[j]
-		requestItem.RevisionNote = strings.TrimSpace(requestItem.RevisionNote)
 		if requestItem.Quantity > transactionItem.Quantity {
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
 				SetMessage(helper.Sprintf("items[%d].quantity: cannot exceed %d", i, transactionItem.Quantity)).
 				JSON(c)
 		} else if requestItem.Quantity < transactionItem.Quantity && requestItem.RevisionNote == "" {
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(helper.Sprintf("items[%d].revison_note: is required", i)).
+				SetMessage(helper.Sprintf("items[%d].revision_note: is required", i)).
 				JSON(c)
 		}
-		transactionItem.Quantity = max(requestItem.Quantity, 0)
-		transactionItem.OutOfStock = transactionItem.Quantity == 0
+		// the ordered quantity stays; Revise and the repository work from the revised one
+		transactionItem.RevisedQuantity = requestItem.Quantity
+		transactionItem.OutOfStock = transactionItem.RevisedQuantity == 0
 		transactionItem.RevisionNote = requestItem.RevisionNote
 		transaction.Items[j] = transactionItem
 	}
 	transaction.Revise()
 	now := time.Now()
 	transaction.Status = models.TransactionStatusProcessed
+	transaction.SubStatus = models.TransactionStatusProcessed
 	transaction.ProcessedBy = &currentUser.ID
 	transaction.ProcessedAt = new(models.NanoTime{Time: now})
 	transaction.UpdatedAt = models.NanoTime{Time: now}
@@ -507,7 +509,7 @@ func (q *transactionController) V1SellerShip(c fiber.Ctx) (err error) {
 	)
 	if errors.Is(err, models.ErrTransactionNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
-			SetMessage(models.ErrTransactionNotFound.Error()).
+			SetMessage(err.Error()).
 			JSON(c)
 	}
 	if err != nil {
@@ -516,15 +518,16 @@ func (q *transactionController) V1SellerShip(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	request, _, err := sanitizers.ValidateTransactionShipment(ctx, c)
+	request, statusCode, err := sanitizers.ValidateTransactionShipment(ctx, c)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateTransactionShipment")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+		return helper.NewResponse(statusCode).
 			SetMessage(err.Error()).
 			JSON(c)
 	}
 	now := time.Now()
 	transaction.Status = models.TransactionStatusShipped
+	transaction.SubStatus = models.TransactionStatusShipped
 	transaction.ShippedBy = &currentUser.ID
 	transaction.ShippedAt = new(models.NanoTime{Time: now})
 	transaction.DeliveryActualCost = request.DeliveryActualCost
@@ -581,7 +584,7 @@ func (q *transactionController) V1SellerComplete(c fiber.Ctx) (err error) {
 	)
 	if errors.Is(err, models.ErrTransactionNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
-			SetMessage(models.ErrTransactionNotFound.Error()).
+			SetMessage(err.Error()).
 			JSON(c)
 	}
 	if err != nil {

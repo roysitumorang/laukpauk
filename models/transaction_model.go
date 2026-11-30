@@ -26,14 +26,14 @@ type TransactionStatus uint8
 
 const (
 	TransactionStatusPending TransactionStatus = iota
-	TransactionStatusCancelled
 	TransactionStatusPaid
-	TransactionStatusWithdrawalPending
-	TransactionStatusWithdrawn
+	TransactionSubStatusWithdrawalPending
+	TransactionSubStatusWithdrawn
 	TransactionStatusProcessed
 	TransactionStatusShipped
-	TransactionStatusComplained
+	TransactionSubStatusComplained
 	TransactionStatusCompleted
+	TransactionStatusCancelled
 )
 
 func (q TransactionStatus) Int() uint8 {
@@ -46,9 +46,9 @@ func (q TransactionStatus) String() string {
 		return "cancelled"
 	case TransactionStatusPaid:
 		return "paid"
-	case TransactionStatusWithdrawalPending:
+	case TransactionSubStatusWithdrawalPending:
 		return "withdrawal_pending"
-	case TransactionStatusWithdrawn:
+	case TransactionSubStatusWithdrawn:
 		return "withdrawn"
 	case TransactionStatusProcessed:
 		return "processed"
@@ -76,10 +76,10 @@ type Transaction struct {
 	CartID                          *uuid.UUID         `json:"cart_id"`
 	ReferenceNumber                 string             `json:"reference_number"`
 	Status                          TransactionStatus  `json:"status"`
+	SubStatus                       TransactionStatus  `json:"sub_status"`
 	RecipientName                   string             `json:"recipient_name"`
 	RecipientMobilePhone            string             `json:"recipient_mobile_phone"`
 	BuyerNote                       string             `json:"buyer_note"`
-	UniqueCode                      uint64             `json:"unique_code"`
 	ShoppingCost                    uint64             `json:"shopping_cost"`
 	ReferrerID                      *uuid.UUID         `json:"referrer_id"`
 	ReferralCode                    *string            `json:"referral_code"`
@@ -210,10 +210,8 @@ func (q *Transaction) New() bool {
 	return q.ID == uuid.Nil
 }
 
-// CalculateShoppingCost sums the items. The unique code is added later by ApplyUniqueCode, once the payment amount
-// and the payment channel's limits are known.
+// CalculateShoppingCost sums the items.
 func (q *Transaction) CalculateShoppingCost() {
-	q.UniqueCode = 0
 	q.ShoppingCost = 0
 	for i, item := range q.Items {
 		if item.OutOfStock {
@@ -283,33 +281,8 @@ func (q *Transaction) CalculateDiscount() {
 	q.RevisedPaymentAmount = q.PaymentAmount
 }
 
-// UniqueCodeRange returns the unique codes (at most 999) that keep amount+code within the payment channel's
-// minimum and maximum amount (a maximum of 0 means no maximum); ok is false when no code fits.
-func UniqueCodeRange(amount, minimumAmount, maximumAmount uint64) (from, to uint64, ok bool) {
-	from = SubtractOrZero(minimumAmount, amount)
-	to = 999
-	if maximumAmount > 0 {
-		if maximumAmount < amount {
-			return 0, 0, false
-		}
-		to = min(to, maximumAmount-amount)
-	}
-	return from, to, from <= to
-}
-
-// ApplyUniqueCode adds the unique code after the discounts, so the buyer always pays it.
-func (q *Transaction) ApplyUniqueCode(code uint64) {
-	q.UniqueCode = code
-	q.ShoppingCost += code
-	q.DiscountedShoppingCost += code
-	q.PaymentAmount += code
-	q.RevisedShoppingCost = q.ShoppingCost
-	q.RevisedDiscountedShoppingCost = q.DiscountedShoppingCost
-	q.RevisedPaymentAmount = q.PaymentAmount
-}
-
 func (q *Transaction) Revise() {
-	q.RevisedShoppingCost = q.UniqueCode
+	q.RevisedShoppingCost = 0
 	for i, item := range q.Items {
 		if item.OutOfStock {
 			item.RevisedSubtotal = 0
@@ -325,8 +298,7 @@ func (q *Transaction) Revise() {
 	}
 	q.RevisedDiscountedShoppingCost = q.RevisedShoppingCost
 	q.DiscountedDeliveryEstimatedCost = q.DeliveryEstimatedCost
-	// the promotion never covers the unique code, which the buyer always pays
-	q.RevisedDiscountedShoppingCost -= q.promotionDeduction(SubtractOrZero(q.RevisedDiscountedShoppingCost, q.UniqueCode))
+	q.RevisedDiscountedShoppingCost -= q.promotionDeduction(q.RevisedDiscountedShoppingCost)
 	if q.RewardPointsDiscounted && q.RewardPointsDiscount > 0 {
 		rewardPointsAmount := q.RewardPointsDiscount
 		if q.RevisedDiscountedShoppingCost > 0 {
@@ -391,7 +363,8 @@ type TransactionFilter struct {
 	PaymentDueDate,
 	ShippedAt NanoTime
 	TransactionStatuses,
-	ExcludedTransactionStatuses []TransactionStatus
+	ExcludedTransactionStatuses,
+	TransactionSubStatuses []TransactionStatus
 	ReturnCountOnly bool
 	Keyword,
 	PaginationURL string
@@ -484,6 +457,11 @@ func (q *TransactionFilter) WithExcludedTransactionStatuses(excludedTransactionS
 	return q
 }
 
+func (q *TransactionFilter) WithTransactionSubStatuses(transactionSubStatuses ...TransactionStatus) *TransactionFilter {
+	q.TransactionSubStatuses = transactionSubStatuses
+	return q
+}
+
 func (q *TransactionFilter) WithReturnCountOnly(returnCountOnly bool) *TransactionFilter {
 	q.ReturnCountOnly = returnCountOnly
 	return q
@@ -562,6 +540,28 @@ type TransactionWithdrawal struct {
 func (q *TransactionWithdrawal) Validate() error {
 	if q.Reason = strings.TrimSpace(q.Reason); q.Reason == "" {
 		return errors.New("reason: is required")
+	}
+	return nil
+}
+
+// TransactionRevision is what a seller sends to process a paid transaction: the quantity each item can be supplied
+// with, and a note when that is less than ordered. Items left out keep their quantity.
+type TransactionRevision struct {
+	Items []*TransactionItemRevision `json:"items"`
+}
+
+type TransactionItemRevision struct {
+	ID           uuid.UUID `json:"id"`
+	Quantity     uint64    `json:"quantity"`
+	RevisionNote string    `json:"revision_note"`
+}
+
+func (q *TransactionRevision) Validate() error {
+	for i, item := range q.Items {
+		if item == nil || item.ID == uuid.Nil {
+			return fmt.Errorf("items[%d].id: is required", i)
+		}
+		item.RevisionNote = strings.TrimSpace(item.RevisionNote)
 	}
 	return nil
 }

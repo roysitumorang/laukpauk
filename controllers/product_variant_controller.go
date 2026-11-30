@@ -161,7 +161,7 @@ func (q *productVariantController) V1SellerCreate(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if request.SellingPrice < product.LowestSellingPrice {
+	if product.LowestSellingPrice == 0 || request.SellingPrice < product.LowestSellingPrice {
 		product.LowestSellingPrice = request.SellingPrice
 		if _, err = q.productService.UpdateProduct(ctx, tx, product); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateProduct")
@@ -352,7 +352,7 @@ func (q *productVariantController) V1SellerUpdate(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if request.SellingPrice < product.LowestSellingPrice {
+	if product.LowestSellingPrice == 0 || request.SellingPrice < product.LowestSellingPrice {
 		product.LowestSellingPrice = request.SellingPrice
 		if _, err = q.productService.UpdateProduct(ctx, tx, product); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateProduct")

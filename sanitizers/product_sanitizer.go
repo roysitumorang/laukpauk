@@ -2,17 +2,13 @@ package sanitizers
 
 import (
 	"context"
-	"errors"
 	"log/slog"
-	"mime/multipart"
 	"net/url"
 	"strconv"
 	"strings"
 
-	"github.com/gabriel-vasile/mimetype"
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/utils/v2"
-	"github.com/google/uuid"
 	"github.com/roysitumorang/laukpauk/helper"
 	"github.com/roysitumorang/laukpauk/models"
 )
@@ -80,45 +76,18 @@ func ValidateProduct(
 	c fiber.Ctx,
 ) (
 	*models.Product,
-	*multipart.FileHeader,
-	*string,
 	int,
 	error,
 ) {
 	ctxt := "ProductSanitizer-ValidateProduct"
 	var response models.Product
-	err := c.Bind().Body(&response)
-	if fiberErr, ok := errors.AsType[*fiber.Error](err); ok {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBody")
-		return nil, nil, nil, fiberErr.Code, err
+	if err := c.Bind().JSON(&response); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrJSON")
+		return nil, fiber.StatusBadRequest, err
 	}
-	if err = (&response).Validate(); err != nil {
+	if err := (&response).Validate(); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
-		return &response, nil, nil, fiber.StatusBadRequest, err
+		return nil, fiber.StatusBadRequest, err
 	}
-	var mimeType *string
-	photo, err := c.FormFile("photo")
-	if err == nil {
-		file, err := photo.Open()
-		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrOpen")
-			return &response, nil, nil, fiber.StatusBadRequest, err
-		}
-		mtype, err := mimetype.DetectReader(file)
-		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDetectReader")
-			return &response, nil, nil, fiber.StatusBadRequest, err
-		}
-		if _, ok := mimeTypes[mtype.String()]; !ok {
-			return &response, nil, nil, fiber.StatusBadRequest, errors.New("photo: invalid JPG/PNG/WEBP file")
-		}
-		mimeType = new(mtype.String())
-		photoID, err := uuid.NewV7()
-		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewV7")
-			return &response, nil, nil, fiber.StatusInternalServerError, err
-		}
-		response.Photo = helper.Sprintf("%s.webp", photoID.String())
-	}
-	return &response, photo, mimeType, fiber.StatusOK, nil
+	return &response, fiber.StatusOK, nil
 }

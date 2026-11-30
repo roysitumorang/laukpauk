@@ -95,10 +95,10 @@ func (q *transactionRepository) FindTransactions(
 		, cart_id
 		, reference_number
 		, status
+		, sub_status
 		, recipient_name
 		, recipient_mobile_phone
 		, buyer_note
-		, unique_code
 		, shopping_cost
 		, referrer_id
 		, referral_code
@@ -243,10 +243,10 @@ func (q *transactionRepository) FindTransactions(
 			&transaction.CartID,
 			&transaction.ReferenceNumber,
 			&transaction.Status,
+			&transaction.SubStatus,
 			&transaction.RecipientName,
 			&transaction.RecipientMobilePhone,
 			&transaction.BuyerNote,
-			&transaction.UniqueCode,
 			&transaction.ShoppingCost,
 			&transaction.ReferrerID,
 			&transaction.ReferralCode,
@@ -397,10 +397,10 @@ func (q *transactionRepository) FindTransaction(
 			, cart_id
 			, reference_number
 			, status
+			, sub_status
 			, recipient_name
 			, recipient_mobile_phone
 			, buyer_note
-			, unique_code
 			, shopping_cost
 			, referrer_id
 			, referral_code
@@ -473,10 +473,10 @@ func (q *transactionRepository) FindTransaction(
 		&response.CartID,
 		&response.ReferenceNumber,
 		&response.Status,
+		&response.SubStatus,
 		&response.RecipientName,
 		&response.RecipientMobilePhone,
 		&response.BuyerNote,
-		&response.UniqueCode,
 		&response.ShoppingCost,
 		&response.ReferrerID,
 		&response.ReferralCode,
@@ -629,10 +629,10 @@ func (q *transactionRepository) CreateTransaction(
 			, cart_id
 			, reference_number
 			, status
+			, sub_status
 			, recipient_name
 			, recipient_mobile_phone
 			, buyer_note
-			, unique_code
 			, shopping_cost
 			, referrer_id
 			, referral_code
@@ -682,10 +682,10 @@ func (q *transactionRepository) CreateTransaction(
 			, cart_id
 			, reference_number
 			, status
+			, sub_status
 			, recipient_name
 			, recipient_mobile_phone
 			, buyer_note
-			, unique_code
 			, shopping_cost
 			, referrer_id
 			, referral_code
@@ -751,10 +751,10 @@ func (q *transactionRepository) CreateTransaction(
 		request.CartID,
 		request.ReferenceNumber,
 		request.Status,
+		request.SubStatus,
 		request.RecipientName,
 		request.RecipientMobilePhone,
 		request.BuyerNote,
-		request.UniqueCode,
 		request.ShoppingCost,
 		request.ReferrerID,
 		request.ReferralCode,
@@ -798,10 +798,10 @@ func (q *transactionRepository) CreateTransaction(
 		&response.CartID,
 		&response.ReferenceNumber,
 		&response.Status,
+		&response.SubStatus,
 		&response.RecipientName,
 		&response.RecipientMobilePhone,
 		&response.BuyerNote,
-		&response.UniqueCode,
 		&response.ShoppingCost,
 		&response.ReferrerID,
 		&response.ReferralCode,
@@ -1019,10 +1019,10 @@ func (q *transactionRepository) UpdateTransaction(
 			, cart_id
 			, reference_number
 			, status
+			, sub_status
 			, recipient_name
 			, recipient_mobile_phone
 			, buyer_note
-			, unique_code
 			, shopping_cost
 			, referrer_id
 			, referral_code
@@ -1094,10 +1094,10 @@ func (q *transactionRepository) UpdateTransaction(
 		&response.CartID,
 		&response.ReferenceNumber,
 		&response.Status,
+		&response.SubStatus,
 		&response.RecipientName,
 		&response.RecipientMobilePhone,
 		&response.BuyerNote,
-		&response.UniqueCode,
 		&response.ShoppingCost,
 		&response.ReferrerID,
 		&response.ReferralCode,
@@ -1171,12 +1171,19 @@ func (q *transactionRepository) UpdateTransaction(
 	}()
 	sb.Reset()
 	_, _ = sb.WriteString("UPDATE transactions SET")
-	if response.Status < request.Status {
+	if response.Status != request.Status {
 		params = append(params, request.Status)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
 		}
 		_, _ = sb.WriteString(" status = ?")
+	}
+	if response.SubStatus != request.SubStatus {
+		params = append(params, request.SubStatus)
+		if n = len(params); n > 1 {
+			_, _ = sb.WriteString(",")
+		}
+		_, _ = sb.WriteString(" sub_status = ?")
 	}
 	if response.PaymentDueDate == nil && request.PaymentDueDate != nil {
 		params = append(params, request.PaymentDueDate)
@@ -1388,13 +1395,6 @@ func (q *transactionRepository) UpdateTransaction(
 		}
 		_, _ = sb.WriteString(" completed_at = ?")
 	}
-	if response.CompletedAt == nil && request.CompletedAt != nil {
-		params = append(params, request.CompletedAt)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = sb.WriteString(" completed_at = ?")
-	}
 	if len(params) > 0 {
 		params = append(params, request.UpdatedAt, request.ID)
 		_, _ = sb.WriteString(`, updated_at = ?
@@ -1406,10 +1406,10 @@ func (q *transactionRepository) UpdateTransaction(
 				, cart_id
 				, reference_number
 				, status
+				, sub_status
 				, recipient_name
 				, recipient_mobile_phone
 				, buyer_note
-				, unique_code
 				, shopping_cost
 				, referrer_id
 				, referral_code
@@ -1475,10 +1475,10 @@ func (q *transactionRepository) UpdateTransaction(
 			&response.CartID,
 			&response.ReferenceNumber,
 			&response.Status,
+			&response.SubStatus,
 			&response.RecipientName,
 			&response.RecipientMobilePhone,
 			&response.BuyerNote,
-			&response.UniqueCode,
 			&response.ShoppingCost,
 			&response.ReferrerID,
 			&response.ReferralCode,
@@ -1954,6 +1954,19 @@ func (q *transactionRepository) buildCondition(request *models.TransactionFilter
 		_, _ = sb.WriteString("status NOT IN (")
 		for i, excludedTransactionStatus := range request.ExcludedTransactionStatuses {
 			params = append(params, excludedTransactionStatus)
+			if i > 0 {
+				_, _ = sb.WriteString(",")
+			}
+			_, _ = sb.WriteString("?")
+		}
+		_, _ = sb.WriteString(")")
+		conds = append(conds, sb.String())
+	}
+	if len(request.TransactionSubStatuses) > 0 {
+		sb.Reset()
+		_, _ = sb.WriteString("sub_status IN (")
+		for i, transactionSubStatus := range request.TransactionSubStatuses {
+			params = append(params, transactionSubStatus)
 			if i > 0 {
 				_, _ = sb.WriteString(",")
 			}

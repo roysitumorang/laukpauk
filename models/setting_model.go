@@ -86,9 +86,31 @@ func (q *Setting) Validate() error {
 		if q.TransactionAutoWithdrawalWindowMin == nil {
 			return errors.New("transaction_auto_withdrawal_window_min: is required")
 		}
+		transactionAutoWithdrawalWindowMin := q.TransactionAutoWithdrawalWindowMin.Time
+		q.TransactionAutoWithdrawalWindowMin = &NanoTime{Time: time.Date(
+			transactionAutoWithdrawalWindowMin.Year(),
+			transactionAutoWithdrawalWindowMin.Month(),
+			transactionAutoWithdrawalWindowMin.Day(),
+			transactionAutoWithdrawalWindowMin.Hour(),
+			transactionAutoWithdrawalWindowMin.Minute(),
+			0,
+			0,
+			transactionAutoWithdrawalWindowMin.Location(),
+		)}
 		if q.TransactionAutoWithdrawalWindowMax == nil {
 			return errors.New("transaction_auto_withdrawal_window_max: is required")
 		}
+		transactionAutoWithdrawalWindowMax := q.TransactionAutoWithdrawalWindowMax.Time
+		q.TransactionAutoWithdrawalWindowMax = &NanoTime{Time: time.Date(
+			transactionAutoWithdrawalWindowMax.Year(),
+			transactionAutoWithdrawalWindowMax.Month(),
+			transactionAutoWithdrawalWindowMax.Day(),
+			transactionAutoWithdrawalWindowMax.Hour(),
+			transactionAutoWithdrawalWindowMax.Minute(),
+			59,
+			999_999_999,
+			transactionAutoWithdrawalWindowMax.Location(),
+		)}
 		if !q.TransactionAutoWithdrawalWindowMax.After(q.TransactionAutoWithdrawalWindowMin.Time) {
 			return errors.New("transaction_auto_withdrawal_window_max: should exceed transaction_auto_withdrawal_window_min")
 		}
