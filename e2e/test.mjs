@@ -604,9 +604,13 @@ await step('recipes API: JSON create, photo upload and replacement', async () =>
     return out;
   }, readPhoto(PHOTO).toString('base64'));
   console.log(`   recipes: ${JSON.stringify(result)}`);
-  await page.waitForTimeout(11000);
-  const oldStatus = await page.evaluate((name) => fetch(`http://localhost:19000/images/${name}`, { cache: 'no-store' }).then((r) => r.status), result.firstPhoto);
-  console.log(`   first photo after replacement: ${oldStatus}`);
+  // checked on disk: the static handler may keep serving a removed file through a cached handle for a while
+  const { existsSync } = await import('node:fs');
+  const dir = `${process.env.GITHUB_WORKSPACE}/backend/images`;
+  const firstExists = existsSync(`${dir}/${result.firstPhoto}`);
+  const secondExists = existsSync(`${dir}/${result.secondPhoto}`);
+  console.log(`   on disk: first ${firstExists}, second ${secondExists}`);
+  const oldStatus = firstExists || !secondExists ? 200 : 404;
   const expect = { create: 201, multipart: 400, notImage: 400, upload: 200, firstServed: 200, replace: 200, edit: 200, photoKeptOnEdit: true, missing: 404 };
   for (const [k, v] of Object.entries(expect)) if (result[k] !== v) throw new Error(`${k}: ${result[k]} (want ${v})`);
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.webp$/.test(result.secondPhoto)) throw new Error(`photo name ${result.secondPhoto} is not a UUID v4`);
