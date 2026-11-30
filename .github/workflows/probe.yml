@@ -60,7 +60,7 @@ jobs:
           SENTRY_ENABLED=false
           SENTRY_DSN=
           BASIC_AUTH_USERNAME=admin
-          BASIC_AUTH_PASSWORD=admin
+          BASIC_AUTH_PASSWORD={SHA256}$(printf admin | openssl dgst -sha256 -binary | base64)
           ACCESS_TOKEN_AGE=24h
           JWT_ISSUER=laukpauk
           RSA_PRIVATE_KEY=$(base64 -w0 /tmp/key.pem)
