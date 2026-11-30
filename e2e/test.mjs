@@ -114,6 +114,32 @@ await step('edits a category', async () => {
   await page.locator('td', { hasText: 'Buah lokal' }).waitFor();
 });
 
+await step('keeps the category when its photo is not an image', async () => {
+  await closeToasts();
+  await page.getByRole('button', { name: 'Ubah Buah' }).click();
+  await modal().locator('input[type=file]').setInputFiles({ name: 'notes.png', mimeType: 'image/png', buffer: Buffer.from('not an image') });
+  await modal().getByRole('button', { name: 'Simpan' }).click();
+  await toast('Kategori disimpan, tetapi foto gagal diunggah: photo: invalid JPG/PNG/WEBP file');
+  await modal().waitFor({ state: 'detached' });
+});
+
+await step('replaces a category photo', async () => {
+  await closeToasts();
+  const img = page.locator('tr', { hasText: 'Sayur' }).locator('img');
+  const before = await img.getAttribute('src');
+  await page.getByRole('button', { name: 'Ubah Sayur' }).click();
+  await modal().locator('input[type=file]').setInputFiles(PHOTO);
+  await modal().getByRole('button', { name: 'Simpan' }).click();
+  await toast('Kategori diperbarui.');
+  await page.waitForFunction((old) => {
+    const el = [...document.querySelectorAll('tr')].find((tr) => tr.textContent.includes('Sayur'))?.querySelector('img');
+    return el && el.getAttribute('src') !== old && el.complete && el.naturalWidth > 0;
+  }, before, { timeout: 5000 });
+  const gone = await page.evaluate((url) => fetch(url).then((r) => r.status), before);
+  console.log(`   old photo now answers ${gone}`);
+  if (gone === 200) throw new Error('old photo was not removed');
+});
+
 await step('searches categories', async () => {
   await page.getByLabel('Cari kategori').fill('Say');
   await page.waitForURL(/q=Say/);
