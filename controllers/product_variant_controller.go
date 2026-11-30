@@ -161,11 +161,14 @@ func (q *productVariantController) V1SellerCreate(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if err = q.productService.RefreshLowestSellingPrice(ctx, tx, product.ID); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRefreshLowestSellingPrice")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
-			JSON(c)
+	if request.SellingPrice < product.LowestSellingPrice {
+		product.LowestSellingPrice = request.SellingPrice
+		if _, err = q.productService.UpdateProduct(ctx, tx, product); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateProduct")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
@@ -349,11 +352,14 @@ func (q *productVariantController) V1SellerUpdate(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if err = q.productService.RefreshLowestSellingPrice(ctx, tx, product.ID); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRefreshLowestSellingPrice")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
-			JSON(c)
+	if request.SellingPrice < product.LowestSellingPrice {
+		product.LowestSellingPrice = request.SellingPrice
+		if _, err = q.productService.UpdateProduct(ctx, tx, product); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateProduct")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
 	}
 	for _, recipeItem := range recipeItems {
 		recipeItem.ProductVariantStockUnit = response.StockUnit
@@ -425,12 +431,6 @@ func (q *productVariantController) V1SellerDelete(c fiber.Ctx) (err error) {
 	}(ctx)
 	if _, err = q.productVariantService.UpdateProductVariant(ctx, tx, productVariant); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateProductVariant")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	if err = q.productService.RefreshLowestSellingPrice(ctx, tx, productVariant.ProductID); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRefreshLowestSellingPrice")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
 			JSON(c)
