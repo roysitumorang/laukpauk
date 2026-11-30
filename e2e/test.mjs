@@ -73,7 +73,7 @@ await step('signs in and returns to the page asked for', async () => {
 });
 
 await step('creates a category with a photo', async () => {
-  await page.getByRole('link', { name: 'Kategori' }).click();
+  await page.locator('#topbar').getByRole('link', { name: 'Kategori', exact: true }).click();
   await page.getByRole('heading', { name: 'Kategori Produk' }).waitFor();
   await page.getByRole('button', { name: 'Tambah kategori' }).click();
   await modal().getByLabel('Nama').fill('Sayur');
@@ -125,7 +125,7 @@ await step('searches categories', async () => {
 
 let productUrl;
 await step('creates a product with a photo and opens it', async () => {
-  await page.getByRole('link', { name: 'Produk' }).click();
+  await page.locator('#topbar').getByRole('link', { name: 'Produk', exact: true }).click();
   await page.getByRole('button', { name: 'Tambah produk' }).click();
   await modal().getByLabel('Kategori').selectOption({ label: 'Sayur' });
   await modal().getByLabel('Nama').fill('Bayam');
@@ -193,7 +193,7 @@ await step('edits the product without a new photo', async () => {
 });
 
 await step('lists products with prices', async () => {
-  await page.getByRole('link', { name: 'Produk' }).click();
+  await page.locator('#topbar').getByRole('link', { name: 'Produk', exact: true }).click();
   const row = page.locator('tr', { hasText: 'Bayam' });
   await row.waitFor();
   console.log(`   row: ${(await row.innerText()).replace(/\s+/g, ' ')}`);
@@ -201,7 +201,7 @@ await step('lists products with prices', async () => {
 });
 
 await step('saves settings', async () => {
-  await page.getByRole('link', { name: 'Pengaturan' }).click();
+  await page.locator('#topbar').getByRole('link', { name: 'Pengaturan', exact: true }).click();
   await page.getByRole('heading', { name: 'Pengaturan' }).waitFor();
   await shot('05-settings');
   await page.getByLabel('Ongkos kirim per km').fill('2750');
@@ -231,14 +231,14 @@ await step('seeds transactions', async () => {
 });
 
 await step('lists transactions and filters by status', async () => {
-  await page.getByRole('link', { name: 'Transaksi' }).click();
+  await page.locator('#topbar').getByRole('link', { name: 'Transaksi', exact: true }).click();
   await page.locator('tr', { hasText: 'LP26334001E2E1' }).waitFor();
   await page.getByRole('link', { name: 'Perlu diproses' }).click();
   await page.waitForURL(/status=1/);
   await page.locator('tr', { hasText: 'LP26334002E2E2' }).locator('.badge', { hasText: 'Pembatalan diajukan' }).waitFor();
   await page.getByRole('link', { name: 'Selesai', exact: true }).click();
   await page.locator('text=Tidak ada transaksi yang cocok.').waitFor();
-  await page.getByRole('link', { name: 'Semua' }).click();
+  await page.locator('#topbar').getByRole('link', { name: 'Semua', exact: true }).click();
   await shot('06-transactions');
 });
 
@@ -302,7 +302,7 @@ await step('works on a phone-sized screen', async () => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(APP + '#/transactions');
   await page.getByRole('button', { name: 'Menu' }).click();
-  await page.getByRole('link', { name: 'Produk' }).click();
+  await page.locator('#topbar').getByRole('link', { name: 'Produk', exact: true }).click();
   await page.getByRole('heading', { name: 'Produk' }).waitFor();
   await page.locator('#mainNav.show').waitFor({ state: 'detached' }).catch(() => {});
   await shot('09-mobile-products');
