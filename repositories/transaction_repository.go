@@ -102,7 +102,6 @@ func (q *transactionRepository) FindTransactions(
 		, recipient_name
 		, recipient_mobile_phone
 		, buyer_note
-		, unique_code
 		, shopping_cost
 		, referrer_id
 		, referral_code
@@ -251,7 +250,6 @@ func (q *transactionRepository) FindTransactions(
 			&transaction.RecipientName,
 			&transaction.RecipientMobilePhone,
 			&transaction.BuyerNote,
-			&transaction.UniqueCode,
 			&transaction.ShoppingCost,
 			&transaction.ReferrerID,
 			&transaction.ReferralCode,
@@ -406,7 +404,6 @@ func (q *transactionRepository) FindTransaction(
 			, recipient_name
 			, recipient_mobile_phone
 			, buyer_note
-			, unique_code
 			, shopping_cost
 			, referrer_id
 			, referral_code
@@ -483,7 +480,6 @@ func (q *transactionRepository) FindTransaction(
 		&response.RecipientName,
 		&response.RecipientMobilePhone,
 		&response.BuyerNote,
-		&response.UniqueCode,
 		&response.ShoppingCost,
 		&response.ReferrerID,
 		&response.ReferralCode,
@@ -640,7 +636,6 @@ func (q *transactionRepository) CreateTransaction(
 			, recipient_name
 			, recipient_mobile_phone
 			, buyer_note
-			, unique_code
 			, shopping_cost
 			, referrer_id
 			, referral_code
@@ -681,7 +676,7 @@ func (q *transactionRepository) CreateTransaction(
 			, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20
 			, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30
 			, $31, $32, $33, $34, $35, $36, $37, $38, $39, $40
-			, $41, $42, $43, $44, $45, $46
+			, $41, $42, $43, $44, $45
 		)
 		RETURNING id
 			, parent_id
@@ -694,7 +689,6 @@ func (q *transactionRepository) CreateTransaction(
 			, recipient_name
 			, recipient_mobile_phone
 			, buyer_note
-			, unique_code
 			, shopping_cost
 			, referrer_id
 			, referral_code
@@ -764,7 +758,6 @@ func (q *transactionRepository) CreateTransaction(
 		request.RecipientName,
 		request.RecipientMobilePhone,
 		request.BuyerNote,
-		request.UniqueCode,
 		request.ShoppingCost,
 		request.ReferrerID,
 		request.ReferralCode,
@@ -812,7 +805,6 @@ func (q *transactionRepository) CreateTransaction(
 		&response.RecipientName,
 		&response.RecipientMobilePhone,
 		&response.BuyerNote,
-		&response.UniqueCode,
 		&response.ShoppingCost,
 		&response.ReferrerID,
 		&response.ReferralCode,
@@ -1041,7 +1033,6 @@ func (q *transactionRepository) UpdateTransaction(
 			, recipient_name
 			, recipient_mobile_phone
 			, buyer_note
-			, unique_code
 			, shopping_cost
 			, referrer_id
 			, referral_code
@@ -1117,7 +1108,6 @@ func (q *transactionRepository) UpdateTransaction(
 		&response.RecipientName,
 		&response.RecipientMobilePhone,
 		&response.BuyerNote,
-		&response.UniqueCode,
 		&response.ShoppingCost,
 		&response.ReferrerID,
 		&response.ReferralCode,
@@ -1440,7 +1430,6 @@ func (q *transactionRepository) UpdateTransaction(
 				, recipient_name
 				, recipient_mobile_phone
 				, buyer_note
-				, unique_code
 				, shopping_cost
 				, referrer_id
 				, referral_code
@@ -1512,7 +1501,6 @@ func (q *transactionRepository) UpdateTransaction(
 			&response.RecipientName,
 			&response.RecipientMobilePhone,
 			&response.BuyerNote,
-			&response.UniqueCode,
 			&response.ShoppingCost,
 			&response.ReferrerID,
 			&response.ReferralCode,

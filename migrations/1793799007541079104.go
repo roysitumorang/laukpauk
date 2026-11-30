@@ -28,7 +28,6 @@ func init() {
 					, recipient_name text NOT NULL
 					, recipient_mobile_phone text NOT NULL
 					, buyer_note text NOT NULL
-					, unique_code bigint NOT NULL
 					, shopping_cost bigint NOT NULL
 					, referrer_id UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, referral_code text
