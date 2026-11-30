@@ -28,6 +28,7 @@ func init() {
 				, params JSONB NOT NULL
 				, created_by UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 				, created_at bigint NOT NULL
+				, queued_at bigint
 				, sent_at bigint
 				, read_at bigint
 			);`,

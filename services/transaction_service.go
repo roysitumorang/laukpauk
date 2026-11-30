@@ -596,6 +596,7 @@ func (q *transactionService) CreateTransaction(
 				},
 				CreatedBy: buyer.ID,
 				CreatedAt: response.CreatedAt,
+				QueuedAt:  new(response.CreatedAt),
 			},
 		)
 		if err != nil {

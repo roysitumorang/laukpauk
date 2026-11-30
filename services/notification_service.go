@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"time"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/roysitumorang/laukpauk/externals"
@@ -32,6 +33,11 @@ type NotificationService interface {
 		tx pgx.Tx,
 		request *models.Notification,
 	) (*models.Notification, error)
+	DeleteNotification(
+		ctx context.Context,
+		tx pgx.Tx,
+		notificationID uuid.UUID,
+	) error
 	ConsumeMessage(
 		ctx context.Context,
 		topic models.Topic,
@@ -130,6 +136,19 @@ func (q *notificationService) UpdateNotification(
 	return response, nil
 }
 
+func (q *notificationService) DeleteNotification(
+	ctx context.Context,
+	tx pgx.Tx,
+	notificationID uuid.UUID,
+) error {
+	ctxt := "NotificationService-DeleteNotification"
+	err := q.notificationRepository.DeleteNotification(ctx, tx, notificationID)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteNotification")
+	}
+	return err
+}
+
 func (q *notificationService) ConsumeMessage(
 	ctx context.Context,
 	topic models.Topic,
@@ -145,14 +164,16 @@ func (q *notificationService) ConsumeMessage(
 			ctx,
 			models.NewNotificationFilter().
 				WithNotificationIDs(message.ID).
+				WithQueuedAtBlank(new(false)).
 				WithSentAtBlank(new(true)),
 		)
-		if err != nil && errors.Is(err, models.ErrNotificationNotFound) {
+		// gone, a draft, or already sent: nothing to do
+		if errors.Is(err, models.ErrNotificationNotFound) {
+			return nil
+		}
+		if err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindNotification")
 			return err
-		}
-		if notification == nil {
-			return nil
 		}
 		notificationTargets, _, _, err := q.notificationTargetRepository.FindNotificationTargets(
 			ctx,
