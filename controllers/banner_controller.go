@@ -282,7 +282,7 @@ func (q *bannerController) V1SellerUpdatePhoto(c fiber.Ctx) (err error) {
 			JSON(c)
 	}
 	oldPhoto := banner.Photo
-	newPhoto := helper.Sprintf("%s.webp", uuid.NewV7().String())
+	newPhoto := helper.Sprintf("%s.webp", uuid.NewV4().String())
 	banner.Photo = newPhoto
 	banner.UpdatedBy = currentUser.ID
 	banner.UpdatedAt = models.NanoTime{Time: time.Now()}

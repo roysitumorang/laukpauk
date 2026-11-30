@@ -324,7 +324,7 @@ func (q *voucherController) V1SellerUpdatePhoto(c fiber.Ctx) (err error) {
 			JSON(c)
 	}
 	oldPhoto := voucher.Photo
-	newPhoto := helper.Sprintf("%s.webp", uuid.NewV7().String())
+	newPhoto := helper.Sprintf("%s.webp", uuid.NewV4().String())
 	voucher.Photo = newPhoto
 	voucher.UpdatedBy = currentUser.ID
 	voucher.UpdatedAt = models.NanoTime{Time: time.Now()}
