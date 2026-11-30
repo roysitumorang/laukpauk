@@ -24,10 +24,10 @@ func init() {
 					, cart_id UUID NOT NULL
 					, reference_number VARCHAR(255) NOT NULL
 					, status smallint UNSIGNED NOT NULL
+					, sub_status smallint UNSIGNED NOT NULL
 					, recipient_name TEXT NOT NULL
 					, recipient_mobile_phone TEXT NOT NULL
 					, buyer_note TEXT NOT NULL
-					, unique_code bigint UNSIGNED NOT NULL
 					, shopping_cost bigint UNSIGNED NOT NULL
 					, referrer_id UUID
 					, referral_code TEXT
@@ -137,6 +137,13 @@ func init() {
 				`CREATE INDEX transactions_status_idx ON transactions (status);`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExecContext")
+				return
+			}
+			if _, err = tx.ExecContext(
+				ctx,
+				`CREATE INDEX transactions_sub_status_idx ON transactions (sub_status);`,
+			); err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 				return
 			}
 			if _, err = tx.ExecContext(

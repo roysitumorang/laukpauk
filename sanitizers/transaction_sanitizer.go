@@ -129,6 +129,21 @@ func ValidateTransactionWithdrawal(ctx context.Context, c fiber.Ctx) (*models.Tr
 	return &response, fiber.StatusOK, nil
 }
 
+func ValidateTransactionRevision(ctx context.Context, c fiber.Ctx) (*models.TransactionRevision, int, error) {
+	ctxt := "TransactionSanitizer-ValidateTransactionRevision"
+	var response models.TransactionRevision
+	// quantities are unsigned: a negative one must fail here, not decode as 0 (out of stock)
+	if err := c.Bind().JSON(&response); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrJSON")
+		return &response, fiber.StatusBadRequest, err
+	}
+	if err := (&response).Validate(); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
+		return &response, fiber.StatusBadRequest, err
+	}
+	return &response, fiber.StatusOK, nil
+}
+
 func ValidateTransactionShipment(ctx context.Context, c fiber.Ctx) (*models.TransactionShipment, int, error) {
 	ctxt := "TransactionSanitizer-ValidateTransactionShipment"
 	var response models.TransactionShipment
