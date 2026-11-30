@@ -1,0 +1,55 @@
+body {
+  background: var(--bs-tertiary-bg);
+  min-height: 100vh;
+}
+
+#app:focus {
+  outline: none;
+}
+
+.login-card {
+  max-width: 24rem;
+}
+
+.thumb {
+  width: 3rem;
+  height: 3rem;
+  object-fit: cover;
+  border-radius: var(--bs-border-radius);
+  background: var(--bs-secondary-bg);
+}
+
+.thumb-lg {
+  width: 8rem;
+  height: 8rem;
+}
+
+.table td,
+.table th {
+  vertical-align: middle;
+}
+
+.table-actions {
+  white-space: nowrap;
+  width: 1%;
+}
+
+.amount {
+  text-align: end;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.breakdown dt {
+  font-weight: normal;
+  color: var(--bs-secondary-color);
+}
+
+.breakdown dd {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.cursor-pointer {
+  cursor: pointer;
+}

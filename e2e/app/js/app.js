@@ -1,0 +1,68 @@
+import { setUnauthorizedHandler } from './api.js';
+import { clearSession, getSession, isSignedIn } from './auth.js';
+import { currentPath, fallback, guard, navigate, route, start } from './router.js';
+import { $, $$, html, mount } from './ui.js';
+import { renderLogin } from './pages/login.js';
+import { renderTransactions, renderTransaction } from './pages/transactions.js';
+import { renderProducts, renderProduct } from './pages/products.js';
+import { renderCategories } from './pages/categories.js';
+import { renderSettings } from './pages/settings.js';
+
+const PUBLIC_ROUTES = new Set(['/login']);
+
+function showChrome(signedIn) {
+  $('#topbar').classList.toggle('d-none', !signedIn);
+  if (!signedIn) return;
+  const user = getSession()?.user;
+  $('#currentUser span').textContent = user?.name || user?.username || '';
+  const section = currentPath().split('/')[1] || '';
+  for (const link of $$('[data-nav]')) {
+    const active = link.dataset.nav === section;
+    link.classList.toggle('active', active);
+    if (active) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+  // collapse the mobile menu after navigating
+  const menu = $('#mainNav');
+  if (menu.classList.contains('show')) bootstrap.Collapse.getOrCreateInstance(menu).hide();
+}
+
+function redirectToLogin() {
+  const from = currentPath();
+  navigate(from && !PUBLIC_ROUTES.has(from) && from !== '/' ? `/login?next=${encodeURIComponent(from)}` : '/login', { replace: true });
+}
+
+guard((path) => {
+  const signedIn = isSignedIn();
+  if (!signedIn && !PUBLIC_ROUTES.has(path)) {
+    showChrome(false);
+    redirectToLogin();
+    return false;
+  }
+  if (signedIn && (path === '/login' || path === '/')) {
+    navigate('/transactions', { replace: true });
+    return false;
+  }
+  showChrome(signedIn);
+  document.getElementById('app').focus({ preventScroll: true });
+  return true;
+});
+
+route('/login', renderLogin);
+route('/transactions', renderTransactions);
+route('/transactions/:id', renderTransaction);
+route('/products', renderProducts);
+route('/products/:id', renderProduct);
+route('/categories', renderCategories);
+route('/settings', renderSettings);
+fallback(() => mount(html`<div class="text-center py-5"><h1 class="h4">Halaman tidak ditemukan</h1>
+  <a class="btn btn-success mt-2" href="#/transactions">Ke daftar transaksi</a></div>`));
+
+setUnauthorizedHandler(redirectToLogin);
+
+$('#signOut').addEventListener('click', () => {
+  clearSession();
+  navigate('/login');
+});
+
+start();

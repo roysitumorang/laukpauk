@@ -1,0 +1,217 @@
+import { api } from '../api.js';
+import { durationToMinutes, fromDatetimeLocal, minutesToDuration, toDatetimeLocal } from '../format.js';
+import {
+  $, alertBox, errorMessage, html, loading, mount, pageError, setBusy, toast,
+} from '../ui.js';
+
+const PATH = '/v1/seller/setting';
+
+function toggle(name, label, checked, help = '') {
+  return html`<div class="form-check form-switch mb-2">
+    <input class="form-check-input" type="checkbox" role="switch" id="${name}" name="${name}" ${checked ? 'checked' : ''} data-toggles="${name}">
+    <label class="form-check-label" for="${name}">${label}</label>
+    ${help ? html`<div class="form-text mt-0">${help}</div>` : ''}</div>`;
+}
+
+function numberField(name, label, value, { min = 0, step = 1, suffix = '', prefix = '', help = '', col = 'col-md-6' } = {}) {
+  return html`<div class="${col}">
+    <label class="form-label" for="${name}">${label}</label>
+    <div class="input-group has-validation">
+      ${prefix ? html`<span class="input-group-text">${prefix}</span>` : ''}
+      <input class="form-control" type="number" id="${name}" name="${name}" min="${min}" step="${step}" required value="${value ?? 0}">
+      ${suffix ? html`<span class="input-group-text">${suffix}</span>` : ''}
+      <div class="invalid-feedback">Nilai minimal ${min}.</div>
+    </div>
+    ${help ? html`<div class="form-text">${help}</div>` : ''}</div>`;
+}
+
+function section(title, icon, body) {
+  return html`<div class="card shadow-sm mb-4">
+    <div class="card-header bg-body"><h2 class="h5 mb-0"><i class="fa-solid ${icon} me-2 text-success"></i>${title}</h2></div>
+    <div class="card-body">${body}</div></div>`;
+}
+
+export async function renderSettings(_params, _query, isCurrent) {
+  loading();
+  let s;
+  try {
+    s = await api.get(PATH);
+  } catch (error) {
+    if (isCurrent()) pageError(error, () => renderSettings(_params, _query, isCurrent));
+    return;
+  }
+  if (!isCurrent()) return;
+
+  mount(html`
+    <h1 class="h3 mb-3">Pengaturan</h1>
+    <div id="settingsError"></div>
+    <form id="settingsForm" novalidate>
+      ${section('Toko', 'fa-store', html`
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label" for="whatsapp_phone_number">Nomor WhatsApp</label>
+            <input class="form-control" id="whatsapp_phone_number" name="whatsapp_phone_number" type="tel" required value="${s.whatsapp_phone_number}" placeholder="+62812…">
+            <div class="invalid-feedback">Wajib diisi.</div>
+          </div>
+          <div class="col-12">
+            ${toggle('vacation_mode', 'Mode libur', s.vacation_mode, 'Toko tidak menerima pesanan sampai tanggal berakhirnya.')}
+            <div class="row g-3" data-when="vacation_mode">
+              <div class="col-md-6">
+                <label class="form-label" for="vacation_end_date">Libur sampai</label>
+                <input class="form-control" id="vacation_end_date" name="vacation_end_date" type="datetime-local" value="${toDatetimeLocal(s.vacation_end_date)}">
+                <div class="invalid-feedback">Wajib diisi saat mode libur aktif.</div>
+              </div>
+            </div>
+          </div>
+          <div class="col-12">${toggle('otp_required_for_login', 'Wajib OTP saat pembeli masuk', s.otp_required_for_login)}</div>
+        </div>`)}
+
+      ${section('Pengiriman', 'fa-truck', html`
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label" for="delivery_origin_latitude">Latitude asal pengiriman</label>
+            <input class="form-control" id="delivery_origin_latitude" name="delivery_origin_latitude" inputmode="decimal" required pattern="-?\\d{1,2}(\\.\\d+)?" value="${s.delivery_origin_latitude}">
+            <div class="invalid-feedback">Contoh: 3.5952</div>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="delivery_origin_longitude">Longitude asal pengiriman</label>
+            <input class="form-control" id="delivery_origin_longitude" name="delivery_origin_longitude" inputmode="decimal" required pattern="-?\\d{1,3}(\\.\\d+)?" value="${s.delivery_origin_longitude}">
+            <div class="invalid-feedback">Contoh: 98.6722</div>
+          </div>
+          ${numberField('delivery_cost_per_km', 'Ongkos kirim per km', s.delivery_cost_per_km, { prefix: 'Rp' })}
+          ${numberField('delivery_max_distance_km', 'Jarak kirim maksimal', s.delivery_max_distance_km, { suffix: 'km' })}
+          ${numberField('maximum_delivery_time', 'Waktu pengiriman maksimal', durationToMinutes(s.maximum_delivery_time), { min: 1, suffix: 'menit' })}
+        </div>`)}
+
+      ${section('Pembayaran & pembatalan', 'fa-wallet', html`
+        <div class="row g-3">
+          ${numberField('payment_terms', 'Batas waktu pembayaran', durationToMinutes(s.payment_terms), { min: 1, suffix: 'menit' })}
+          <div class="col-12">
+            ${toggle('transaction_auto_withdrawal_enabled', 'Batalkan otomatis pesanan yang dibuat dalam rentang waktu ini', s.transaction_auto_withdrawal_enabled)}
+            <div class="row g-3" data-when="transaction_auto_withdrawal_enabled">
+              <div class="col-md-6">
+                <label class="form-label" for="transaction_auto_withdrawal_window_min">Mulai</label>
+                <input class="form-control" id="transaction_auto_withdrawal_window_min" name="transaction_auto_withdrawal_window_min" type="datetime-local" value="${toDatetimeLocal(s.transaction_auto_withdrawal_window_min)}">
+                <div class="invalid-feedback">Wajib diisi.</div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label" for="transaction_auto_withdrawal_window_max">Sampai</label>
+                <input class="form-control" id="transaction_auto_withdrawal_window_max" name="transaction_auto_withdrawal_window_max" type="datetime-local" value="${toDatetimeLocal(s.transaction_auto_withdrawal_window_max)}">
+                <div class="invalid-feedback">Wajib diisi, dan setelah waktu mulai.</div>
+              </div>
+            </div>
+          </div>
+        </div>`)}
+
+      ${section('Voucher & poin', 'fa-gift', html`
+        ${toggle('voucher_enabled', 'Voucher aktif', s.voucher_enabled)}
+        <div class="row g-3 mb-3">
+          ${numberField('reward_points_accumulation_window_in_days', 'Masa kumpul poin belanja', s.reward_points_accumulation_window_in_days, { suffix: 'hari' })}
+        </div>
+        ${toggle('referral_points_enabled', 'Poin referal aktif', s.referral_points_enabled)}
+        <div class="row g-3" data-when="referral_points_enabled">
+          ${numberField('referral_points_minimum_shopping_cost', 'Minimal belanja untuk poin referal', s.referral_points_minimum_shopping_cost, { prefix: 'Rp' })}
+          ${numberField('referral_points_amount', 'Jumlah poin referal', s.referral_points_amount)}
+          <div class="col-md-6">
+            <label class="form-label" for="referral_points_slots">Pembagian poin per transaksi</label>
+            <input class="form-control" id="referral_points_slots" name="referral_points_slots" value="${(s.referral_points_slots ?? []).join(', ')}" placeholder="mis. 5000, 3000, 2000">
+            <div class="form-text">Pisahkan dengan koma. Totalnya harus sama dengan jumlah poin referal.</div>
+            <div class="invalid-feedback" id="slotsFeedback">Tidak valid.</div>
+          </div>
+        </div>`)}
+
+      <div class="d-flex justify-content-end gap-2 mb-4">
+        <button class="btn btn-outline-secondary" type="reset" id="resetSettings">Batalkan perubahan</button>
+        <button class="btn btn-success" type="submit"><i class="fa-solid fa-floppy-disk me-1"></i>Simpan pengaturan</button>
+      </div>
+    </form>`);
+
+  const form = $('#settingsForm');
+  const sync = () => {
+    for (const block of form.querySelectorAll('[data-when]')) {
+      const on = form.elements[block.dataset.when].checked;
+      block.classList.toggle('d-none', !on);
+      for (const input of block.querySelectorAll('input')) input.disabled = !on;
+    }
+    form.vacation_end_date.required = form.vacation_mode.checked;
+    form.transaction_auto_withdrawal_window_min.required = form.transaction_auto_withdrawal_enabled.checked;
+    form.transaction_auto_withdrawal_window_max.required = form.transaction_auto_withdrawal_enabled.checked;
+    const min = form.transaction_auto_withdrawal_window_min.value;
+    const max = form.transaction_auto_withdrawal_window_max.value;
+    form.transaction_auto_withdrawal_window_max.setCustomValidity(min && max && max <= min ? 'setelah mulai' : '');
+    const slots = parseSlots(form.referral_points_slots.value);
+    let slotsError = '';
+    if (form.referral_points_enabled.checked) {
+      if (slots === null) slotsError = 'Isi angka lebih dari 0, dipisahkan koma.';
+      else if (slots.length === 0) slotsError = 'Wajib diisi.';
+      else if (slots.reduce((a, b) => a + b, 0) !== Number(form.referral_points_amount.value)) slotsError = 'Totalnya harus sama dengan jumlah poin referal.';
+    }
+    form.referral_points_slots.setCustomValidity(slotsError);
+    $('#slotsFeedback').textContent = slotsError || 'Tidak valid.';
+  };
+  form.addEventListener('input', sync);
+  form.addEventListener('change', sync);
+  form.addEventListener('reset', () => setTimeout(sync));
+  sync();
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    sync();
+    if (!form.checkValidity()) {
+      form.classList.add('was-validated');
+      form.querySelector(':invalid')?.focus();
+      return;
+    }
+    const button = form.querySelector('[type=submit]');
+    $('#settingsError').innerHTML = '';
+    setBusy(button, true);
+    try {
+      const saved = await api.post(PATH, collect(form, s));
+      toast('Pengaturan disimpan.');
+      renderSettings(_params, _query, isCurrent);
+      return saved;
+    } catch (error) {
+      $('#settingsError').innerHTML = String(alertBox(errorMessage(error)));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } finally {
+      setBusy(button, false);
+    }
+    return undefined;
+  });
+}
+
+function parseSlots(value) {
+  const parts = value.split(',').map((part) => part.trim()).filter(Boolean);
+  const slots = parts.map(Number);
+  return slots.every((n) => Number.isInteger(n) && n > 0) ? slots : null;
+}
+
+// The whole setting goes back: fields a disabled section hides keep their current values.
+function collect(form, current) {
+  const f = form.elements;
+  const vacation = f.vacation_mode.checked;
+  const autoWithdrawal = f.transaction_auto_withdrawal_enabled.checked;
+  const referral = f.referral_points_enabled.checked;
+  return {
+    ...current,
+    whatsapp_phone_number: f.whatsapp_phone_number.value.trim(),
+    vacation_mode: vacation,
+    vacation_end_date: vacation ? fromDatetimeLocal(f.vacation_end_date.value) : null,
+    otp_required_for_login: f.otp_required_for_login.checked,
+    delivery_origin_latitude: f.delivery_origin_latitude.value.trim(),
+    delivery_origin_longitude: f.delivery_origin_longitude.value.trim(),
+    delivery_cost_per_km: Number(f.delivery_cost_per_km.value),
+    delivery_max_distance_km: Number(f.delivery_max_distance_km.value),
+    maximum_delivery_time: minutesToDuration(f.maximum_delivery_time.value),
+    payment_terms: minutesToDuration(f.payment_terms.value),
+    transaction_auto_withdrawal_enabled: autoWithdrawal,
+    transaction_auto_withdrawal_window_min: autoWithdrawal ? fromDatetimeLocal(f.transaction_auto_withdrawal_window_min.value) : current.transaction_auto_withdrawal_window_min,
+    transaction_auto_withdrawal_window_max: autoWithdrawal ? fromDatetimeLocal(f.transaction_auto_withdrawal_window_max.value) : current.transaction_auto_withdrawal_window_max,
+    voucher_enabled: f.voucher_enabled.checked,
+    reward_points_accumulation_window_in_days: Number(f.reward_points_accumulation_window_in_days.value),
+    referral_points_enabled: referral,
+    referral_points_minimum_shopping_cost: referral ? Number(f.referral_points_minimum_shopping_cost.value) : current.referral_points_minimum_shopping_cost,
+    referral_points_amount: referral ? Number(f.referral_points_amount.value) : current.referral_points_amount,
+    referral_points_slots: referral ? parseSlots(f.referral_points_slots.value) : current.referral_points_slots,
+  };
+}
