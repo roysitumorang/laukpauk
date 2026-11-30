@@ -20,13 +20,13 @@ type Product struct {
 	RowNo               int64             `json:"-"`
 	ID                  uuid.UUID         `json:"id"`
 	RecordStatus        RecordStatus      `json:"record_status"`
-	ProductCategoryID   uuid.UUID         `json:"category_id"`
+	ProductCategoryID   uuid.UUID         `json:"category_id" form:"category_id"`
 	ProductCategoryName string            `json:"category_name"`
-	Name                string            `json:"name"`
+	Name                string            `json:"name" form:"name"`
 	Photo               string            `json:"photo"`
-	Description         string            `json:"description"`
-	ReadyStock          bool              `json:"ready_stock"`
-	Pinned              bool              `json:"pinned"`
+	Description         string            `json:"description" form:"description"`
+	ReadyStock          bool              `json:"ready_stock" form:"ready_stock"`
+	Pinned              bool              `json:"pinned" form:"pinned"`
 	Hits                int64             `json:"hits"`
 	LowestSellingPrice  int64             `json:"lowest_selling_price"`
 	CreatedBy           uuid.UUID         `json:"created_by"`
