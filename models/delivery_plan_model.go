@@ -182,8 +182,8 @@ func (q *DeliveryPlan) Validate() (err error) {
 		now.Day(),
 		transactionWindowMin.Hour(),
 		transactionWindowMin.Minute(),
-		transactionWindowMin.Second(),
-		transactionWindowMin.Nanosecond(),
+		0,
+		0,
 		transactionWindowMin.Location(),
 	)}
 	transactionWindowMax := q.TransactionWindowMax.Time
@@ -193,8 +193,8 @@ func (q *DeliveryPlan) Validate() (err error) {
 		now.Day(),
 		transactionWindowMax.Hour(),
 		transactionWindowMax.Minute(),
-		transactionWindowMax.Second(),
-		transactionWindowMax.Nanosecond(),
+		59,
+		999_999_999,
 		transactionWindowMax.Location(),
 	)}
 	if !q.TransactionWindowMax.After(q.TransactionWindowMin.Time) {
@@ -211,8 +211,8 @@ func (q *DeliveryPlan) Validate() (err error) {
 			now.Day(),
 			sameDayWindowMin.Hour(),
 			sameDayWindowMin.Minute(),
-			sameDayWindowMin.Second(),
-			sameDayWindowMin.Nanosecond(),
+			0,
+			0,
 			sameDayWindowMin.Location(),
 		)
 		if q.SameDayWindowMax == nil {
@@ -225,8 +225,8 @@ func (q *DeliveryPlan) Validate() (err error) {
 			now.Day(),
 			sameDayWindowMax.Hour(),
 			sameDayWindowMax.Minute(),
-			sameDayWindowMax.Second(),
-			sameDayWindowMax.Nanosecond(),
+			59,
+			999_999_999,
 			sameDayWindowMax.Location(),
 		)
 		if !sameDayWindowMax.After(sameDayWindowMin) {
@@ -249,8 +249,8 @@ func (q *DeliveryPlan) Validate() (err error) {
 			now.Day()+1,
 			nextDayWindowMin.Hour(),
 			nextDayWindowMin.Minute(),
-			nextDayWindowMin.Second(),
-			nextDayWindowMin.Nanosecond(),
+			0,
+			0,
 			nextDayWindowMin.Location(),
 		)
 		if q.NextDayWindowMax == nil {
@@ -263,8 +263,8 @@ func (q *DeliveryPlan) Validate() (err error) {
 			now.Day()+1,
 			nextDayWindowMax.Hour(),
 			nextDayWindowMax.Minute(),
-			nextDayWindowMax.Second(),
-			nextDayWindowMax.Nanosecond(),
+			59,
+			999_999_999,
 			nextDayWindowMax.Location(),
 		)
 		if !nextDayWindowMax.After(nextDayWindowMin) {
@@ -287,8 +287,8 @@ func (q *DeliveryPlan) Validate() (err error) {
 			now.Day()+2,
 			nextTwoDayWindowMin.Hour(),
 			nextTwoDayWindowMin.Minute(),
-			nextTwoDayWindowMin.Second(),
-			nextTwoDayWindowMin.Nanosecond(),
+			0,
+			0,
 			nextTwoDayWindowMin.Location(),
 		)
 		if q.NextTwoDayWindowMax == nil {
@@ -301,8 +301,8 @@ func (q *DeliveryPlan) Validate() (err error) {
 			now.Day()+2,
 			nextTwoDayWindowMax.Hour(),
 			nextTwoDayWindowMax.Minute(),
-			nextTwoDayWindowMax.Second(),
-			nextTwoDayWindowMax.Nanosecond(),
+			59,
+			999_999_999,
 			nextTwoDayWindowMax.Location(),
 		)
 		if !nextTwoDayWindowMax.After(nextTwoDayWindowMin) {
