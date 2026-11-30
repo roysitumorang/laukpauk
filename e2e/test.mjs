@@ -564,6 +564,7 @@ await step('delivery plans: rejects an overlap, needs a delivery day, replaces a
   await modal().locator('[data-when="next_two_day"]').getByLabel('Sampai pukul').fill('11:00');
   await modal().getByRole('button', { name: 'Simpan' }).click();
   await toast('Jadwal diperbarui.');
+  await page.waitForFunction(() => [...document.querySelectorAll('tr')].find((tr) => tr.textContent.includes('Minggu malam'))?.textContent.includes('tiap 60 menit'), null, { timeout: 5000 }).catch(() => {});
   const edited = await page.locator('tr', { hasText: 'Minggu malam' }).innerText();
   if (!edited.includes('tiap 60 menit') || !edited.includes('Lusa: 09.00 – 11.00')) throw new Error(`edit not shown: ${edited.replace(/\s+/g, ' ')}`);
 });
