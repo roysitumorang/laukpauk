@@ -41,8 +41,8 @@ func (q *deliveryPlanController) Mount(r fiber.Router) {
 		Get("", q.V1SellerIndex).
 		Post("", q.V1SellerCreate).
 		Get("/:id", q.V1SellerShow).
-		Post("/:id", q.V1SellerUpdate).
-		Post("/:id/delete", q.V1SellerDelete)
+		Put("/:id", q.V1SellerUpdate).
+		Delete("/:id", q.V1SellerDelete)
 	buyerKeyAuth := middlewares.KeyAuthMiddleware(models.RoleBuyer, q.userService, q.jsonWebTokenService)
 	r.Group("/v1/buyer", buyerKeyAuth).
 		Get("/now", q.V1BuyerShow)
@@ -95,7 +95,10 @@ func (q *deliveryPlanController) V1SellerCreate(c fiber.Ctx) (err error) {
 			WithDeliveryWeekdays(request.Weekday).
 			WithTransactionWindow(request.TransactionWindowMin.Time, request.TransactionWindowMax.Time),
 	)
-	if err != nil && !errors.Is(err, models.ErrDeliveryPlanNotFound) {
+	if errors.Is(err, models.ErrDeliveryPlanNotFound) {
+		err = nil
+	}
+	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDeliveryPlan")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
@@ -128,7 +131,7 @@ func (q *deliveryPlanController) V1SellerCreate(c fiber.Ctx) (err error) {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
 		}
 	}(ctx)
-	saved, err := q.deliveryPlanService.CreateDeliveryPlan(ctx, tx, request)
+	response, err := q.deliveryPlanService.CreateDeliveryPlan(ctx, tx, request)
 	if err != nil {
 		if !errors.Is(err, models.ErrUniqueDeliveryPlanTransactionWindowViolation) {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateDeliveryPlan")
@@ -145,7 +148,7 @@ func (q *deliveryPlanController) V1SellerCreate(c fiber.Ctx) (err error) {
 	}
 	return helper.NewResponse(fiber.StatusCreated).
 		SetMessage("delivery plan created successfully").
-		SetData(saved).
+		SetData(response).
 		JSON(c)
 }
 
@@ -165,15 +168,15 @@ func (q *deliveryPlanController) V1SellerShow(c fiber.Ctx) (err error) {
 			WithRecordStatuses(models.RecordStatusActive).
 			WithDeliveryPlanIDs(deliveryPlanID),
 	)
-	if err != nil && !errors.Is(err, models.ErrDeliveryPlanNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDeliveryPlan")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+	if errors.Is(err, models.ErrDeliveryPlanNotFound) {
+		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if deliveryPlan == nil {
-		return helper.NewResponse(fiber.StatusNotFound).
-			SetMessage(models.ErrDeliveryPlanNotFound.Error()).
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDeliveryPlan")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
@@ -198,15 +201,15 @@ func (q *deliveryPlanController) V1SellerUpdate(c fiber.Ctx) (err error) {
 			WithRecordStatuses(models.RecordStatusActive).
 			WithDeliveryPlanIDs(deliveryPlanID),
 	)
-	if err != nil && !errors.Is(err, models.ErrDeliveryPlanNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDeliveryPlan")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+	if errors.Is(err, models.ErrDeliveryPlanNotFound) {
+		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if deliveryPlan == nil {
-		return helper.NewResponse(fiber.StatusNotFound).
-			SetMessage(models.ErrDeliveryPlanNotFound.Error()).
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDeliveryPlan")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
 			JSON(c)
 	}
 	request, statusCode, err := sanitizers.ValidateDeliveryPlan(ctx, c)
@@ -226,7 +229,10 @@ func (q *deliveryPlanController) V1SellerUpdate(c fiber.Ctx) (err error) {
 				WithTransactionWindow(request.TransactionWindowMin.Time, request.TransactionWindowMax.Time).
 				WithExcludedDeliveryPlanIDs(deliveryPlan.ID),
 		)
-		if err != nil && !errors.Is(err, models.ErrDeliveryPlanNotFound) {
+		if errors.Is(err, models.ErrDeliveryPlanNotFound) {
+			err = nil
+		}
+		if err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDeliveryPlan")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
 				SetMessage(err.Error()).
@@ -260,7 +266,7 @@ func (q *deliveryPlanController) V1SellerUpdate(c fiber.Ctx) (err error) {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
 		}
 	}(ctx)
-	saved, err := q.deliveryPlanService.UpdateDeliveryPlan(ctx, tx, request)
+	response, err := q.deliveryPlanService.UpdateDeliveryPlan(ctx, tx, request)
 	if err != nil {
 		if !errors.Is(err, models.ErrUniqueDeliveryPlanTransactionWindowViolation) {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateDeliveryPlan")
@@ -277,7 +283,7 @@ func (q *deliveryPlanController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	}
 	return helper.NewResponse(fiber.StatusOK).
 		SetMessage("delivery plan updated successfully").
-		SetData(saved).
+		SetData(response).
 		JSON(c)
 }
 
@@ -298,15 +304,15 @@ func (q *deliveryPlanController) V1SellerDelete(c fiber.Ctx) (err error) {
 			WithRecordStatuses(models.RecordStatusActive).
 			WithDeliveryPlanIDs(deliveryPlanID),
 	)
-	if err != nil && !errors.Is(err, models.ErrDeliveryPlanNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDeliveryPlan")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+	if errors.Is(err, models.ErrDeliveryPlanNotFound) {
+		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if deliveryPlan == nil {
-		return helper.NewResponse(fiber.StatusNotFound).
-			SetMessage(models.ErrDeliveryPlanNotFound.Error()).
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDeliveryPlan")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
 			JSON(c)
 	}
 	deliveryPlan.RecordStatus = models.RecordStatusDeleted
@@ -328,8 +334,7 @@ func (q *deliveryPlanController) V1SellerDelete(c fiber.Ctx) (err error) {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
 		}
 	}(ctx)
-	saved, err := q.deliveryPlanService.UpdateDeliveryPlan(ctx, tx, deliveryPlan)
-	if err != nil {
+	if _, err = q.deliveryPlanService.UpdateDeliveryPlan(ctx, tx, deliveryPlan); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateDeliveryPlan")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
@@ -341,10 +346,8 @@ func (q *deliveryPlanController) V1SellerDelete(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	return helper.NewResponse(fiber.StatusOK).
-		SetMessage("delivery plan deleted successfully").
-		SetData(saved).
-		JSON(c)
+	return helper.NewResponse(fiber.StatusNoContent).
+		SendStatus(c)
 }
 
 func (q *deliveryPlanController) V1BuyerShow(c fiber.Ctx) (err error) {

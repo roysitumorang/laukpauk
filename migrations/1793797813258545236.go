@@ -80,6 +80,18 @@ func init() {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrParse")
 				return
 			}
+			createdAt := models.NanoTime{
+				Time: time.Date(
+					2021,
+					12,
+					16,
+					17,
+					26,
+					51,
+					0,
+					now.Location(),
+				),
+			}
 			setting := models.Setting{
 				VoucherEnabled:                       true,
 				ReferralPointsEnabled:                true,
@@ -112,29 +124,11 @@ func init() {
 					21,
 					59,
 					59,
-					0,
+					999_999_999,
 					now.Location(),
 				)}),
-				CreatedAt: models.NanoTime{Time: time.Date(
-					2021,
-					12,
-					16,
-					17,
-					26,
-					51,
-					0,
-					now.Location(),
-				)},
-				UpdatedAt: models.NanoTime{Time: time.Date(
-					2021,
-					12,
-					16,
-					17,
-					26,
-					51,
-					0,
-					now.Location(),
-				)},
+				CreatedAt: createdAt,
+				UpdatedAt: createdAt,
 			}
 			if _, err = tx.Exec(
 				ctx,
