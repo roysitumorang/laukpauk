@@ -10,6 +10,9 @@ import (
 )
 
 var ErrNotificationNotFound = errors.New("notification not found")
+
+// ErrNotificationAlreadySent is returned when a sent notification would be changed.
+var ErrNotificationAlreadySent = errors.New("notification: already sent")
 var MapNotificationSortings = map[string]struct{}{
 	SortingFieldID: {},
 }
@@ -40,8 +43,19 @@ type Notification struct {
 	Params           map[string]string `json:"params"`
 	CreatedBy        uuid.UUID         `json:"created_by"`
 	CreatedAt        NanoTime          `json:"created_at"`
+	QueuedAt         *NanoTime         `json:"queued_at"`
 	SentAt           *NanoTime         `json:"sent_at"`
 	ReadAt           *NanoTime         `json:"read_at"`
+	// Recipient is filled in by the seller endpoints, not stored.
+	Recipient *NotificationRecipient `json:"recipient,omitempty"`
+}
+
+// NotificationRecipient is the buyer a seller's notification goes to.
+type NotificationRecipient struct {
+	ID          uuid.UUID `json:"id"`
+	Name        string    `json:"name"`
+	Username    *string   `json:"username"`
+	MobilePhone string    `json:"mobile_phone"`
 }
 
 func (q *Notification) New() bool {
@@ -61,6 +75,9 @@ func (q *Notification) PhotoPath(baseURLs ...string) string {
 }
 
 func (q *Notification) Validate() error {
+	if q.UserID.Compare(uuid.Nil()) == 0 {
+		return errors.New("user_id: is required")
+	}
 	if q.Subject = strings.TrimSpace(q.Subject); q.Subject == "" {
 		return errors.New("subject: is required")
 	}
@@ -72,6 +89,7 @@ type NotificationFilter struct {
 	NotificationIDs,
 	UserIDs []uuid.UUID
 	NotificationTypes []NotificationType
+	QueuedAtBlank,
 	SentAtBlank,
 	ReadAtBlank *bool
 	Keyword,
@@ -102,6 +120,11 @@ func (q *NotificationFilter) WithUserIDs(userIDs ...uuid.UUID) *NotificationFilt
 
 func (q *NotificationFilter) WithNotificationTypes(notificationTypes ...NotificationType) *NotificationFilter {
 	q.NotificationTypes = notificationTypes
+	return q
+}
+
+func (q *NotificationFilter) WithQueuedAtBlank(queuedAtBlank *bool) *NotificationFilter {
+	q.QueuedAtBlank = queuedAtBlank
 	return q
 }
 

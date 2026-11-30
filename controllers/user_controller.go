@@ -317,6 +317,9 @@ func (q *userController) V1BuyerSignUp(c fiber.Ctx) error {
 			MobilePhone: response.MobilePhone,
 			MessageType: models.TextMessageTypeOtp,
 			Body:        helper.Sprintf("Use %s to confirm your mobile number. If you did not sign up, ignore this message.", mobilePhoneConfirmationToken),
+			CreatedBy:   &response.ID,
+			CreatedAt:   models.NanoTime{Time: now},
+			UpdatedAt:   models.NanoTime{Time: now},
 		},
 	)
 	if err != nil {

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"uuid"
 
 	"github.com/govalues/decimal"
 	"github.com/jackc/pgx/v5"
@@ -34,6 +35,11 @@ type NotificationRepository interface {
 		tx pgx.Tx,
 		request *models.Notification,
 	) (*models.Notification, error)
+	DeleteNotification(
+		ctx context.Context,
+		tx pgx.Tx,
+		notificationID uuid.UUID,
+	) error
 }
 
 type notificationRepository struct {
@@ -89,6 +95,8 @@ func (q *notificationRepository) FindNotifications(
 		, params
 		, created_by
 		, created_at
+		, queued_at
+		, sent_at
 		, read_at`,
 	)
 	sb.Reset()
@@ -150,6 +158,8 @@ func (q *notificationRepository) FindNotifications(
 			&notification.Params,
 			&notification.CreatedBy,
 			&notification.CreatedAt,
+			&notification.QueuedAt,
+			&notification.SentAt,
 			&notification.ReadAt,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
@@ -193,6 +203,8 @@ func (q *notificationRepository) FindNotification(
 			, params
 			, created_by
 			, created_at
+			, queued_at
+			, sent_at
 			, read_at
 		FROM notifications %s`,
 		condition,
@@ -210,6 +222,8 @@ func (q *notificationRepository) FindNotification(
 		&response.Params,
 		&response.CreatedBy,
 		&response.CreatedAt,
+		&response.QueuedAt,
+		&response.SentAt,
 		&response.ReadAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -242,7 +256,8 @@ func (q *notificationRepository) CreateNotification(
 			, params
 			, created_by
 			, created_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+			, queued_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 		RETURNING id
 			, user_id
 			, notification_type
@@ -254,6 +269,7 @@ func (q *notificationRepository) CreateNotification(
 			, params
 			, created_by
 			, created_at
+			, queued_at
 			, sent_at
 			, read_at`,
 		request.UserID,
@@ -266,6 +282,7 @@ func (q *notificationRepository) CreateNotification(
 		request.Params,
 		request.CreatedBy,
 		request.CreatedAt,
+		request.QueuedAt,
 	).Scan(
 		&response.ID,
 		&response.UserID,
@@ -278,6 +295,7 @@ func (q *notificationRepository) CreateNotification(
 		&response.Params,
 		&response.CreatedBy,
 		&response.CreatedAt,
+		&response.QueuedAt,
 		&response.SentAt,
 		&response.ReadAt,
 	); err != nil {
@@ -308,6 +326,7 @@ func (q *notificationRepository) UpdateNotification(
 			, params
 			, created_by
 			, created_at
+			, queued_at
 			, sent_at
 			, read_at
 		FROM notifications
@@ -326,6 +345,7 @@ func (q *notificationRepository) UpdateNotification(
 		&response.Params,
 		&response.CreatedBy,
 		&response.CreatedAt,
+		&response.QueuedAt,
 		&response.SentAt,
 		&response.ReadAt,
 	)
@@ -345,6 +365,45 @@ func (q *notificationRepository) UpdateNotification(
 	}()
 	sb.Reset()
 	_, _ = sb.WriteString("UPDATE notifications SET")
+	if response.UserID != request.UserID {
+		params = append(params, request.UserID)
+		if n = len(params); n > 1 {
+			_, _ = sb.WriteString(",")
+		}
+		_, _ = fmt.Fprintf(sb, " user_id = $%d", n)
+	}
+	if response.Subject != request.Subject {
+		params = append(params, request.Subject)
+		if n = len(params); n > 1 {
+			_, _ = sb.WriteString(",")
+		}
+		_, _ = fmt.Fprintf(sb, " subject = $%d", n)
+	}
+	if response.Body != request.Body {
+		params = append(params, request.Body)
+		if n = len(params); n > 1 {
+			_, _ = sb.WriteString(",")
+		}
+		_, _ = fmt.Fprintf(sb, " body = $%d", n)
+	}
+	if (response.Photo == nil) != (request.Photo == nil) ||
+		(response.Photo != nil && request.Photo != nil && *response.Photo != *request.Photo) {
+		params = append(params, request.Photo)
+		if n = len(params); n > 1 {
+			_, _ = sb.WriteString(",")
+		}
+		_, _ = fmt.Fprintf(sb, " photo = $%d", n)
+	}
+	if (response.QueuedAt == nil && request.QueuedAt != nil) ||
+		(response.QueuedAt != nil && request.QueuedAt == nil) ||
+		(response.QueuedAt != nil && request.QueuedAt != nil &&
+			!response.QueuedAt.Equal(request.QueuedAt.Time)) {
+		params = append(params, request.QueuedAt)
+		if n = len(params); n > 1 {
+			_, _ = sb.WriteString(",")
+		}
+		_, _ = fmt.Fprintf(sb, " queued_at = $%d", n)
+	}
 	if (response.SentAt == nil && request.SentAt != nil) ||
 		(response.SentAt != nil && request.SentAt == nil) ||
 		(response.SentAt != nil && request.SentAt != nil &&
@@ -383,6 +442,7 @@ func (q *notificationRepository) UpdateNotification(
 			, params
 			, created_by
 			, created_at
+			, queued_at
 			, sent_at
 			, read_at`,
 		len(params),
@@ -399,6 +459,7 @@ func (q *notificationRepository) UpdateNotification(
 		&response.Params,
 		&response.CreatedBy,
 		&response.CreatedAt,
+		&response.QueuedAt,
 		&response.SentAt,
 		&response.ReadAt,
 	); err != nil {
@@ -406,6 +467,24 @@ func (q *notificationRepository) UpdateNotification(
 		return nil, err
 	}
 	return &response, nil
+}
+
+// DeleteNotification removes a notification; it is only used for drafts.
+func (q *notificationRepository) DeleteNotification(
+	ctx context.Context,
+	tx pgx.Tx,
+	notificationID uuid.UUID,
+) error {
+	ctxt := "NotificationRepository-DeleteNotification"
+	tag, err := tx.Exec(ctx, "DELETE FROM notifications WHERE id = $1", notificationID)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return models.ErrNotificationNotFound
+	}
+	return nil
 }
 
 func (q *notificationRepository) buildCondition(request *models.NotificationFilter, sb *strings.Builder) (condition string, params []any) {
@@ -448,6 +527,13 @@ func (q *notificationRepository) buildCondition(request *models.NotificationFilt
 		}
 		_, _ = sb.WriteString(")")
 		conds = append(conds, sb.String())
+	}
+	if request.QueuedAtBlank != nil {
+		if *request.QueuedAtBlank {
+			conds = append(conds, "queued_at IS NULL")
+		} else {
+			conds = append(conds, "queued_at IS NOT NULL")
+		}
 	}
 	if request.SentAtBlank != nil {
 		if *request.SentAtBlank {
