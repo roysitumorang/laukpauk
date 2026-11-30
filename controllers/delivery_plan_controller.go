@@ -92,6 +92,7 @@ func (q *deliveryPlanController) V1SellerCreate(c fiber.Ctx) (err error) {
 	deliveryPlan, err := q.deliveryPlanService.FindDeliveryPlan(
 		ctx,
 		models.NewDeliveryPlanFilter().
+			WithRecordStatuses(models.RecordStatusActive).
 			WithDeliveryWeekdays(request.Weekday).
 			WithTransactionWindow(request.TransactionWindowMin.Time, request.TransactionWindowMax.Time),
 	)
@@ -225,6 +226,7 @@ func (q *deliveryPlanController) V1SellerUpdate(c fiber.Ctx) (err error) {
 		otherDeliveryPlan, err := q.deliveryPlanService.FindDeliveryPlan(
 			ctx,
 			models.NewDeliveryPlanFilter().
+				WithRecordStatuses(models.RecordStatusActive).
 				WithDeliveryWeekdays(request.Weekday).
 				WithTransactionWindow(request.TransactionWindowMin.Time, request.TransactionWindowMax.Time).
 				WithExcludedDeliveryPlanIDs(deliveryPlan.ID),
