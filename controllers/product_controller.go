@@ -393,6 +393,7 @@ func (q *productController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	request.RecordStatus = product.RecordStatus
 	request.ProductCategoryName = productCategory.Name
 	request.Hits = product.Hits
+	request.LowestSellingPrice = product.LowestSellingPrice
 	request.UpdatedBy = currentUser.ID
 	request.UpdatedAt = models.NanoTime{Time: time.Now()}
 	request.DeletedBy = nil
