@@ -104,7 +104,7 @@ func ValidateNotification(
 			return &response, nil, nil, fiber.StatusBadRequest, errors.New("photo: invalid JPG/PNG/WEBP file")
 		}
 		mimeType = new(mtype.String())
-		response.Photo = new(helper.Sprintf("%s.webp", uuid.NewV7().String()))
+		response.Photo = new(helper.Sprintf("%s.webp", uuid.NewV4().String()))
 	}
 	return &response, photo, mimeType, fiber.StatusOK, nil
 }
