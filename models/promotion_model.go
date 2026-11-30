@@ -49,7 +49,7 @@ func (q *Promotion) Validate() (err error) {
 			q.Code = nil
 		}
 	}
-	if q.RecordStatus == RecordStatusActive && q.Code == nil {
+	if q.Code == nil {
 		return errors.New("code: is required")
 	}
 	if !PromotionCodeRegex.MatchString(*q.Code) {
@@ -57,6 +57,10 @@ func (q *Promotion) Validate() (err error) {
 	}
 	if q.Discount < 1 {
 		return errors.New("discount: is required")
+	}
+	// a promotion is usable while a buyer's usages are below the quota, so 0 would never apply
+	if q.QuotaPerBuyer < 1 {
+		return errors.New("quota_per_buyer: is required")
 	}
 	q.EffectiveStartDate = NanoTime{Time: time.Date(
 		q.EffectiveStartDate.Year(),

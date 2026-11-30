@@ -41,8 +41,8 @@ func (q *pointEarningCapController) Mount(r fiber.Router) {
 		Get("", q.V1SellerIndex).
 		Post("", q.V1SellerCreate).
 		Get("/:id", q.V1SellerShow).
-		Post("/:id", q.V1SellerUpdate).
-		Post("/:id/delete", q.V1SellerDelete)
+		Put("/:id", q.V1SellerUpdate).
+		Delete("/:id", q.V1SellerDelete)
 	buyerKeyAuth := middlewares.KeyAuthMiddleware(models.RoleBuyer, q.userService, q.jsonWebTokenService)
 	r.Group("/v1/buyer", buyerKeyAuth).
 		Get("", q.V1BuyerIndex)
