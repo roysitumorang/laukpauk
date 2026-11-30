@@ -410,3 +410,104 @@ func (q *MobilePhoneConfirmation) Validate() error {
 	q.Token = token
 	return nil
 }
+
+// MapUserSortings are the fields a user list can be sorted by.
+var MapUserSortings = map[string]struct{}{
+	SortingFieldID:    {},
+	"name":            {},
+	"username":        {},
+	"created_at":      {},
+	"last_sign_in_at": {},
+}
+
+// MinPasswordLength applies to passwords set by a seller owner.
+const MinPasswordLength = 8
+
+// SellerAccount is a seller owner's request to create or edit a seller account.
+type SellerAccount struct {
+	Name           string  `json:"name"`
+	Username       string  `json:"username"`
+	MobilePhone    string  `json:"mobile_phone"`
+	Email          *string `json:"email"`
+	UserLevel      string  `json:"user_level"`
+	Base64Password string  `json:"password"`
+	Password       string  `json:"-"`
+}
+
+// Validate checks the account; a password is required only when creating one.
+func (q *SellerAccount) Validate(creating bool) error {
+	if q.Name = strings.TrimSpace(q.Name); q.Name == "" {
+		return errors.New("name: is required")
+	}
+	if q.Username = strings.ToLower(strings.TrimSpace(q.Username)); q.Username == "" {
+		return errors.New("username: is required")
+	}
+	if strings.ContainsAny(q.Username, " \t@") {
+		return errors.New("username: may not contain spaces or @")
+	}
+	if q.MobilePhone = strings.TrimSpace(q.MobilePhone); q.MobilePhone == "" {
+		return errors.New("mobile_phone: is required")
+	}
+	mobilePhone, err := phonenumbers.Parse(q.MobilePhone, "ID")
+	if err != nil {
+		return fmt.Errorf("mobile_phone: %w", err)
+	}
+	q.MobilePhone = phonenumbers.Format(mobilePhone, phonenumbers.E164)
+	if q.Email != nil {
+		if *q.Email = strings.ToLower(strings.TrimSpace(*q.Email)); *q.Email == "" {
+			q.Email = nil
+		} else if _, err = mail.ParseAddress(*q.Email); err != nil {
+			return fmt.Errorf("email: %w", err)
+		}
+	}
+	if q.UserLevel = strings.TrimSpace(q.UserLevel); q.UserLevel != UserLevelSellerOwner && q.UserLevel != UserLevelSellerStaff {
+		return errors.New("user_level: must be owner or staff")
+	}
+	if creating || q.Base64Password != "" {
+		password, err := decodePassword(q.Base64Password)
+		if err != nil {
+			return err
+		}
+		q.Password = password
+	}
+	return nil
+}
+
+// PasswordChange is a seller owner's request to set a seller's password.
+type PasswordChange struct {
+	Base64Password string `json:"password"`
+	Password       string `json:"-"`
+}
+
+func (q *PasswordChange) Validate() (err error) {
+	q.Password, err = decodePassword(q.Base64Password)
+	return
+}
+
+// Deactivation is a request to deactivate an account.
+type Deactivation struct {
+	Reason string `json:"reason"`
+}
+
+func (q *Deactivation) Validate() error {
+	if q.Reason = strings.TrimSpace(q.Reason); q.Reason == "" {
+		return errors.New("reason: is required")
+	}
+	return nil
+}
+
+// decodePassword decodes a base64-encoded password and checks its length.
+func decodePassword(base64Password string) (string, error) {
+	if base64Password = strings.TrimSpace(base64Password); base64Password == "" {
+		return "", errors.New("password: is required")
+	}
+	password, err := helper.Base64Decode(base64Password)
+	if err != nil {
+		return "", fmt.Errorf("password: %s", err.Error())
+	}
+	if len([]rune(password)) < MinPasswordLength {
+		return "", fmt.Errorf("password: requires at least %d characters", MinPasswordLength)
+	}
+	return password, nil
+}
+
