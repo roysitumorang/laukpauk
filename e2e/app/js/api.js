@@ -32,13 +32,15 @@ function buildUrl(path, query) {
 /**
  * @param {string} method
  * @param {string} path e.g. "/v1/seller/products"
- * @param {{query?: object, json?: unknown, form?: FormData, auth?: boolean}} [options]
+ * @param {{query?: object, json?: unknown, file?: File, auth?: boolean}} [options]
+ *   json is sent as application/json; file is sent as the raw body with its own type.
  */
-export async function request(method, path, { query, json, form, auth = true } = {}) {
+export async function request(method, path, { query, json, file, auth = true } = {}) {
   const headers = { Accept: 'application/json', 'X-Request-Id': crypto.randomUUID() };
   let body;
-  if (form) {
-    body = form; // the browser sets the multipart boundary
+  if (file) {
+    headers['Content-Type'] = file.type || 'application/octet-stream';
+    body = file;
   } else if (json !== undefined) {
     headers['Content-Type'] = 'application/json';
     body = JSON.stringify(json);
@@ -70,6 +72,9 @@ export async function request(method, path, { query, json, form, auth = true } =
   return envelope?.data ?? null;
 }
 
+// The backend's default request body limit.
+const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
+
 export const api = {
   get: (path, query) => request('GET', path, { query }),
   // Paged lists. The app counts pages from 1, the API from 0.
@@ -81,15 +86,18 @@ export const api = {
   post: (path, json) => request('POST', path, { json }),
   put: (path, json) => request('PUT', path, { json }),
   del: (path) => request('DELETE', path),
-  // JSON when there is no file to upload, multipart otherwise.
-  send: (method, path, fields, file) => {
-    if (!file) return request(method, path, { json: fields });
-    const form = new FormData();
-    for (const [key, value] of Object.entries(fields)) {
-      if (value === undefined || value === null) continue;
-      form.append(key, typeof value === 'object' ? JSON.stringify(value) : String(value));
+  // Saves the record as JSON, then uploads the photo (if any) to <record>/photo.
+  // Returns the record as it stands after both.
+  save: async (method, path, fields, photo) => {
+    if (photo && photo.size > MAX_PHOTO_BYTES) throw new ApiError(413, 'Foto maksimal 4 MB.');
+    const saved = await request(method, path, { json: fields });
+    if (!photo || !saved?.id) return saved;
+    const recordPath = method === 'POST' ? `${path}/${encodeURIComponent(saved.id)}` : path;
+    try {
+      return await request('PUT', `${recordPath}/photo`, { file: photo });
+    } catch (error) {
+      error.saved = saved;
+      throw error;
     }
-    form.append('photo', file);
-    return request(method, path, { form });
   },
 };

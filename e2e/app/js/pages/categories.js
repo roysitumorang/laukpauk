@@ -96,9 +96,17 @@ export function categoryForm(category) {
       </div>`,
     onSubmit: async (form) => {
       const values = formValues(form);
-      const saved = editing
-        ? await api.send('PUT', `${PATH}/${category.id}`, values, fileOf(form))
-        : await api.send('POST', PATH, values, fileOf(form));
+      let saved;
+      try {
+        saved = editing
+          ? await api.save('PUT', `${PATH}/${category.id}`, values, fileOf(form))
+          : await api.save('POST', PATH, values, fileOf(form));
+      } catch (error) {
+        if (!error.saved) throw error;
+        // the category itself was saved; only the photo upload failed
+        toast(`Kategori disimpan, tetapi foto gagal diunggah: ${error.message}`, 'warning');
+        return error.saved;
+      }
       toast(editing ? 'Kategori diperbarui.' : 'Kategori ditambahkan.');
       return saved ?? true;
     },
