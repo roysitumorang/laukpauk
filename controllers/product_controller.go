@@ -509,11 +509,12 @@ func (q *productController) V1SellerUpdatePhoto(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	request := *product
-	request.Photo = helper.Sprintf("%s.webp", uuid.NewV7().String())
-	request.UpdatedBy = currentUser.ID
-	request.UpdatedAt = models.NanoTime{Time: time.Now()}
-	if err = helper.SavePhoto(photo, mimetype, request.Photo); err != nil {
+	oldPhoto := product.Photo
+	newPhoto := helper.Sprintf("%s.webp", uuid.NewV7().String())
+	product.Photo = newPhoto
+	product.UpdatedBy = currentUser.ID
+	product.UpdatedAt = models.NanoTime{Time: time.Now()}
+	if err = helper.SavePhoto(photo, mimetype, product.Photo); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSavePhoto")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
@@ -522,7 +523,7 @@ func (q *productController) V1SellerUpdatePhoto(c fiber.Ctx) (err error) {
 	committed := false
 	defer func() {
 		if !committed {
-			_ = os.Remove(helper.PhotoLocation(request.Photo))
+			_ = os.Remove(helper.PhotoLocation(newPhoto))
 		}
 	}()
 	tx, err := repositories.BeginTx(ctx)
@@ -540,7 +541,7 @@ func (q *productController) V1SellerUpdatePhoto(c fiber.Ctx) (err error) {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
 		}
 	}(ctx)
-	response, err := q.productService.UpdateProduct(ctx, tx, &request)
+	response, err := q.productService.UpdateProduct(ctx, tx, product)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateProduct")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
@@ -572,8 +573,8 @@ func (q *productController) V1SellerUpdatePhoto(c fiber.Ctx) (err error) {
 			JSON(c)
 	}
 	committed = true
-	if product.Photo != os.Getenv("PRODUCT_DEFAULT_PHOTO") {
-		if err = os.RemoveAll(helper.PhotoLocation(product.Photo)); err != nil {
+	if oldPhoto != os.Getenv("PRODUCT_DEFAULT_PHOTO") {
+		if err = os.RemoveAll(helper.PhotoLocation(oldPhoto)); err != nil {
 			// the new photo is already in place; a leftover file is only logged
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRemoveAll")
 		}
