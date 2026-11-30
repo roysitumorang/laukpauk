@@ -22,7 +22,7 @@ export const renderPromotions = crudPage({
       <div class="row g-3">
         <div class="col-sm-6">
           <label class="form-label" for="promoCode">Kode</label>
-          <input class="form-control text-uppercase font-monospace" id="promoCode" name="code" required maxlength="50" pattern="[A-Za-z0-9-]+" value="${p?.code ?? ''}">
+          <input class="form-control text-uppercase font-monospace" id="promoCode" name="code" required maxlength="50" pattern="[A-Za-z0-9\\-]+" value="${p?.code ?? ''}">
           <div class="invalid-feedback">Wajib diisi, hanya huruf, angka, dan tanda hubung.</div>
         </div>
         <div class="col-sm-6">

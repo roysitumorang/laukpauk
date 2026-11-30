@@ -449,11 +449,14 @@ await step('promotions: adds, edits, deletes', async () => {
   await promo('Promo');
   await page.getByRole('heading', { name: 'Promo' }).waitFor();
   await page.getByRole('button', { name: 'Tambah promo' }).click();
-  await modal().getByLabel('Kode').fill('akhirtahun');
+  await modal().getByLabel('Kode').fill('akhir tahun');
   await modal().getByLabel('Nama').fill('Promo Akhir Tahun');
   await modal().getByLabel('Potongan belanja').fill('7500');
   await modal().getByLabel('Mulai tanggal').fill(isoDay(0));
   await modal().getByLabel('Sampai tanggal').fill(isoDay(31));
+  await modal().getByRole('button', { name: 'Simpan' }).click();
+  await modal().locator('.invalid-feedback', { hasText: 'hanya huruf, angka, dan tanda hubung' }).waitFor({ state: 'visible' });
+  await modal().getByLabel('Kode').fill('akhirtahun');
   await modal().getByRole('button', { name: 'Simpan' }).click();
   await toast('Promo ditambahkan.');
   const row = page.locator('tr', { hasText: 'AKHIRTAHUN' });
