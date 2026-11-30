@@ -39,6 +39,8 @@ async function step(name, fn) {
       console.log(`   on screen: ${text.replace(/\s+/g, ' ').slice(0, 300)}`);
     }
     await page.screenshot({ path: `shots/FAIL-${name.replace(/\W+/g, '_')}.png`, fullPage: true }).catch(() => {});
+    // don't let a modal left open by this step break the next ones
+    for (let i = 0; i < 2 && await page.locator('.modal.show').count(); i++) await page.keyboard.press('Escape').then(() => page.waitForTimeout(400));
   }
   for (const p of problems.slice(before)) console.log(`   ${p}`);
 }
@@ -82,6 +84,8 @@ await step('creates a category with a photo', async () => {
   await page.locator('td', { hasText: 'Sayur' }).first().waitFor();
   const src = await page.locator('tr', { hasText: 'Sayur' }).locator('img').getAttribute('src');
   console.log(`   category photo: ${src}`);
+  const img = page.locator('tr', { hasText: 'Sayur' }).locator('img');
+  await page.waitForFunction((el) => el.complete && el.naturalWidth > 0, await img.elementHandle(), { timeout: 5000 });
 });
 
 await step('creates a category without a photo', async () => {
