@@ -26,14 +26,14 @@ type TransactionStatus uint8
 
 const (
 	TransactionStatusPending TransactionStatus = iota
-	TransactionStatusCancelled
 	TransactionStatusPaid
-	TransactionStatusWithdrawalPending
-	TransactionStatusWithdrawn
+	TransactionSubStatusWithdrawalPending
+	TransactionSubStatusWithdrawn
 	TransactionStatusProcessed
 	TransactionStatusShipped
-	TransactionStatusComplained
+	TransactionSubStatusComplained
 	TransactionStatusCompleted
+	TransactionStatusCancelled
 )
 
 func (q TransactionStatus) Int() uint8 {
@@ -46,9 +46,9 @@ func (q TransactionStatus) String() string {
 		return "cancelled"
 	case TransactionStatusPaid:
 		return "paid"
-	case TransactionStatusWithdrawalPending:
+	case TransactionSubStatusWithdrawalPending:
 		return "withdrawal_pending"
-	case TransactionStatusWithdrawn:
+	case TransactionSubStatusWithdrawn:
 		return "withdrawn"
 	case TransactionStatusProcessed:
 		return "processed"
@@ -76,6 +76,7 @@ type Transaction struct {
 	CartID                          *uuid.UUID         `json:"cart_id"`
 	ReferenceNumber                 string             `json:"reference_number"`
 	Status                          TransactionStatus  `json:"status"`
+	SubStatus                       TransactionStatus  `json:"sub_status"`
 	RecipientName                   string             `json:"recipient_name"`
 	RecipientMobilePhone            string             `json:"recipient_mobile_phone"`
 	BuyerNote                       string             `json:"buyer_note"`
@@ -388,7 +389,8 @@ type TransactionFilter struct {
 	PaymentDueDate,
 	ShippedAt NanoTime
 	TransactionStatuses,
-	ExcludedTransactionStatuses []TransactionStatus
+	ExcludedTransactionStatuses,
+	TransactionSubStatuses []TransactionStatus
 	ReturnCountOnly bool
 	Keyword,
 	PaginationURL string
@@ -478,6 +480,11 @@ func (q *TransactionFilter) WithTransactionStatuses(transactionStatuses ...Trans
 
 func (q *TransactionFilter) WithExcludedTransactionStatuses(excludedTransactionStatuses ...TransactionStatus) *TransactionFilter {
 	q.ExcludedTransactionStatuses = excludedTransactionStatuses
+	return q
+}
+
+func (q *TransactionFilter) WithTransactionSubStatuses(transactionSubStatuses ...TransactionStatus) *TransactionFilter {
+	q.TransactionSubStatuses = transactionSubStatuses
 	return q
 }
 
