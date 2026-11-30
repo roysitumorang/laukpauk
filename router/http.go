@@ -123,6 +123,7 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 				{From: "/v1/seller/banners/*/*", To: "/banners/v1/seller/$1/$2"},
 				{From: "/v1/seller/recipes", To: "/recipes/v1/seller"},
 				{From: "/v1/seller/recipes/*", To: "/recipes/v1/seller/$1"},
+				{From: "/v1/seller/recipes/*/*", To: "/recipes/v1/seller/$1/$2"},
 				{From: "/v1/seller/recipe_guides", To: "/recipe_guides/v1/seller"},
 				{From: "/v1/seller/recipe_guides/*", To: "/recipe_guides/v1/seller/$1"},
 				{From: "/v1/seller/recipe_items", To: "/recipe_items/v1/seller"},
