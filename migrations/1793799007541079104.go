@@ -131,7 +131,7 @@ func init() {
 			}
 			if _, err = tx.Exec(
 				ctx,
-				`CREATE INDEX transactions_status_idx ON transactions (sub_status);`,
+				`CREATE INDEX transactions_sub_status_idx ON transactions (sub_status);`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 				return
