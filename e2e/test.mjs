@@ -197,6 +197,7 @@ await step('lists products with prices', async () => {
   const row = page.locator('tr', { hasText: 'Bayam' });
   await row.waitFor();
   console.log(`   row: ${(await row.innerText()).replace(/\s+/g, ' ')}`);
+  if (!/Rp/.test(await row.innerText())) throw new Error('no starting price shown');
   await shot('04-products');
 });
 
@@ -238,7 +239,7 @@ await step('lists transactions and filters by status', async () => {
   await page.locator('tr', { hasText: 'LP26334002E2E2' }).locator('.badge', { hasText: 'Pembatalan diajukan' }).waitFor();
   await page.getByRole('link', { name: 'Selesai', exact: true }).click();
   await page.locator('text=Tidak ada transaksi yang cocok.').waitFor();
-  await page.locator('#topbar').getByRole('link', { name: 'Semua', exact: true }).click();
+  await page.getByRole('link', { name: 'Semua', exact: true }).click();
   await shot('06-transactions');
 });
 
