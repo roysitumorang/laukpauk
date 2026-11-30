@@ -28,14 +28,14 @@ export async function renderCategories(_params, query, isCurrent) {
     </div>
     <div class="card shadow-sm">
       <div class="card-body">
-        <div class="input-group mb-3" style="max-width: 24rem">
+        <div class="input-group mb-3 search-box">
           <span class="input-group-text"><i class="fa-solid fa-magnifying-glass"></i></span>
           <input class="form-control" id="search" type="search" placeholder="Cari kategori" value="${q}" aria-label="Cari kategori">
         </div>
         ${rows.length === 0
           ? html`<p class="text-secondary text-center py-4 mb-0">${q ? 'Tidak ada kategori yang cocok.' : 'Belum ada kategori.'}</p>`
           : html`<div class="table-responsive"><table class="table table-hover mb-3">
-            <thead><tr><th style="width: 4rem"></th><th>Nama</th><th>Deskripsi</th><th class="table-actions"></th></tr></thead>
+            <thead><tr><th class="col-thumb"></th><th>Nama</th><th>Deskripsi</th><th class="table-actions"></th></tr></thead>
             <tbody>${rows.map((c) => html`<tr>
               <td>${photo(c.photo, c.name)}</td>
               <td class="fw-medium">${c.name}</td>

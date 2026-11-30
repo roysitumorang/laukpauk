@@ -34,12 +34,16 @@ async function step(name, fn) {
   } catch (error) {
     failures++;
     console.log(`FAIL ${name}: ${error.message.split('\n')[0]}`);
+    console.log(`   url: ${page.url()}`);
+    for (const text of await page.locator('.alert:visible, .toast:visible, .modal.show .invalid-feedback:visible').allInnerTexts().catch(() => [])) {
+      console.log(`   on screen: ${text.replace(/\s+/g, ' ').slice(0, 300)}`);
+    }
     await page.screenshot({ path: `shots/FAIL-${name.replace(/\W+/g, '_')}.png`, fullPage: true }).catch(() => {});
   }
   for (const p of problems.slice(before)) console.log(`   ${p}`);
 }
 
-const shot = (name) => page.screenshot({ path: `shots/${name}.png`, fullPage: true });
+const shot = (name) => page.screenshot({ path: `shots/${name}.png`, fullPage: true, type: "png", scale: "css" });
 const toast = (text) => page.locator('.toast', { hasText: text }).first().waitFor();
 const modal = () => page.locator('.modal.show');
 const closeToasts = () => page.evaluate(() => document.querySelectorAll('.toast').forEach((t) => t.remove()));
@@ -314,6 +318,12 @@ await step('signs out', async () => {
 });
 
 await browser.close();
+// screenshots go through the log as base64: the artifact store is not reachable from where they are reviewed
+const { readdirSync, readFileSync } = await import('node:fs');
+for (const file of readdirSync('shots')) {
+  const b64 = readFileSync(`shots/${file}`).toString('base64');
+  for (let i = 0; i < b64.length; i += 4000) console.log(`SHOT:${file}:${i / 4000}:${b64.slice(i, i + 4000)}`);
+}
 writeFileSync('problems.txt', problems.join('\n'));
 console.log(`RESULT failures=${failures} problems=${problems.length}`);
 process.exit(failures ? 1 : 0);

@@ -49,14 +49,14 @@ export async function renderProducts(_params, query, isCurrent) {
     </div>
     <div class="card shadow-sm">
       <div class="card-body">
-        <div class="input-group mb-3" style="max-width: 24rem">
+        <div class="input-group mb-3 search-box">
           <span class="input-group-text"><i class="fa-solid fa-magnifying-glass"></i></span>
           <input class="form-control" id="search" type="search" placeholder="Cari produk" value="${q}" aria-label="Cari produk">
         </div>
         ${rows.length === 0
           ? html`<p class="text-secondary text-center py-4 mb-0">${q ? 'Tidak ada produk yang cocok.' : 'Belum ada produk.'}</p>`
           : html`<div class="table-responsive"><table class="table table-hover mb-3">
-            <thead><tr><th style="width: 4rem"></th><th>Nama</th><th>Kategori</th><th class="amount">Harga mulai</th>
+            <thead><tr><th class="col-thumb"></th><th>Nama</th><th>Kategori</th><th class="amount">Harga mulai</th>
               <th>Stok</th><th class="table-actions"></th></tr></thead>
             <tbody>${rows.map((p) => html`<tr class="cursor-pointer" data-open="${p.id}">
               <td>${photo(p.photo, p.name)}</td>

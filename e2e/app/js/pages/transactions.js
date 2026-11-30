@@ -211,7 +211,7 @@ export async function renderTransaction({ id }, _query, isCurrent) {
         <div class="card shadow-sm mb-4">
           <div class="card-header bg-body"><h2 class="h5 mb-0">Barang</h2></div>
           <div class="table-responsive"><table class="table mb-0">
-            <thead><tr><th style="width: 4rem"></th><th>Produk</th><th class="amount">Harga</th><th class="amount">Jumlah</th><th class="amount">Subtotal</th></tr></thead>
+            <thead><tr><th class="col-thumb"></th><th>Produk</th><th class="amount">Harga</th><th class="amount">Jumlah</th><th class="amount">Subtotal</th></tr></thead>
             <tbody>${items.map((item) => {
               const changed = revised && item.revised_quantity !== item.quantity;
               return html`<tr>
@@ -293,7 +293,7 @@ const ACTIONS = {
       body: html`<p class="text-secondary small">Kurangi jumlah barang yang tidak bisa dipenuhi, isi 0 jika stok habis,
           dan tulis alasannya. Selisih harga dikembalikan ke pembeli.</p>
         <div class="table-responsive"><table class="table align-middle mb-0">
-          <thead><tr><th>Produk</th><th style="width: 8rem">Jumlah</th><th>Catatan revisi</th></tr></thead>
+          <thead><tr><th>Produk</th><th class="col-qty">Jumlah</th><th>Catatan revisi</th></tr></thead>
           <tbody>${items.map((item, i) => html`<tr>
             <td><div class="fw-medium">${item.product_name}</div><div class="text-secondary small">${item.stock_unit} · dipesan ${number(item.quantity)}</div></td>
             <td><input class="form-control" type="number" name="quantity_${i}" min="0" max="${item.quantity}" step="1" required value="${item.quantity}" aria-label="Jumlah ${item.product_name}">

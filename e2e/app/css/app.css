@@ -53,3 +53,15 @@ body {
 .cursor-pointer {
   cursor: pointer;
 }
+
+.search-box {
+  max-width: 24rem;
+}
+
+.col-thumb {
+  width: 4rem;
+}
+
+.col-qty {
+  width: 8rem;
+}
