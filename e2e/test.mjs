@@ -1,3 +1,4 @@
+import { readFileSync as readPhoto } from 'node:fs';
 // End-to-end test of the seller app against a real backend: drives every page in headless Chromium.
 import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
@@ -570,6 +571,46 @@ await step('delivery plans: rejects an overlap, needs a delivery day, replaces a
   await page.waitForFunction(() => [...document.querySelectorAll('tr')].find((tr) => tr.textContent.includes('Minggu malam'))?.textContent.includes('tiap 60 menit'), null, { timeout: 5000 }).catch(() => {});
   const edited = await page.locator('tr', { hasText: 'Minggu malam' }).innerText();
   if (!edited.includes('tiap 60 menit') || !edited.includes('Lusa: 09.00 – 11.00')) throw new Error(`edit not shown: ${edited.replace(/\s+/g, ' ')}`);
+});
+
+await step('recipes API: JSON create, photo upload and replacement', async () => {
+  const result = await page.evaluate(async (photoB64) => {
+    const token = JSON.parse(localStorage.getItem('laukpauk.seller.session')).id_token;
+    const base = 'http://localhost:19000/v1/seller/recipes';
+    const call = async (method, path, body, type = 'application/json') => {
+      const r = await fetch(base + path, { method, headers: { Authorization: `Bearer ${token}`, 'Content-Type': type }, body });
+      return { status: r.status, json: await r.json().catch(() => null) };
+    };
+    const png = Uint8Array.from(atob(photoB64), (c) => c.charCodeAt(0));
+    const out = {};
+    const created = await call('POST', '', JSON.stringify({ name: 'Sayur Asem', description: 'Segar', instagram_link: 'https://instagram.com/p/x', facebook_link: 'https://facebook.com/x' }));
+    out.create = created.status;
+    out.defaultPhoto = created.json?.data?.photo;
+    const id = created.json?.data?.id;
+    out.multipart = (await call('PUT', `/${id}`, (() => { const f = new FormData(); f.set('name', 'x'); return f; })(), undefined)).status;
+    out.notImage = (await call('PUT', `/${id}/photo`, 'not an image', 'image/png')).status;
+    const first = await call('PUT', `/${id}/photo`, png, 'image/png');
+    out.upload = first.status;
+    out.firstPhoto = first.json?.data?.photo;
+    out.firstServed = (await fetch(`http://localhost:19000/images/${out.firstPhoto}`, { cache: 'no-store' })).status;
+    const second = await call('PUT', `/${id}/photo`, png, 'image/png');
+    out.replace = second.status;
+    out.secondPhoto = second.json?.data?.photo;
+    const edited = await call('PUT', `/${id}`, JSON.stringify({ name: 'Sayur Asem Jakarta', description: 'Segar', instagram_link: 'https://instagram.com/p/x', facebook_link: 'https://facebook.com/x' }));
+    out.edit = edited.status;
+    out.photoKeptOnEdit = edited.json?.data?.photo === out.secondPhoto;
+    out.missing = (await call('PUT', '/00000000-0000-4000-8000-000000000000/photo', png, 'image/png')).status;
+    out.id = id;
+    return out;
+  }, readPhoto(PHOTO).toString('base64'));
+  console.log(`   recipes: ${JSON.stringify(result)}`);
+  await page.waitForTimeout(11000);
+  const oldStatus = await page.evaluate((name) => fetch(`http://localhost:19000/images/${name}`, { cache: 'no-store' }).then((r) => r.status), result.firstPhoto);
+  console.log(`   first photo after replacement: ${oldStatus}`);
+  const expect = { create: 201, multipart: 400, notImage: 400, upload: 200, firstServed: 200, replace: 200, edit: 200, photoKeptOnEdit: true, missing: 404 };
+  for (const [k, v] of Object.entries(expect)) if (result[k] !== v) throw new Error(`${k}: ${result[k]} (want ${v})`);
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.webp$/.test(result.secondPhoto)) throw new Error(`photo name ${result.secondPhoto} is not a UUID v4`);
+  if (oldStatus !== 404) throw new Error('old recipe photo was not removed');
 });
 
 await step('works on a phone-sized screen', async () => {
