@@ -23,8 +23,8 @@ type ProductCategory struct {
 	RowNo          int64        `json:"-"`
 	ID             uuid.UUID    `json:"id"`
 	RecordStatus   RecordStatus `json:"record_status"`
-	Name           string       `json:"name" form:"name"`
-	Description    string       `json:"description" form:"description"`
+	Name           string       `json:"name"`
+	Description    string       `json:"description"`
 	Photo          string       `json:"photo"`
 	CreatedBy      uuid.UUID    `json:"created_by"`
 	CreatedAt      NanoTime     `json:"created_at"`
