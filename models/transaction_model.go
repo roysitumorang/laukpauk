@@ -80,7 +80,6 @@ type Transaction struct {
 	RecipientName                   string             `json:"recipient_name"`
 	RecipientMobilePhone            string             `json:"recipient_mobile_phone"`
 	BuyerNote                       string             `json:"buyer_note"`
-	UniqueCode                      int64              `json:"unique_code"`
 	ShoppingCost                    int64              `json:"shopping_cost"`
 	ReferrerID                      *uuid.UUID         `json:"referrer_id"`
 	ReferralCode                    *string            `json:"referral_code"`
@@ -211,10 +210,8 @@ func (q *Transaction) New() bool {
 	return q.ID.Compare(uuid.Nil()) == 0
 }
 
-// CalculateShoppingCost sums the items. The unique code is added later by ApplyUniqueCode, once the payment amount
-// and the payment channel's limits are known.
+// CalculateShoppingCost sums the items.
 func (q *Transaction) CalculateShoppingCost() {
-	q.UniqueCode = 0
 	q.ShoppingCost = 0
 	for i, item := range q.Items {
 		if item.OutOfStock {
@@ -284,30 +281,8 @@ func (q *Transaction) CalculateDiscount() {
 	q.RevisedPaymentAmount = q.PaymentAmount
 }
 
-// UniqueCodeRange returns the unique codes (at most 999) that keep amount+code within the payment channel's
-// minimum and maximum amount (a maximum of 0 means no maximum); ok is false when no code fits.
-func UniqueCodeRange(amount, minimumAmount, maximumAmount int64) (from, to int64, ok bool) {
-	from = max(0, minimumAmount-amount)
-	to = int64(999)
-	if maximumAmount > 0 {
-		to = min(to, maximumAmount-amount)
-	}
-	return from, to, from <= to
-}
-
-// ApplyUniqueCode adds the unique code after the discounts, so the buyer always pays it.
-func (q *Transaction) ApplyUniqueCode(code int64) {
-	q.UniqueCode = code
-	q.ShoppingCost += code
-	q.DiscountedShoppingCost += code
-	q.PaymentAmount += code
-	q.RevisedShoppingCost = q.ShoppingCost
-	q.RevisedDiscountedShoppingCost = q.DiscountedShoppingCost
-	q.RevisedPaymentAmount = q.PaymentAmount
-}
-
 func (q *Transaction) Revise() {
-	q.RevisedShoppingCost = q.UniqueCode
+	q.RevisedShoppingCost = 0
 	for i, item := range q.Items {
 		if item.OutOfStock {
 			item.RevisedSubtotal = 0
@@ -323,8 +298,7 @@ func (q *Transaction) Revise() {
 	}
 	q.RevisedDiscountedShoppingCost = q.RevisedShoppingCost
 	q.DiscountedDeliveryEstimatedCost = q.DeliveryEstimatedCost
-	// the promotion never covers the unique code, which the buyer always pays
-	q.RevisedDiscountedShoppingCost -= q.promotionDeduction(max(0, q.RevisedDiscountedShoppingCost-q.UniqueCode))
+	q.RevisedDiscountedShoppingCost -= q.promotionDeduction(q.RevisedDiscountedShoppingCost)
 	if q.RewardPointsDiscounted && q.RewardPointsDiscount > 0 {
 		rewardPointsAmount := q.RewardPointsDiscount
 		if q.RevisedDiscountedShoppingCost > 0 {

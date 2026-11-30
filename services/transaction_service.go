@@ -395,7 +395,7 @@ func (q *transactionService) CreateTransaction(
 				return nil, nil, models.ErrVoucherNotFound
 			}
 			// the items' subtotal, without the unique code added to ShoppingCost
-			if request.ShoppingCost-request.UniqueCode < voucher.MinimumPurchase {
+			if request.ShoppingCost < voucher.MinimumPurchase {
 				return nil, nil, errors.New("voucher_id: minimum purchase not reached")
 			}
 			if voucher.QuotaPerBuyer > 0 {
@@ -480,12 +480,11 @@ func (q *transactionService) CreateTransaction(
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPaymentChannel")
 			return nil, nil, err
 		}
-		// the unique code is picked so the payment amount stays within the channel's limits
-		from, to, ok := models.UniqueCodeRange(request.PaymentAmount, paymentChannel.MinimumAmount, paymentChannel.MaximumAmount)
-		if !ok {
+		// a maximum of 0 means no maximum
+		if request.PaymentAmount < paymentChannel.MinimumAmount ||
+			(paymentChannel.MaximumAmount > 0 && request.PaymentAmount > paymentChannel.MaximumAmount) {
 			return nil, nil, errors.New("payment_channel_id: payment amount out of the channel's range")
 		}
-		request.ApplyUniqueCode(from + helper.RandomInteger(to-from+1))
 	}
 	sb := pools.BuilderPool.Get()
 	defer func() {
