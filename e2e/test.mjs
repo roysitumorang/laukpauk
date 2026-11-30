@@ -413,7 +413,7 @@ await step('vouchers: validates, adds with a photo, rejects a duplicate code, ed
   await row.waitFor();
   console.log(`   row: ${(await row.innerText()).replace(/\s+/g, ' ')}`);
   for (const text of ['Rp 10.000', 'Belanja', 'Pembeli baru', '00.00', '23.59']) {
-    if (!(await row.innerText()).includes(text)) throw new Error(`row lacks ${text}`);
+    if (!(await row.innerText()).replace(/\u00a0/g, ' ').includes(text)) throw new Error(`row lacks ${text}`);
   }
   await page.waitForFunction(() => [...document.querySelectorAll('tr')].find((tr) => tr.textContent.includes('HEMAT10'))?.querySelector('img')?.naturalWidth > 0, null, { timeout: 5000 });
   await closeToasts();
@@ -434,7 +434,7 @@ await step('vouchers: validates, adds with a photo, rejects a duplicate code, ed
   await modal().getByLabel('Sampai pukul').fill('20:00');
   await modal().getByRole('button', { name: 'Simpan' }).click();
   await toast('Voucher diperbarui.');
-  const edited = await page.locator('tr', { hasText: 'HEMAT10' }).innerText();
+  const edited = (await page.locator('tr', { hasText: 'HEMAT10' }).innerText()).replace(/\u00a0/g, ' ');
   if (!edited.includes('Rp 15.000') || !edited.includes('06.00') || !edited.includes('20.00')) throw new Error(`edit not shown: ${edited.replace(/\s+/g, ' ')}`);
   await shot('11-vouchers');
   await closeToasts();
@@ -526,7 +526,7 @@ await step('delivery plans: rejects an overlap, needs a delivery day, replaces a
   await modal().getByLabel('Pesanan masuk dari pukul').fill('22:00');
   await modal().getByLabel('Sampai pukul').first().fill('23:59');
   await modal().getByRole('button', { name: 'Simpan' }).click();
-  await modal().locator('#planDaysFeedback').waitFor({ state: 'visible' });
+  await modal().locator('.invalid-feedback', { hasText: 'Pilih minimal satu hari pengantaran.' }).waitFor({ state: 'visible' });
   await modal().getByLabel('Antar besok').check();
   await modal().locator('[data-when="next_day"]').getByLabel('Antar dari pukul').fill('08:00');
   await modal().locator('[data-when="next_day"]').getByLabel('Sampai pukul').fill('12:00');

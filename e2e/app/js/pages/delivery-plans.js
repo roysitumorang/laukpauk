@@ -64,13 +64,13 @@ export const renderDeliveryPlans = crudPage({
             <div class="form-check form-switch">
               <input class="form-check-input" id="f-${d.key}" name="${d.key}" type="checkbox" role="switch" ${p?.[d.key] ? 'checked' : ''}>
               <label class="form-check-label" for="f-${d.key}">Antar ${d.label.toLowerCase()}</label>
+              ${d.key === 'same_day' ? html`<div class="invalid-feedback">Pilih minimal satu hari pengantaran.</div>` : ''}
             </div>
           </div>
           <div class="col-12" data-when="${d.key}"><div class="row g-3">
             ${timeField(`${d.key}_window_min`, 'Antar dari pukul', p?.[`${d.key}_window_min`], 'Wajib diisi.')}
             ${timeField(`${d.key}_window_max`, 'Sampai pukul', p?.[`${d.key}_window_max`], 'Wajib diisi, dan setelah jam mulai.')}
           </div></div>`)}
-        <div class="col-12"><div class="invalid-feedback d-block d-none" id="planDaysFeedback">Pilih minimal satu hari pengantaran.</div></div>
       </div>`,
     onOpen: (form) => {
       toggleBlocks(form);
@@ -82,11 +82,9 @@ export const renderDeliveryPlans = crudPage({
         }
         const none = !DAYS.some((d) => form.elements[d.key].checked);
         form.elements.same_day.setCustomValidity(none ? 'pilih minimal satu' : '');
-        form.querySelector('#planDaysFeedback').classList.toggle('d-none', !none || !form.classList.contains('was-validated'));
       };
       form.addEventListener('input', check);
       form.addEventListener('change', check);
-      form.addEventListener('submit', check, true);
       check();
     },
     values: (form, values) => {
