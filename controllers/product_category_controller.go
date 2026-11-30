@@ -414,7 +414,7 @@ func (q *productCategoryController) V1SellerUpdatePhoto(c fiber.Ctx) (err error)
 			JSON(c)
 	}
 	oldPhoto := productCategory.Photo
-	newPhoto := helper.Sprintf("%s.webp", uuid.NewV7().String())
+	newPhoto := helper.Sprintf("%s.webp", uuid.NewV4().String())
 	productCategory.Photo = newPhoto
 	productCategory.UpdatedBy = currentUser.ID
 	productCategory.UpdatedAt = models.NanoTime{Time: time.Now()}
