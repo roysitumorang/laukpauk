@@ -47,6 +47,7 @@ func init() {
 					, product_category_default_photo text NOT NULL
 					, product_default_photo text NOT NULL
 					, voucher_default_photo text NOT NULL
+					, recipe_default_photo text NOT NULL
 					, created_by UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, created_at bigint NOT NULL
 					, updated_by UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
@@ -139,6 +140,7 @@ func init() {
 				ProductCategoryDefaultPhoto: "product-category-default.png",
 				ProductDefaultPhoto:         "product-default.png",
 				VoucherDefaultPhoto:         "voucher-default.png",
+				RecipeDefaultPhoto:          "recipe-default.png",
 				CreatedAt:                   createdAt,
 				UpdatedAt:                   createdAt,
 			}
@@ -170,6 +172,7 @@ func init() {
 					, product_category_default_photo
 					, product_default_photo
 					, voucher_default_photo
+					, recipe_default_photo
 					, created_by
 					, created_at
 					, updated_by
@@ -177,7 +180,7 @@ func init() {
 				) VALUES (
 					$1, $2, $3, $4, $5, $6, $7, $8, $9, $10
 					, $11, $12, $13, $14, $15, $16, $17, int8range($18, $19, '[]'), $20
-					, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30
+					, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31
 				);`,
 				setting.VacationMode,
 				setting.VacationEndDate,
@@ -205,6 +208,7 @@ func init() {
 				setting.ProductCategoryDefaultPhoto,
 				setting.ProductDefaultPhoto,
 				setting.VoucherDefaultPhoto,
+				setting.RecipeDefaultPhoto,
 				sellerID,
 				nowNano,
 				sellerID,

@@ -49,8 +49,13 @@ func (q *photoController) V1SellerCreate(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	request := &models.Photo{}
 	request.TableName = c.Params("table_name")
-	if request.TableName != "product_categories" {
-		return helper.NewResponse(fiber.StatusBadRequest).
+	if request.TableName != "product_categories" &&
+		request.TableName != "banners" &&
+		request.TableName != "users" &&
+		request.TableName != "products" &&
+		request.TableName != "vouchers" &&
+		request.TableName != "recipes" {
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage("table_name: invalid").
 			JSON(c)
 	}
