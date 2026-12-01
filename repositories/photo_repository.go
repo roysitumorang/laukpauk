@@ -548,9 +548,9 @@ func (q *photoRepository) buildCondition(request *models.PhotoFilter, sb *string
 		conds = append(conds, sb.String())
 	}
 	if request.TableIDs != nil {
+		sb.Reset()
 		_, _ = sb.WriteString("(table_id IS NULL")
 		if len(*request.TableIDs) > 0 {
-			sb.Reset()
 			_, _ = sb.WriteString(" OR table_id IN (")
 			for i, tableID := range *request.TableIDs {
 				params = append(params, tableID)
@@ -560,9 +560,9 @@ func (q *photoRepository) buildCondition(request *models.PhotoFilter, sb *string
 				_, _ = fmt.Fprintf(sb, "$%d", len(params))
 			}
 			_, _ = sb.WriteString(")")
-			conds = append(conds, sb.String())
 		}
 		_, _ = sb.WriteString(")")
+		conds = append(conds, sb.String())
 	}
 	if request.Keyword != "" {
 		sb.Reset()
