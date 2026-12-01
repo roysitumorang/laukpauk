@@ -144,6 +144,7 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 				{From: "/v1/seller/setting", To: "/setting/v1/seller"},
 				{From: "/v1/seller/promotions", To: "/promotions/v1/seller"},
 				{From: "/v1/seller/promotions/*", To: "/promotions/v1/seller/$1"},
+				{From: "/v1/seller/photos/*", To: "/photos/v1/seller/$1"},
 				{From: "/v1/buyer/users", To: "/users/v1/buyer"},
 				{From: "/v1/buyer/users/*", To: "/users/v1/buyer/$1"},
 				{From: "/v1/buyer/users/*/*", To: "/users/v1/buyer/$1/$2"},
@@ -364,6 +365,11 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 	controllers.NewWhatsappController(
 		q.WhatsappClient,
 	).Mount(app.Group("/whatsapp"))
+	controllers.NewPhotoController(
+		q.PhotoService,
+		q.UserService,
+		q.JsonWebTokenService,
+	).Mount(app.Group("/photos"))
 	app.Use(func(c fiber.Ctx) error {
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(utils.StatusMessage(fiber.StatusNotFound)).
