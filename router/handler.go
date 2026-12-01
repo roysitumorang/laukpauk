@@ -59,6 +59,7 @@ type Service struct {
 	RecipeItemService         services.RecipeItemService
 	PointEarningService       services.PointEarningService
 	PromotionService          services.PromotionService
+	PhotoService              services.PhotoService
 }
 
 func MakeHandler(ctx context.Context) (*Service, error) {
@@ -169,6 +170,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 	recipeItemRepository := repositories.NewRecipeItemRepository(dbRead, dbWrite)
 	pointEarningRepository := repositories.NewPointEarningRepository(dbRead, dbWrite)
 	promotionRepository := repositories.NewPromotionRepository(dbRead, dbWrite)
+	photoRepository := repositories.NewPhotoRepository(dbRead, dbWrite)
 	userService := services.NewUserService(userRepository)
 	messageService := services.NewMessageService(messageRepository)
 	productCategoryService := services.NewProductCategoryService(productCategoryRepository)
@@ -220,6 +222,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 	recipeItemService := services.NewRecipeItemService(recipeItemRepository)
 	pointEarningService := services.NewPointEarningService(pointEarningRepository)
 	promotionService := services.NewPromotionService(promotionRepository)
+	photoService := services.NewPhotoService(photoRepository)
 	return &Service{
 		DbWrite:                   dbWrite,
 		Migrator:                  migrator,
@@ -256,6 +259,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		RecipeItemService:         recipeItemService,
 		PointEarningService:       pointEarningService,
 		PromotionService:          promotionService,
+		PhotoService:              photoService,
 	}, nil
 }
 

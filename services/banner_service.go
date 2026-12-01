@@ -98,6 +98,7 @@ func (q *bannerService) CreateBanner(
 	}
 	return response, err
 }
+
 func (q *bannerService) UpdateBanner(
 	ctx context.Context,
 	tx pgx.Tx,
