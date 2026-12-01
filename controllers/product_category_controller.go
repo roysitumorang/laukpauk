@@ -185,6 +185,7 @@ func (q *productCategoryController) V1SellerCreate(c fiber.Ctx) (err error) {
 		if photos, _, err = q.photoService.FindPhotos(
 			ctx,
 			models.NewPhotoFilter().
+				WithRecordStatuses(models.RecordStatusActive).
 				WithTableNames("product_categories").
 				WithTableIDs().
 				WithFilenames(filenames...),
@@ -370,6 +371,7 @@ func (q *productCategoryController) V1SellerUpdate(c fiber.Ctx) (err error) {
 		if photos, _, err = q.photoService.FindPhotos(
 			ctx,
 			models.NewPhotoFilter().
+				WithRecordStatuses(models.RecordStatusActive).
 				WithTableNames("product_categories").
 				WithTableIDs(productCategoryID).
 				WithFilenames(filenames...),
