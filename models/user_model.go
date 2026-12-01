@@ -430,6 +430,7 @@ type SellerAccount struct {
 	MobilePhone    string  `json:"mobile_phone"`
 	Email          *string `json:"email"`
 	UserLevel      string  `json:"user_level"`
+	Photo          string  `json:"photo"`
 	Base64Password string  `json:"password"`
 	Password       string  `json:"-"`
 }
@@ -462,6 +463,9 @@ func (q *SellerAccount) Validate(creating bool) error {
 	}
 	if q.UserLevel = strings.TrimSpace(q.UserLevel); q.UserLevel != UserLevelSellerOwner && q.UserLevel != UserLevelSellerStaff {
 		return errors.New("user_level: must be owner or staff")
+	}
+	if q.Photo = strings.TrimSpace(q.Photo); q.Photo == "" {
+		return errors.New("photo: is required")
 	}
 	if creating || q.Base64Password != "" {
 		password, err := decodePassword(q.Base64Password)
@@ -510,4 +514,3 @@ func decodePassword(base64Password string) (string, error) {
 	}
 	return password, nil
 }
-

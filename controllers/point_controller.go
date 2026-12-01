@@ -98,4 +98,3 @@ func (q *pointController) V1SellerShow(c fiber.Ctx) (err error) {
 		SetData(point).
 		JSON(c)
 }
-
