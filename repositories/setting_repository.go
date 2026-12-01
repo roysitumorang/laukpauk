@@ -75,6 +75,7 @@ func (q *settingRepository) FindSetting(
 			, product_category_default_photo
 			, product_default_photo
 			, voucher_default_photo
+			, recipe_default_photo
 			, created_by
 			, created_at
 			, updated_by
@@ -108,6 +109,7 @@ func (q *settingRepository) FindSetting(
 		&response.ProductCategoryDefaultPhoto,
 		&response.ProductDefaultPhoto,
 		&response.VoucherDefaultPhoto,
+		&response.RecipeDefaultPhoto,
 		&response.CreatedBy,
 		&response.CreatedAt,
 		&response.UpdatedBy,
@@ -160,6 +162,7 @@ func (q *settingRepository) UpdateSetting(
 			, product_category_default_photo
 			, product_default_photo
 			, voucher_default_photo
+			, recipe_default_photo
 			, created_by
 			, created_at
 			, updated_by
@@ -195,6 +198,7 @@ func (q *settingRepository) UpdateSetting(
 		&response.ProductCategoryDefaultPhoto,
 		&response.ProductDefaultPhoto,
 		&response.VoucherDefaultPhoto,
+		&response.RecipeDefaultPhoto,
 		&response.CreatedBy,
 		&response.CreatedAt,
 		&response.UpdatedBy,
@@ -411,6 +415,13 @@ func (q *settingRepository) UpdateSetting(
 		}
 		_, _ = fmt.Fprintf(sb, " voucher_default_photo = $%d", n)
 	}
+	if response.RecipeDefaultPhoto != request.RecipeDefaultPhoto {
+		params = append(params, request.RecipeDefaultPhoto)
+		if n = len(params); n > 1 {
+			_, _ = sb.WriteString(",")
+		}
+		_, _ = fmt.Fprintf(sb, " recipe_default_photo = $%d", n)
+	}
 	if len(params) == 0 {
 		return &response, nil
 	}
@@ -448,6 +459,7 @@ func (q *settingRepository) UpdateSetting(
 			, product_category_default_photo
 			, product_default_photo
 			, voucher_default_photo
+			, recipe_default_photo
 			, created_by
 			, created_at
 			, updated_by
@@ -482,6 +494,7 @@ func (q *settingRepository) UpdateSetting(
 		&response.ProductCategoryDefaultPhoto,
 		&response.ProductDefaultPhoto,
 		&response.VoucherDefaultPhoto,
+		&response.RecipeDefaultPhoto,
 		&response.CreatedBy,
 		&response.CreatedAt,
 		&response.UpdatedBy,

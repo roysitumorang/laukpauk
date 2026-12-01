@@ -41,6 +41,7 @@ type Setting struct {
 	ProductCategoryDefaultPhoto          string          `json:"product_category_default_photo"`
 	ProductDefaultPhoto                  string          `json:"product_default_photo"`
 	VoucherDefaultPhoto                  string          `json:"voucher_default_photo"`
+	RecipeDefaultPhoto                   string          `json:"recipe_default_photo"`
 	CreatedBy                            uuid.UUID       `json:"-"`
 	CreatedAt                            NanoTime        `json:"-"`
 	UpdatedBy                            uuid.UUID       `json:"-"`
