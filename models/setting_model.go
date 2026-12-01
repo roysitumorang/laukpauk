@@ -35,6 +35,12 @@ type Setting struct {
 	TransactionAutoWithdrawalWindowMin   *NanoTime       `json:"transaction_auto_withdrawal_window_min"`
 	TransactionAutoWithdrawalWindowMax   *NanoTime       `json:"transaction_auto_withdrawal_window_max"`
 	OtpRequiredForLogin                  bool            `json:"otp_required_for_login"`
+	SellerDefaultPhoto                   string          `json:"seller_default_photo"`
+	BuyerDefaultPhoto                    string          `json:"buyer_default_photo"`
+	BannerDefaultPhoto                   string          `json:"banner_default_photo"`
+	ProductCategoryDefaultPhoto          string          `json:"product_category_default_photo"`
+	ProductDefaultPhoto                  string          `json:"product_default_photo"`
+	VoucherDefaultPhoto                  string          `json:"voucher_default_photo"`
 	CreatedBy                            uuid.UUID       `json:"-"`
 	CreatedAt                            NanoTime        `json:"-"`
 	UpdatedBy                            uuid.UUID       `json:"-"`

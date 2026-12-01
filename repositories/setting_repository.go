@@ -69,6 +69,12 @@ func (q *settingRepository) FindSetting(
 			, lower(transaction_auto_withdrawal_window)
 			, upper(transaction_auto_withdrawal_window) - 1
 			, otp_required_for_login
+			, seller_default_photo
+			, buyer_default_photo
+			, banner_default_photo
+			, product_category_default_photo
+			, product_default_photo
+			, voucher_default_photo
 			, created_by
 			, created_at
 			, updated_by
@@ -96,6 +102,12 @@ func (q *settingRepository) FindSetting(
 		&response.TransactionAutoWithdrawalWindowMin,
 		&response.TransactionAutoWithdrawalWindowMax,
 		&response.OtpRequiredForLogin,
+		&response.SellerDefaultPhoto,
+		&response.BuyerDefaultPhoto,
+		&response.BannerDefaultPhoto,
+		&response.ProductCategoryDefaultPhoto,
+		&response.ProductDefaultPhoto,
+		&response.VoucherDefaultPhoto,
 		&response.CreatedBy,
 		&response.CreatedAt,
 		&response.UpdatedBy,
@@ -142,6 +154,12 @@ func (q *settingRepository) UpdateSetting(
 			, lower(transaction_auto_withdrawal_window)
 			, upper(transaction_auto_withdrawal_window) - 1
 			, otp_required_for_login
+			, seller_default_photo
+			, buyer_default_photo
+			, banner_default_photo
+			, product_category_default_photo
+			, product_default_photo
+			, voucher_default_photo
 			, created_by
 			, created_at
 			, updated_by
@@ -171,6 +189,12 @@ func (q *settingRepository) UpdateSetting(
 		&response.TransactionAutoWithdrawalWindowMin,
 		&response.TransactionAutoWithdrawalWindowMax,
 		&response.OtpRequiredForLogin,
+		&response.SellerDefaultPhoto,
+		&response.BuyerDefaultPhoto,
+		&response.BannerDefaultPhoto,
+		&response.ProductCategoryDefaultPhoto,
+		&response.ProductDefaultPhoto,
+		&response.VoucherDefaultPhoto,
 		&response.CreatedBy,
 		&response.CreatedAt,
 		&response.UpdatedBy,
@@ -345,6 +369,48 @@ func (q *settingRepository) UpdateSetting(
 		}
 		_, _ = fmt.Fprintf(sb, " otp_required_for_login = $%d", n)
 	}
+	if response.SellerDefaultPhoto != request.SellerDefaultPhoto {
+		params = append(params, request.SellerDefaultPhoto)
+		if n = len(params); n > 1 {
+			_, _ = sb.WriteString(",")
+		}
+		_, _ = fmt.Fprintf(sb, " seller_default_photo = $%d", n)
+	}
+	if response.BuyerDefaultPhoto != request.BuyerDefaultPhoto {
+		params = append(params, request.BuyerDefaultPhoto)
+		if n = len(params); n > 1 {
+			_, _ = sb.WriteString(",")
+		}
+		_, _ = fmt.Fprintf(sb, " buyer_default_photo = $%d", n)
+	}
+	if response.BannerDefaultPhoto != request.BannerDefaultPhoto {
+		params = append(params, request.BannerDefaultPhoto)
+		if n = len(params); n > 1 {
+			_, _ = sb.WriteString(",")
+		}
+		_, _ = fmt.Fprintf(sb, " banner_default_photo = $%d", n)
+	}
+	if response.ProductCategoryDefaultPhoto != request.ProductCategoryDefaultPhoto {
+		params = append(params, request.ProductCategoryDefaultPhoto)
+		if n = len(params); n > 1 {
+			_, _ = sb.WriteString(",")
+		}
+		_, _ = fmt.Fprintf(sb, " product_category_default_photo = $%d", n)
+	}
+	if response.ProductDefaultPhoto != request.ProductDefaultPhoto {
+		params = append(params, request.ProductDefaultPhoto)
+		if n = len(params); n > 1 {
+			_, _ = sb.WriteString(",")
+		}
+		_, _ = fmt.Fprintf(sb, " product_default_photo = $%d", n)
+	}
+	if response.VoucherDefaultPhoto != request.VoucherDefaultPhoto {
+		params = append(params, request.VoucherDefaultPhoto)
+		if n = len(params); n > 1 {
+			_, _ = sb.WriteString(",")
+		}
+		_, _ = fmt.Fprintf(sb, " voucher_default_photo = $%d", n)
+	}
 	if len(params) == 0 {
 		return &response, nil
 	}
@@ -376,6 +442,12 @@ func (q *settingRepository) UpdateSetting(
 			, lower(transaction_auto_withdrawal_window)
 			, upper(transaction_auto_withdrawal_window) - 1
 			, otp_required_for_login
+			, seller_default_photo
+			, buyer_default_photo
+			, banner_default_photo
+			, product_category_default_photo
+			, product_default_photo
+			, voucher_default_photo
 			, created_by
 			, created_at
 			, updated_by
@@ -404,6 +476,12 @@ func (q *settingRepository) UpdateSetting(
 		&response.TransactionAutoWithdrawalWindowMin,
 		&response.TransactionAutoWithdrawalWindowMax,
 		&response.OtpRequiredForLogin,
+		&response.SellerDefaultPhoto,
+		&response.BuyerDefaultPhoto,
+		&response.BannerDefaultPhoto,
+		&response.ProductCategoryDefaultPhoto,
+		&response.ProductDefaultPhoto,
+		&response.VoucherDefaultPhoto,
 		&response.CreatedBy,
 		&response.CreatedAt,
 		&response.UpdatedBy,

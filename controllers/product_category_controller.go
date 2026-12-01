@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"os"
 	"time"
 	"uuid"
 
@@ -25,6 +24,7 @@ type productCategoryController struct {
 	userService            services.UserService
 	jsonWebTokenService    services.JsonWebTokenService
 	photoService           services.PhotoService
+	settingService         services.SettingService
 }
 
 func NewProductCategoryController(
@@ -34,6 +34,7 @@ func NewProductCategoryController(
 	userService services.UserService,
 	jsonWebTokenService services.JsonWebTokenService,
 	photoService services.PhotoService,
+	settingService services.SettingService,
 ) *productCategoryController {
 	return &productCategoryController{
 		productCategoryService: productCategoryService,
@@ -42,6 +43,7 @@ func NewProductCategoryController(
 		userService:            userService,
 		jsonWebTokenService:    jsonWebTokenService,
 		photoService:           photoService,
+		settingService:         settingService,
 	}
 }
 
@@ -111,6 +113,18 @@ func (q *productCategoryController) V1SellerCreate(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	setting, err := q.settingService.FindSetting(ctx)
+	if errors.Is(err, models.ErrSettingNotFound) {
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
 	now := time.Now()
 	nowNano := models.NanoTime{Time: now}
 	request.RecordStatus = models.RecordStatusActive
@@ -121,7 +135,7 @@ func (q *productCategoryController) V1SellerCreate(c fiber.Ctx) (err error) {
 	var products []*models.Product
 	var productVariants []*models.ProductVariant
 	var filenames []string
-	if request.Photo != os.Getenv("PRODUCT_CATEGORY_DEFAULT_PHOTO") {
+	if request.Photo != setting.ProductCategoryDefaultPhoto {
 		filenames = append(filenames, request.Photo)
 	}
 	if productCategory != nil {
@@ -137,9 +151,9 @@ func (q *productCategoryController) V1SellerCreate(c fiber.Ctx) (err error) {
 		request.DeletedBy = nil
 		request.DeletedAt = nil
 		request.DeletionReason = nil
-		if productCategory.Photo != os.Getenv("PRODUCT_CATEGORY_DEFAULT_PHOTO") {
+		if productCategory.Photo != setting.ProductCategoryDefaultPhoto {
 			filenames = append(filenames, productCategory.Photo)
-			if request.Photo == os.Getenv("PRODUCT_CATEGORY_DEFAULT_PHOTO") {
+			if request.Photo == setting.ProductCategoryDefaultPhoto {
 				request.SetPhoto(productCategory.Photo)
 			}
 		}
@@ -180,7 +194,7 @@ func (q *productCategoryController) V1SellerCreate(c fiber.Ctx) (err error) {
 				SetMessage(err.Error()).
 				JSON(c)
 		}
-		if request.Photo != os.Getenv("PRODUCT_CATEGORY_DEFAULT_PHOTO") {
+		if request.Photo != setting.ProductCategoryDefaultPhoto {
 			var found bool
 			for _, photo := range photos {
 				if found = photo.Filename == request.Photo; found {
@@ -330,12 +344,24 @@ func (q *productCategoryController) V1SellerUpdate(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	setting, err := q.settingService.FindSetting(ctx)
+	if errors.Is(err, models.ErrSettingNotFound) {
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
 	var filenames []string
-	if productCategory.Photo != os.Getenv("PRODUCT_CATEGORY_DEFAULT_PHOTO") {
+	if productCategory.Photo != setting.ProductCategoryDefaultPhoto {
 		filenames = append(filenames, productCategory.Photo)
 	}
-	if request.Photo != os.Getenv("PRODUCT_CATEGORY_DEFAULT_PHOTO") &&
-		productCategory.Photo != os.Getenv("PRODUCT_CATEGORY_DEFAULT_PHOTO") &&
+	if request.Photo != setting.ProductCategoryDefaultPhoto &&
+		productCategory.Photo != setting.ProductCategoryDefaultPhoto &&
 		request.Photo != productCategory.Photo {
 		filenames = append(filenames, request.Photo)
 	}
@@ -353,7 +379,7 @@ func (q *productCategoryController) V1SellerUpdate(c fiber.Ctx) (err error) {
 				SetMessage(err.Error()).
 				JSON(c)
 		}
-		if request.Photo != os.Getenv("PRODUCT_CATEGORY_DEFAULT_PHOTO") {
+		if request.Photo != setting.ProductCategoryDefaultPhoto {
 			var found bool
 			for _, photo := range photos {
 				if found = photo.Filename == request.Photo; found {
@@ -462,7 +488,7 @@ func (q *productCategoryController) V1SellerUpdate(c fiber.Ctx) (err error) {
 				JSON(c)
 		}
 	}
-	if response.Photo != os.Getenv("PRODUCT_CATEGORY_DEFAULT_PHOTO") &&
+	if response.Photo != setting.ProductCategoryDefaultPhoto &&
 		response.Photo != productCategory.Photo {
 		for _, photo := range photos {
 			if photo.Filename != response.Photo {
