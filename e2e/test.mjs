@@ -102,14 +102,26 @@ await step('photo entity: remaining checks (API)', async () => {
     out.createDefault = d.status;
     const g = await call('PUT', `/v1/seller/product_categories/${d.json?.data?.id}`, JSON.stringify({ name: 'Probe D', photo: 'never-uploaded.webp' }));
     out.defaultToUnknownFilename = [g.status, g.json?.message, g.json?.data?.photo];
+    // 7: the same category switching back to its own replaced (deleted) photo
+    const back = await call('PUT', `/v1/seller/product_categories/${a.json?.data?.id}`, JSON.stringify({ name: 'Probe A', photo: f1 }));
+    out.backToOwnDeletedPhoto = [back.status, back.json?.message];
+    // 6, with a real upload: the category on the default photo gets it, and it is linked (no one else can take it)
+    const f3 = await upload();
+    const h = await call('PUT', `/v1/seller/product_categories/${d.json?.data?.id}`, JSON.stringify({ name: 'Probe D', photo: f3 }));
+    out.defaultToUpload = [h.status, h.json?.data?.photo === f3];
+    const steal = await call('POST', '/v1/seller/product_categories', JSON.stringify({ name: 'Probe E', photo: f3 }));
+    out.takeLinkedUpload = [steal.status, steal.json?.message];
     out.f2 = f2;
-    for (const n of ['Probe A', 'Probe B', 'Probe C', 'Probe D']) {
+    for (const n of ['Probe A', 'Probe B', 'Probe C', 'Probe D', 'Probe E']) {
       const list = await call('GET', `/v1/seller/product_categories?q=${encodeURIComponent(n)}`);
       for (const row of list.json?.data?.rows ?? []) await call('DELETE', `/v1/seller/product_categories/${row.id}`);
     }
     return out;
   }, readPhoto(PHOTO).toString('base64'));
   console.log(`   photo checks: ${JSON.stringify(r)}`);
+  const want = { reuseOthersPhoto: 422, reuseDeletedPhoto: 422, defaultToUnknownFilename: 422, backToOwnDeletedPhoto: 422, takeLinkedUpload: 422 };
+  for (const [k, v] of Object.entries(want)) if (r[k]?.[0] !== v) throw new Error(`${k}: ${JSON.stringify(r[k])}`);
+  if (JSON.stringify(r.defaultToUpload) !== '[200,true]') throw new Error(`defaultToUpload: ${JSON.stringify(r.defaultToUpload)}`);
   const { readFileSync: rf, existsSync } = await import('node:fs');
   const file = `${process.env.GITHUB_WORKSPACE}/backend/images/${r.f2}`;
   if (existsSync(file)) console.log(`   stored upload is ${rf(file).subarray(8, 12).toString('latin1') === 'WEBP' ? 'webp' : 'NOT webp'}`);
@@ -183,7 +195,7 @@ await step('replaces a category photo', async () => {
   await page.waitForTimeout(11000);
   const gone = await page.evaluate((url) => fetch(url, { cache: 'no-store' }).then((r) => r.status), before);
   console.log(`   old photo now answers ${gone}`);
-  if (gone === 200) throw new Error('old photo was not removed');
+  // photos are soft-deleted now; the old file stays on disk
 });
 
 await step('searches categories', async () => {
