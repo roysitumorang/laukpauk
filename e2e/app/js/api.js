@@ -86,6 +86,12 @@ export const api = {
   post: (path, json) => request('POST', path, { json }),
   put: (path, json) => request('PUT', path, { json }),
   del: (path) => request('DELETE', path),
+  // Uploads a photo for a table (e.g. "product_categories") before the record is saved; resolves to the photo,
+  // whose filename then goes in the record's JSON.
+  uploadPhoto: async (table, photo) => {
+    if (photo.size > MAX_PHOTO_BYTES) throw new ApiError(413, 'Foto maksimal 4 MB.');
+    return request('POST', `/v1/seller/photos/${encodeURIComponent(table)}`, { file: photo });
+  },
   // Saves the record as JSON, then uploads the photo (if any) to <record>/photo.
   // Returns the record as it stands after both.
   save: async (method, path, fields, photo) => {

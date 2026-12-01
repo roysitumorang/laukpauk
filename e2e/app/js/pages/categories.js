@@ -7,6 +7,12 @@ import {
 
 const PATH = '/v1/seller/product_categories';
 
+let defaultPhotoName;
+async function defaultPhoto() {
+  defaultPhotoName ??= (await api.get('/v1/seller/setting', undefined))?.product_category_default_photo;
+  return defaultPhotoName;
+}
+
 export async function renderCategories(_params, query, isCurrent) {
   loading();
   const q = query.get('q') || '';
@@ -95,18 +101,12 @@ export function categoryForm(category) {
         <div class="form-text">JPG, PNG, atau WEBP.</div>
       </div>`,
     onSubmit: async (form) => {
-      const values = formValues(form);
-      let saved;
-      try {
-        saved = editing
-          ? await api.save('PUT', `${PATH}/${category.id}`, values, fileOf(form))
-          : await api.save('POST', PATH, values, fileOf(form));
-      } catch (error) {
-        if (!error.saved) throw error;
-        // the category itself was saved; only the photo upload failed
-        toast(`Kategori disimpan, tetapi foto gagal diunggah: ${error.message}`, 'warning');
-        return error.saved;
-      }
+      // the photo is uploaded first; the category is then saved with its filename (or the current or default one)
+      const file = fileOf(form);
+      let photo = editing ? category.photo : await defaultPhoto();
+      if (file) photo = (await api.uploadPhoto('product_categories', file)).filename;
+      const body = { ...formValues(form), photo };
+      const saved = editing ? await api.put(`${PATH}/${category.id}`, body) : await api.post(PATH, body);
       toast(editing ? 'Kategori diperbarui.' : 'Kategori ditambahkan.');
       return saved ?? true;
     },

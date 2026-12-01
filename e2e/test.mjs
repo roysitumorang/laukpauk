@@ -77,59 +77,42 @@ await step('signs in and returns to the page asked for', async () => {
   await page.locator('#currentUser', { hasText: 'Ben' }).waitFor();
 });
 
-await step('photo entity: category photo flow (API)', async () => {
+await step('photo entity: remaining checks (API)', async () => {
   const r = await page.evaluate(async (photoB64) => {
     const token = JSON.parse(localStorage.getItem('laukpauk.seller.session')).token;
-    const api = 'http://localhost:19000';
     const call = async (method, path, body, type = 'application/json') => {
-      const res = await fetch(api + path, { method, headers: { Authorization: `Bearer ${token}`, 'Content-Type': type }, body });
+      const res = await fetch('http://localhost:19000' + path, { method, headers: { Authorization: `Bearer ${token}`, 'Content-Type': type }, body });
       return { status: res.status, json: await res.json().catch(() => null) };
     };
     const png = Uint8Array.from(atob(photoB64), (c) => c.charCodeAt(0));
-    const upload = async () => call('POST', '/v1/seller/photos/product_categories', png, 'image/png');
-    const out = {};
-    const up1 = await upload();
-    out.upload = up1.status; out.upload1 = up1.json?.data;
-    const f1 = up1.json?.data?.filename;
-    out.badTable = (await call('POST', '/v1/seller/photos/users', png, 'image/png')).status;
-    out.notImage = (await call('POST', '/v1/seller/photos/product_categories', 'hello', 'image/png')).status;
-    // create without a photo (what clients did before)
-    const noPhoto = await call('POST', '/v1/seller/product_categories', JSON.stringify({ name: 'Tanpa Foto' }));
-    out.createWithoutPhoto = [noPhoto.status, noPhoto.json?.message];
-    // create with the uploaded photo
-    const c1 = await call('POST', '/v1/seller/product_categories', JSON.stringify({ name: 'Buah Lokal', photo: f1 }));
-    out.createWithPhoto = [c1.status, c1.json?.message, c1.json?.data?.photo];
-    const id1 = c1.json?.data?.id;
-    // a second category reusing the first one's photo
-    const c2 = await call('POST', '/v1/seller/product_categories', JSON.stringify({ name: 'Buah Impor', photo: f1 }));
-    out.createReusingOthersPhoto = [c2.status, c2.json?.message, c2.json?.data?.photo];
-    // create with a filename that was never uploaded
-    const c3 = await call('POST', '/v1/seller/product_categories', JSON.stringify({ name: 'Rempah', photo: 'nope.webp' }));
-    out.createUnknownPhoto = [c3.status, c3.json?.message];
-    // edit only the name (what the seller app sends)
-    const e1 = await call('PUT', `/v1/seller/product_categories/${id1}`, JSON.stringify({ name: 'Buah Lokal Segar' }));
-    out.editNameOnly = [e1.status, e1.json?.message];
-    // edit keeping the photo
-    const e2 = await call('PUT', `/v1/seller/product_categories/${id1}`, JSON.stringify({ name: 'Buah Lokal Segar', photo: f1 }));
-    out.editKeepPhoto = [e2.status, e2.json?.message];
-    // replace the photo
-    const up2 = await upload();
-    const e3 = await call('PUT', `/v1/seller/product_categories/${id1}`, JSON.stringify({ name: 'Buah Lokal Segar', photo: up2.json?.data?.filename }));
-    out.editReplacePhoto = [e3.status, e3.json?.message, e3.json?.data?.photo];
-    // a category that still has the default photo gets an arbitrary filename
-    const c4 = await call('POST', '/v1/seller/product_categories', JSON.stringify({ name: 'Bumbu', photo: up2.json?.data?.filename }));
-    out.createC4 = [c4.status, c4.json?.message];
-    out.f1 = f1; out.f2 = up2.json?.data?.filename;
-    out.oldPhotoPutEndpoint = (await call('PUT', `/v1/seller/product_categories/${id1}/photo`, png, 'image/png')).status;
+    const upload = async () => (await call('POST', '/v1/seller/photos/product_categories', png, 'image/png')).json?.data?.filename;
+    const def = (await call('GET', '/v1/seller/setting')).json?.data?.product_category_default_photo;
+    const out = { defaultPhoto: def };
+    const f1 = await upload();
+    const a = await call('POST', '/v1/seller/product_categories', JSON.stringify({ name: 'Probe A', photo: f1 }));
+    out.createA = a.status;
+    const b = await call('POST', '/v1/seller/product_categories', JSON.stringify({ name: 'Probe B', photo: f1 }));
+    out.reuseOthersPhoto = [b.status, b.json?.message];
+    const f2 = await upload();
+    const e = await call('PUT', `/v1/seller/product_categories/${a.json?.data?.id}`, JSON.stringify({ name: 'Probe A', photo: f2 }));
+    out.replacePhoto = [e.status, e.json?.message];
+    const c = await call('POST', '/v1/seller/product_categories', JSON.stringify({ name: 'Probe C', photo: f1 }));
+    out.reuseDeletedPhoto = [c.status, c.json?.message];
+    const d = await call('POST', '/v1/seller/product_categories', JSON.stringify({ name: 'Probe D', photo: def }));
+    out.createDefault = d.status;
+    const g = await call('PUT', `/v1/seller/product_categories/${d.json?.data?.id}`, JSON.stringify({ name: 'Probe D', photo: 'never-uploaded.webp' }));
+    out.defaultToUnknownFilename = [g.status, g.json?.message, g.json?.data?.photo];
+    out.f2 = f2;
+    for (const n of ['Probe A', 'Probe B', 'Probe C', 'Probe D']) {
+      const list = await call('GET', `/v1/seller/product_categories?q=${encodeURIComponent(n)}`);
+      for (const row of list.json?.data?.rows ?? []) await call('DELETE', `/v1/seller/product_categories/${row.id}`);
+    }
     return out;
   }, readPhoto(PHOTO).toString('base64'));
-  console.log(`   photo flow: ${JSON.stringify(r)}`);
+  console.log(`   photo checks: ${JSON.stringify(r)}`);
   const { readFileSync: rf, existsSync } = await import('node:fs');
-  const dir = `${process.env.GITHUB_WORKSPACE}/backend/images`;
-  if (r.f1 && existsSync(`${dir}/${r.f1}`)) {
-    const head = rf(`${dir}/${r.f1}`).subarray(0, 12);
-    console.log(`   stored ${r.f1}: starts ${JSON.stringify(head.toString('latin1'))} (${head.toString('latin1').includes('WEBP') ? 'webp' : 'NOT webp'})`);
-  }
+  const file = `${process.env.GITHUB_WORKSPACE}/backend/images/${r.f2}`;
+  if (existsSync(file)) console.log(`   stored upload is ${rf(file).subarray(8, 12).toString('latin1') === 'WEBP' ? 'webp' : 'NOT webp'}`);
 });
 
 await step('creates a category with a photo', async () => {
@@ -174,12 +157,13 @@ await step('edits a category', async () => {
   await page.locator('td', { hasText: 'Buah lokal' }).waitFor();
 });
 
-await step('keeps the category when its photo is not an image', async () => {
+await step('rejects a category photo that is not an image', async () => {
   await closeToasts();
   await page.getByRole('button', { name: 'Ubah Buah' }).click();
   await modal().locator('input[type=file]').setInputFiles({ name: 'notes.png', mimeType: 'image/png', buffer: Buffer.from('not an image') });
   await modal().getByRole('button', { name: 'Simpan' }).click();
-  await toast('Kategori disimpan, tetapi foto gagal diunggah: photo: invalid JPG/PNG/WEBP file');
+  await modal().locator('.alert', { hasText: 'photo: invalid JPG/PNG/WEBP file' }).waitFor();
+  await modal().getByRole('button', { name: 'Batal' }).click();
   await modal().waitFor({ state: 'detached' });
 });
 
