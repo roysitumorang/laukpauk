@@ -212,6 +212,9 @@ func (q *Voucher) Validate() (err error) {
 	}
 	q.Description = strings.TrimSpace(q.Description)
 	q.Populate()
+	if q.Photo = strings.TrimSpace(q.Photo); q.Photo == "" {
+		return errors.New("photo: is required")
+	}
 	return nil
 }
 
