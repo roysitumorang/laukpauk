@@ -70,24 +70,7 @@ func (q *photoController) V1SellerCreate(c fiber.Ctx) (err error) {
 	}
 	checksum := sha256.Sum256(body)
 	request.Checksum = hex.EncodeToString(checksum[:])
-	for {
-		request.Filename = helper.Sprintf("%s.webp", uuid.NewV4().String())
-		_, err = q.photoService.FindPhoto(
-			ctx,
-			models.NewPhotoFilter().
-				WithFilenames(request.Filename),
-		)
-		if errors.Is(err, models.ErrPhotoNotFound) {
-			err = nil
-			break
-		}
-		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPhoto")
-			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
-				JSON(c)
-		}
-	}
+	request.Filename = helper.Sprintf("%s.webp", uuid.NewV4().String())
 	if err = helper.SavePhoto(body, request.Mimetype, request.Filename); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSavePhoto")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
