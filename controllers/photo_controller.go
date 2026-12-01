@@ -68,7 +68,6 @@ func (q *photoController) V1SellerCreate(c fiber.Ctx) (err error) {
 			SetMessage("photo: invalid JPG/PNG/WEBP file").
 			JSON(c)
 	}
-	request.Mimetype = "image/webp"
 	checksum := sha256.Sum256(body)
 	request.Checksum = hex.EncodeToString(checksum[:])
 	for {
@@ -99,6 +98,7 @@ func (q *photoController) V1SellerCreate(c fiber.Ctx) (err error) {
 	nowNano := models.NanoTime{Time: now}
 	createdBy := currentUser.ID
 	request.RecordStatus = models.RecordStatusActive
+	request.Mimetype = "image/webp"
 	request.CreatedBy = createdBy
 	request.CreatedAt = nowNano
 	request.UpdatedBy = createdBy
