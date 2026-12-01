@@ -248,6 +248,8 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 		q.Storage,
 		q.UserService,
 		q.JsonWebTokenService,
+		q.SettingService,
+		q.PhotoService,
 	).Mount(app.Group("/products"))
 	controllers.NewProductVariantController(
 		q.ProductCategoryService,
@@ -272,6 +274,8 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 		q.JsonWebTokenService,
 		q.UserService,
 		q.TransactionService,
+		q.SettingService,
+		q.PhotoService,
 	).Mount(app.Group("/vouchers"))
 	controllers.NewPointEarningCapController(
 		q.PointEarningCapService,
@@ -321,6 +325,8 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 		q.BannerService,
 		q.UserService,
 		q.JsonWebTokenService,
+		q.SettingService,
+		q.PhotoService,
 	).Mount(app.Group("/banners"))
 	controllers.NewUserController(
 		q.UserService,
@@ -328,12 +334,15 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 		q.TextMessageService,
 		q.NotificationService,
 		q.KafkaClient,
+		q.SettingService,
+		q.PhotoService,
 	).Mount(app.Group("/users"))
 	controllers.NewNotificationController(
 		q.NotificationService,
 		q.KafkaClient,
 		q.UserService,
 		q.JsonWebTokenService,
+		q.PhotoService,
 	).Mount(app.Group("/notifications"))
 	controllers.NewRecipeController(
 		q.RecipeService,
@@ -343,6 +352,8 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 		q.ProductVariantService,
 		q.UserService,
 		q.JsonWebTokenService,
+		q.SettingService,
+		q.PhotoService,
 	).Mount(app.Group("/recipes"))
 	controllers.NewRecipeGuideController(
 		q.RecipeService,

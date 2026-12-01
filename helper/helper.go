@@ -13,7 +13,6 @@ import (
 	"io"
 	"math"
 	"math/big"
-	"mime/multipart"
 	"os"
 	"strconv"
 	"strings"
@@ -25,7 +24,6 @@ import (
 
 	"github.com/goccy/go-json/v2"
 	"github.com/godruoyi/go-snowflake"
-	"github.com/gofiber/fiber/v3"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/joho/godotenv"
 	"github.com/kolesa-team/go-webp/encoder"
@@ -290,30 +288,6 @@ func PhotoPath(filename string, baseURLs ...string) string {
 
 func PhotoLocation(filename string) string {
 	return Sprintf(".%s", PhotoPath(filename))
-}
-
-func SaveFile(c fiber.Ctx, file *multipart.FileHeader, mimetype *string, filename string) error {
-	if file == nil {
-		return nil
-	}
-	dst := PhotoLocation(filename)
-	err := c.SaveFile(file, dst)
-	if err != nil {
-		return err
-	}
-	if mimetype != nil {
-		switch *mimetype {
-		case "image/jpeg":
-			if err = Jpeg2Webp(dst, dst); err != nil {
-				return err
-			}
-		case "image/png":
-			if err = Png2Webp(dst, dst); err != nil {
-				return err
-			}
-		}
-	}
-	return os.Chmod(dst, 0644)
 }
 
 // SavePhoto writes an uploaded JPG, PNG or WEBP image to the photo directory as WEBP.
