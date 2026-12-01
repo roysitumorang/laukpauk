@@ -489,8 +489,7 @@ func (q *productCategoryController) V1SellerUpdate(c fiber.Ctx) (err error) {
 				JSON(c)
 		}
 	}
-	if response.Photo != setting.ProductCategoryDefaultPhoto &&
-		response.Photo != productCategory.Photo {
+	if response.Photo != productCategory.Photo {
 		for _, photo := range photos {
 			if photo.Filename != response.Photo {
 				photo.RecordStatus = models.RecordStatusDeleted
