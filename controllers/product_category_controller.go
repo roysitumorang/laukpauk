@@ -24,6 +24,7 @@ type productCategoryController struct {
 	productVariantService  services.ProductVariantService
 	userService            services.UserService
 	jsonWebTokenService    services.JsonWebTokenService
+	photoService           services.PhotoService
 }
 
 func NewProductCategoryController(
@@ -32,6 +33,7 @@ func NewProductCategoryController(
 	productVariantService services.ProductVariantService,
 	userService services.UserService,
 	jsonWebTokenService services.JsonWebTokenService,
+	photoService services.PhotoService,
 ) *productCategoryController {
 	return &productCategoryController{
 		productCategoryService: productCategoryService,
@@ -39,6 +41,7 @@ func NewProductCategoryController(
 		productVariantService:  productVariantService,
 		userService:            userService,
 		jsonWebTokenService:    jsonWebTokenService,
+		photoService:           photoService,
 	}
 }
 
@@ -49,7 +52,6 @@ func (q *productCategoryController) Mount(r fiber.Router) {
 		Post("", q.V1SellerCreate).
 		Get("/:id", q.V1SellerShow).
 		Put("/:id", q.V1SellerUpdate).
-		Put("/:id/photo", q.V1SellerUpdatePhoto).
 		Delete("/:id", q.V1SellerDelete)
 	r.Group("/v1/buyer").
 		Get("", q.V1BuyerIndex)
@@ -95,27 +97,33 @@ func (q *productCategoryController) V1SellerCreate(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	// photos are set through PUT /:id/photo
-	request.SetPhoto(os.Getenv("PRODUCT_CATEGORY_DEFAULT_PHOTO"))
 	productCategory, err := q.productCategoryService.FindProductCategory(
 		ctx,
 		models.NewProductCategoryFilter().
 			WithNames(request.Name),
 	)
-	if err != nil && !errors.Is(err, models.ErrProductCategoryNotFound) {
+	if errors.Is(err, models.ErrProductCategoryNotFound) {
+		err = nil
+	}
+	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProductCategory")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
 			JSON(c)
 	}
 	now := time.Now()
+	nowNano := models.NanoTime{Time: now}
 	request.RecordStatus = models.RecordStatusActive
 	request.CreatedBy = currentUser.ID
-	request.CreatedAt = models.NanoTime{Time: now}
+	request.CreatedAt = nowNano
 	request.UpdatedBy = currentUser.ID
-	request.UpdatedAt = models.NanoTime{Time: now}
+	request.UpdatedAt = nowNano
 	var products []*models.Product
 	var productVariants []*models.ProductVariant
+	var filenames []string
+	if request.Photo != os.Getenv("PRODUCT_CATEGORY_DEFAULT_PHOTO") {
+		filenames = append(filenames, request.Photo)
+	}
 	if productCategory != nil {
 		if productCategory.RecordStatus == models.RecordStatusActive {
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
@@ -129,7 +137,12 @@ func (q *productCategoryController) V1SellerCreate(c fiber.Ctx) (err error) {
 		request.DeletedBy = nil
 		request.DeletedAt = nil
 		request.DeletionReason = nil
-		request.SetPhoto(productCategory.Photo)
+		if productCategory.Photo != os.Getenv("PRODUCT_CATEGORY_DEFAULT_PHOTO") {
+			filenames = append(filenames, productCategory.Photo)
+			if request.Photo == os.Getenv("PRODUCT_CATEGORY_DEFAULT_PHOTO") {
+				request.SetPhoto(productCategory.Photo)
+			}
+		}
 		if products, _, err = q.productService.FindProducts(
 			ctx,
 			models.NewProductFilter().
@@ -151,6 +164,34 @@ func (q *productCategoryController) V1SellerCreate(c fiber.Ctx) (err error) {
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
 				SetMessage(err.Error()).
 				JSON(c)
+		}
+	}
+	var photos []*models.Photo
+	if len(filenames) > 0 {
+		if photos, _, err = q.photoService.FindPhotos(
+			ctx,
+			models.NewPhotoFilter().
+				WithTableNames("product_categories").
+				WithTableIDs().
+				WithFilenames(filenames...),
+		); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPhotos")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+		if request.Photo != os.Getenv("PRODUCT_CATEGORY_DEFAULT_PHOTO") {
+			var found bool
+			for _, photo := range photos {
+				if found = photo.Filename == request.Photo; found {
+					break
+				}
+			}
+			if !found {
+				return helper.NewResponse(fiber.StatusUnprocessableEntity).
+					SetMessage("photo: not found").
+					JSON(c)
+			}
 		}
 	}
 	tx, err := repositories.BeginTx(ctx)
@@ -188,6 +229,23 @@ func (q *productCategoryController) V1SellerCreate(c fiber.Ctx) (err error) {
 		productVariant.ProductCategoryName = response.Name
 		if _, err = q.productVariantService.UpdateProductVariant(ctx, tx, productVariant); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateProductVariant")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+	}
+	for _, photo := range photos {
+		if photo.Filename != response.Photo {
+			photo.RecordStatus = models.RecordStatusDeleted
+			photo.DeletedBy = &currentUser.ID
+			photo.DeletedAt = &nowNano
+		} else if photo.TableID == nil {
+			photo.TableID = &response.ID
+			photo.UpdatedBy = currentUser.ID
+			photo.UpdatedAt = nowNano
+		}
+		if _, err = q.photoService.UpdatePhoto(ctx, tx, photo); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePhoto")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
 				SetMessage(err.Error()).
 				JSON(c)
@@ -272,8 +330,43 @@ func (q *productCategoryController) V1SellerUpdate(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	// photos are set through PUT /:id/photo
-	request.SetPhoto(productCategory.Photo)
+	var filenames []string
+	if productCategory.Photo != os.Getenv("PRODUCT_CATEGORY_DEFAULT_PHOTO") {
+		filenames = append(filenames, productCategory.Photo)
+	}
+	if request.Photo != os.Getenv("PRODUCT_CATEGORY_DEFAULT_PHOTO") &&
+		productCategory.Photo != os.Getenv("PRODUCT_CATEGORY_DEFAULT_PHOTO") &&
+		request.Photo != productCategory.Photo {
+		filenames = append(filenames, request.Photo)
+	}
+	var photos []*models.Photo
+	if len(filenames) > 0 {
+		if photos, _, err = q.photoService.FindPhotos(
+			ctx,
+			models.NewPhotoFilter().
+				WithTableNames("product_categories").
+				WithTableIDs(productCategoryID).
+				WithFilenames(filenames...),
+		); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPhotos")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+		if request.Photo != os.Getenv("PRODUCT_CATEGORY_DEFAULT_PHOTO") {
+			var found bool
+			for _, photo := range photos {
+				if found = photo.Filename == request.Photo; found {
+					break
+				}
+			}
+			if !found {
+				return helper.NewResponse(fiber.StatusUnprocessableEntity).
+					SetMessage("photo: not found").
+					JSON(c)
+			}
+		}
+	}
 	if productCategory.Name != request.Name {
 		otherProductCategory, err := q.productCategoryService.FindProductCategory(
 			ctx,
@@ -281,7 +374,10 @@ func (q *productCategoryController) V1SellerUpdate(c fiber.Ctx) (err error) {
 				WithNames(request.Name).
 				WithExcludedProductCategoryIDs(productCategory.ID),
 		)
-		if err != nil && !errors.Is(err, models.ErrProductCategoryNotFound) {
+		if errors.Is(err, models.ErrProductCategoryNotFound) {
+			err = nil
+		}
+		if err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProductCategory")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
 				SetMessage(err.Error()).
@@ -293,10 +389,12 @@ func (q *productCategoryController) V1SellerUpdate(c fiber.Ctx) (err error) {
 				JSON(c)
 		}
 	}
+	now := time.Now()
+	nowNano := models.NanoTime{Time: now}
 	request.ID = productCategory.ID
 	request.RecordStatus = productCategory.RecordStatus
 	request.UpdatedBy = currentUser.ID
-	request.UpdatedAt = models.NanoTime{Time: time.Now()}
+	request.UpdatedAt = nowNano
 	request.DeletedBy = nil
 	request.DeletedAt = nil
 	request.DeletionReason = nil
@@ -364,6 +462,26 @@ func (q *productCategoryController) V1SellerUpdate(c fiber.Ctx) (err error) {
 				JSON(c)
 		}
 	}
+	if response.Photo != os.Getenv("PRODUCT_CATEGORY_DEFAULT_PHOTO") &&
+		response.Photo != productCategory.Photo {
+		for _, photo := range photos {
+			if photo.Filename != response.Photo {
+				photo.RecordStatus = models.RecordStatusDeleted
+				photo.DeletedBy = &currentUser.ID
+				photo.DeletedAt = &nowNano
+			} else if photo.TableID == nil {
+				photo.TableID = &response.ID
+				photo.UpdatedBy = currentUser.ID
+				photo.UpdatedAt = nowNano
+			}
+			if _, err = q.photoService.UpdatePhoto(ctx, tx, photo); err != nil {
+				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePhoto")
+				return helper.NewResponse(fiber.StatusUnprocessableEntity).
+					SetMessage(err.Error()).
+					JSON(c)
+			}
+		}
+	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
@@ -372,102 +490,6 @@ func (q *productCategoryController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	}
 	return helper.NewResponse(fiber.StatusOK).
 		SetMessage("product category updated successfully").
-		SetData(response).
-		JSON(c)
-}
-
-// V1SellerUpdatePhoto replaces a product category's photo. The request body is
-// the raw JPG, PNG or WEBP image; it is stored as WEBP.
-func (q *productCategoryController) V1SellerUpdatePhoto(c fiber.Ctx) (err error) {
-	ctxt := "ProductCategoryController-V1SellerUpdatePhoto"
-	ctx := c.Context()
-	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
-	productCategoryID, err := uuid.Parse(c.Params("id"))
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
-		return helper.NewResponse(fiber.StatusNotFound).
-			SetMessage(models.ErrProductCategoryNotFound.Error()).
-			JSON(c)
-	}
-	productCategory, err := q.productCategoryService.FindProductCategory(
-		ctx,
-		models.NewProductCategoryFilter().
-			WithRecordStatuses(models.RecordStatusActive).
-			WithProductCategoryIDs(productCategoryID),
-	)
-	if errors.Is(err, models.ErrProductCategoryNotFound) {
-		return helper.NewResponse(fiber.StatusNotFound).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProductCategory")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	photo, mimetype, err := sanitizers.ValidatePhoto(c)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidatePhoto")
-		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	oldPhoto := productCategory.Photo
-	newPhoto := helper.Sprintf("%s.webp", uuid.NewV4().String())
-	productCategory.Photo = newPhoto
-	productCategory.UpdatedBy = currentUser.ID
-	productCategory.UpdatedAt = models.NanoTime{Time: time.Now()}
-	if err = helper.SavePhoto(photo, mimetype, newPhoto); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSavePhoto")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	committed := false
-	defer func() {
-		if !committed {
-			_ = os.Remove(helper.PhotoLocation(newPhoto))
-		}
-	}()
-	tx, err := repositories.BeginTx(ctx)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	defer func(ctx context.Context) {
-		if err = tx.Rollback(ctx); errors.Is(err, pgx.ErrTxClosed) {
-			err = nil
-		}
-		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
-		}
-	}(ctx)
-	response, err := q.productCategoryService.UpdateProductCategory(ctx, tx, productCategory)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateProductCategory")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	committed = true
-	// an empty name would resolve to the photo directory itself
-	if oldPhoto != "" && oldPhoto != os.Getenv("PRODUCT_CATEGORY_DEFAULT_PHOTO") {
-		if err = os.RemoveAll(helper.PhotoLocation(oldPhoto)); err != nil {
-			// the new photo is already in place; a leftover file is only logged
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRemoveAll")
-		}
-	}
-	return helper.NewResponse(fiber.StatusOK).
-		SetMessage("product category photo updated successfully").
 		SetData(response).
 		JSON(c)
 }

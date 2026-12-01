@@ -237,6 +237,7 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 		q.ProductVariantService,
 		q.UserService,
 		q.JsonWebTokenService,
+		q.PhotoService,
 	).Mount(app.Group("/product_categories"))
 	controllers.NewProductController(
 		q.ProductCategoryService,

@@ -39,6 +39,9 @@ func (q *ProductCategory) Validate() error {
 	if q.Name = strings.TrimSpace(q.Name); q.Name == "" {
 		return errors.New("name: is required")
 	}
+	if q.Photo = strings.TrimSpace(q.Photo); q.Photo == "" {
+		return errors.New("photo: is required")
+	}
 	return nil
 }
 
