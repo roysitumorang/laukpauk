@@ -150,7 +150,10 @@ func (q *notificationController) V1SellerCreate(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	requestPhoto := photoName(request.Photo)
+	var requestPhoto string
+	if request.Photo != nil {
+		requestPhoto = strings.TrimSpace(*request.Photo)
+	}
 	var filenames []string
 	if requestPhoto != "" {
 		filenames = append(filenames, requestPhoto)
@@ -187,7 +190,10 @@ func (q *notificationController) V1SellerCreate(c fiber.Ctx) (err error) {
 	request.NotificationType = models.NotificationTypeOther
 	request.Link = nil
 	request.LinkID = nil
-	request.Photo = optionalPhoto(requestPhoto)
+	request.Photo = nil
+	if requestPhoto != "" {
+		request.Photo = &requestPhoto
+	}
 	request.Params = map[string]string{}
 	request.CreatedBy = currentUser.ID
 	request.CreatedAt = models.NanoTime{Time: time.Now()}
@@ -218,7 +224,7 @@ func (q *notificationController) V1SellerCreate(c fiber.Ctx) (err error) {
 	}
 	nowNano := models.NanoTime{Time: time.Now()}
 	for _, photo := range photos {
-		if photo.Filename != photoName(notification.Photo) {
+		if photo.Filename != requestPhoto {
 			photo.RecordStatus = models.RecordStatusDeleted
 			photo.DeletedBy = &currentUser.ID
 			photo.DeletedAt = &nowNano
@@ -290,8 +296,14 @@ func (q *notificationController) V1SellerUpdate(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	requestPhoto := photoName(request.Photo)
-	currentPhoto := photoName(notification.Photo)
+	var requestPhoto string
+	if request.Photo != nil {
+		requestPhoto = strings.TrimSpace(*request.Photo)
+	}
+	var currentPhoto string
+	if notification.Photo != nil {
+		currentPhoto = strings.TrimSpace(*notification.Photo)
+	}
 	var filenames []string
 	if currentPhoto != "" {
 		filenames = append(filenames, currentPhoto)
@@ -333,12 +345,15 @@ func (q *notificationController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	notification.UserID = request.UserID
 	notification.Subject = request.Subject
 	notification.Body = request.Body
-	notification.Photo = optionalPhoto(requestPhoto)
+	notification.Photo = nil
+	if requestPhoto != "" {
+		notification.Photo = &requestPhoto
+	}
 	response, statusCode, err := q.saveNotification(ctx, ctxt, notification, func(tx pgx.Tx, saved *models.Notification) error {
-		if photoName(saved.Photo) != currentPhoto {
+		if requestPhoto != currentPhoto {
 			nowNano := models.NanoTime{Time: time.Now()}
 			for _, photo := range photos {
-				if photo.Filename != photoName(saved.Photo) {
+				if photo.Filename != requestPhoto {
 					photo.RecordStatus = models.RecordStatusDeleted
 					photo.DeletedBy = &currentUser.ID
 					photo.DeletedAt = &nowNano
@@ -408,7 +423,10 @@ func (q *notificationController) V1SellerDelete(c fiber.Ctx) (err error) {
 			JSON(c)
 	}
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
-	currentPhoto := photoName(notification.Photo)
+	var currentPhoto string
+	if notification.Photo != nil {
+		currentPhoto = strings.TrimSpace(*notification.Photo)
+	}
 	var filenames []string
 	if currentPhoto != "" {
 		filenames = append(filenames, currentPhoto)
@@ -659,20 +677,4 @@ func (q *notificationController) V1SellerRead(c fiber.Ctx) (err error) {
 		SetMessage("notification marked as read successfully").
 		SetData(saved).
 		JSON(c)
-}
-
-// photoName is a notification's photo filename, or "" when it has none.
-func photoName(photo *string) string {
-	if photo == nil {
-		return ""
-	}
-	return strings.TrimSpace(*photo)
-}
-
-// optionalPhoto is the reverse of photoName.
-func optionalPhoto(name string) *string {
-	if name == "" {
-		return nil
-	}
-	return &name
 }
