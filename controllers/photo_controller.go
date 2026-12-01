@@ -50,13 +50,13 @@ func (q *photoController) V1SellerCreate(c fiber.Ctx) (err error) {
 	request := &models.Photo{}
 	request.TableName = c.Params("table_name")
 	if request.TableName != "product_categories" {
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+		return helper.NewResponse(fiber.StatusBadRequest).
 			SetMessage("table_name: invalid").
 			JSON(c)
 	}
 	body := c.Body()
 	if request.Bytesize = int64(len(body)); request.Bytesize == 0 {
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+		return helper.NewResponse(fiber.StatusBadRequest).
 			SetMessage("photo: is required").
 			JSON(c)
 	}
@@ -64,7 +64,7 @@ func (q *photoController) V1SellerCreate(c fiber.Ctx) (err error) {
 	if request.Mimetype != "image/jpeg" &&
 		request.Mimetype != "image/png" &&
 		request.Mimetype != "image/webp" {
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+		return helper.NewResponse(fiber.StatusBadRequest).
 			SetMessage("photo: invalid JPG/PNG/WEBP file").
 			JSON(c)
 	}
