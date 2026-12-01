@@ -111,6 +111,9 @@ await step('photo entity: remaining checks (API)', async () => {
     out.defaultToUpload = [h.status, h.json?.data?.photo === f3];
     const steal = await call('POST', '/v1/seller/product_categories', JSON.stringify({ name: 'Probe E', photo: f3 }));
     out.takeLinkedUpload = [steal.status, steal.json?.message];
+    // 8: back to the default photo; f2 (A's current photo) should be marked deleted
+    const toDefault = await call('PUT', `/v1/seller/product_categories/${a.json?.data?.id}`, JSON.stringify({ name: 'Probe A', photo: def }));
+    out.toDefault = toDefault.status;
     out.f2 = f2;
     for (const n of ['Probe A', 'Probe B', 'Probe C', 'Probe D', 'Probe E']) {
       const list = await call('GET', `/v1/seller/product_categories?q=${encodeURIComponent(n)}`);
@@ -121,6 +124,10 @@ await step('photo entity: remaining checks (API)', async () => {
   console.log(`   photo checks: ${JSON.stringify(r)}`);
   const want = { reuseOthersPhoto: 422, reuseDeletedPhoto: 422, defaultToUnknownFilename: 422, backToOwnDeletedPhoto: 422, takeLinkedUpload: 422 };
   for (const [k, v] of Object.entries(want)) if (r[k]?.[0] !== v) throw new Error(`${k}: ${JSON.stringify(r[k])}`);
+  const { execFileSync: run } = await import('node:child_process');
+  const row = run('psql', [process.env.DB_WRITE_URL, '-At', '-c', `SELECT record_status, deleted_by IS NOT NULL, deleted_at IS NOT NULL FROM photos WHERE filename = '${r.f2}'`]).toString().trim();
+  console.log(`   after switching to the default, the old photo is: ${row}`);
+  if (r.toDefault !== 200 || row !== '1|t|t') throw new Error(`old photo not marked deleted: ${r.toDefault} ${row}`);
   if (JSON.stringify(r.defaultToUpload) !== '[200,true]') throw new Error(`defaultToUpload: ${JSON.stringify(r.defaultToUpload)}`);
   const { readFileSync: rf, existsSync } = await import('node:fs');
   const file = `${process.env.GITHUB_WORKSPACE}/backend/images/${r.f2}`;
