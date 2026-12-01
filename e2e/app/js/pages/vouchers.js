@@ -48,7 +48,7 @@ export const renderVouchers = crudPage({
   ],
   form: {
     size: 'modal-lg',
-    photo: { required: false },
+    photo: { table: 'vouchers', required: false, defaultKey: 'voucher_default_photo' },
     body: (v) => html`
       <div class="row g-3">
         <div class="col-sm-6">

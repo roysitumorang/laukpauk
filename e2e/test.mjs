@@ -635,48 +635,43 @@ await step('delivery plans: rejects an overlap, needs a delivery day, replaces a
   if (!edited.includes('tiap 60 menit') || !edited.includes('Lusa: 09.00 – 11.00')) throw new Error(`edit not shown: ${edited.replace(/\s+/g, ' ')}`);
 });
 
-await step('recipes API: JSON create, photo upload and replacement', async () => {
-  const result = await page.evaluate(async (photoB64) => {
+await step('recipes API: upload, then create and replace with the filename', async () => {
+  const r = await page.evaluate(async (photoB64) => {
     const token = JSON.parse(localStorage.getItem('laukpauk.seller.session')).token;
-    const base = 'http://localhost:19000/v1/seller/recipes';
     const call = async (method, path, body, type = 'application/json') => {
-      const r = await fetch(base + path, { method, headers: { Authorization: `Bearer ${token}`, 'Content-Type': type }, body });
-      return { status: r.status, json: await r.json().catch(() => null) };
+      const res = await fetch('http://localhost:19000' + path, { method, headers: { Authorization: `Bearer ${token}`, 'Content-Type': type }, body });
+      return { status: res.status, json: await res.json().catch(() => null) };
     };
     const png = Uint8Array.from(atob(photoB64), (c) => c.charCodeAt(0));
-    const out = {};
-    const created = await call('POST', '', JSON.stringify({ name: 'Sayur Asem', description: 'Segar', instagram_link: 'https://instagram.com/p/x', facebook_link: 'https://facebook.com/x' }));
-    out.create = created.status;
-    out.defaultPhoto = created.json?.data?.photo;
+    const upload = async (table) => (await call('POST', `/v1/seller/photos/${table}`, png, 'image/png')).json?.data?.filename;
+    const def = (await call('GET', '/v1/seller/setting')).json?.data?.recipe_default_photo;
+    const base = { name: 'Sayur Asem', description: 'Segar', instagram_link: 'https://instagram.com/p/x', facebook_link: 'https://facebook.com/x' };
+    const out = { defaultPhoto: def };
+    out.noPhoto = (await call('POST', '/v1/seller/recipes', JSON.stringify(base))).status;
+    out.otherTablesPhoto = (await call('POST', '/v1/seller/recipes', JSON.stringify({ ...base, photo: await upload('banners') }))).status;
+    const f1 = await upload('recipes');
+    const created = await call('POST', '/v1/seller/recipes', JSON.stringify({ ...base, photo: f1 }));
+    out.create = [created.status, created.json?.data?.photo === f1];
     const id = created.json?.data?.id;
-    out.multipart = (await call('PUT', `/${id}`, (() => { const f = new FormData(); f.set('name', 'x'); return f; })(), undefined)).status;
-    out.notImage = (await call('PUT', `/${id}/photo`, 'not an image', 'image/png')).status;
-    const first = await call('PUT', `/${id}/photo`, png, 'image/png');
-    out.upload = first.status;
-    out.firstPhoto = first.json?.data?.photo;
-    out.firstServed = (await fetch(`http://localhost:19000/images/${out.firstPhoto}`, { cache: 'no-store' })).status;
-    const second = await call('PUT', `/${id}/photo`, png, 'image/png');
-    out.replace = second.status;
-    out.secondPhoto = second.json?.data?.photo;
-    const edited = await call('PUT', `/${id}`, JSON.stringify({ name: 'Sayur Asem Jakarta', description: 'Segar', instagram_link: 'https://instagram.com/p/x', facebook_link: 'https://facebook.com/x' }));
-    out.edit = edited.status;
-    out.photoKeptOnEdit = edited.json?.data?.photo === out.secondPhoto;
-    out.missing = (await call('PUT', '/00000000-0000-4000-8000-000000000000/photo', png, 'image/png')).status;
-    out.id = id;
+    out.oldPhotoEndpoint = (await call('PUT', `/v1/seller/recipes/${id}/photo`, png, 'image/png')).status;
+    const f2 = await upload('recipes');
+    const replaced = await call('PUT', `/v1/seller/recipes/${id}`, JSON.stringify({ ...base, photo: f2 }));
+    out.replace = [replaced.status, replaced.json?.data?.photo === f2];
+    out.backToReplaced = (await call('PUT', `/v1/seller/recipes/${id}`, JSON.stringify({ ...base, photo: f1 }))).status;
+    const toDefault = await call('PUT', `/v1/seller/recipes/${id}`, JSON.stringify({ ...base, photo: def }));
+    out.toDefault = [toDefault.status, toDefault.json?.data?.photo === def];
+    out.f1 = f1; out.f2 = f2;
+    out.multipart = (await call('PUT', `/v1/seller/recipes/${id}`, (() => { const f = new FormData(); f.set('name', 'x'); return f; })(), undefined)).status;
     return out;
   }, readPhoto(PHOTO).toString('base64'));
-  console.log(`   recipes: ${JSON.stringify(result)}`);
-  // checked on disk: the static handler may keep serving a removed file through a cached handle for a while
-  const { existsSync } = await import('node:fs');
-  const dir = `${process.env.GITHUB_WORKSPACE}/backend/images`;
-  const firstExists = existsSync(`${dir}/${result.firstPhoto}`);
-  const secondExists = existsSync(`${dir}/${result.secondPhoto}`);
-  console.log(`   on disk: first ${firstExists}, second ${secondExists}`);
-  const oldStatus = firstExists || !secondExists ? 200 : 404;
-  const expect = { create: 201, multipart: 400, notImage: 400, upload: 200, firstServed: 200, replace: 200, edit: 200, photoKeptOnEdit: true, missing: 404 };
-  for (const [k, v] of Object.entries(expect)) if (result[k] !== v) throw new Error(`${k}: ${result[k]} (want ${v})`);
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.webp$/.test(result.secondPhoto)) throw new Error(`photo name ${result.secondPhoto} is not a UUID v4`);
-  if (oldStatus !== 404) throw new Error('old recipe photo was not removed');
+  console.log(`   recipes: ${JSON.stringify(r)}`);
+  const { execFileSync: run } = await import('node:child_process');
+  const states = run('psql', [process.env.DB_WRITE_URL, '-At', '-c', `SELECT filename, record_status, table_id IS NOT NULL FROM photos WHERE filename IN ('${r.f1}', '${r.f2}') ORDER BY created_at`]).toString().trim().replace(/\n/g, ' ; ');
+  console.log(`   photo records: ${states}`);
+  const want = { noPhoto: 400, otherTablesPhoto: 422, oldPhotoEndpoint: 404, backToReplaced: 422, multipart: 400 };
+  for (const [k, v] of Object.entries(want)) if (r[k] !== v) throw new Error(`${k}: ${r[k]} (want ${v})`);
+  for (const k of ['create', 'replace', 'toDefault']) if (JSON.stringify(r[k]) !== '[200,true]' && JSON.stringify(r[k]) !== '[201,true]') throw new Error(`${k}: ${JSON.stringify(r[k])}`);
+  if (states !== `${r.f1}|1|t ; ${r.f2}|1|t`) throw new Error(`photo records: ${states}`);
 });
 
 await step('notifications API: drafts, photo, send', async () => {
@@ -704,10 +699,12 @@ await step('notifications API: drafts, photo, send', async () => {
     out.recipient = draft.json?.data?.recipient?.name;
     const id = draft.json?.data?.id;
     const png = Uint8Array.from(atob(photoB64), (c) => c.charCodeAt(0));
-    const photo = await call('PUT', `${base}/${id}/photo`, png, 'image/png');
+    const upload = await call('POST', '/v1/seller/photos/notifications', png, 'image/png');
+    const withPhoto = (subject, photo) => JSON.stringify({ user_id: buyerId, subject, body: 'Ada diskon sayur hari ini', photo });
+    const photo = await call('PUT', `${base}/${id}`, withPhoto('Promo pagi', upload.json?.data?.filename));
     out.photo = photo.status;
     out.photoName = photo.json?.data?.photo;
-    out.edit = (await call('PUT', `${base}/${id}`, body('Promo pagi ini'))).status;
+    out.edit = (await call('PUT', `${base}/${id}`, withPhoto('Promo pagi ini', out.photoName))).status;
     const drafts = await call('GET', `${base}/outbox?status=draft`);
     out.draftsListed = drafts.json?.data?.rows?.map((n) => n.subject);
     const sent = await call('PUT', `${base}/${id}/send`);
@@ -717,7 +714,10 @@ await step('notifications API: drafts, photo, send', async () => {
     out.sendAgain = (await call('PUT', `${base}/${id}/send`)).status;
     out.deleteSent = (await call('DELETE', `${base}/${id}`)).status;
     out.queuedListed = (await call('GET', `${base}/outbox?status=queued`)).json?.data?.rows?.map((n) => n.subject);
-    const other = await call('POST', base, body('Hapus saya'));
+    const otherUpload = await call('POST', '/v1/seller/photos/notifications', png, 'image/png');
+    const other = await call('POST', base, withPhoto('Hapus saya', otherUpload.json?.data?.filename));
+    out.otherPhoto = other.json?.data?.photo === otherUpload.json?.data?.filename;
+    out.otherPhotoName = other.json?.data?.photo;
     out.deleteDraft = (await call('DELETE', `${base}/${other.json?.data?.id}`)).status;
     out.deletedShow = (await call('GET', `${base}/${other.json?.data?.id}`)).status;
     out.inbox = (await call('GET', base)).status;
@@ -727,6 +727,11 @@ await step('notifications API: drafts, photo, send', async () => {
   console.log(`   notifications: ${JSON.stringify(result)}`);
   const expect = { signUp: 201, noRecipient: 400, sellerRecipient: 422, multipart: 400, create: 201, draftQueued: null, recipient: 'Rina Pembeli', photo: 200, edit: 200, send: 200, queued: true, editAfterSend: 409, sendAgain: 409, deleteSent: 409, deleteDraft: 204, deletedShow: 404, inbox: 200 };
   for (const [k, v] of Object.entries(expect)) if (result[k] !== v) throw new Error(`${k}: ${result[k]} (want ${v})`);
+  if (!result.otherPhoto) throw new Error('a new draft did not take its photo');
+  const { execFileSync: run } = await import('node:child_process');
+  const deletedDraftPhoto = run('psql', [process.env.DB_WRITE_URL, '-At', '-c', `SELECT record_status FROM photos WHERE filename = '${result.otherPhotoName}'`]).toString().trim();
+  console.log(`   deleted draft's photo record_status: ${deletedDraftPhoto}`);
+  if (deletedDraftPhoto !== '1') throw new Error('deleting a draft left its photo active');
   if (JSON.stringify(result.draftsListed) !== '["Promo pagi ini"]') throw new Error(`drafts: ${result.draftsListed}`);
   if (!result.queuedListed?.includes('Promo pagi ini')) throw new Error(`queued: ${result.queuedListed}`);
 });

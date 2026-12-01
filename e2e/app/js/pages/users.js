@@ -4,7 +4,8 @@ import { encodePassword, getSession } from '../auth.js';
 import { dateTime, number } from '../format.js';
 import { currentQuery, setQuery } from '../router.js';
 import {
-  $, confirmDialog, debounce, formModal, formValues, html, loading, mount, onPageClick, pageError, pagination, runAction, toast,
+  $, confirmDialog, debounce, formModal, formValues, html, loading, mount, onPageClick, pageError, pagination, photo,
+  raw, runAction, toast,
 } from '../ui.js';
 
 const PATH = '/v1/seller/users';
@@ -61,11 +62,12 @@ export async function renderUsers(params, query, isCurrent) {
         ? html`<p class="text-secondary text-center py-4 mb-0">${q || status ? 'Tidak ada pengguna yang cocok.' : `Belum ada ${sellers ? 'penjual' : 'pembeli'}.`}</p>`
         : html`<div class="table-responsive"><table class="table table-hover align-middle mb-3">
           <thead><tr>
-            <th>Nama</th><th>Kontak</th>
+            <th class="col-thumb"></th><th>Nama</th><th>Kontak</th>
             ${sellers ? html`<th>Level</th>` : html`<th class="amount">Poin</th><th class="amount">Dompet</th>`}
             <th>Status</th><th>Terakhir masuk</th><th class="table-actions"></th>
           </tr></thead>
           <tbody>${rows.map((u) => html`<tr>
+            <td class="col-thumb">${photo(u.photo, u.name)}</td>
             <td><div class="fw-medium">${u.name}${u.id === me ? html` <span class="badge text-bg-light border">Anda</span>` : ''}</div>
               <div class="text-secondary small">${u.username ? `@${u.username}` : ''}</div></td>
             <td><div>${u.mobile_phone}</div><div class="text-secondary small">${u.email ?? ''}</div></td>
@@ -167,6 +169,12 @@ function sellerForm(user) {
         ${user?.id === getSession()?.user?.id ? html`<div class="form-text">Anda tidak bisa mengubah level akun Anda sendiri.</div>` : ''}
       </div>
       ${passwordFields(!editing)}
+      <div class="col-12">
+        <label class="form-label" for="userPhoto">Foto ${editing ? html`<span class="text-secondary small">(kosongkan jika tidak diganti)</span>` : ''}</label>
+        ${editing ? html`<div class="mb-2">${photo(user.photo, user.name, 'thumb-lg')}</div>` : raw('')}
+        <input class="form-control" id="userPhoto" type="file" accept="image/jpeg,image/png,image/webp">
+        <div class="form-text">JPG, PNG, atau WEBP, maksimal 4 MB.</div>
+      </div>
     </div>`,
     onOpen: checkPasswordsMatch,
     onSubmit: async (form) => {
@@ -174,6 +182,11 @@ function sellerForm(user) {
       if (form.user_level.disabled) values.user_level = user.user_level;
       values.email = values.email || null;
       if (password) values.password = encodePassword(password);
+      const file = form.querySelector('#userPhoto').files[0] ?? null;
+      values.photo = await api.photoFor('users', file, {
+        current: editing ? user.photo : undefined,
+        defaultKey: 'seller_default_photo',
+      });
       const saved = editing ? await api.put(`${PATH}/${user.id}`, values) : await api.post(PATH, values);
       toast(editing ? 'Penjual diperbarui.' : 'Penjual ditambahkan.');
       return saved ?? true;

@@ -21,7 +21,7 @@ export const renderRecipes = crudPage({
     },
   ],
   form: {
-    photo: { required: false },
+    photo: { table: 'recipes', required: false, defaultKey: 'recipe_default_photo' },
     body: (r) => html`
       <div class="mb-3">
         <label class="form-label" for="recipeName">Nama</label>

@@ -92,18 +92,19 @@ export const api = {
     if (photo.size > MAX_PHOTO_BYTES) throw new ApiError(413, 'Foto maksimal 4 MB.');
     return request('POST', `/v1/seller/photos/${encodeURIComponent(table)}`, { file: photo });
   },
-  // Saves the record as JSON, then uploads the photo (if any) to <record>/photo.
-  // Returns the record as it stands after both.
-  save: async (method, path, fields, photo) => {
-    if (photo && photo.size > MAX_PHOTO_BYTES) throw new ApiError(413, 'Foto maksimal 4 MB.');
-    const saved = await request(method, path, { json: fields });
-    if (!photo || !saved?.id) return saved;
-    const recordPath = method === 'POST' ? `${path}/${encodeURIComponent(saved.id)}` : path;
-    try {
-      return await request('PUT', `${recordPath}/photo`, { file: photo });
-    } catch (error) {
-      error.saved = saved;
-      throw error;
-    }
+  // The photo filename a record is saved with: a newly chosen file is uploaded for the table first; otherwise the
+  // record keeps its current photo, or a new record gets the setting's default (or none when there is no default).
+  photoFor: async (table, file, { current, defaultKey } = {}) => {
+    if (file) return (await api.uploadPhoto(table, file)).filename;
+    if (current !== undefined) return current;
+    return defaultKey ? defaultPhoto(defaultKey) : null;
   },
 };
+
+let setting;
+// A default photo filename from the setting, e.g. defaultPhoto('banner_default_photo').
+export async function defaultPhoto(key) {
+  setting ??= await request('GET', '/v1/seller/setting');
+  return setting?.[key] ?? null;
+}
+

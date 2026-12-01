@@ -7,11 +7,6 @@ import {
 
 const PATH = '/v1/seller/product_categories';
 
-let defaultPhotoName;
-async function defaultPhoto() {
-  defaultPhotoName ??= (await api.get('/v1/seller/setting', undefined))?.product_category_default_photo;
-  return defaultPhotoName;
-}
 
 export async function renderCategories(_params, query, isCurrent) {
   loading();
@@ -101,10 +96,10 @@ export function categoryForm(category) {
         <div class="form-text">JPG, PNG, atau WEBP.</div>
       </div>`,
     onSubmit: async (form) => {
-      // the photo is uploaded first; the category is then saved with its filename (or the current or default one)
-      const file = fileOf(form);
-      let photo = editing ? category.photo : await defaultPhoto();
-      if (file) photo = (await api.uploadPhoto('product_categories', file)).filename;
+      const photo = await api.photoFor('product_categories', fileOf(form), {
+        current: editing ? category.photo : undefined,
+        defaultKey: 'product_category_default_photo',
+      });
       const body = { ...formValues(form), photo };
       const saved = editing ? await api.put(`${PATH}/${category.id}`, body) : await api.post(PATH, body);
       toast(editing ? 'Kategori diperbarui.' : 'Kategori ditambahkan.');

@@ -48,7 +48,7 @@ export const renderNotifications = crudPage({
     return ok && (await runAction(button, () => api.put(`${PATH}/${n.id}/send`), 'Notifikasi dikirim.')) !== undefined;
   },
   form: {
-    photo: { required: false },
+    photo: { table: 'notifications', required: false },
     body: (n) => html`<div class="row g-3">
       ${buyerPickerField({ label: 'Kepada', selected: n?.recipient })}
       <div class="col-12">

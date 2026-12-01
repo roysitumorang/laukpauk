@@ -157,17 +157,11 @@ async function productForm(product) {
       </div>`,
     onSubmit: async (form) => {
       const values = formValues(form);
-      let saved;
-      try {
-        saved = editing
-          ? await api.save('PUT', `${PATH}/${product.id}`, values, fileOf(form))
-          : await api.save('POST', PATH, values, fileOf(form));
-      } catch (error) {
-        if (!error.saved) throw error;
-        // the product itself was saved; only the photo upload failed
-        toast(`Produk disimpan, tetapi foto gagal diunggah: ${error.message}`, 'warning');
-        return error.saved;
-      }
+      values.photo = await api.photoFor('products', fileOf(form), {
+        current: editing ? product.photo : undefined,
+        defaultKey: 'product_default_photo',
+      });
+      const saved = editing ? await api.put(`${PATH}/${product.id}`, values) : await api.post(PATH, values);
       toast(editing ? 'Produk diperbarui.' : 'Produk ditambahkan.');
       return saved ?? true;
     },

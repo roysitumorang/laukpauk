@@ -28,7 +28,8 @@ import {
  * @param {string} [cfg.form.size]
  * @param {(form: HTMLFormElement, row) => void} [cfg.form.onOpen]
  * @param {(form: HTMLFormElement, values: object, row) => object} [cfg.form.values] request body from the form
- * @param {{required?: boolean}} [cfg.form.photo] the form has a photo, uploaded after saving
+ * @param {{table: string, required?: boolean, defaultKey?: string}} [cfg.form.photo] the form has a photo: uploaded for
+ *   the table before saving; a new record without one gets the setting's defaultKey (or none)
  */
 export function crudPage(cfg) {
   const search = cfg.search !== false;
@@ -122,18 +123,13 @@ export function crudPage(cfg) {
       onSubmit: async (form) => {
         const fields = formValues(form);
         const values = f.values ? f.values(form, fields, row) : fields;
-        const file = f.photo ? fileOf(form) : null;
-        let saved;
-        try {
-          saved = editing
-            ? await api.save('PUT', `${cfg.path}/${row.id}`, values, file)
-            : await api.save('POST', cfg.path, values, file);
-        } catch (error) {
-          if (!error.saved) throw error;
-          // the record itself was saved; only the photo upload failed
-          toast(`${cfg.noun} disimpan, tetapi foto gagal diunggah: ${error.message}`, 'warning');
-          return error.saved;
+        if (f.photo) {
+          values.photo = await api.photoFor(f.photo.table, fileOf(form), {
+            current: editing ? row.photo : undefined,
+            defaultKey: f.photo.defaultKey,
+          });
         }
+        const saved = editing ? await api.put(`${cfg.path}/${row.id}`, values) : await api.post(cfg.path, values);
         toast(`${cfg.noun} ${editing ? 'diperbarui' : 'ditambahkan'}.`);
         return saved ?? true;
       },

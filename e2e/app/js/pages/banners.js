@@ -27,7 +27,7 @@ export const renderBanners = crudPage({
     return result !== undefined;
   },
   form: {
-    photo: { required: true },
+    photo: { table: 'banners', required: true, defaultKey: 'banner_default_photo' },
     body: (b) => html`
       <div class="mb-3">
         <label class="form-label" for="bannerName">Nama</label>
