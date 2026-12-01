@@ -54,7 +54,8 @@ func (q *photoController) V1SellerCreate(c fiber.Ctx) (err error) {
 		request.TableName != "users" &&
 		request.TableName != "products" &&
 		request.TableName != "vouchers" &&
-		request.TableName != "recipes" {
+		request.TableName != "recipes" &&
+		request.TableName != "notifications" {
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage("table_name: invalid").
 			JSON(c)

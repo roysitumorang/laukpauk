@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"os"
 	"time"
 	"uuid"
 
@@ -23,6 +22,8 @@ type voucherController struct {
 	jsonWebTokenService services.JsonWebTokenService
 	userService         services.UserService
 	transactionService  services.TransactionService
+	settingService      services.SettingService
+	photoService        services.PhotoService
 }
 
 func NewVoucherController(
@@ -30,12 +31,16 @@ func NewVoucherController(
 	jsonWebTokenService services.JsonWebTokenService,
 	userService services.UserService,
 	transactionService services.TransactionService,
+	settingService services.SettingService,
+	photoService services.PhotoService,
 ) *voucherController {
 	return &voucherController{
 		voucherService:      voucherService,
 		jsonWebTokenService: jsonWebTokenService,
 		userService:         userService,
 		transactionService:  transactionService,
+		settingService:      settingService,
+		photoService:        photoService,
 	}
 }
 
@@ -46,7 +51,6 @@ func (q *voucherController) Mount(r fiber.Router) {
 		Post("", q.V1SellerCreate).
 		Get("/:id", q.V1SellerShow).
 		Put("/:id", q.V1SellerUpdate).
-		Put("/:id/photo", q.V1SellerUpdatePhoto).
 		Delete("/:id", q.V1SellerDelete)
 	buyerKeyAuth := middlewares.KeyAuthMiddleware(models.RoleBuyer, q.userService, q.jsonWebTokenService)
 	r.Group("/v1/buyer", buyerKeyAuth).
@@ -120,8 +124,51 @@ func (q *voucherController) V1SellerCreate(c fiber.Ctx) (err error) {
 	request.CreatedAt = models.NanoTime{Time: now}
 	request.UpdatedBy = createdBy
 	request.UpdatedAt = models.NanoTime{Time: now}
-	// photos are set through PUT /:id/photo
-	request.Photo = os.Getenv("VOUCHER_DEFAULT_PHOTO")
+	setting, err := q.settingService.FindSetting(ctx)
+	if errors.Is(err, models.ErrSettingNotFound) {
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	var filenames []string
+	if request.Photo != setting.VoucherDefaultPhoto {
+		filenames = append(filenames, request.Photo)
+	}
+	var photos []*models.Photo
+	if len(filenames) > 0 {
+		if photos, _, err = q.photoService.FindPhotos(
+			ctx,
+			models.NewPhotoFilter().
+				WithRecordStatuses(models.RecordStatusActive).
+				WithTableNames("vouchers").
+				WithTableIDs().
+				WithFilenames(filenames...),
+		); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPhotos")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+		if request.Photo != setting.VoucherDefaultPhoto {
+			var found bool
+			for _, photo := range photos {
+				if found = photo.Filename == request.Photo; found {
+					break
+				}
+			}
+			if !found {
+				return helper.NewResponse(fiber.StatusUnprocessableEntity).
+					SetMessage("photo: not found").
+					JSON(c)
+			}
+		}
+	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
@@ -143,6 +190,24 @@ func (q *voucherController) V1SellerCreate(c fiber.Ctx) (err error) {
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
 			JSON(c)
+	}
+	nowNano := models.NanoTime{Time: time.Now()}
+	for _, photo := range photos {
+		if photo.Filename != saved.Photo {
+			photo.RecordStatus = models.RecordStatusDeleted
+			photo.DeletedBy = &currentUser.ID
+			photo.DeletedAt = &nowNano
+		} else if photo.TableID == nil {
+			photo.TableID = &saved.ID
+			photo.UpdatedBy = currentUser.ID
+			photo.UpdatedAt = nowNano
+		}
+		if _, err = q.photoService.UpdatePhoto(ctx, tx, photo); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePhoto")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
@@ -250,8 +315,55 @@ func (q *voucherController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	request.DeletedAt = nil
 	request.DeletionReason = nil
 	request.UserIDs = voucher.UserIDs
-	// photos are set through PUT /:id/photo
-	request.Photo = voucher.Photo
+	setting, err := q.settingService.FindSetting(ctx)
+	if errors.Is(err, models.ErrSettingNotFound) {
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	var filenames []string
+	if voucher.Photo != setting.VoucherDefaultPhoto {
+		filenames = append(filenames, voucher.Photo)
+	}
+	if request.Photo != setting.VoucherDefaultPhoto &&
+		request.Photo != voucher.Photo {
+		filenames = append(filenames, request.Photo)
+	}
+	var photos []*models.Photo
+	if len(filenames) > 0 {
+		if photos, _, err = q.photoService.FindPhotos(
+			ctx,
+			models.NewPhotoFilter().
+				WithRecordStatuses(models.RecordStatusActive).
+				WithTableNames("vouchers").
+				WithTableIDs(voucher.ID).
+				WithFilenames(filenames...),
+		); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPhotos")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+		if request.Photo != setting.VoucherDefaultPhoto {
+			var found bool
+			for _, photo := range photos {
+				if found = photo.Filename == request.Photo; found {
+					break
+				}
+			}
+			if !found {
+				return helper.NewResponse(fiber.StatusUnprocessableEntity).
+					SetMessage("photo: not found").
+					JSON(c)
+			}
+		}
+	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
@@ -274,6 +386,26 @@ func (q *voucherController) V1SellerUpdate(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	if saved.Photo != voucher.Photo {
+		nowNano := models.NanoTime{Time: time.Now()}
+		for _, photo := range photos {
+			if photo.Filename != saved.Photo {
+				photo.RecordStatus = models.RecordStatusDeleted
+				photo.DeletedBy = &currentUser.ID
+				photo.DeletedAt = &nowNano
+			} else if photo.TableID == nil {
+				photo.TableID = &saved.ID
+				photo.UpdatedBy = currentUser.ID
+				photo.UpdatedAt = nowNano
+			}
+			if _, err = q.photoService.UpdatePhoto(ctx, tx, photo); err != nil {
+				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePhoto")
+				return helper.NewResponse(fiber.StatusUnprocessableEntity).
+					SetMessage(err.Error()).
+					JSON(c)
+			}
+		}
+	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
@@ -283,102 +415,6 @@ func (q *voucherController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	return helper.NewResponse(fiber.StatusOK).
 		SetMessage("voucher updated successfully").
 		SetData(saved).
-		JSON(c)
-}
-
-// V1SellerUpdatePhoto replaces a voucher's photo. The request body is the raw
-// JPG, PNG or WEBP image; it is stored as WEBP.
-func (q *voucherController) V1SellerUpdatePhoto(c fiber.Ctx) (err error) {
-	ctx := c.Context()
-	ctxt := "VoucherController-V1SellerUpdatePhoto"
-	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
-	voucherID, err := uuid.Parse(c.Params("id"))
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
-		return helper.NewResponse(fiber.StatusNotFound).
-			SetMessage(models.ErrVoucherNotFound.Error()).
-			JSON(c)
-	}
-	voucher, err := q.voucherService.FindVoucher(
-		ctx,
-		models.NewVoucherFilter().
-			WithRecordStatuses(models.RecordStatusActive).
-			WithVoucherIDs(voucherID),
-	)
-	if errors.Is(err, models.ErrVoucherNotFound) {
-		return helper.NewResponse(fiber.StatusNotFound).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindVoucher")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	photo, mimetype, err := sanitizers.ValidatePhoto(c)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidatePhoto")
-		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	oldPhoto := voucher.Photo
-	newPhoto := helper.Sprintf("%s.webp", uuid.NewV4().String())
-	voucher.Photo = newPhoto
-	voucher.UpdatedBy = currentUser.ID
-	voucher.UpdatedAt = models.NanoTime{Time: time.Now()}
-	if err = helper.SavePhoto(photo, mimetype, newPhoto); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSavePhoto")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	committed := false
-	defer func() {
-		if !committed {
-			_ = os.Remove(helper.PhotoLocation(newPhoto))
-		}
-	}()
-	tx, err := repositories.BeginTx(ctx)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	defer func(ctx context.Context) {
-		if err = tx.Rollback(ctx); errors.Is(err, pgx.ErrTxClosed) {
-			err = nil
-		}
-		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
-		}
-	}(ctx)
-	response, err := q.voucherService.UpdateVoucher(ctx, tx, voucher)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateVoucher")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	committed = true
-	// an empty name would resolve to the photo directory itself
-	if oldPhoto != "" && oldPhoto != os.Getenv("VOUCHER_DEFAULT_PHOTO") {
-		if err = os.RemoveAll(helper.PhotoLocation(oldPhoto)); err != nil {
-			// the new photo is already in place; a leftover file is only logged
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRemoveAll")
-		}
-	}
-	return helper.NewResponse(fiber.StatusOK).
-		SetMessage("voucher photo updated successfully").
-		SetData(response).
 		JSON(c)
 }
 

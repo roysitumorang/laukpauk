@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"os"
+	"strings"
 	"time"
 	"uuid"
 
@@ -25,6 +25,7 @@ type (
 		kafkaClient         *externals.KafkaClient
 		userService         services.UserService
 		jsonWebTokenService services.JsonWebTokenService
+		photoService        services.PhotoService
 	}
 )
 
@@ -33,12 +34,14 @@ func NewNotificationController(
 	kafkaClient *externals.KafkaClient,
 	userService services.UserService,
 	jsonWebTokenService services.JsonWebTokenService,
+	photoService services.PhotoService,
 ) *notificationController {
 	return &notificationController{
 		notificationService: notificationService,
 		kafkaClient:         kafkaClient,
 		userService:         userService,
 		jsonWebTokenService: jsonWebTokenService,
+		photoService:        photoService,
 	}
 }
 
@@ -50,7 +53,6 @@ func (q *notificationController) Mount(r fiber.Router) {
 		Post("", q.V1SellerCreate).
 		Get("/:id", q.V1SellerShow).
 		Put("/:id", q.V1SellerUpdate).
-		Put("/:id/photo", q.V1SellerUpdatePhoto).
 		Put("/:id/send", q.V1SellerSend).
 		Delete("/:id", q.V1SellerDelete).
 		Post("/:id/read", q.V1SellerRead)
@@ -148,10 +150,44 @@ func (q *notificationController) V1SellerCreate(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	requestPhoto := photoName(request.Photo)
+	var filenames []string
+	if requestPhoto != "" {
+		filenames = append(filenames, requestPhoto)
+	}
+	var photos []*models.Photo
+	if len(filenames) > 0 {
+		if photos, _, err = q.photoService.FindPhotos(
+			ctx,
+			models.NewPhotoFilter().
+				WithRecordStatuses(models.RecordStatusActive).
+				WithTableNames("notifications").
+				WithTableIDs().
+				WithFilenames(filenames...),
+		); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPhotos")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+		if requestPhoto != "" {
+			var found bool
+			for _, photo := range photos {
+				if found = photo.Filename == requestPhoto; found {
+					break
+				}
+			}
+			if !found {
+				return helper.NewResponse(fiber.StatusUnprocessableEntity).
+					SetMessage("photo: not found").
+					JSON(c)
+			}
+		}
+	}
 	request.NotificationType = models.NotificationTypeOther
 	request.Link = nil
 	request.LinkID = nil
-	request.Photo = nil
+	request.Photo = optionalPhoto(requestPhoto)
 	request.Params = map[string]string{}
 	request.CreatedBy = currentUser.ID
 	request.CreatedAt = models.NanoTime{Time: time.Now()}
@@ -179,6 +215,24 @@ func (q *notificationController) V1SellerCreate(c fiber.Ctx) (err error) {
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
 			JSON(c)
+	}
+	nowNano := models.NanoTime{Time: time.Now()}
+	for _, photo := range photos {
+		if photo.Filename != photoName(notification.Photo) {
+			photo.RecordStatus = models.RecordStatusDeleted
+			photo.DeletedBy = &currentUser.ID
+			photo.DeletedAt = &nowNano
+		} else if photo.TableID == nil {
+			photo.TableID = &notification.ID
+			photo.UpdatedBy = currentUser.ID
+			photo.UpdatedAt = nowNano
+		}
+		if _, err = q.photoService.UpdatePhoto(ctx, tx, photo); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePhoto")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
@@ -236,10 +290,71 @@ func (q *notificationController) V1SellerUpdate(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	requestPhoto := photoName(request.Photo)
+	currentPhoto := photoName(notification.Photo)
+	var filenames []string
+	if currentPhoto != "" {
+		filenames = append(filenames, currentPhoto)
+	}
+	if requestPhoto != "" &&
+		requestPhoto != currentPhoto {
+		filenames = append(filenames, requestPhoto)
+	}
+	var photos []*models.Photo
+	if len(filenames) > 0 {
+		if photos, _, err = q.photoService.FindPhotos(
+			ctx,
+			models.NewPhotoFilter().
+				WithRecordStatuses(models.RecordStatusActive).
+				WithTableNames("notifications").
+				WithTableIDs(notification.ID).
+				WithFilenames(filenames...),
+		); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPhotos")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+		if requestPhoto != "" {
+			var found bool
+			for _, photo := range photos {
+				if found = photo.Filename == requestPhoto; found {
+					break
+				}
+			}
+			if !found {
+				return helper.NewResponse(fiber.StatusUnprocessableEntity).
+					SetMessage("photo: not found").
+					JSON(c)
+			}
+		}
+	}
+	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	notification.UserID = request.UserID
 	notification.Subject = request.Subject
 	notification.Body = request.Body
-	response, statusCode, err := q.saveNotification(ctx, ctxt, notification)
+	notification.Photo = optionalPhoto(requestPhoto)
+	response, statusCode, err := q.saveNotification(ctx, ctxt, notification, func(tx pgx.Tx, saved *models.Notification) error {
+		if photoName(saved.Photo) != currentPhoto {
+			nowNano := models.NanoTime{Time: time.Now()}
+			for _, photo := range photos {
+				if photo.Filename != photoName(saved.Photo) {
+					photo.RecordStatus = models.RecordStatusDeleted
+					photo.DeletedBy = &currentUser.ID
+					photo.DeletedAt = &nowNano
+				} else if photo.TableID == nil {
+					photo.TableID = &saved.ID
+					photo.UpdatedBy = currentUser.ID
+					photo.UpdatedAt = nowNano
+				}
+				if _, err = q.photoService.UpdatePhoto(ctx, tx, photo); err != nil {
+					helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePhoto")
+					return err
+				}
+			}
+		}
+		return nil
+	})
 	if err != nil {
 		return helper.NewResponse(statusCode).
 			SetMessage(err.Error()).
@@ -248,56 +363,6 @@ func (q *notificationController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	response.Recipient = recipient
 	return helper.NewResponse(fiber.StatusOK).
 		SetMessage("notification draft updated successfully").
-		SetData(response).
-		JSON(c)
-}
-
-// V1SellerUpdatePhoto replaces a draft's photo. The request body is the raw
-// JPG, PNG or WEBP image; it is stored as WEBP.
-func (q *notificationController) V1SellerUpdatePhoto(c fiber.Ctx) (err error) {
-	ctx := c.Context()
-	ctxt := "NotificationController-V1SellerUpdatePhoto"
-	notification, statusCode, err := q.findOutboxNotification(c, true)
-	if err != nil {
-		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	photo, mimetype, err := sanitizers.ValidatePhoto(c)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidatePhoto")
-		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	var oldPhoto string
-	if notification.Photo != nil {
-		oldPhoto = *notification.Photo
-	}
-	newPhoto := helper.Sprintf("%s.webp", uuid.NewV4().String())
-	notification.Photo = &newPhoto
-	if err = helper.SavePhoto(photo, mimetype, newPhoto); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSavePhoto")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	response, statusCode, err := q.saveNotification(ctx, ctxt, notification)
-	if err != nil {
-		_ = os.Remove(helper.PhotoLocation(newPhoto))
-		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	// an empty name would resolve to the photo directory itself
-	if oldPhoto != "" {
-		if err = os.RemoveAll(helper.PhotoLocation(oldPhoto)); err != nil {
-			// the new photo is already in place; a leftover file is only logged
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRemoveAll")
-		}
-	}
-	return helper.NewResponse(fiber.StatusOK).
-		SetMessage("notification photo updated successfully").
 		SetData(response).
 		JSON(c)
 }
@@ -342,6 +407,28 @@ func (q *notificationController) V1SellerDelete(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
+	currentPhoto := photoName(notification.Photo)
+	var filenames []string
+	if currentPhoto != "" {
+		filenames = append(filenames, currentPhoto)
+	}
+	var photos []*models.Photo
+	if len(filenames) > 0 {
+		if photos, _, err = q.photoService.FindPhotos(
+			ctx,
+			models.NewPhotoFilter().
+				WithRecordStatuses(models.RecordStatusActive).
+				WithTableNames("notifications").
+				WithTableIDs(notification.ID).
+				WithFilenames(filenames...),
+		); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPhotos")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
@@ -363,17 +450,29 @@ func (q *notificationController) V1SellerDelete(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	nowNano := models.NanoTime{Time: time.Now()}
+	for _, photo := range photos {
+		if photo.Filename != "" {
+			photo.RecordStatus = models.RecordStatusDeleted
+			photo.DeletedBy = &currentUser.ID
+			photo.DeletedAt = &nowNano
+		} else if photo.TableID == nil {
+			photo.TableID = &notification.ID
+			photo.UpdatedBy = currentUser.ID
+			photo.UpdatedAt = nowNano
+		}
+		if _, err = q.photoService.UpdatePhoto(ctx, tx, photo); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePhoto")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
 			JSON(c)
-	}
-	// an empty name would resolve to the photo directory itself
-	if notification.Photo != nil && *notification.Photo != "" {
-		if err = os.RemoveAll(helper.PhotoLocation(*notification.Photo)); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRemoveAll")
-		}
 	}
 	return helper.NewResponse(fiber.StatusNoContent).
 		SendStatus(c)
@@ -465,6 +564,7 @@ func (q *notificationController) saveNotification(
 	ctx context.Context,
 	ctxt string,
 	notification *models.Notification,
+	afterSave ...func(tx pgx.Tx, saved *models.Notification) error,
 ) (*models.Notification, int, error) {
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
@@ -483,6 +583,12 @@ func (q *notificationController) saveNotification(
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateNotification")
 		return nil, fiber.StatusUnprocessableEntity, err
+	}
+	for _, f := range afterSave {
+		if err = f(tx, response); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAfterSave")
+			return nil, fiber.StatusUnprocessableEntity, err
+		}
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
@@ -553,4 +659,20 @@ func (q *notificationController) V1SellerRead(c fiber.Ctx) (err error) {
 		SetMessage("notification marked as read successfully").
 		SetData(saved).
 		JSON(c)
+}
+
+// photoName is a notification's photo filename, or "" when it has none.
+func photoName(photo *string) string {
+	if photo == nil {
+		return ""
+	}
+	return strings.TrimSpace(*photo)
+}
+
+// optionalPhoto is the reverse of photoName.
+func optionalPhoto(name string) *string {
+	if name == "" {
+		return nil
+	}
+	return &name
 }

@@ -60,6 +60,9 @@ func (q *Recipe) Validate() error {
 		return errors.New("facebook_link: is invalid")
 	}
 	q.Description = strings.TrimSpace(q.Description)
+	if q.Photo = strings.TrimSpace(q.Photo); q.Photo == "" {
+		return errors.New("photo: is required")
+	}
 	return nil
 }
 

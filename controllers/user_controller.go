@@ -27,6 +27,8 @@ type userController struct {
 	textMessageService  services.TextMessageService
 	notificationService services.NotificationService
 	kafkaClient         *externals.KafkaClient
+	settingService      services.SettingService
+	photoService        services.PhotoService
 }
 
 func NewUserController(
@@ -35,8 +37,12 @@ func NewUserController(
 	textMessageService services.TextMessageService,
 	notificationService services.NotificationService,
 	kafkaClient *externals.KafkaClient,
+	settingService services.SettingService,
+	photoService services.PhotoService,
 ) *userController {
 	return &userController{
+		settingService:      settingService,
+		photoService:        photoService,
 		userService:         userService,
 		jsonWebTokenService: jsonWebTokenService,
 		textMessageService:  textMessageService,
@@ -261,6 +267,18 @@ func (q *userController) V1BuyerSignUp(c fiber.Ctx) error {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	setting, err := q.settingService.FindSetting(ctx)
+	if errors.Is(err, models.ErrSettingNotFound) {
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
 	user = &models.User{
 		Role:                          models.RoleBuyer,
 		Status:                        models.UserStatusActive,
@@ -270,7 +288,7 @@ func (q *userController) V1BuyerSignUp(c fiber.Ctx) error {
 		MobilePhoneConfirmationToken:  &encryptedMobilePhoneConfirmationToken,
 		MobilePhone:                   request.MobilePhone,
 		EncryptedPassword:             &encryptedPasword,
-		Photo:                         os.Getenv("BUYER_DEFAULT_PHOTO"),
+		Photo:                         setting.BuyerDefaultPhoto,
 		CreatedAt:                     models.NanoTime{Time: now},
 		UpdatedAt:                     models.NanoTime{Time: now},
 	}
@@ -621,6 +639,51 @@ func (q *userController) V1SellerCreate(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	setting, err := q.settingService.FindSetting(ctx)
+	if errors.Is(err, models.ErrSettingNotFound) {
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	var filenames []string
+	if request.Photo != setting.SellerDefaultPhoto {
+		filenames = append(filenames, request.Photo)
+	}
+	var photos []*models.Photo
+	if len(filenames) > 0 {
+		if photos, _, err = q.photoService.FindPhotos(
+			ctx,
+			models.NewPhotoFilter().
+				WithRecordStatuses(models.RecordStatusActive).
+				WithTableNames("users").
+				WithTableIDs().
+				WithFilenames(filenames...),
+		); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPhotos")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+		if request.Photo != setting.SellerDefaultPhoto {
+			var found bool
+			for _, photo := range photos {
+				if found = photo.Filename == request.Photo; found {
+					break
+				}
+			}
+			if !found {
+				return helper.NewResponse(fiber.StatusUnprocessableEntity).
+					SetMessage("photo: not found").
+					JSON(c)
+			}
+		}
+	}
 	if err = q.checkAccountIsUnique(ctx, request, nil); err != nil {
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
@@ -643,7 +706,7 @@ func (q *userController) V1SellerCreate(c fiber.Ctx) (err error) {
 		Email:             request.Email,
 		EncryptedPassword: &encryptedPassword,
 		PasswordChangedAt: &now,
-		Photo:             os.Getenv("SELLER_DEFAULT_PHOTO"),
+		Photo:             request.Photo,
 		UserLevel:         request.UserLevel,
 		CreatedBy:         &currentUser.ID,
 		CreatedAt:         now,
@@ -655,7 +718,25 @@ func (q *userController) V1SellerCreate(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	response, statusCode, err := q.saveUser(ctx, ctxt, user, true)
+	response, statusCode, err := q.saveUser(ctx, ctxt, user, true, func(tx pgx.Tx, saved *models.User) error {
+		nowNano := models.NanoTime{Time: time.Now()}
+		for _, photo := range photos {
+			if photo.Filename != saved.Photo {
+				photo.RecordStatus = models.RecordStatusDeleted
+				photo.DeletedBy = &currentUser.ID
+				photo.DeletedAt = &nowNano
+			} else if photo.TableID == nil {
+				photo.TableID = &saved.ID
+				photo.UpdatedBy = currentUser.ID
+				photo.UpdatedAt = nowNano
+			}
+			if _, err = q.photoService.UpdatePhoto(ctx, tx, photo); err != nil {
+				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePhoto")
+				return err
+			}
+		}
+		return nil
+	})
 	if err != nil {
 		return helper.NewResponse(statusCode).
 			SetMessage(err.Error()).
@@ -695,6 +776,56 @@ func (q *userController) V1SellerUpdate(c fiber.Ctx) (err error) {
 			SetMessage("user_level: you can't remove your own owner level").
 			JSON(c)
 	}
+	setting, err := q.settingService.FindSetting(ctx)
+	if errors.Is(err, models.ErrSettingNotFound) {
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	var filenames []string
+	if user.Photo != setting.SellerDefaultPhoto {
+		filenames = append(filenames, user.Photo)
+	}
+	if request.Photo != setting.SellerDefaultPhoto &&
+		request.Photo != user.Photo {
+		filenames = append(filenames, request.Photo)
+	}
+	var photos []*models.Photo
+	if len(filenames) > 0 {
+		if photos, _, err = q.photoService.FindPhotos(
+			ctx,
+			models.NewPhotoFilter().
+				WithRecordStatuses(models.RecordStatusActive).
+				WithTableNames("users").
+				WithTableIDs(user.ID).
+				WithFilenames(filenames...),
+		); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPhotos")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+		if request.Photo != setting.SellerDefaultPhoto {
+			var found bool
+			for _, photo := range photos {
+				if found = photo.Filename == request.Photo; found {
+					break
+				}
+			}
+			if !found {
+				return helper.NewResponse(fiber.StatusUnprocessableEntity).
+					SetMessage("photo: not found").
+					JSON(c)
+			}
+		}
+	}
+	currentPhoto := user.Photo
 	if err = q.checkAccountIsUnique(ctx, request, &user.ID); err != nil {
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
@@ -712,6 +843,7 @@ func (q *userController) V1SellerUpdate(c fiber.Ctx) (err error) {
 		user.EmailConfirmedAt = nil
 	}
 	user.UserLevel = request.UserLevel
+	user.Photo = request.Photo
 	if request.Password != "" {
 		encryptedPassword, err := helper.HashPassword(request.Password)
 		if err != nil {
@@ -730,7 +862,27 @@ func (q *userController) V1SellerUpdate(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	response, statusCode, err := q.saveUser(ctx, ctxt, user, false)
+	response, statusCode, err := q.saveUser(ctx, ctxt, user, false, func(tx pgx.Tx, saved *models.User) error {
+		if saved.Photo != currentPhoto {
+			nowNano := models.NanoTime{Time: time.Now()}
+			for _, photo := range photos {
+				if photo.Filename != saved.Photo {
+					photo.RecordStatus = models.RecordStatusDeleted
+					photo.DeletedBy = &currentUser.ID
+					photo.DeletedAt = &nowNano
+				} else if photo.TableID == nil {
+					photo.TableID = &saved.ID
+					photo.UpdatedBy = currentUser.ID
+					photo.UpdatedAt = nowNano
+				}
+				if _, err = q.photoService.UpdatePhoto(ctx, tx, photo); err != nil {
+					helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePhoto")
+					return err
+				}
+			}
+		}
+		return nil
+	})
 	if err != nil {
 		return helper.NewResponse(statusCode).
 			SetMessage(err.Error()).
@@ -935,7 +1087,13 @@ func (q *userController) checkAccountIsUnique(ctx context.Context, request *mode
 }
 
 // saveUser creates or updates a user in its own transaction.
-func (q *userController) saveUser(ctx context.Context, ctxt string, user *models.User, creating bool) (*models.User, int, error) {
+func (q *userController) saveUser(
+	ctx context.Context,
+	ctxt string,
+	user *models.User,
+	creating bool,
+	afterSave ...func(tx pgx.Tx, saved *models.User) error,
+) (*models.User, int, error) {
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
@@ -959,6 +1117,12 @@ func (q *userController) saveUser(ctx context.Context, ctxt string, user *models
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSaveUser")
 		return nil, fiber.StatusUnprocessableEntity, err
 	}
+	for _, f := range afterSave {
+		if err = f(tx, response); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAfterSave")
+			return nil, fiber.StatusUnprocessableEntity, err
+		}
+	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return nil, fiber.StatusUnprocessableEntity, err
@@ -969,4 +1133,3 @@ func (q *userController) saveUser(ctx context.Context, ctxt string, user *models
 func equalStrings(a, b *string) bool {
 	return (a == nil && b == nil) || (a != nil && b != nil && *a == *b)
 }
-
