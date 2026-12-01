@@ -362,7 +362,6 @@ func (q *productCategoryController) V1SellerUpdate(c fiber.Ctx) (err error) {
 		filenames = append(filenames, productCategory.Photo)
 	}
 	if request.Photo != setting.ProductCategoryDefaultPhoto &&
-		productCategory.Photo != setting.ProductCategoryDefaultPhoto &&
 		request.Photo != productCategory.Photo {
 		filenames = append(filenames, request.Photo)
 	}
