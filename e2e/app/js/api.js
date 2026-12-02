@@ -108,3 +108,7 @@ export async function defaultPhoto(key) {
   return setting?.[key] ?? null;
 }
 
+export function forgetSetting() {
+  setting = undefined;
+}
+

@@ -1,10 +1,20 @@
-import { api } from '../api.js';
+import { api, forgetSetting } from '../api.js';
 import { durationToMinutes, fromDatetimeLocal, minutesToDuration, toDatetimeLocal } from '../format.js';
 import {
-  $, alertBox, errorMessage, html, loading, mount, pageError, setBusy, toast,
+  $, alertBox, errorMessage, fileOf, html, loading, mount, pageError, photo, setBusy, toast,
 } from '../ui.js';
 
 const PATH = '/v1/seller/setting';
+
+const DEFAULT_PHOTOS = [
+  { key: 'product_default_photo', label: 'Produk', table: 'products' },
+  { key: 'product_category_default_photo', label: 'Kategori produk', table: 'product_categories' },
+  { key: 'banner_default_photo', label: 'Banner', table: 'banners' },
+  { key: 'voucher_default_photo', label: 'Voucher', table: 'vouchers' },
+  { key: 'recipe_default_photo', label: 'Resep', table: 'recipes' },
+  { key: 'seller_default_photo', label: 'Penjual', table: 'users' },
+  { key: 'buyer_default_photo', label: 'Pembeli', table: 'users' },
+];
 
 function toggle(name, label, checked, help = '') {
   return html`<div class="form-check form-switch mb-2">
@@ -23,6 +33,14 @@ function numberField(name, label, value, { min = 0, step = 1, suffix = '', prefi
       <div class="invalid-feedback">Nilai minimal ${min}.</div>
     </div>
     ${help ? html`<div class="form-text">${help}</div>` : ''}</div>`;
+}
+
+function defaultPhotoField({ key, label }, value) {
+  return html`<div class="col-sm-6 col-lg-4">
+    <label class="form-label" for="${key}">${label}</label>
+    <div class="mb-2">${photo(value, label, 'thumb-lg')}</div>
+    <input class="form-control" id="${key}" name="${key}" type="file" accept="image/jpeg,image/png,image/webp">
+  </div>`;
 }
 
 function section(title, icon, body) {
@@ -120,6 +138,10 @@ export async function renderSettings(_params, _query, isCurrent) {
           </div>
         </div>`)}
 
+      ${section('Foto bawaan', 'fa-image', html`
+        <p class="form-text mt-0">Dipakai saat data disimpan tanpa foto. Kosongkan jika tidak diganti; JPG, PNG, atau WEBP, maksimal 4 MB.</p>
+        <div class="row g-3">${DEFAULT_PHOTOS.map((item) => defaultPhotoField(item, s[item.key]))}</div>`)}
+
       <div class="d-flex justify-content-end gap-2 mb-4">
         <button class="btn btn-outline-secondary" type="reset" id="resetSettings">Batalkan perubahan</button>
         <button class="btn btn-success" type="submit"><i class="fa-solid fa-floppy-disk me-1"></i>Simpan pengaturan</button>
@@ -166,7 +188,13 @@ export async function renderSettings(_params, _query, isCurrent) {
     $('#settingsError').innerHTML = '';
     setBusy(button, true);
     try {
-      const saved = await api.post(PATH, collect(form, s));
+      const values = collect(form, s);
+      for (const { key, table } of DEFAULT_PHOTOS) {
+        const file = fileOf(form, key);
+        if (file) values[key] = (await api.uploadPhoto(table, file)).filename;
+      }
+      const saved = await api.post(PATH, values);
+      forgetSetting();
       toast('Pengaturan disimpan.');
       renderSettings(_params, _query, isCurrent);
       return saved;

@@ -318,6 +318,46 @@ await step('settings: referral slots must add up', async () => {
   await toast('Pengaturan disimpan.');
 });
 
+await step('settings: changes a default photo', async () => {
+  const before = await page.evaluate(async () => {
+    const token = JSON.parse(localStorage.getItem('laukpauk.seller.session')).token;
+    const call = async (method, path, body) => {
+      const res = await fetch('http://localhost:19000' + path, { method, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body });
+      return { status: res.status, json: await res.json().catch(() => null) };
+    };
+    const def = (await call('GET', '/v1/seller/setting')).json?.data?.product_category_default_photo;
+    const created = await call('POST', '/v1/seller/product_categories', JSON.stringify({ name: 'Probe Default', photo: def }));
+    return { def, status: created.status, id: created.json?.data?.id };
+  });
+  console.log(`   before: ${JSON.stringify(before)}`);
+  await closeToasts();
+  await page.reload();
+  await page.getByLabel('Kategori produk', { exact: true }).waitFor();
+  await page.getByLabel('Kategori produk', { exact: true }).setInputFiles(PHOTO);
+  await page.getByRole('button', { name: 'Simpan pengaturan' }).click();
+  await toast('Pengaturan disimpan.');
+  await page.getByLabel('Kategori produk', { exact: true }).waitFor();
+  await shot('05b-settings-default-photos');
+  const after = await page.evaluate(async (id) => {
+    const token = JSON.parse(localStorage.getItem('laukpauk.seller.session')).token;
+    const call = async (method, path, body) => {
+      const res = await fetch('http://localhost:19000' + path, { method, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body });
+      return { status: res.status, json: await res.json().catch(() => null) };
+    };
+    const def = (await call('GET', '/v1/seller/setting')).json?.data?.product_category_default_photo;
+    const row = (await call('GET', `/v1/seller/product_categories/${id}`)).json?.data;
+    const edit = await call('PUT', `/v1/seller/product_categories/${id}`, JSON.stringify({ name: 'Probe Default 2', photo: row?.photo }));
+    return { def, rowPhoto: row?.photo, editOldDefault: [edit.status, edit.json?.message] };
+  }, before.id);
+  console.log(`   after: ${JSON.stringify(after)}`);
+  const img = await page.locator('img[alt="Kategori produk"]').getAttribute('src');
+  console.log(`   thumbnail: ${img}`);
+  const rec = execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', `SELECT table_name, record_status, table_id IS NULL FROM photos WHERE filename = '${after.def}'`]).toString().trim();
+  console.log(`   photo record: ${rec}`);
+  if (!after.def || after.def === before.def) throw new Error('default photo not changed');
+  if (!img?.endsWith(encodeURIComponent(after.def))) throw new Error('thumbnail not the new default');
+});
+
 await step('seeds transactions', async () => {
   if (process.env.DB_KIND === 'mariadb') {
     execFileSync('sh', ['-c', 'mariadb -h 127.0.0.1 -u root -proot laukpauk < seed-mariadb.sql'], { stdio: 'inherit' });
