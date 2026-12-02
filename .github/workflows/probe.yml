@@ -8,21 +8,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          repository: roysitumorang/laukpauk-migration
-          ref: b31094211c45b016c1da92630c6533bdffea920b
-      - run: sudo apt-get update >/dev/null && sudo apt-get install -y libwebp-dev >/dev/null
+          repository: roysitumorang/laukpauk-seller
+          ref: 64ba51e8b2609a7687a229a4aa0fb055e1a61b08
       - uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
-      - name: build
-        if: always()
-        shell: bash
+          go-version: stable
+      - shell: bash
         run: |
-          CGO_ENABLED=1 go build ./... 2>&1 | sed 's/^/BUILD: /'
-          exit ${PIPESTATUS[0]}
-      - name: vet
-        if: always()
-        shell: bash
-        run: |
-          go vet ./... 2>&1 | sed 's/^/VET: /'
-          exit ${PIPESTATUS[0]}
+          go install github.com/tdewolff/minify/v2/cmd/minify@latest 2>&1 | tail -2
+          export PATH=$PATH:$(go env GOPATH)/bin
+          minify --version | sed 's/^/OUT: /'
+          make minify 2>&1 | sed 's/^/OUT: /'
+          (cd dist && find . -type f | sort | xargs wc -c) | sed 's/^/OUT: /'
+          du -sb index.html config.js css js | sed 's/^/ORIG: /'
+          for f in $(find dist/js -name '*.js'); do cp $f /tmp/x.mjs; node --check /tmp/x.mjs || echo "BAD: $f"; done 2>&1 | sed 's/^/CHECK: /'
+          head -c 600 dist/index.html | sed 's/^/HTML: /'; echo
+          head -c 300 dist/js/app.js | sed 's/^/JS: /'
