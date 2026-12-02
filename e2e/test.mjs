@@ -355,6 +355,29 @@ await step('settings: changes a default photo', async () => {
   const rec = execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', `SELECT table_name, record_status, table_id IS NULL FROM photos WHERE filename = '${after.def}'`]).toString().trim();
   console.log(`   photo record: ${rec}`);
   if (!after.def || after.def === before.def) throw new Error('default photo not changed');
+  if (after.rowPhoto !== after.def) throw new Error(`record on the old default kept ${after.rowPhoto}`);
+  if (after.editOldDefault[0] !== 200) throw new Error(`editing a record on the old default: ${after.editOldDefault}`);
+  const more = await page.evaluate(async ({ photoB64, first }) => {
+    const token = JSON.parse(localStorage.getItem('laukpauk.seller.session')).token;
+    const call = async (method, path, body, type = 'application/json') => {
+      const res = await fetch('http://localhost:19000' + path, { method, headers: { Authorization: `Bearer ${token}`, 'Content-Type': type }, body });
+      return { status: res.status, json: await res.json().catch(() => null) };
+    };
+    const setting = (await call('GET', '/v1/seller/setting')).json?.data;
+    const bogus = await call('POST', '/v1/seller/setting', JSON.stringify({ ...setting, product_category_default_photo: 'nope.webp' }));
+    const png = Uint8Array.from(atob(photoB64), (c) => c.charCodeAt(0));
+    const wrongTable = (await call('POST', '/v1/seller/photos/banners', png, 'image/png')).json?.data?.filename;
+    const misfiled = await call('POST', '/v1/seller/setting', JSON.stringify({ ...setting, product_category_default_photo: wrongTable }));
+    const second = (await call('POST', '/v1/seller/photos/product_categories', png, 'image/png')).json?.data?.filename;
+    const changed = await call('POST', '/v1/seller/setting', JSON.stringify({ ...setting, product_category_default_photo: second }));
+    return { bogus: [bogus.status, bogus.json?.message], misfiled: [misfiled.status, misfiled.json?.message], changed: changed.status, second, first };
+  }, { photoB64: readPhoto(PHOTO).toString('base64'), first: after.def });
+  console.log(`   more: ${JSON.stringify(more)}`);
+  const states = execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', `SELECT filename = '${more.first}', record_status, deleted_by IS NOT NULL FROM photos WHERE filename IN ('${more.first}', '${more.second}') ORDER BY created_at`]).toString().trim().replace(/\n/g, ' ; ');
+  const rowNow = execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', `SELECT photo = '${more.second}' FROM product_categories WHERE id = '${before.id}'`]).toString().trim();
+  console.log(`   default photo records (first?, status, deleted_by?): ${states}; category on new default: ${rowNow}`);
+  if (more.bogus[0] !== 422 || more.misfiled[0] !== 422 || more.changed !== 200) throw new Error('setting default photo checks failed');
+  if (states !== 't|1|t ; f|0|f' || rowNow !== 't') throw new Error('previous default photo not retired or record not moved');
   if (!img?.endsWith(encodeURIComponent(after.def))) throw new Error('thumbnail not the new default');
 });
 
