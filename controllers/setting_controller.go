@@ -20,17 +20,20 @@ type settingController struct {
 	userService         services.UserService
 	settingService      services.SettingService
 	jsonWebTokenService services.JsonWebTokenService
+	photoService        services.PhotoService
 }
 
 func NewSettingController(
 	userService services.UserService,
 	settingService services.SettingService,
 	jsonWebTokenService services.JsonWebTokenService,
+	photoService services.PhotoService,
 ) *settingController {
 	return &settingController{
 		userService:         userService,
 		settingService:      settingService,
 		jsonWebTokenService: jsonWebTokenService,
+		photoService:        photoService,
 	}
 }
 
@@ -69,8 +72,73 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	setting, err := q.settingService.FindSetting(ctx)
+	if errors.Is(err, models.ErrSettingNotFound) {
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	defaultPhotos := []struct {
+		attribute,
+		tableName,
+		previous,
+		current string
+	}{
+		{"seller_default_photo", "users", setting.SellerDefaultPhoto, request.SellerDefaultPhoto},
+		{"buyer_default_photo", "users", setting.BuyerDefaultPhoto, request.BuyerDefaultPhoto},
+		{"banner_default_photo", "banners", setting.BannerDefaultPhoto, request.BannerDefaultPhoto},
+		{"product_category_default_photo", "product_categories", setting.ProductCategoryDefaultPhoto, request.ProductCategoryDefaultPhoto},
+		{"product_default_photo", "products", setting.ProductDefaultPhoto, request.ProductDefaultPhoto},
+		{"voucher_default_photo", "vouchers", setting.VoucherDefaultPhoto, request.VoucherDefaultPhoto},
+		{"recipe_default_photo", "recipes", setting.RecipeDefaultPhoto, request.RecipeDefaultPhoto},
+	}
+	var filenames []string
+	for _, defaultPhoto := range defaultPhotos {
+		if defaultPhoto.current != defaultPhoto.previous {
+			filenames = append(filenames, defaultPhoto.previous, defaultPhoto.current)
+		}
+	}
+	var photos []*models.Photo
+	if len(filenames) > 0 {
+		if photos, _, err = q.photoService.FindPhotos(
+			ctx,
+			models.NewPhotoFilter().
+				WithRecordStatuses(models.RecordStatusActive).
+				WithTableIDs().
+				WithFilenames(filenames...),
+		); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPhotos")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+		for _, defaultPhoto := range defaultPhotos {
+			if defaultPhoto.current == defaultPhoto.previous {
+				continue
+			}
+			var found bool
+			for _, photo := range photos {
+				if found = photo.Filename == defaultPhoto.current && photo.TableName == defaultPhoto.tableName; found {
+					break
+				}
+			}
+			if !found {
+				return helper.NewResponse(fiber.StatusUnprocessableEntity).
+					SetMessage(defaultPhoto.attribute + ": not found").
+					JSON(c)
+			}
+		}
+	}
+	now := time.Now()
+	nowNano := models.NanoTime{Time: now}
 	request.UpdatedBy = currentUser.ID
-	request.UpdatedAt = models.NanoTime{Time: time.Now()}
+	request.UpdatedAt = nowNano
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
@@ -92,6 +160,30 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
 			JSON(c)
+	}
+	if err = q.settingService.ReplaceDefaultPhotos(ctx, tx, setting, response); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplaceDefaultPhotos")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	for _, photo := range photos {
+		for _, defaultPhoto := range defaultPhotos {
+			if defaultPhoto.current != defaultPhoto.previous &&
+				photo.Filename == defaultPhoto.previous &&
+				photo.TableName == defaultPhoto.tableName {
+				photo.RecordStatus = models.RecordStatusDeleted
+				photo.DeletedBy = &currentUser.ID
+				photo.DeletedAt = &nowNano
+				if _, err = q.photoService.UpdatePhoto(ctx, tx, photo); err != nil {
+					helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePhoto")
+					return helper.NewResponse(fiber.StatusUnprocessableEntity).
+						SetMessage(err.Error()).
+						JSON(c)
+				}
+				break
+			}
+		}
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
