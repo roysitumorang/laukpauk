@@ -20,6 +20,12 @@ type SettingService interface {
 		tx pgx.Tx,
 		request *models.Setting,
 	) (*models.Setting, error)
+	ReplaceDefaultPhotos(
+		ctx context.Context,
+		tx pgx.Tx,
+		previous,
+		current *models.Setting,
+	) error
 }
 
 type settingService struct {
@@ -56,4 +62,18 @@ func (q *settingService) UpdateSetting(
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateSetting")
 	}
 	return response, err
+}
+
+func (q *settingService) ReplaceDefaultPhotos(
+	ctx context.Context,
+	tx pgx.Tx,
+	previous,
+	current *models.Setting,
+) error {
+	ctxt := "SettingService-ReplaceDefaultPhotos"
+	err := q.settingRepository.ReplaceDefaultPhotos(ctx, tx, previous, current)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplaceDefaultPhotos")
+	}
+	return err
 }
