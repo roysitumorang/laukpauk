@@ -81,6 +81,7 @@ func (q *jsonWebTokenRepository) FindJsonWebTokens(
 		"COUNT(1)",
 		`id
 		, user_id
+		, user_agent
 		, created_at
 		, expired_at`,
 	)
@@ -134,6 +135,7 @@ func (q *jsonWebTokenRepository) FindJsonWebTokens(
 		if err = rows.Scan(
 			&jsonWebToken.ID,
 			&jsonWebToken.UserID,
+			&jsonWebToken.UserAgent,
 			&jsonWebToken.CreatedAt,
 			&jsonWebToken.ExpiredAt,
 		); err != nil {
@@ -169,6 +171,7 @@ func (q *jsonWebTokenRepository) FindJsonWebToken(
 		`SELECT
 			id
 			, user_id
+			, user_agent
 			, created_at
 			, expired_at
 		FROM json_web_tokens %s`,
@@ -179,6 +182,7 @@ func (q *jsonWebTokenRepository) FindJsonWebToken(
 	err := q.dbRead.QueryRow(ctx, query, params...).Scan(
 		&response.ID,
 		&response.UserID,
+		&response.UserAgent,
 		&response.CreatedAt,
 		&response.ExpiredAt,
 	)
@@ -203,19 +207,23 @@ func (q *jsonWebTokenRepository) CreateJsonWebToken(
 		ctx,
 		`INSERT INTO json_web_tokens (
 			user_id
+			, user_agent
 			, created_at
 			, expired_at
-		) VALUES ($1, $2, $3)
+		) VALUES ($1, $2, $3, $4)
 		RETURNING id
 			, user_id
+			, user_agent
 			, created_at
 			, expired_at`,
 		request.UserID,
+		request.UserAgent,
 		request.CreatedAt,
 		request.ExpiredAt,
 	).Scan(
 		&response.ID,
 		&response.UserID,
+		&response.UserAgent,
 		&response.CreatedAt,
 		&response.ExpiredAt,
 	); err != nil {

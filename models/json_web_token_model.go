@@ -16,6 +16,7 @@ type JsonWebToken struct {
 	RowNo     int64     `json:"-"`
 	ID        uuid.UUID `json:"-"`
 	UserID    uuid.UUID `json:"user_id"`
+	UserAgent string    `json:"user_agent"`
 	CreatedAt NanoTime  `json:"-"`
 	ExpiredAt NanoTime  `json:"-"`
 }

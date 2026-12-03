@@ -91,15 +91,15 @@ func (q *userController) V1SellerSignIn(c fiber.Ctx) error {
 			WithLogin(request.Login).
 			WithStatuses(models.UserStatusActive),
 	)
-	if err != nil && !errors.Is(err, models.ErrUserNotFound) {
+	if errors.Is(err, models.ErrUserNotFound) || user.EncryptedPassword == nil {
+		return helper.NewResponse(fiber.StatusBadRequest).
+			SetMessage(models.ErrLoginFailed.Error()).
+			JSON(c)
+	}
+	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
 		return helper.NewResponse(fiber.StatusBadRequest).
 			SetMessage(err.Error()).
-			JSON(c)
-	}
-	if user == nil || user.EncryptedPassword == nil {
-		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(models.ErrLoginFailed.Error()).
 			JSON(c)
 	}
 	now := time.Now().In(time.Local)
@@ -173,6 +173,7 @@ func (q *userController) V1SellerSignIn(c fiber.Ctx) error {
 	expiredAt := now.Add(helper.GetAccessTokenAge()).Add(time.Nanosecond)
 	jsonWebTokenRequest := &models.JsonWebToken{
 		UserID:    user.ID,
+		UserAgent: c.UserAgent(),
 		CreatedAt: models.NanoTime{Time: now},
 		ExpiredAt: models.NanoTime{Time: expiredAt},
 	}
@@ -438,7 +439,7 @@ func (q *userController) V1BuyerSignIn(c fiber.Ctx) error {
 			WithLogin(request.Login).
 			WithStatuses(models.UserStatusActive),
 	)
-	if errors.Is(err, models.ErrUserNotFound) {
+	if errors.Is(err, models.ErrUserNotFound) || user.EncryptedPassword == nil {
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(models.ErrLoginFailed.Error()).
 			JSON(c)
@@ -447,11 +448,6 @@ func (q *userController) V1BuyerSignIn(c fiber.Ctx) error {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
-			JSON(c)
-	}
-	if user.EncryptedPassword == nil {
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(models.ErrLoginFailed.Error()).
 			JSON(c)
 	}
 	now := time.Now().In(time.Local)
@@ -525,6 +521,7 @@ func (q *userController) V1BuyerSignIn(c fiber.Ctx) error {
 	expiredAt := now.Add(helper.GetAccessTokenAge()).Add(time.Nanosecond)
 	jsonWebTokenRequest := &models.JsonWebToken{
 		UserID:    user.ID,
+		UserAgent: c.UserAgent(),
 		CreatedAt: models.NanoTime{Time: now},
 		ExpiredAt: models.NanoTime{Time: expiredAt},
 	}
