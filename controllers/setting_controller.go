@@ -103,8 +103,10 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 	nowNano := models.NanoTime{Time: now}
 	request.UpdatedBy = currentUser.ID
 	request.UpdatedAt = nowNano
+	var filenames []string
 	var sellers []*models.User
 	if setting.SellerDefaultPhoto != request.SellerDefaultPhoto {
+		filenames = append(filenames, setting.SellerDefaultPhoto)
 		sellers, _, err = q.userService.FindUsers(
 			ctx,
 			models.NewUserFilter().
@@ -119,6 +121,7 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 	}
 	var buyers []*models.User
 	if setting.BuyerDefaultPhoto != request.BuyerDefaultPhoto {
+		filenames = append(filenames, setting.BuyerDefaultPhoto)
 		buyers, _, err = q.userService.FindUsers(
 			ctx,
 			models.NewUserFilter().
@@ -133,6 +136,7 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 	}
 	var banners []*models.Banner
 	if setting.BannerDefaultPhoto != request.BannerDefaultPhoto {
+		filenames = append(filenames, setting.BannerDefaultPhoto)
 		banners, _, err = q.bannerService.FindBanners(
 			ctx,
 			models.NewBannerFilter().
@@ -147,6 +151,7 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 	}
 	var productCategories []*models.ProductCategory
 	if setting.ProductCategoryDefaultPhoto != request.ProductCategoryDefaultPhoto {
+		filenames = append(filenames, setting.ProductCategoryDefaultPhoto)
 		productCategories, _, err = q.productCategoryService.FindProductCategories(
 			ctx,
 			models.NewProductCategoryFilter().
@@ -161,6 +166,7 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 	}
 	var products []*models.Product
 	if setting.ProductDefaultPhoto != request.ProductDefaultPhoto {
+		filenames = append(filenames, setting.ProductDefaultPhoto)
 		products, _, err = q.productService.FindProducts(
 			ctx,
 			models.NewProductFilter().
@@ -175,6 +181,7 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 	}
 	var vouchers []*models.Voucher
 	if setting.VoucherDefaultPhoto != request.VoucherDefaultPhoto {
+		filenames = append(filenames, setting.VoucherDefaultPhoto)
 		vouchers, _, err = q.voucherService.FindVouchers(
 			ctx,
 			models.NewVoucherFilter().
@@ -189,6 +196,7 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 	}
 	var recipes []*models.Recipe
 	if setting.RecipeDefaultPhoto != request.RecipeDefaultPhoto {
+		filenames = append(filenames, setting.RecipeDefaultPhoto)
 		recipes, _, err = q.recipeService.FindRecipes(
 			ctx,
 			models.NewRecipeFilter().
@@ -196,6 +204,21 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 		)
 		if err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindRecipes")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+	}
+	var photos []*models.Photo
+	if len(filenames) > 0 {
+		photos, _, err = q.photoService.FindPhotos(
+			ctx,
+			models.NewPhotoFilter().
+				WithRecordStatuses(models.RecordStatusActive).
+				WithFilenames(filenames...),
+		)
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPhotos")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
 				SetMessage(err.Error()).
 				JSON(c)
@@ -222,6 +245,17 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
 			JSON(c)
+	}
+	for _, photo := range photos {
+		photo.RecordStatus = models.RecordStatusDeleted
+		photo.DeletedBy = &currentUser.ID
+		photo.DeletedAt = &nowNano
+		if _, err = q.photoService.UpdatePhoto(ctx, tx, photo); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePhoto")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
 	}
 	for _, seller := range sellers {
 		seller.Photo = response.SellerDefaultPhoto
