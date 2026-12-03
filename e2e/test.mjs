@@ -1088,6 +1088,25 @@ await step('push: registers the service worker and sends the FID', async () => {
   const targets = execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', `SELECT u.role, count(*) FROM notification_targets t JOIN users u ON u.id = t.user_id GROUP BY 1`]).toString().trim().replace(/\n/g, ' ; ');
   console.log(`   push: ${JSON.stringify(res)}; targets: ${targets}; logs: ${JSON.stringify(pushLogs.slice(-3))}`);
   if (!res.workers.some((u) => u?.endsWith('/firebase-messaging-sw.js'))) throw new Error('service worker not registered');
+  const session = await page.evaluate(() => localStorage.getItem('laukpauk.seller.session'));
+  const base = new URL(page.url()).origin + '/';
+  const persistent = await chromium.launchPersistentContext('/tmp/pw-push-profile', { channel: 'chromium', permissions: ['notifications'] });
+  const logs = [];
+  try {
+    const p2 = await persistent.newPage();
+    p2.on('console', (m) => logs.push(m.text()));
+    await p2.goto(base);
+    await p2.evaluate((v) => localStorage.setItem('laukpauk.seller.session', v), session);
+    await p2.goto(base + '#/transactions');
+    let fid = null;
+    for (let i = 0; i < 30 && !fid; i++) { await p2.waitForTimeout(1000); fid = await p2.evaluate(() => localStorage.getItem('laukpauk.seller.fid')); }
+    await p2.waitForTimeout(2000);
+    const rows = execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', `SELECT u.role || '|' || (t.firebase_installation_id = '${fid}') FROM notification_targets t JOIN users u ON u.id = t.user_id`]).toString().trim().replace(/\n/g, ' ; ');
+    console.log(`   persistent profile: fid=${fid}; targets: ${rows}; logs: ${JSON.stringify(logs.slice(-3))}`);
+    if (!fid || !rows.includes('seller|t')) throw new Error('FID not registered or not saved');
+  } finally {
+    await persistent.close();
+  }
 });
 
 await step('signs out', async () => {
