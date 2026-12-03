@@ -1,4 +1,4 @@
-import { setUnauthorizedHandler } from './api.js';
+import { api, setUnauthorizedHandler } from './api.js';
 import { clearSession, getSession, isSignedIn } from './auth.js';
 import { currentPath, fallback, guard, navigate, route, start } from './router.js';
 import { $, $$, html, mount } from './ui.js';
@@ -89,7 +89,10 @@ fallback(() => mount(html`<div class="text-center py-5"><h1 class="h4">Halaman t
 setUnauthorizedHandler(redirectToLogin);
 
 $('#signOut').addEventListener('click', async () => {
-  await Promise.race([stopPush(), new Promise((resolve) => setTimeout(resolve, 3000))]);
+  await Promise.race([
+    stopPush().then(() => api.del('/v1/seller/users/sign_out')).catch(() => {}),
+    new Promise((resolve) => setTimeout(resolve, 3000)),
+  ]);
   clearSession();
   pushStarted = false;
   navigate('/login');
