@@ -290,27 +290,6 @@ func PhotoLocation(filename string) string {
 	return Sprintf(".%s", PhotoPath(filename))
 }
 
-// SavePhoto writes an uploaded JPG, PNG or WEBP image to the photo directory as WEBP.
-func SavePhoto(body []byte, mimetype, filename string) error {
-	dst := PhotoLocation(filename)
-	if err := os.WriteFile(dst, body, 0644); err != nil {
-		return err
-	}
-	switch mimetype {
-	case "image/jpeg":
-		if err := Jpeg2Webp(dst, dst); err != nil {
-			_ = os.Remove(dst)
-			return err
-		}
-	case "image/png":
-		if err := Png2Webp(dst, dst); err != nil {
-			_ = os.Remove(dst)
-			return err
-		}
-	}
-	return os.Chmod(dst, 0644)
-}
-
 func Jpeg2Webp(src, dst string) error {
 	input, err := os.Open(src)
 	if err != nil {
