@@ -1,6 +1,6 @@
 # Old endpoints used by laukpauk_mobile
 
-Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://github.com/roysitumorang/laukpauk_mobile), branch `dev`) makes, taken from its Retrofit interfaces in `android/app/src/main/java/id/laukpauk/data/remote/`. The list reflects the app after its seller and market code was removed (all products belong to a single seller) and after every call moved to JSON bodies, JWT auth and the `X-Version-Code` / `X-Request-Id` headers ([laukpauk_mobile#12](https://github.com/roysitumorang/laukpauk_mobile/pull/12)). Sign-in is `POST buyer/users/sign_in` and buyer registration is `POST buyer/users` ([laukpauk_mobile#13](https://github.com/roysitumorang/laukpauk_mobile/pull/13), [#14](https://github.com/roysitumorang/laukpauk_mobile/pull/14), [#26](https://github.com/roysitumorang/laukpauk_mobile/pull/26)), the home banners come from `GET buyer/banners` ([laukpauk_mobile#21](https://github.com/roysitumorang/laukpauk_mobile/pull/21)), the product lists and product search use `GET buyer/products` ([laukpauk_mobile#22](https://github.com/roysitumorang/laukpauk_mobile/pull/22)), the product detail screen uses `GET buyer/products/{id}` ([laukpauk_mobile#23](https://github.com/roysitumorang/laukpauk_mobile/pull/23)) and the cart uses `GET` / `POST buyer/cart` ([laukpauk_mobile#25](https://github.com/roysitumorang/laukpauk_mobile/pull/25), [#27](https://github.com/roysitumorang/laukpauk_mobile/pull/27)), checkout's delivery address comes from `buyer/delivery_addresses` ([laukpauk_mobile#28](https://github.com/roysitumorang/laukpauk_mobile/pull/28), [#38](https://github.com/roysitumorang/laukpauk_mobile/pull/38)) and its delivery schedule options from `GET buyer/delivery_plans/now` ([laukpauk_mobile#29](https://github.com/roysitumorang/laukpauk_mobile/pull/29)), and its delivery cost is the address's `distance_km` times `delivery_cost_per_km` of `GET buyer/setting` ([laukpauk_mobile#39](https://github.com/roysitumorang/laukpauk_mobile/pull/39)), and push notifications register the app's Firebase Installation ID with `POST buyer/notification_targets` ([laukpauk-mobile#64](https://github.com/roysitumorang/laukpauk-mobile/pull/64)). These are the endpoints the app calls, not the endpoints this repository serves; use this list to map the app onto the current API.
+Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://github.com/roysitumorang/laukpauk_mobile), branch `dev`) makes, taken from its Retrofit interfaces in `android/app/src/main/java/id/laukpauk/data/remote/`. The list reflects the app after its seller and market code was removed (all products belong to a single seller) and after every call moved to JSON bodies, JWT auth and the `X-Version-Code` / `X-Request-Id` headers ([laukpauk_mobile#12](https://github.com/roysitumorang/laukpauk_mobile/pull/12)). Sign-in is `POST buyer/users/sign_in` and buyer registration is `POST buyer/users` ([laukpauk_mobile#13](https://github.com/roysitumorang/laukpauk_mobile/pull/13), [#14](https://github.com/roysitumorang/laukpauk_mobile/pull/14), [#26](https://github.com/roysitumorang/laukpauk_mobile/pull/26)), the home banners come from `GET buyer/banners` ([laukpauk_mobile#21](https://github.com/roysitumorang/laukpauk_mobile/pull/21)), the product lists and product search use `GET buyer/products` ([laukpauk_mobile#22](https://github.com/roysitumorang/laukpauk_mobile/pull/22)), the product detail screen uses `GET buyer/products/{id}` ([laukpauk_mobile#23](https://github.com/roysitumorang/laukpauk_mobile/pull/23)) and the cart uses `GET` / `POST buyer/cart` ([laukpauk_mobile#25](https://github.com/roysitumorang/laukpauk_mobile/pull/25), [#27](https://github.com/roysitumorang/laukpauk_mobile/pull/27)), checkout's delivery address comes from `buyer/delivery_addresses` ([laukpauk_mobile#28](https://github.com/roysitumorang/laukpauk_mobile/pull/28), [#38](https://github.com/roysitumorang/laukpauk_mobile/pull/38)) and its delivery schedule options from `GET buyer/delivery_plans/now` ([laukpauk_mobile#29](https://github.com/roysitumorang/laukpauk_mobile/pull/29)), and its delivery cost is the address's `distance_km` times `delivery_cost_per_km` of `GET buyer/setting` ([laukpauk_mobile#39](https://github.com/roysitumorang/laukpauk_mobile/pull/39)), and push notifications register the app's Firebase Installation ID with `POST buyer/notification_targets` and remove it on sign-out with `DELETE buyer/notification_targets/{fid}` ([laukpauk-mobile#64](https://github.com/roysitumorang/laukpauk-mobile/pull/64), [#65](https://github.com/roysitumorang/laukpauk-mobile/pull/65)). These are the endpoints the app calls, not the endpoints this repository serves; use this list to map the app onto the current API.
 
 ## Conventions
 
@@ -30,7 +30,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 - [PaymentApi](#paymentapi) (2)
 - [ProductApi](#productapi) (8)
 - [PromoApi](#promoapi) (2)
-- [PushApi](#pushapi) (1)
+- [PushApi](#pushapi) (2)
 - [RepeatOrderApi](#repeatorderapi) (2)
 - [RecipeApi](#recipeapi) (3)
 - [SettingApi](#settingapi) (3)
@@ -97,6 +97,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 | GET | `Promo/getPromoAroundOfThisLatLong` | yes | `PromoApi.getPromoAroundOfThisLatLong` |
 | GET | `Promo/getPromoItem/{idPromoItem}` | no | `PromoApi.getPromoItem` |
 | POST | `buyer/notification_targets` | yes | `PushApi.saveNotificationTarget` |
+| DELETE | `buyer/notification_targets/{fid}` | yes | `PushApi.deleteNotificationTarget` |
 | GET | `RO/getItemTransaksi` | yes | `RepeatOrderApi.getTransactionItem` |
 | POST | `RO/addToCart` | yes | `RepeatOrderApi.addToCart` |
 | GET | `buyer/recipes` | no | `RecipeApi.buyerRecipes` |
@@ -1707,7 +1708,7 @@ Response (`PromoResponses.Detail`):
 
 App method: `PushApi.saveNotificationTarget`.
 
-Links this app instance's Firebase Installation ID (FID) to the signed-in buyer, so the backend can send the buyer personal push notifications. FCM registers the app by FID (`firebase_messaging_installation_id_enabled`), so there is no FCM token. The app sends the FID from `FirebaseInstallations.getId()` on sign-in and app start, and every FID that `FirebaseMessagingService.onRegistered` reports. Re-sending the same FID is fine; a FID saved for another user moves to this buyer (shared device). On sign-out the app deletes its FID on the device instead of calling an endpoint. Answers `201` with the target in `data`; a missing `fid` answers `400` with `fid: is required`.
+Links this app instance's Firebase Installation ID (FID) to the signed-in buyer, so the backend can send the buyer personal push notifications. FCM registers the app by FID (`firebase_messaging_installation_id_enabled`), so there is no FCM token. The app sends the FID from `FirebaseInstallations.getId()` on sign-in and app start, and every FID that `FirebaseMessagingService.onRegistered` reports. Re-sending the same FID is fine; a FID saved for another user moves to this buyer (shared device). On sign-out the app removes it with `DELETE buyer/notification_targets/{fid}`. Answers `201` with the target in `data`; a missing `fid` answers `400` with `fid: is required`.
 
 Request:
 
@@ -1737,6 +1738,21 @@ Response (`PushResponses.NotificationTargetEnvelope`):
   }
 }
 ```
+
+### `DELETE buyer/notification_targets/{fid}`
+
+App method: `PushApi.deleteNotificationTarget`.
+
+On sign-out, before the session is cleared: removes this app instance's FID from the signed-in buyer's notification targets, so the buyer's personal notifications stop reaching the device. Answers `204` with no body. If the call fails, the app deletes its FID on the device instead (`FirebaseInstallations.delete()`).
+
+Request:
+
+```http
+DELETE buyer/notification_targets/<fid>
+Authorization: Bearer <JWT>
+```
+
+Response: `204 No Content`.
 
 ## RepeatOrderApi
 
