@@ -2,9 +2,9 @@ package controllers
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
+	"image/jpeg"
+	"image/png"
 	"io"
 	"log/slog"
 	"os"
@@ -14,6 +14,8 @@ import (
 	"github.com/gabriel-vasile/mimetype"
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
+	"github.com/kolesa-team/go-webp/encoder"
+	"github.com/kolesa-team/go-webp/webp"
 	"github.com/roysitumorang/laukpauk/helper"
 	"github.com/roysitumorang/laukpauk/middlewares"
 	"github.com/roysitumorang/laukpauk/models"
@@ -78,9 +80,85 @@ func (q *photoController) V1SellerCreate(c fiber.Ctx) (err error) {
 			JSON(c)
 	}
 	request.Filename = helper.Sprintf("%s.webp", uuid.NewV4().String())
-	dst := helper.PhotoLocation(request.Filename)
-	if err = os.WriteFile(dst, body, 0644); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrWriteFile")
+	tmp, err := os.CreateTemp("", "*.tmp")
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateTemp")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	tmpFile := tmp.Name()
+	defer func() {
+		_ = os.Remove(tmpFile)
+	}()
+	defer func() {
+		_ = tmp.Close()
+	}()
+	if _, err = tmp.Write(body); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrWrite")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	switch request.Mimetype {
+	case "image/jpeg":
+		image, err := jpeg.Decode(tmp)
+		if err != nil {
+			return err
+		}
+		options, err := encoder.NewLossyEncoderOptions(encoder.PresetDefault, 80)
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewLossyEncoderOptions")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+		if err = webp.Encode(tmp, image, options); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrEncode")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+	case "image/png":
+		image, err := png.Decode(tmp)
+		if err != nil {
+			return err
+		}
+		options, err := encoder.NewLossyEncoderOptions(encoder.PresetDefault, 80)
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewLossyEncoderOptions")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+		if err = webp.Encode(tmp, image, options); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrEncode")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+	}
+	if _, err = tmp.Seek(0, io.SeekStart); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSeek")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	dst, err := os.Create(helper.PhotoLocation(request.Filename))
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreate")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if request.Bytesize, err = io.Copy(dst, tmp); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCopy")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err = dst.Sync(); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSync")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
 			JSON(c)
@@ -88,57 +166,11 @@ func (q *photoController) V1SellerCreate(c fiber.Ctx) (err error) {
 	committed := false
 	defer func() {
 		if !committed {
-			_ = os.Remove(dst)
+			_ = os.Remove(dst.Name())
 		}
 	}()
-	switch request.Mimetype {
-	case "image/jpeg":
-		if err = helper.Jpeg2Webp(dst, dst); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrJpeg2Webp")
-			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
-				JSON(c)
-		}
-	case "image/png":
-		if err = helper.Png2Webp(dst, dst); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrPng2Webp")
-			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
-				JSON(c)
-		}
-	}
-	if err = os.Chmod(dst, 0644); err != nil {
+	if err = os.Chmod(dst.Name(), 0644); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrChmod")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	file, err := os.Open(dst)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrOpen")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	defer func() {
-		_ = file.Close()
-	}()
-	buffer := make([]byte, 512)
-	n, err := io.ReadFull(file, buffer)
-	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
-		err = nil
-	}
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReadFull")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	hasher := sha256.New()
-	_, _ = hasher.Write(buffer[:n])
-	remainingBytes, err := io.Copy(hasher, file)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCopy")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
 			JSON(c)
@@ -148,8 +180,6 @@ func (q *photoController) V1SellerCreate(c fiber.Ctx) (err error) {
 	createdBy := currentUser.ID
 	request.RecordStatus = models.RecordStatusActive
 	request.Mimetype = "image/webp"
-	request.Bytesize = int64(n) + remainingBytes
-	request.Checksum = hex.EncodeToString(hasher.Sum(nil))
 	request.CreatedBy = createdBy
 	request.CreatedAt = nowNano
 	request.UpdatedBy = createdBy

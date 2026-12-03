@@ -8,8 +8,6 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"image/jpeg"
-	"image/png"
 	"io"
 	"math"
 	"math/big"
@@ -26,8 +24,6 @@ import (
 	"github.com/godruoyi/go-snowflake"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/joho/godotenv"
-	"github.com/kolesa-team/go-webp/encoder"
-	"github.com/kolesa-team/go-webp/webp"
 	"github.com/roysitumorang/laukpauk/keys"
 	"github.com/roysitumorang/laukpauk/pools"
 	"github.com/sqids/sqids-go"
@@ -288,61 +284,6 @@ func PhotoPath(filename string, baseURLs ...string) string {
 
 func PhotoLocation(filename string) string {
 	return Sprintf(".%s", PhotoPath(filename))
-}
-
-func Jpeg2Webp(src, dst string) error {
-	input, err := os.Open(src)
-	if err != nil {
-		return err
-	}
-	defer func() {
-		_ = input.Close()
-	}()
-	image, err := jpeg.Decode(input)
-	if err != nil {
-		return err
-	}
-	output, err := os.Create(dst)
-	if err != nil {
-		return err
-	}
-	defer func() {
-		_ = output.Close()
-	}()
-	options, err := encoder.NewLossyEncoderOptions(encoder.PresetDefault, 80)
-	if err != nil {
-		return err
-	}
-	return webp.Encode(output, image, options)
-}
-
-func Png2Webp(src, dst string) error {
-	input, err := os.Open(src)
-	if err != nil {
-		return err
-	}
-	defer func() {
-		_ = input.Close()
-	}()
-	image, err := png.Decode(input)
-	if err != nil {
-		return err
-	}
-	output, err := os.Create(dst)
-	if err != nil {
-		return err
-	}
-	defer func() {
-		_ = output.Close()
-	}()
-	options, err := encoder.NewLossyEncoderOptions(encoder.PresetDefault, 80)
-	if err != nil {
-		return err
-	}
-	if err = webp.Encode(output, image, options); err != nil {
-		return err
-	}
-	return webp.Encode(output, image, options)
 }
 
 func RandomInteger(bound int64) int64 {
