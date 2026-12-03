@@ -2,6 +2,8 @@ package controllers
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"image/jpeg"
 	"image/png"
@@ -151,7 +153,9 @@ func (q *photoController) V1SellerCreate(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if request.Bytesize, err = io.Copy(dst, tmp); err != nil {
+	hasher := sha256.New()
+	multiWriter := io.MultiWriter(dst, hasher)
+	if request.Bytesize, err = io.Copy(multiWriter, tmp); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCopy")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
@@ -180,6 +184,7 @@ func (q *photoController) V1SellerCreate(c fiber.Ctx) (err error) {
 	createdBy := currentUser.ID
 	request.RecordStatus = models.RecordStatusActive
 	request.Mimetype = "image/webp"
+	request.Checksum = hex.EncodeToString(hasher.Sum(nil))
 	request.CreatedBy = createdBy
 	request.CreatedAt = nowNano
 	request.UpdatedBy = createdBy
