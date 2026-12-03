@@ -1058,7 +1058,7 @@ await step('photos: a broken JPG gets a 400', async () => {
     return [r.status, (await r.json().catch(() => null))?.message];
   });
   console.log(`   broken jpg: ${JSON.stringify(res)}`);
-  const tmps = execFileSync('sh', ['-c', 'find "${GITHUB_WORKSPACE:-.}" -path '*images*' -name '*.tmp' | wc -l']).toString().trim();
+  const tmps = execFileSync('sh', ['-c', 'find "${GITHUB_WORKSPACE:-.}" -path "*images*" -name "*.tmp" | wc -l']).toString().trim();
   console.log(`   leftover .tmp files: ${tmps}`);
   if (res[0] !== 400) throw new Error(`broken jpg: ${res}`);
 });
