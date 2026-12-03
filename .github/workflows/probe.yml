@@ -8,19 +8,26 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          repository: roysitumorang/laukpauk-migration
-          ref: 973590bb9799baeb18fd3fca3f8e4f110417122f
+          ref: 28582bee61368e444cbaddcb88b2e0f09d04b559
       - run: sudo apt-get update >/dev/null && sudo apt-get install -y libwebp-dev >/dev/null
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
       - name: build
+        if: always()
         shell: bash
         run: |
-          CGO_ENABLED=1 go build ./... 2>&1 | sed 's/^/BUILD: /'
+          go build -gcflags=all=-e ./... 2>&1 | sed 's/^/BUILD: /'
           exit ${PIPESTATUS[0]}
       - name: vet
+        if: always()
         shell: bash
         run: |
           go vet ./... 2>&1 | sed 's/^/VET: /'
+          exit ${PIPESTATUS[0]}
+      - name: test
+        if: always()
+        shell: bash
+        run: |
+          go test -count=1 ./... 2>&1 | sed 's/^/TEST: /'
           exit ${PIPESTATUS[0]}
