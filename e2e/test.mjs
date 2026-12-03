@@ -1028,6 +1028,9 @@ await step('settings: buyer and seller defaults move the right users', async () 
 await step('settings: product default moves variants and recipe items', async () => {
   const q = (sql) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', sql]).toString().trim();
   const old = q(`SELECT product_default_photo FROM setting`);
+  q(`WITH p AS (SELECT id FROM products WHERE id IN (SELECT product_id FROM recipe_items) LIMIT 1) UPDATE products SET photo = '${old}' WHERE id IN (SELECT id FROM p)`);
+  q(`UPDATE product_variants SET product_photo = '${old}' WHERE product_id IN (SELECT id FROM products WHERE photo = '${old}')`);
+  q(`UPDATE recipe_items SET product_photo = '${old}' WHERE product_id IN (SELECT id FROM products WHERE photo = '${old}')`);
   const before = q(`SELECT (SELECT count(*) FROM products WHERE photo = '${old}') || '|' || (SELECT count(*) FROM product_variants WHERE product_photo = '${old}') || '|' || (SELECT count(*) FROM recipe_items WHERE product_photo = '${old}')`);
   const res = await page.evaluate(async (photoB64) => {
     const token = JSON.parse(localStorage.getItem('laukpauk.seller.session')).token;
@@ -1044,7 +1047,7 @@ await step('settings: product default moves variants and recipe items', async ()
   const leftOld = q(`SELECT (SELECT count(*) FROM products WHERE photo = '${old}') || '|' || (SELECT count(*) FROM product_variants WHERE product_photo = '${old}') || '|' || (SELECT count(*) FROM recipe_items WHERE product_photo = '${old}')`);
   const onNew = q(`SELECT (SELECT count(*) FROM products WHERE photo = '${res.photo}') || '|' || (SELECT count(*) FROM product_variants WHERE product_photo = '${res.photo}') || '|' || (SELECT count(*) FROM recipe_items WHERE product_photo = '${res.photo}')`);
   console.log(`   products|variants|recipe items on old default before: ${before}, after: ${leftOld}; on new: ${onNew}; status ${res.status}`);
-  if (res.status !== 200 || leftOld !== '0|0|0' || onNew !== before) throw new Error('product default not fully moved');
+  if (res.status !== 200 || leftOld !== '0|0|0' || onNew !== before || before.startsWith('0|')) throw new Error('product default not fully moved');
 });
 
 await step('signs out', async () => {
