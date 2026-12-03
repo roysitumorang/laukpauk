@@ -381,32 +381,6 @@ await step('settings: changes a default photo', async () => {
   if (!img?.endsWith(encodeURIComponent(after.def))) throw new Error('thumbnail not the new default');
 });
 
-await step('settings: buyer and seller defaults move the right users', async () => {
-  const q = (sql) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', sql]).toString().trim();
-  const before = q(`SELECT role, photo = (SELECT CASE WHEN u.role = 'buyer' THEN buyer_default_photo ELSE seller_default_photo END FROM setting), count(*) FROM users u GROUP BY 1, 2 ORDER BY 1, 2`).replace(/\n/g, ' ; ');
-  console.log(`   before (role|on default|count): ${before}`);
-  const res = await page.evaluate(async (photoB64) => {
-    const token = JSON.parse(localStorage.getItem('laukpauk.seller.session')).token;
-    const call = async (method, path, body, type = 'application/json') => {
-      const r = await fetch('http://localhost:19000' + path, { method, headers: { Authorization: `Bearer ${token}`, 'Content-Type': type }, body });
-      return { status: r.status, json: await r.json().catch(() => null) };
-    };
-    const png = Uint8Array.from(atob(photoB64), (c) => c.charCodeAt(0));
-    const setting = (await call('GET', '/v1/seller/setting')).json?.data;
-    const buyer = (await call('POST', '/v1/seller/photos/users', png, 'image/png')).json?.data?.filename;
-    const r1 = await call('POST', '/v1/seller/setting', JSON.stringify({ ...setting, buyer_default_photo: buyer }));
-    const s2 = (await call('GET', '/v1/seller/setting')).json?.data;
-    const seller = (await call('POST', '/v1/seller/photos/users', png, 'image/png')).json?.data?.filename;
-    const r2 = await call('POST', '/v1/seller/setting', JSON.stringify({ ...s2, seller_default_photo: seller }));
-    return { buyer, seller, r1: r1.status, r2: r2.status };
-  }, readPhoto(PHOTO).toString('base64'));
-  console.log(`   changes: ${JSON.stringify(res)}`);
-  const after = q(`SELECT role, photo, count(*) FROM users WHERE photo IN ('${res.buyer}', '${res.seller}') GROUP BY 1, 2 ORDER BY 1`).replace(/\n/g, ' ; ').replaceAll(res.buyer, 'NEW_BUYER').replaceAll(res.seller, 'NEW_SELLER');
-  console.log(`   after (role|photo|count): ${after}`);
-  if (res.r1 !== 200 || res.r2 !== 200) throw new Error('setting update failed');
-  if (/buyer\|NEW_SELLER|seller\|NEW_BUYER/.test(after)) throw new Error(`users moved to the wrong default: ${after}`);
-});
-
 await step('seeds transactions', async () => {
   if (process.env.DB_KIND === 'mariadb') {
     execFileSync('sh', ['-c', 'mariadb -h 127.0.0.1 -u root -proot laukpauk < seed-mariadb.sql'], { stdio: 'inherit' });
@@ -1030,6 +1004,33 @@ await step('signs out', async () => {
   await page.goto(APP + '#/settings');
   await page.waitForURL(/#\/login\?next=%2Fsettings/);
 });
+
+await step('settings: buyer and seller defaults move the right users', async () => {
+  const q = (sql) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', sql]).toString().trim();
+  const before = q(`SELECT role, photo = (SELECT CASE WHEN u.role = 'buyer' THEN buyer_default_photo ELSE seller_default_photo END FROM setting), count(*) FROM users u GROUP BY 1, 2 ORDER BY 1, 2`).replace(/\n/g, ' ; ');
+  console.log(`   before (role|on default|count): ${before}`);
+  const res = await page.evaluate(async (photoB64) => {
+    const token = JSON.parse(localStorage.getItem('laukpauk.seller.session')).token;
+    const call = async (method, path, body, type = 'application/json') => {
+      const r = await fetch('http://localhost:19000' + path, { method, headers: { Authorization: `Bearer ${token}`, 'Content-Type': type }, body });
+      return { status: r.status, json: await r.json().catch(() => null) };
+    };
+    const png = Uint8Array.from(atob(photoB64), (c) => c.charCodeAt(0));
+    const setting = (await call('GET', '/v1/seller/setting')).json?.data;
+    const buyer = (await call('POST', '/v1/seller/photos/users', png, 'image/png')).json?.data?.filename;
+    const r1 = await call('POST', '/v1/seller/setting', JSON.stringify({ ...setting, buyer_default_photo: buyer }));
+    const s2 = (await call('GET', '/v1/seller/setting')).json?.data;
+    const seller = (await call('POST', '/v1/seller/photos/users', png, 'image/png')).json?.data?.filename;
+    const r2 = await call('POST', '/v1/seller/setting', JSON.stringify({ ...s2, seller_default_photo: seller }));
+    return { buyer, seller, r1: r1.status, r2: r2.status };
+  }, readPhoto(PHOTO).toString('base64'));
+  console.log(`   changes: ${JSON.stringify(res)}`);
+  const after = q(`SELECT role, photo, count(*) FROM users WHERE photo IN ('${res.buyer}', '${res.seller}') GROUP BY 1, 2 ORDER BY 1`).replace(/\n/g, ' ; ').replaceAll(res.buyer, 'NEW_BUYER').replaceAll(res.seller, 'NEW_SELLER');
+  console.log(`   after (role|photo|count): ${after}`);
+  if (res.r1 !== 200 || res.r2 !== 200) throw new Error('setting update failed');
+  if (/buyer\|NEW_SELLER|seller\|NEW_BUYER/.test(after)) throw new Error(`users moved to the wrong default: ${after}`);
+});
+
 
 await browser.close();
 // screenshots go through the log as base64: the artifact store is not reachable from where they are reviewed
