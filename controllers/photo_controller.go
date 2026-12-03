@@ -129,7 +129,7 @@ func (q *photoController) V1SellerCreate(c fiber.Ctx) (err error) {
 			JSON(c)
 	}
 	hasher := sha256.New()
-	hasher.Write(buffer[:n])
+	_, _ = hasher.Write(buffer[:n])
 	remainingBytes, err := io.Copy(hasher, file)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCopy")
