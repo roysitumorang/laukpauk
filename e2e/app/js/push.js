@@ -39,3 +39,14 @@ export async function startPush() {
     console.warn('Push notifications unavailable:', error);
   }
 }
+
+// Before sign-out: removes this browser's FID from the signed-in seller's notification targets.
+export async function stopPush() {
+  if (!app || !isSignedIn()) return;
+  try {
+    const fid = await getId(getInstallations(app));
+    if (fid) await api.del(`/v1/seller/notification_targets/${encodeURIComponent(fid)}`);
+  } catch (error) {
+    console.warn('Push notifications: target not removed:', error);
+  }
+}

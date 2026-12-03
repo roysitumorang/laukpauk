@@ -1130,6 +1130,13 @@ await step('push: registers the service worker and sends the FID', async () => {
     const rows = execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', `SELECT u.role || '|' || (t.firebase_installation_id = '${fid}') FROM notification_targets t JOIN users u ON u.id = t.user_id`]).toString().trim().replace(/\n/g, ' ; ');
     console.log(`   persistent profile: fid=${fid}; targets: ${rows}; logs: ${JSON.stringify(logs.slice(-12))}`);
     if (!fid || posted.some((f) => f !== fid) || !rows.includes('seller|t') || !logs.some((l) => /200 .*fcmregistrations/.test(l))) throw new Error('FID not registered or not saved');
+    const deleted = [];
+    p2.on('response', (r) => { if (r.request().method() === 'DELETE' && /notification_targets/.test(r.url())) deleted.push(r.status() + ' ' + r.url().split('/').pop()); });
+    await p2.locator('#signOut').click();
+    await p2.waitForURL(/#\/login/);
+    const left = execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', `SELECT count(*) FROM notification_targets WHERE firebase_installation_id = '${fid}'`]).toString().trim();
+    console.log(`   sign-out: deleted ${JSON.stringify(deleted)}; targets left for the FID: ${left}`);
+    if (left !== '0' || !deleted.some((d) => d.startsWith('204 ') && d.endsWith(fid))) throw new Error('target not removed on sign-out');
   } finally {
     await persistent.close();
   }

@@ -17,7 +17,7 @@ import { renderRecipeDetail } from './pages/recipe-detail.js';
 import { renderNotifications } from './pages/notifications.js';
 import { renderBuyerPoints } from './pages/buyer-points.js';
 import { renderUsers } from './pages/users.js';
-import { startPush } from './push.js';
+import { startPush, stopPush } from './push.js';
 
 const PUBLIC_ROUTES = new Set(['/login']);
 let pushStarted = false;
@@ -88,7 +88,8 @@ fallback(() => mount(html`<div class="text-center py-5"><h1 class="h4">Halaman t
 
 setUnauthorizedHandler(redirectToLogin);
 
-$('#signOut').addEventListener('click', () => {
+$('#signOut').addEventListener('click', async () => {
+  await Promise.race([stopPush(), new Promise((resolve) => setTimeout(resolve, 3000))]);
   clearSession();
   pushStarted = false;
   navigate('/login');
