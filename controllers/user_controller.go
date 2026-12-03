@@ -57,6 +57,7 @@ func (q *userController) Mount(r fiber.Router) {
 	r.Group("/v1/seller").
 		Post("/sign_in", q.V1SellerSignIn).
 		Get("/me", sellerKeyAuth, q.V1SellerMe).
+		Delete("/sign_out", q.V1SellerSignOut).
 		Get("", sellerKeyAuth, q.V1SellerIndex).
 		Post("", sellerOwnerKeyAuth, q.V1SellerCreate).
 		Get("/:id", sellerKeyAuth, q.V1SellerShow).
@@ -69,7 +70,9 @@ func (q *userController) Mount(r fiber.Router) {
 		Post("", q.V1BuyerSignUp).
 		Post("/sign_in", q.V1BuyerSignIn).
 		Get("/me", buyerKeyAuth, q.V1BuyerMe).
+		Delete("/sign_out", q.V1BuyerSignOut).
 		Post("/mobile_phone/confirm", buyerKeyAuth, q.V1BuyerConfirmMobilePhone)
+
 }
 
 func (q *userController) V1SellerSignIn(c fiber.Ctx) error {
@@ -208,6 +211,46 @@ func (q *userController) V1SellerMe(c fiber.Ctx) error {
 	return helper.NewResponse(fiber.StatusOK).
 		SetData(currentUser).
 		JSON(c)
+}
+
+func (q *userController) V1SellerSignOut(c fiber.Ctx) error {
+	ctx := c.Context()
+	ctxt := "UserController-V1SellerSignOut"
+	currentJsonWebToken, _ := c.Locals(models.CurrentJsonWebToken).(*models.JsonWebToken)
+	tx, err := repositories.BeginTx(ctx)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	defer func(ctx context.Context) {
+		if err = tx.Rollback(ctx); errors.Is(err, pgx.ErrTxClosed) {
+			err = nil
+		}
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
+		}
+	}(ctx)
+	if _, err = q.jsonWebTokenService.DeleteJsonWebToken(
+		ctx,
+		tx,
+		models.NewJsonWebTokenFilter().
+			WithJsonWebTokenIDs(currentJsonWebToken.ID),
+	); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteJsonWebToken")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err = tx.Commit(ctx); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	return helper.NewResponse(fiber.StatusNoContent).
+		SendStatus(c)
 }
 
 func (q *userController) V1BuyerSignUp(c fiber.Ctx) error {
@@ -520,6 +563,46 @@ func (q *userController) V1BuyerMe(c fiber.Ctx) error {
 	return helper.NewResponse(fiber.StatusOK).
 		SetData(currentUser).
 		JSON(c)
+}
+
+func (q *userController) V1BuyerSignOut(c fiber.Ctx) error {
+	ctx := c.Context()
+	ctxt := "UserController-V1BuyerSignOut"
+	currentJsonWebToken, _ := c.Locals(models.CurrentJsonWebToken).(*models.JsonWebToken)
+	tx, err := repositories.BeginTx(ctx)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	defer func(ctx context.Context) {
+		if err = tx.Rollback(ctx); errors.Is(err, pgx.ErrTxClosed) {
+			err = nil
+		}
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
+		}
+	}(ctx)
+	if _, err = q.jsonWebTokenService.DeleteJsonWebToken(
+		ctx,
+		tx,
+		models.NewJsonWebTokenFilter().
+			WithJsonWebTokenIDs(currentJsonWebToken.ID),
+	); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteJsonWebToken")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err = tx.Commit(ctx); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	return helper.NewResponse(fiber.StatusNoContent).
+		SendStatus(c)
 }
 
 func (q *userController) V1BuyerConfirmMobilePhone(c fiber.Ctx) error {
