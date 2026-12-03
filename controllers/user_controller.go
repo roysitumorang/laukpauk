@@ -57,7 +57,7 @@ func (q *userController) Mount(r fiber.Router) {
 	r.Group("/v1/seller").
 		Post("/sign_in", q.V1SellerSignIn).
 		Get("/me", sellerKeyAuth, q.V1SellerMe).
-		Delete("/sign_out", q.V1SellerSignOut).
+		Delete("/sign_out", sellerKeyAuth, q.V1SellerSignOut).
 		Get("", sellerKeyAuth, q.V1SellerIndex).
 		Post("", sellerOwnerKeyAuth, q.V1SellerCreate).
 		Get("/:id", sellerKeyAuth, q.V1SellerShow).
@@ -70,7 +70,7 @@ func (q *userController) Mount(r fiber.Router) {
 		Post("", q.V1BuyerSignUp).
 		Post("/sign_in", q.V1BuyerSignIn).
 		Get("/me", buyerKeyAuth, q.V1BuyerMe).
-		Delete("/sign_out", q.V1BuyerSignOut).
+		Delete("/sign_out", buyerKeyAuth, q.V1BuyerSignOut).
 		Post("/mobile_phone/confirm", buyerKeyAuth, q.V1BuyerConfirmMobilePhone)
 
 }
