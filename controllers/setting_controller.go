@@ -104,28 +104,21 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 	request.UpdatedBy = currentUser.ID
 	request.UpdatedAt = nowNano
 	var filenames []string
-	var sellers []*models.User
+	var userPhotos []string
 	if setting.SellerDefaultPhoto != request.SellerDefaultPhoto {
 		filenames = append(filenames, setting.SellerDefaultPhoto)
-		sellers, _, err = q.userService.FindUsers(
-			ctx,
-			models.NewUserFilter().
-				WithPhoto(setting.SellerDefaultPhoto),
-		)
-		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUsers")
-			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
-				JSON(c)
-		}
+		userPhotos = append(userPhotos, setting.SellerDefaultPhoto)
 	}
-	var buyers []*models.User
 	if setting.BuyerDefaultPhoto != request.BuyerDefaultPhoto {
 		filenames = append(filenames, setting.BuyerDefaultPhoto)
-		buyers, _, err = q.userService.FindUsers(
+		userPhotos = append(userPhotos, setting.BuyerDefaultPhoto)
+	}
+	var users []*models.User
+	if len(userPhotos) > 0 {
+		users, _, err = q.userService.FindUsers(
 			ctx,
 			models.NewUserFilter().
-				WithPhoto(setting.BuyerDefaultPhoto),
+				WithPhotos(userPhotos...),
 		)
 		if err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUsers")
@@ -257,18 +250,12 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 				JSON(c)
 		}
 	}
-	for _, seller := range sellers {
-		seller.Photo = response.SellerDefaultPhoto
-		if _, err = q.userService.UpdateUser(ctx, tx, seller); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
-			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
-				JSON(c)
+	for _, user := range users {
+		user.Photo = response.SellerDefaultPhoto
+		if user.Photo == setting.BuyerDefaultPhoto {
+			user.Photo = response.BuyerDefaultPhoto
 		}
-	}
-	for _, buyer := range buyers {
-		buyer.Photo = response.BuyerDefaultPhoto
-		if _, err = q.userService.UpdateUser(ctx, tx, buyer); err != nil {
+		if _, err = q.userService.UpdateUser(ctx, tx, user); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
 				SetMessage(err.Error()).
