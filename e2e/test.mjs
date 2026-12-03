@@ -1131,12 +1131,16 @@ await step('push: registers the service worker and sends the FID', async () => {
     console.log(`   persistent profile: fid=${fid}; targets: ${rows}; logs: ${JSON.stringify(logs.slice(-12))}`);
     if (!fid || posted.some((f) => f !== fid) || !rows.includes('seller|t') || !logs.some((l) => /200 .*fcmregistrations/.test(l))) throw new Error('FID not registered or not saved');
     const deleted = [];
-    p2.on('response', (r) => { if (r.request().method() === 'DELETE' && /notification_targets/.test(r.url())) deleted.push(r.status() + ' ' + r.url().split('/').pop()); });
+    p2.on('response', (r) => { if (r.request().method() === 'DELETE') deleted.push(r.status() + ' ' + r.url().split('/').pop()); });
     await p2.locator('#signOut').click();
     await p2.waitForURL(/#\/login/);
     const left = execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', `SELECT count(*) FROM notification_targets WHERE firebase_installation_id = '${fid}'`]).toString().trim();
     console.log(`   sign-out: deleted ${JSON.stringify(deleted)}; targets left for the FID: ${left}`);
     if (left !== '0' || !deleted.some((d) => d.startsWith('204 ') && d.endsWith(fid))) throw new Error('target not removed on sign-out');
+    const oldToken = JSON.parse(session).token;
+    const me = await p2.evaluate(async (t) => (await fetch('http://localhost:19000/v1/seller/users/me', { headers: { Authorization: `Bearer ${t}` } })).status, oldToken);
+    console.log(`   after sign-out: GET /v1/seller/users/me with the old JWT -> ${me}`);
+    if (!deleted.includes('204 sign_out') || deleted.indexOf('204 sign_out') < deleted.findIndex((d) => d.endsWith(fid)) || me !== 401) throw new Error('JWT not deleted on sign-out');
   } finally {
     await persistent.close();
   }
