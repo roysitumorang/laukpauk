@@ -161,14 +161,14 @@ type UserFilter struct {
 	ExcludedUserIDs []uuid.UUID
 	Roles,
 	Statuses,
-	ReferralCodes []string
+	ReferralCodes,
+	Photos []string
 	Login,
 	Keyword,
 	Username,
 	Email,
 	MobilePhone,
 	PasswordResetToken,
-	Photo,
 	PaginationURL string
 	Sortings    []Sorting
 	MapSortings Map
@@ -209,6 +209,11 @@ func (q *UserFilter) WithReferralCodes(referralCodes ...string) *UserFilter {
 	return q
 }
 
+func (q *UserFilter) WithPhotos(photos ...string) *UserFilter {
+	q.Photos = photos
+	return q
+}
+
 func (q *UserFilter) WithLogin(login string) *UserFilter {
 	q.Login = login
 	return q
@@ -236,11 +241,6 @@ func (q *UserFilter) WithMobilePhone(mobilePhone string) *UserFilter {
 
 func (q *UserFilter) WithPasswordResetToken(passwordResetToken string) *UserFilter {
 	q.PasswordResetToken = passwordResetToken
-	return q
-}
-
-func (q *UserFilter) WithPhoto(photo string) *UserFilter {
-	q.Photo = photo
 	return q
 }
 
