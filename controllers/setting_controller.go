@@ -164,7 +164,6 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 				WithRecordStatuses(models.RecordStatusActive).
 				WithTableNames("setting").
 				WithTableIDs(setting.ID).
-				WithPhotoIDs().
 				WithFilenames(newFilenames...),
 		); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPhotos")
