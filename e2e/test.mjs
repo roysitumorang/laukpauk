@@ -13,7 +13,7 @@ mkdirSync('shots', { recursive: true });
 const problems = [];
 let failures = 0;
 const pushLogs = [];
-const browser = await chromium.launch();
+const browser = await chromium.launch({ channel: 'chromium' });
 const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, timezoneId: 'Asia/Jakarta', locale: 'id-ID', permissions: ['notifications'] });
 const page = await context.newPage();
 page.setDefaultTimeout(10000);
