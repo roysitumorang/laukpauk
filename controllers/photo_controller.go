@@ -103,9 +103,9 @@ func (q *photoController) V1SellerCreate(c fiber.Ctx) (err error) {
 	case "image/jpeg":
 		image, err := jpeg.Decode(bytes.NewReader(body))
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDecode")
+			helper.Log(ctx, slog.LevelWarn, err.Error(), ctxt, "ErrDecode")
 			return helper.NewResponse(fiber.StatusBadRequest).
-				SetMessage(err.Error()).
+				SetMessage("photo: invalid JPG/PNG/WEBP file").
 				JSON(c)
 		}
 		options, err := encoder.NewLossyEncoderOptions(encoder.PresetDefault, 80)
@@ -124,9 +124,9 @@ func (q *photoController) V1SellerCreate(c fiber.Ctx) (err error) {
 	case "image/png":
 		image, err := png.Decode(bytes.NewReader(body))
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDecode")
+			helper.Log(ctx, slog.LevelWarn, err.Error(), ctxt, "ErrDecode")
 			return helper.NewResponse(fiber.StatusBadRequest).
-				SetMessage(err.Error()).
+				SetMessage("photo: invalid JPG/PNG/WEBP file").
 				JSON(c)
 		}
 		options, err := encoder.NewLossyEncoderOptions(encoder.PresetDefault, 80)
