@@ -7,13 +7,13 @@ import {
 const PATH = '/v1/seller/setting';
 
 const DEFAULT_PHOTOS = [
-  { key: 'product_default_photo', label: 'Produk', table: 'setting' },
-  { key: 'product_category_default_photo', label: 'Kategori produk', table: 'setting' },
-  { key: 'banner_default_photo', label: 'Banner', table: 'setting' },
-  { key: 'voucher_default_photo', label: 'Voucher', table: 'setting' },
-  { key: 'recipe_default_photo', label: 'Resep', table: 'setting' },
-  { key: 'seller_default_photo', label: 'Penjual', table: 'setting' },
-  { key: 'buyer_default_photo', label: 'Pembeli', table: 'setting' },
+  { key: 'product_default_photo', label: 'Produk' },
+  { key: 'product_category_default_photo', label: 'Kategori produk' },
+  { key: 'banner_default_photo', label: 'Banner' },
+  { key: 'voucher_default_photo', label: 'Voucher' },
+  { key: 'recipe_default_photo', label: 'Resep' },
+  { key: 'seller_default_photo', label: 'Penjual' },
+  { key: 'buyer_default_photo', label: 'Pembeli' },
 ];
 
 function toggle(name, label, checked, help = '') {
@@ -189,9 +189,9 @@ export async function renderSettings(_params, _query, isCurrent) {
     setBusy(button, true);
     try {
       const values = collect(form, s);
-      for (const { key, table } of DEFAULT_PHOTOS) {
+      for (const { key } of DEFAULT_PHOTOS) {
         const file = fileOf(form, key);
-        if (file) values[key] = (await api.uploadPhoto(table, file)).filename;
+        if (file) values[key] = (await api.uploadPhoto('setting', file)).filename;
       }
       const saved = await api.post(PATH, values);
       forgetSetting();
