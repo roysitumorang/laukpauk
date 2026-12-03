@@ -1050,6 +1050,19 @@ await step('settings: product default moves variants and recipe items', async ()
   if (res.status !== 200 || leftOld !== '0|0|0' || onNew !== before || before.startsWith('0|')) throw new Error('product default not fully moved');
 });
 
+await step('photos: a broken JPG gets a 400', async () => {
+  const res = await page.evaluate(async () => {
+    const token = JSON.parse(localStorage.getItem('laukpauk.seller.session')).token;
+    const body = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01, 0x00, 0x00, 0x01]);
+    const r = await fetch('http://localhost:19000/v1/seller/photos/products', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'image/jpeg' }, body });
+    return [r.status, (await r.json().catch(() => null))?.message];
+  });
+  console.log(`   broken jpg: ${JSON.stringify(res)}`);
+  const tmps = execFileSync('sh', ['-c', 'find "${GITHUB_WORKSPACE:-.}" -path '*images*' -name '*.tmp' | wc -l']).toString().trim();
+  console.log(`   leftover .tmp files: ${tmps}`);
+  if (res[0] !== 400) throw new Error(`broken jpg: ${res}`);
+});
+
 await step('signs out', async () => {
   await page.getByRole('button', { name: 'Keluar' }).click();
   await page.waitForURL(/#\/login/);
