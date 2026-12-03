@@ -462,12 +462,17 @@ func (q *SellerAccount) Validate(creating bool) error {
 	if q.Photo = strings.TrimSpace(q.Photo); q.Photo == "" {
 		return errors.New("photo: is required")
 	}
-	if creating || q.Base64Password != "" {
-		password, err := decodePassword(q.Base64Password)
-		if err != nil {
-			return err
+	if q.Base64Password = strings.TrimSpace(q.Base64Password); q.Base64Password == "" {
+		if creating {
+			return errors.New("password: is required")
 		}
-		q.Password = password
+		return nil
+	}
+	if q.Password, err = helper.Base64Decode(q.Base64Password); err != nil {
+		return fmt.Errorf("password: %s", err.Error())
+	}
+	if utf8.RuneCountInString(q.Password) < MinPasswordLength {
+		return fmt.Errorf("password: requires at least %d characters", MinPasswordLength)
 	}
 	return nil
 }
@@ -479,8 +484,16 @@ type PasswordChange struct {
 }
 
 func (q *PasswordChange) Validate() (err error) {
-	q.Password, err = decodePassword(q.Base64Password)
-	return
+	if q.Base64Password = strings.TrimSpace(q.Base64Password); q.Base64Password == "" {
+		return errors.New("password: is required")
+	}
+	if q.Password, err = helper.Base64Decode(q.Base64Password); err != nil {
+		return fmt.Errorf("password: %s", err.Error())
+	}
+	if utf8.RuneCountInString(q.Password) < MinPasswordLength {
+		return fmt.Errorf("password: requires at least %d characters", MinPasswordLength)
+	}
+	return nil
 }
 
 // Deactivation is a request to deactivate an account.
@@ -493,19 +506,4 @@ func (q *Deactivation) Validate() error {
 		return errors.New("reason: is required")
 	}
 	return nil
-}
-
-// decodePassword decodes a base64-encoded password and checks its length.
-func decodePassword(base64Password string) (string, error) {
-	if base64Password = strings.TrimSpace(base64Password); base64Password == "" {
-		return "", errors.New("password: is required")
-	}
-	password, err := helper.Base64Decode(base64Password)
-	if err != nil {
-		return "", fmt.Errorf("password: %s", err.Error())
-	}
-	if utf8.RuneCountInString(password) < MinPasswordLength {
-		return "", fmt.Errorf("password: requires at least %d characters", MinPasswordLength)
-	}
-	return password, nil
 }
