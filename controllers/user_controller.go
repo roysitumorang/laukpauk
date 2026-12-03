@@ -700,6 +700,7 @@ func (q *userController) V1SellerShow(c fiber.Ctx) (err error) {
 	ctxt := "UserController-V1SellerShow"
 	userID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrUserNotFound.Error()).
 			JSON(c)
@@ -728,6 +729,7 @@ func (q *userController) V1SellerCreate(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	request, statusCode, err := sanitizers.ValidateSellerAccount(ctx, c, true)
 	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateSellerAccount")
 		return helper.NewResponse(statusCode).
 			SetMessage(err.Error()).
 			JSON(c)
@@ -829,6 +831,7 @@ func (q *userController) V1SellerCreate(c fiber.Ctx) (err error) {
 		UpdatedAt:         now,
 	}
 	if err = user.Validate(); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
 		return helper.NewResponse(fiber.StatusBadRequest).
 			SetMessage(err.Error()).
 			JSON(c)
@@ -893,6 +896,7 @@ func (q *userController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	userID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrUserNotFound.Error()).
 			JSON(c)
@@ -916,6 +920,7 @@ func (q *userController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	}
 	request, statusCode, err := sanitizers.ValidateSellerAccount(ctx, c, false)
 	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateSellerAccount")
 		return helper.NewResponse(statusCode).
 			SetMessage(err.Error()).
 			JSON(c)
@@ -1030,6 +1035,7 @@ func (q *userController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	user.UpdatedBy = &currentUser.ID
 	user.UpdatedAt = now
 	if err = user.Validate(); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
 		return helper.NewResponse(fiber.StatusBadRequest).
 			SetMessage(err.Error()).
 			JSON(c)
@@ -1095,6 +1101,7 @@ func (q *userController) V1SellerUpdatePassword(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	userID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrUserNotFound.Error()).
 			JSON(c)
@@ -1118,6 +1125,7 @@ func (q *userController) V1SellerUpdatePassword(c fiber.Ctx) (err error) {
 	}
 	request, statusCode, err := sanitizers.ValidatePasswordChange(ctx, c)
 	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidatePasswordChange")
 		return helper.NewResponse(statusCode).
 			SetMessage(err.Error()).
 			JSON(c)
@@ -1175,6 +1183,7 @@ func (q *userController) V1SellerDeactivate(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	userID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrUserNotFound.Error()).
 			JSON(c)
@@ -1208,6 +1217,7 @@ func (q *userController) V1SellerDeactivate(c fiber.Ctx) (err error) {
 	}
 	request, statusCode, err := sanitizers.ValidateDeactivation(ctx, c)
 	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateDeactivation")
 		return helper.NewResponse(statusCode).
 			SetMessage(err.Error()).
 			JSON(c)
@@ -1260,6 +1270,7 @@ func (q *userController) V1SellerActivate(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	userID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrUserNotFound.Error()).
 			JSON(c)
