@@ -330,11 +330,6 @@ type SignInResponse struct {
 	User      *User    `json:"user"`
 }
 
-var MapUserAccountSortings = map[string]struct{}{
-	SortingFieldID:   {},
-	SortingFieldName: {},
-}
-
 // UserAccount is the request body a seller sends to create or update an
 // account: a staff seller (owner only) or a buyer. Address and referrer only
 // apply to buyers.
