@@ -117,28 +117,44 @@ func FindUsers(ctx context.Context, c fiber.Ctx) (*models.UserFilter, error) {
 	return response, nil
 }
 
-// bindJSON decodes a JSON body and runs validate on it.
-func bindJSON[T any](ctx context.Context, c fiber.Ctx, ctxt string, validate func(*T) error) (*T, int, error) {
-	var response T
+func ValidateSellerAccount(ctx context.Context, c fiber.Ctx, creating bool) (*models.SellerAccount, int, error) {
+	ctxt := "UserSanitizer-ValidateSellerAccount"
+	var response models.SellerAccount
 	if err := c.Bind().JSON(&response); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrJSON")
 		return nil, fiber.StatusBadRequest, err
 	}
-	if err := validate(&response); err != nil {
+	if err := (&response).Validate(creating); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
 		return nil, fiber.StatusBadRequest, err
 	}
 	return &response, fiber.StatusOK, nil
 }
 
-func ValidateSellerAccount(ctx context.Context, c fiber.Ctx, creating bool) (*models.SellerAccount, int, error) {
-	return bindJSON(ctx, c, "UserSanitizer-ValidateSellerAccount", func(q *models.SellerAccount) error { return q.Validate(creating) })
-}
-
 func ValidatePasswordChange(ctx context.Context, c fiber.Ctx) (*models.PasswordChange, int, error) {
-	return bindJSON(ctx, c, "UserSanitizer-ValidatePasswordChange", (*models.PasswordChange).Validate)
+	ctxt := "UserSanitizer-ValidatePasswordChange"
+	var response models.PasswordChange
+	if err := c.Bind().JSON(&response); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrJSON")
+		return nil, fiber.StatusBadRequest, err
+	}
+	if err := (&response).Validate(); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
+		return nil, fiber.StatusBadRequest, err
+	}
+	return &response, fiber.StatusOK, nil
 }
 
 func ValidateDeactivation(ctx context.Context, c fiber.Ctx) (*models.Deactivation, int, error) {
-	return bindJSON(ctx, c, "UserSanitizer-ValidateDeactivation", (*models.Deactivation).Validate)
+	ctxt := "UserSanitizer-ValidateDeactivation"
+	var response models.Deactivation
+	if err := c.Bind().JSON(&response); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrJSON")
+		return nil, fiber.StatusBadRequest, err
+	}
+	if err := (&response).Validate(); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
+		return nil, fiber.StatusBadRequest, err
+	}
+	return &response, fiber.StatusOK, nil
 }
