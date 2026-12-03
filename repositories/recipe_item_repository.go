@@ -41,6 +41,12 @@ type RecipeItemRepository interface {
 		tx pgx.Tx,
 		request *models.RecipeItem,
 	) (*models.RecipeItem, error)
+	ReplaceProductPhoto(
+		ctx context.Context,
+		tx pgx.Tx,
+		oldProductPhoto,
+		newProductPhoto string,
+	) error
 }
 
 type recipeItemRepository struct {
@@ -585,6 +591,30 @@ func (q *recipeItemRepository) SaveRecipeItem(
 		return q.CreateRecipeItem(ctx, tx, request)
 	}
 	return q.UpdateRecipeItem(ctx, tx, request)
+}
+
+func (q *recipeItemRepository) ReplaceProductPhoto(
+	ctx context.Context,
+	tx pgx.Tx,
+	oldProductPhoto,
+	newProductPhoto string,
+) error {
+	ctxt := "RecipeItemRepository-ReplaceProductPhoto"
+	if oldProductPhoto == newProductPhoto {
+		return nil
+	}
+	_, err := tx.Exec(
+		ctx,
+		`UPDATE recipe_items SET
+			product_photo = $1
+		WHERE product_photo = $2`,
+		newProductPhoto,
+		oldProductPhoto,
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+	}
+	return err
 }
 
 func (q *recipeItemRepository) buildCondition(request *models.RecipeItemFilter, sb *strings.Builder) (condition string, params []any) {

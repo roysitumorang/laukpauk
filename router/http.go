@@ -319,8 +319,10 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 		q.BannerService,
 		q.ProductCategoryService,
 		q.ProductService,
+		q.ProductVariantService,
 		q.VoucherService,
 		q.RecipeService,
+		q.RecipeItemService,
 	).Mount(app.Group("/setting"))
 	controllers.NewPaymentChannelController(
 		q.UserService,
