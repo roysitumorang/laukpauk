@@ -1025,15 +1025,6 @@ await step('settings: buyer and seller defaults move the right users', async () 
 });
 
 
-await browser.close();
-// screenshots go through the log as base64: the artifact store is not reachable from where they are reviewed
-const { readdirSync, readFileSync } = await import('node:fs');
-for (const file of readdirSync('shots')) {
-  const b64 = readFileSync(`shots/${file}`).toString('base64');
-  for (let i = 0; i < b64.length; i += 4000) console.log(`SHOT:${file}:${i / 4000}:${b64.slice(i, i + 4000)}`);
-}
-writeFileSync('problems.txt', problems.join('\n'));
-
 await step('settings: product default moves variants and recipe items', async () => {
   const q = (sql) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', sql]).toString().trim();
   const old = q(`SELECT product_default_photo FROM setting`);
@@ -1062,6 +1053,15 @@ await step('signs out', async () => {
   await page.goto(APP + '#/settings');
   await page.waitForURL(/#\/login\?next=%2Fsettings/);
 });
+
+await browser.close();
+// screenshots go through the log as base64: the artifact store is not reachable from where they are reviewed
+const { readdirSync, readFileSync } = await import('node:fs');
+for (const file of readdirSync('shots')) {
+  const b64 = readFileSync(`shots/${file}`).toString('base64');
+  for (let i = 0; i < b64.length; i += 4000) console.log(`SHOT:${file}:${i / 4000}:${b64.slice(i, i + 4000)}`);
+}
+writeFileSync('problems.txt', problems.join('\n'));
 
 console.log(`RESULT failures=${failures} problems=${problems.length}`);
 process.exit(failures ? 1 : 0);
