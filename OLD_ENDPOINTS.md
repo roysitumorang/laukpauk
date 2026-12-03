@@ -18,7 +18,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 
 ## Contents
 
-- [AccountApi](#accountapi) (5)
+- [AccountApi](#accountapi) (4)
 - [AddressApi](#addressapi) (4)
 - [AuthApi](#authapi) (5)
 - [CartApi](#cartapi) (4)
@@ -44,7 +44,6 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 
 | Method | Path | JWT required | App method |
 |---|---|---|---|
-| GET | `Auth/removeToken` | yes | `AccountApi.removeToken` |
 | POST | `Auth/gantiNomor` | yes | `AccountApi.changeNumber` |
 | POST | `Auth/verifikasiNomor` | yes | `AccountApi.numberVerification` |
 | GET | `Auth/jumlahGantiNomorHPForToday` | yes | `AccountApi.phoneNumberChangeCountForToday` |
@@ -122,25 +121,6 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 | GET | `buyer/vouchers/{id}` | yes | `VoucherApi.buyerVoucher` |
 
 ## AccountApi
-
-### `GET Auth/removeToken`
-
-App method: `AccountApi.removeToken`.
-
-Request:
-
-```http
-GET Auth/removeToken?cartCode=<cartCode>
-Authorization: Bearer <JWT>
-```
-
-Response (`AccountResponses.RemoveToken`):
-
-```json
-{
-  "removeToken": true
-}
-```
 
 ### `POST Auth/gantiNomor`
 
