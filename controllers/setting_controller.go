@@ -251,9 +251,10 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 		}
 	}
 	for _, user := range users {
-		user.Photo = response.SellerDefaultPhoto
 		if user.Photo == setting.BuyerDefaultPhoto {
 			user.Photo = response.BuyerDefaultPhoto
+		} else {
+			user.Photo = response.SellerDefaultPhoto
 		}
 		if _, err = q.userService.UpdateUser(ctx, tx, user); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
