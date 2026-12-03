@@ -417,7 +417,6 @@ var MapUserSortings = map[string]struct{}{
 	SortingFieldID:    {},
 	"name":            {},
 	"username":        {},
-	"created_at":      {},
 	"last_sign_in_at": {},
 }
 
