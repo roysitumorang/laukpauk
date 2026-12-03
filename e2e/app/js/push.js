@@ -32,9 +32,8 @@ export async function startPush() {
       });
     }
     saveTarget(await getId(getInstallations(app)));
-    const serviceWorkerRegistration = await navigator.serviceWorker.register(
-      `firebase-messaging-sw.js?${new URLSearchParams(firebase)}`,
-    );
+    await navigator.serviceWorker.register(`firebase-messaging-sw.js?${new URLSearchParams(firebase)}`);
+    const serviceWorkerRegistration = await navigator.serviceWorker.ready;
     await register(messaging, { vapidKey, serviceWorkerRegistration });
   } catch (error) {
     console.warn('Push notifications unavailable:', error);
