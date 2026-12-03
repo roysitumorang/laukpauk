@@ -257,6 +257,7 @@ type VoucherFilter struct {
 	Codes               []string
 	Purchase            int64
 	TransactionDatetime NanoTime
+	Photo,
 	Keyword,
 	PaginationURL string
 	Sortings    []Sorting
@@ -315,6 +316,11 @@ func (q *VoucherFilter) WithPurchase(purchase int64) *VoucherFilter {
 
 func (q *VoucherFilter) WithTransactionDatetime(transactionDatetime time.Time) *VoucherFilter {
 	q.TransactionDatetime = NanoTime{Time: transactionDatetime}
+	return q
+}
+
+func (q *VoucherFilter) WithPhoto(photo string) *VoucherFilter {
+	q.Photo = photo
 	return q
 }
 

@@ -50,6 +50,13 @@ func init() {
 			}
 			if _, err = tx.Exec(
 				ctx,
+				`CREATE INDEX product_categories_photo_idx ON product_categories (photo);`,
+			); err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+				return
+			}
+			if _, err = tx.Exec(
+				ctx,
 				`CREATE INDEX product_categories_created_by_idx ON product_categories (created_by);`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")

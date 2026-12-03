@@ -84,6 +84,7 @@ type RecipeFilter struct {
 	ExcludedRecipeIDs []uuid.UUID
 	RecordStatuses []RecordStatus
 	Names          []string
+	Photo,
 	Keyword,
 	PaginationURL string
 	Sortings    []Sorting
@@ -117,6 +118,11 @@ func (q *RecipeFilter) WithRecordStatuses(recordStatuses ...RecordStatus) *Recip
 
 func (q *RecipeFilter) WithNames(names ...string) *RecipeFilter {
 	q.Names = names
+	return q
+}
+
+func (q *RecipeFilter) WithPhoto(photo string) *RecipeFilter {
+	q.Photo = photo
 	return q
 }
 

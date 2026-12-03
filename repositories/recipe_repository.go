@@ -586,6 +586,12 @@ func (q *recipeRepository) buildCondition(request *models.RecipeFilter, sb *stri
 		_, _ = fmt.Fprintf(sb, "(name IN (%s) OR deleted_name IN (%s))", placeholders, placeholders)
 		conds = append(conds, sb.String())
 	}
+	if request.Photo != "" {
+		params = append(params, request.Photo)
+		sb.Reset()
+		_, _ = fmt.Fprintf(sb, "photo = $%d", len(params))
+		conds = append(conds, sb.String())
+	}
 	if request.Keyword != "" {
 		sb.Reset()
 		_, _ = fmt.Fprintf(sb, "%%%s%%", request.Keyword)

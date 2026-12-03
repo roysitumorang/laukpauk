@@ -6,6 +6,7 @@ import (
 	"net/mail"
 	"net/url"
 	"strings"
+	"unicode/utf8"
 	"uuid"
 
 	"github.com/nyaruka/phonenumbers"
@@ -167,6 +168,7 @@ type UserFilter struct {
 	Email,
 	MobilePhone,
 	PasswordResetToken,
+	Photo,
 	PaginationURL string
 	Sortings    []Sorting
 	MapSortings Map
@@ -234,6 +236,11 @@ func (q *UserFilter) WithMobilePhone(mobilePhone string) *UserFilter {
 
 func (q *UserFilter) WithPasswordResetToken(passwordResetToken string) *UserFilter {
 	q.PasswordResetToken = passwordResetToken
+	return q
+}
+
+func (q *UserFilter) WithPhoto(photo string) *UserFilter {
+	q.Photo = photo
 	return q
 }
 
@@ -509,7 +516,7 @@ func decodePassword(base64Password string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("password: %s", err.Error())
 	}
-	if len([]rune(password)) < MinPasswordLength {
+	if utf8.RuneCountInString(password) < MinPasswordLength {
 		return "", fmt.Errorf("password: requires at least %d characters", MinPasswordLength)
 	}
 	return password, nil
