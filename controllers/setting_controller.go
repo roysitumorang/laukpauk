@@ -113,31 +113,31 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 	var newFilenames []string
 	if setting.SellerDefaultPhoto != request.SellerDefaultPhoto {
 		oldfilenames = append(oldfilenames, setting.SellerDefaultPhoto)
-		newFilenames = append(newFilenames, setting.SellerDefaultPhoto)
+		newFilenames = append(newFilenames, request.SellerDefaultPhoto)
 	}
 	if setting.BuyerDefaultPhoto != request.BuyerDefaultPhoto {
 		oldfilenames = append(oldfilenames, setting.BuyerDefaultPhoto)
-		newFilenames = append(newFilenames, setting.BuyerDefaultPhoto)
+		newFilenames = append(newFilenames, request.BuyerDefaultPhoto)
 	}
 	if setting.BannerDefaultPhoto != request.BannerDefaultPhoto {
 		oldfilenames = append(oldfilenames, setting.BannerDefaultPhoto)
-		newFilenames = append(newFilenames, setting.BannerDefaultPhoto)
+		newFilenames = append(newFilenames, request.BannerDefaultPhoto)
 	}
 	if setting.ProductCategoryDefaultPhoto != request.ProductCategoryDefaultPhoto {
 		oldfilenames = append(oldfilenames, setting.ProductCategoryDefaultPhoto)
-		newFilenames = append(newFilenames, setting.ProductCategoryDefaultPhoto)
+		newFilenames = append(newFilenames, request.ProductCategoryDefaultPhoto)
 	}
 	if setting.ProductDefaultPhoto != request.ProductDefaultPhoto {
 		oldfilenames = append(oldfilenames, setting.ProductDefaultPhoto)
-		newFilenames = append(newFilenames, setting.ProductDefaultPhoto)
+		newFilenames = append(newFilenames, request.ProductDefaultPhoto)
 	}
 	if setting.VoucherDefaultPhoto != request.VoucherDefaultPhoto {
 		oldfilenames = append(oldfilenames, setting.VoucherDefaultPhoto)
-		newFilenames = append(newFilenames, setting.VoucherDefaultPhoto)
+		newFilenames = append(newFilenames, request.VoucherDefaultPhoto)
 	}
 	if setting.RecipeDefaultPhoto != request.RecipeDefaultPhoto {
 		oldfilenames = append(oldfilenames, setting.RecipeDefaultPhoto)
-		newFilenames = append(newFilenames, setting.RecipeDefaultPhoto)
+		newFilenames = append(newFilenames, request.RecipeDefaultPhoto)
 	}
 	var oldPhotos []*models.Photo
 	if len(oldfilenames) > 0 {
@@ -146,6 +146,7 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 			models.NewPhotoFilter().
 				WithRecordStatuses(models.RecordStatusActive).
 				WithTableNames("setting").
+				WithTableIDs(setting.ID).
 				WithFilenames(oldfilenames...),
 		); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPhotos")
@@ -162,6 +163,7 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 			models.NewPhotoFilter().
 				WithRecordStatuses(models.RecordStatusActive).
 				WithTableNames("setting").
+				WithTableIDs(setting.ID).
 				WithPhotoIDs().
 				WithFilenames(newFilenames...),
 		); err != nil {
