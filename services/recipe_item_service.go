@@ -35,6 +35,12 @@ type RecipeItemService interface {
 		tx pgx.Tx,
 		request *models.RecipeItem,
 	) (*models.RecipeItem, error)
+	ReplaceProductPhoto(
+		ctx context.Context,
+		tx pgx.Tx,
+		oldProductPhoto,
+		newProductPhoto string,
+	) error
 }
 
 type recipeItemService struct {
@@ -128,4 +134,18 @@ func (q *recipeItemService) SaveRecipeItem(
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSaveRecipeItem")
 	}
 	return response, err
+}
+
+func (q *recipeItemService) ReplaceProductPhoto(
+	ctx context.Context,
+	tx pgx.Tx,
+	oldProductPhoto,
+	newProductPhoto string,
+) error {
+	ctxt := "RecipeItemService-ReplaceProductPhoto"
+	err := q.recipeItemRepository.ReplaceProductPhoto(ctx, tx, oldProductPhoto, newProductPhoto)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplaceProductPhoto")
+	}
+	return err
 }

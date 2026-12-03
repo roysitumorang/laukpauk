@@ -17,21 +17,21 @@ func init() {
 			if _, err = tx.Exec(
 				ctx,
 				`CREATE TABLE notifications (
-				id UUID NOT NULL PRIMARY KEY DEFAULT uuidv7()
-				, user_id UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
-				, notification_type text NOT NULL
-				, link text
-				, link_id UUID
-				, subject text NOT NULL
-				, body text NOT NULL
-				, photo text
-				, params JSONB NOT NULL
-				, created_by UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
-				, created_at bigint NOT NULL
-				, queued_at bigint
-				, sent_at bigint
-				, read_at bigint
-			);`,
+					id UUID NOT NULL PRIMARY KEY DEFAULT uuidv7()
+					, user_id UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
+					, notification_type text NOT NULL
+					, link text
+					, link_id UUID
+					, subject text NOT NULL
+					, body text NOT NULL
+					, photo text
+					, params JSONB NOT NULL
+					, created_by UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
+					, created_at bigint NOT NULL
+					, queued_at bigint
+					, sent_at bigint
+					, read_at bigint
+				);`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 				return

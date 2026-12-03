@@ -60,6 +60,13 @@ func init() {
 			}
 			if _, err = tx.Exec(
 				ctx,
+				`CREATE INDEX recipes_photo_idx ON recipes (photo);`,
+			); err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+				return
+			}
+			if _, err = tx.Exec(
+				ctx,
 				`CREATE INDEX recipes_created_by_idx ON recipes (created_by);`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")

@@ -39,6 +39,12 @@ type ProductService interface {
 		tx pgx.Tx,
 		request *models.Product,
 	) (*models.Product, error)
+	ReplacePhoto(
+		ctx context.Context,
+		tx pgx.Tx,
+		oldPhoto,
+		newPhoto string,
+	) error
 }
 
 type productService struct {
@@ -160,4 +166,18 @@ func (q *productService) SaveProduct(
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSaveProduct")
 	}
 	return response, err
+}
+
+func (q *productService) ReplacePhoto(
+	ctx context.Context,
+	tx pgx.Tx,
+	oldPhoto,
+	newPhoto string,
+) error {
+	ctxt := "ProductService-ReplacePhoto"
+	err := q.productRepository.ReplacePhoto(ctx, tx, oldPhoto, newPhoto)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplacePhoto")
+	}
+	return err
 }

@@ -14,7 +14,7 @@ import (
 var ErrSettingNotFound = errors.New("setting not found")
 
 type Setting struct {
-	ID                                   uint64          `json:"-"`
+	ID                                   uuid.UUID       `json:"-"`
 	VacationMode                         bool            `json:"vacation_mode"`
 	VacationEndDate                      *NanoTime       `json:"vacation_end_date"`
 	VoucherEnabled                       bool            `json:"voucher_enabled"`

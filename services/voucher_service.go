@@ -30,6 +30,12 @@ type VoucherService interface {
 		tx pgx.Tx,
 		request *models.Voucher,
 	) (*models.Voucher, error)
+	ReplacePhoto(
+		ctx context.Context,
+		tx pgx.Tx,
+		oldPhoto,
+		newPhoto string,
+	) error
 }
 
 type voucherService struct {
@@ -115,4 +121,18 @@ func (q *voucherService) UpdateVoucher(
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateVoucher")
 	}
 	return response, nil
+}
+
+func (q *voucherService) ReplacePhoto(
+	ctx context.Context,
+	tx pgx.Tx,
+	oldPhoto,
+	newPhoto string,
+) error {
+	ctxt := "VoucherService-ReplacePhoto"
+	err := q.voucherRepository.ReplacePhoto(ctx, tx, oldPhoto, newPhoto)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplacePhoto")
+	}
+	return err
 }

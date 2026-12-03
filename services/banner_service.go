@@ -30,6 +30,12 @@ type BannerService interface {
 		tx pgx.Tx,
 		request *models.Banner,
 	) (*models.Banner, error)
+	ReplacePhoto(
+		ctx context.Context,
+		tx pgx.Tx,
+		oldPhoto,
+		newPhoto string,
+	) error
 }
 
 type bannerService struct {
@@ -110,4 +116,18 @@ func (q *bannerService) UpdateBanner(
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateBanner")
 	}
 	return response, err
+}
+
+func (q *bannerService) ReplacePhoto(
+	ctx context.Context,
+	tx pgx.Tx,
+	oldPhoto,
+	newPhoto string,
+) error {
+	ctxt := "BannerService-ReplacePhoto"
+	err := q.bannerRepository.ReplacePhoto(ctx, tx, oldPhoto, newPhoto)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplacePhoto")
+	}
+	return err
 }

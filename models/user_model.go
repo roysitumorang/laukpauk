@@ -6,6 +6,7 @@ import (
 	"net/mail"
 	"net/url"
 	"strings"
+	"unicode/utf8"
 	"uuid"
 
 	"github.com/nyaruka/phonenumbers"
@@ -509,7 +510,7 @@ func decodePassword(base64Password string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("password: %s", err.Error())
 	}
-	if len([]rune(password)) < MinPasswordLength {
+	if utf8.RuneCountInString(password) < MinPasswordLength {
 		return "", fmt.Errorf("password: requires at least %d characters", MinPasswordLength)
 	}
 	return password, nil

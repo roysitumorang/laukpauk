@@ -41,6 +41,12 @@ type ProductCategoryRepository interface {
 		tx pgx.Tx,
 		request *models.ProductCategory,
 	) (*models.ProductCategory, error)
+	ReplacePhoto(
+		ctx context.Context,
+		tx pgx.Tx,
+		oldPhoto,
+		newPhoto string,
+	) error
 }
 
 type productCategoryRepository struct {
@@ -479,6 +485,30 @@ func (q *productCategoryRepository) SaveProductCategory(
 		return q.CreateProductCategory(ctx, tx, request)
 	}
 	return q.UpdateProductCategory(ctx, tx, request)
+}
+
+func (q *productCategoryRepository) ReplacePhoto(
+	ctx context.Context,
+	tx pgx.Tx,
+	oldPhoto,
+	newPhoto string,
+) error {
+	ctxt := "ProductCategoryRepository-ReplacePhoto"
+	if oldPhoto == newPhoto {
+		return nil
+	}
+	_, err := tx.Exec(
+		ctx,
+		`UPDATE product_categories SET
+			photo = $1
+		WHERE photo = $2`,
+		newPhoto,
+		oldPhoto,
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+	}
+	return err
 }
 
 func (q *productCategoryRepository) buildCondition(request *models.ProductCategoryFilter, sb *strings.Builder) (condition string, params []any) {

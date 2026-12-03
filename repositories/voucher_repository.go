@@ -38,6 +38,12 @@ type VoucherRepository interface {
 		tx pgx.Tx,
 		request *models.Voucher,
 	) (*models.Voucher, error)
+	ReplacePhoto(
+		ctx context.Context,
+		tx pgx.Tx,
+		oldPhoto,
+		newPhoto string,
+	) error
 }
 
 type voucherRepository struct {
@@ -820,6 +826,30 @@ func (q *voucherRepository) UpdateVoucher(
 		return nil, err
 	}
 	return (&response).Populate(), nil
+}
+
+func (q *voucherRepository) ReplacePhoto(
+	ctx context.Context,
+	tx pgx.Tx,
+	oldPhoto,
+	newPhoto string,
+) error {
+	ctxt := "VoucherRepository-ReplacePhoto"
+	if oldPhoto == newPhoto {
+		return nil
+	}
+	_, err := tx.Exec(
+		ctx,
+		`UPDATE vouchers SET
+			photo = $1
+		WHERE photo = $2`,
+		newPhoto,
+		oldPhoto,
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+	}
+	return err
 }
 
 func (q *voucherRepository) buildCondition(request *models.VoucherFilter, sb *strings.Builder) (condition string, params []any) {
