@@ -30,6 +30,13 @@ type UserService interface {
 		tx pgx.Tx,
 		request *models.User,
 	) (*models.User, error)
+	ReplacePhoto(
+		ctx context.Context,
+		tx pgx.Tx,
+		role,
+		oldPhoto,
+		newPhoto string,
+	) error
 }
 
 type userService struct {
@@ -110,4 +117,19 @@ func (q *userService) UpdateUser(
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
 	}
 	return response, err
+}
+
+func (q *userService) ReplacePhoto(
+	ctx context.Context,
+	tx pgx.Tx,
+	role,
+	oldPhoto,
+	newPhoto string,
+) error {
+	ctxt := "UserService-ReplacePhoto"
+	err := q.userRepository.ReplacePhoto(ctx, tx, role, oldPhoto, newPhoto)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplacePhoto")
+	}
+	return err
 }

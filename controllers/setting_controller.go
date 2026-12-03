@@ -104,103 +104,26 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 	request.UpdatedBy = currentUser.ID
 	request.UpdatedAt = nowNano
 	var filenames []string
-	var userPhotos []string
 	if setting.SellerDefaultPhoto != request.SellerDefaultPhoto {
 		filenames = append(filenames, setting.SellerDefaultPhoto)
-		userPhotos = append(userPhotos, setting.SellerDefaultPhoto)
 	}
 	if setting.BuyerDefaultPhoto != request.BuyerDefaultPhoto {
 		filenames = append(filenames, setting.BuyerDefaultPhoto)
-		userPhotos = append(userPhotos, setting.BuyerDefaultPhoto)
 	}
-	var users []*models.User
-	if len(userPhotos) > 0 {
-		users, _, err = q.userService.FindUsers(
-			ctx,
-			models.NewUserFilter().
-				WithPhotos(userPhotos...),
-		)
-		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUsers")
-			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
-				JSON(c)
-		}
-	}
-	var banners []*models.Banner
 	if setting.BannerDefaultPhoto != request.BannerDefaultPhoto {
 		filenames = append(filenames, setting.BannerDefaultPhoto)
-		banners, _, err = q.bannerService.FindBanners(
-			ctx,
-			models.NewBannerFilter().
-				WithPhoto(setting.BannerDefaultPhoto),
-		)
-		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindBanners")
-			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
-				JSON(c)
-		}
 	}
-	var productCategories []*models.ProductCategory
 	if setting.ProductCategoryDefaultPhoto != request.ProductCategoryDefaultPhoto {
 		filenames = append(filenames, setting.ProductCategoryDefaultPhoto)
-		productCategories, _, err = q.productCategoryService.FindProductCategories(
-			ctx,
-			models.NewProductCategoryFilter().
-				WithPhoto(setting.ProductCategoryDefaultPhoto),
-		)
-		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProductCategories")
-			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
-				JSON(c)
-		}
 	}
-	var products []*models.Product
 	if setting.ProductDefaultPhoto != request.ProductDefaultPhoto {
 		filenames = append(filenames, setting.ProductDefaultPhoto)
-		products, _, err = q.productService.FindProducts(
-			ctx,
-			models.NewProductFilter().
-				WithPhoto(setting.ProductDefaultPhoto),
-		)
-		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProducts")
-			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
-				JSON(c)
-		}
 	}
-	var vouchers []*models.Voucher
 	if setting.VoucherDefaultPhoto != request.VoucherDefaultPhoto {
 		filenames = append(filenames, setting.VoucherDefaultPhoto)
-		vouchers, _, err = q.voucherService.FindVouchers(
-			ctx,
-			models.NewVoucherFilter().
-				WithPhoto(setting.VoucherDefaultPhoto),
-		)
-		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindVouchers")
-			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
-				JSON(c)
-		}
 	}
-	var recipes []*models.Recipe
 	if setting.RecipeDefaultPhoto != request.RecipeDefaultPhoto {
 		filenames = append(filenames, setting.RecipeDefaultPhoto)
-		recipes, _, err = q.recipeService.FindRecipes(
-			ctx,
-			models.NewRecipeFilter().
-				WithPhoto(setting.RecipeDefaultPhoto),
-		)
-		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindRecipes")
-			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
-				JSON(c)
-		}
 	}
 	var photos []*models.Photo
 	if len(filenames) > 0 {
@@ -250,59 +173,94 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 				JSON(c)
 		}
 	}
-	for _, user := range users {
-		if user.Photo == setting.BuyerDefaultPhoto {
-			user.Photo = response.BuyerDefaultPhoto
-		} else {
-			user.Photo = response.SellerDefaultPhoto
-		}
-		if _, err = q.userService.UpdateUser(ctx, tx, user); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
+	if setting.SellerDefaultPhoto != response.SellerDefaultPhoto {
+		if err = q.userService.ReplacePhoto(
+			ctx,
+			tx,
+			models.RoleSeller,
+			setting.SellerDefaultPhoto,
+			response.SellerDefaultPhoto,
+		); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplacePhoto")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
 				SetMessage(err.Error()).
 				JSON(c)
 		}
 	}
-	for _, banner := range banners {
-		banner.Photo = response.BannerDefaultPhoto
-		if _, err = q.bannerService.UpdateBanner(ctx, tx, banner); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateBanner")
+	if setting.BuyerDefaultPhoto != response.BuyerDefaultPhoto {
+		if err = q.userService.ReplacePhoto(
+			ctx,
+			tx,
+			models.RoleBuyer,
+			setting.BuyerDefaultPhoto,
+			response.BuyerDefaultPhoto,
+		); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplacePhoto")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
 				SetMessage(err.Error()).
 				JSON(c)
 		}
 	}
-	for _, productCategory := range productCategories {
-		productCategory.Photo = response.ProductCategoryDefaultPhoto
-		if _, err = q.productCategoryService.UpdateProductCategory(ctx, tx, productCategory); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateProductCategory")
+	if setting.BannerDefaultPhoto != response.BannerDefaultPhoto {
+		if err = q.bannerService.ReplacePhoto(
+			ctx,
+			tx,
+			setting.BannerDefaultPhoto,
+			response.BannerDefaultPhoto,
+		); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplacePhoto")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
 				SetMessage(err.Error()).
 				JSON(c)
 		}
 	}
-	for _, product := range products {
-		product.Photo = response.ProductDefaultPhoto
-		if _, err = q.productService.UpdateProduct(ctx, tx, product); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateProduct")
+	if setting.ProductCategoryDefaultPhoto != response.ProductCategoryDefaultPhoto {
+		if err = q.productCategoryService.ReplacePhoto(
+			ctx,
+			tx,
+			setting.ProductCategoryDefaultPhoto,
+			response.ProductCategoryDefaultPhoto,
+		); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplacePhoto")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
 				SetMessage(err.Error()).
 				JSON(c)
 		}
 	}
-	for _, voucher := range vouchers {
-		voucher.Photo = response.VoucherDefaultPhoto
-		if _, err = q.voucherService.UpdateVoucher(ctx, tx, voucher); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateVoucher")
+	if setting.ProductDefaultPhoto != response.ProductDefaultPhoto {
+		if err = q.productService.ReplacePhoto(
+			ctx,
+			tx,
+			setting.ProductDefaultPhoto,
+			response.ProductDefaultPhoto,
+		); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplacePhoto")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
 				SetMessage(err.Error()).
 				JSON(c)
 		}
 	}
-	for _, recipe := range recipes {
-		recipe.Photo = response.RecipeDefaultPhoto
-		if _, err = q.recipeService.UpdateRecipe(ctx, tx, recipe); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateRecipe")
+	if setting.VoucherDefaultPhoto != response.VoucherDefaultPhoto {
+		if err = q.voucherService.ReplacePhoto(
+			ctx,
+			tx,
+			setting.VoucherDefaultPhoto,
+			response.VoucherDefaultPhoto,
+		); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplacePhoto")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+	}
+	if setting.RecipeDefaultPhoto != response.RecipeDefaultPhoto {
+		if err = q.recipeService.ReplacePhoto(
+			ctx,
+			tx,
+			setting.RecipeDefaultPhoto,
+			response.RecipeDefaultPhoto,
+		); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplacePhoto")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
 				SetMessage(err.Error()).
 				JSON(c)

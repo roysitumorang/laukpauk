@@ -34,6 +34,12 @@ type BannerRepository interface {
 		tx pgx.Tx,
 		request *models.Banner,
 	) (*models.Banner, error)
+	ReplacePhoto(
+		ctx context.Context,
+		tx pgx.Tx,
+		oldPhoto,
+		newPhoto string,
+	) error
 }
 
 type bannerRepository struct {
@@ -519,4 +525,28 @@ func (q *bannerRepository) buildCondition(request *models.BannerFilter, sb *stri
 		condition = sb.String()
 	}
 	return
+}
+
+func (q *bannerRepository) ReplacePhoto(
+	ctx context.Context,
+	tx pgx.Tx,
+	oldPhoto,
+	newPhoto string,
+) error {
+	ctxt := "BannerRepository-ReplacePhoto"
+	if oldPhoto == newPhoto {
+		return nil
+	}
+	_, err := tx.Exec(
+		ctx,
+		`UPDATE banners SET
+			photo = $1
+		WHERE photo = $2`,
+		newPhoto,
+		oldPhoto,
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+	}
+	return err
 }
