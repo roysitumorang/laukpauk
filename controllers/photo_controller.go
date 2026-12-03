@@ -103,7 +103,10 @@ func (q *photoController) V1SellerCreate(c fiber.Ctx) (err error) {
 	case "image/jpeg":
 		image, err := jpeg.Decode(bytes.NewReader(body))
 		if err != nil {
-			return err
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDecode")
+			return helper.NewResponse(fiber.StatusBadRequest).
+				SetMessage(err.Error()).
+				JSON(c)
 		}
 		options, err := encoder.NewLossyEncoderOptions(encoder.PresetDefault, 80)
 		if err != nil {
@@ -121,7 +124,10 @@ func (q *photoController) V1SellerCreate(c fiber.Ctx) (err error) {
 	case "image/png":
 		image, err := png.Decode(bytes.NewReader(body))
 		if err != nil {
-			return err
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDecode")
+			return helper.NewResponse(fiber.StatusBadRequest).
+				SetMessage(err.Error()).
+				JSON(c)
 		}
 		options, err := encoder.NewLossyEncoderOptions(encoder.PresetDefault, 80)
 		if err != nil {
@@ -143,6 +149,12 @@ func (q *photoController) V1SellerCreate(c fiber.Ctx) (err error) {
 				SetMessage(err.Error()).
 				JSON(c)
 		}
+	}
+	if err = tmp.Sync(); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSync")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
 	}
 	fileInfo, err := tmp.Stat()
 	if err != nil {
