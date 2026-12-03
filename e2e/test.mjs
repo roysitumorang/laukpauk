@@ -998,13 +998,6 @@ await step('shows not found for unknown pages', async () => {
   await page.getByRole('heading', { name: 'Halaman tidak ditemukan' }).waitFor();
 });
 
-await step('signs out', async () => {
-  await page.getByRole('button', { name: 'Keluar' }).click();
-  await page.waitForURL(/#\/login/);
-  await page.goto(APP + '#/settings');
-  await page.waitForURL(/#\/login\?next=%2Fsettings/);
-});
-
 await step('settings: buyer and seller defaults move the right users', async () => {
   const q = (sql) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', sql]).toString().trim();
   const before = q(`SELECT role, photo = (SELECT CASE WHEN u.role = 'buyer' THEN buyer_default_photo ELSE seller_default_photo END FROM setting), count(*) FROM users u GROUP BY 1, 2 ORDER BY 1, 2`).replace(/\n/g, ' ; ');
@@ -1042,3 +1035,10 @@ for (const file of readdirSync('shots')) {
 writeFileSync('problems.txt', problems.join('\n'));
 console.log(`RESULT failures=${failures} problems=${problems.length}`);
 process.exit(failures ? 1 : 0);
+
+await step('signs out', async () => {
+  await page.getByRole('button', { name: 'Keluar' }).click();
+  await page.waitForURL(/#\/login/);
+  await page.goto(APP + '#/settings');
+  await page.waitForURL(/#\/login\?next=%2Fsettings/);
+});
