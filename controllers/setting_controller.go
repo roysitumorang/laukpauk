@@ -278,7 +278,7 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 		}
 	}
 	for _, recipe := range recipes {
-		recipe.Photo = response.VoucherDefaultPhoto
+		recipe.Photo = response.RecipeDefaultPhoto
 		if _, err = q.recipeService.UpdateRecipe(ctx, tx, recipe); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateRecipe")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
