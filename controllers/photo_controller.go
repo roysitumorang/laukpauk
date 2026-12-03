@@ -107,6 +107,12 @@ func (q *photoController) V1SellerCreate(c fiber.Ctx) (err error) {
 				JSON(c)
 		}
 	}
+	if err = os.Chmod(dst, 0644); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrChmod")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
 	file, err := os.Open(dst)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrOpen")
