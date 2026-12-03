@@ -168,7 +168,6 @@ func (q *settingRepository) UpdateSetting(
 			, updated_by
 			, updated_at
 		FROM setting
-		WHERE id = 1
 		FOR NO KEY UPDATE`,
 	).Scan(
 		&response.ID,
