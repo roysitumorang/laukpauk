@@ -1033,8 +1033,6 @@ for (const file of readdirSync('shots')) {
   for (let i = 0; i < b64.length; i += 4000) console.log(`SHOT:${file}:${i / 4000}:${b64.slice(i, i + 4000)}`);
 }
 writeFileSync('problems.txt', problems.join('\n'));
-console.log(`RESULT failures=${failures} problems=${problems.length}`);
-process.exit(failures ? 1 : 0);
 
 await step('settings: product default moves variants and recipe items', async () => {
   const q = (sql) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', sql]).toString().trim();
@@ -1064,3 +1062,6 @@ await step('signs out', async () => {
   await page.goto(APP + '#/settings');
   await page.waitForURL(/#\/login\?next=%2Fsettings/);
 });
+
+console.log(`RESULT failures=${failures} problems=${problems.length}`);
+process.exit(failures ? 1 : 0);
