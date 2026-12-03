@@ -7,13 +7,13 @@ import {
 const PATH = '/v1/seller/setting';
 
 const DEFAULT_PHOTOS = [
-  { key: 'product_default_photo', label: 'Produk', table: 'products' },
-  { key: 'product_category_default_photo', label: 'Kategori produk', table: 'product_categories' },
-  { key: 'banner_default_photo', label: 'Banner', table: 'banners' },
-  { key: 'voucher_default_photo', label: 'Voucher', table: 'vouchers' },
-  { key: 'recipe_default_photo', label: 'Resep', table: 'recipes' },
-  { key: 'seller_default_photo', label: 'Penjual', table: 'users' },
-  { key: 'buyer_default_photo', label: 'Pembeli', table: 'users' },
+  { key: 'product_default_photo', label: 'Produk', table: 'setting' },
+  { key: 'product_category_default_photo', label: 'Kategori produk', table: 'setting' },
+  { key: 'banner_default_photo', label: 'Banner', table: 'setting' },
+  { key: 'voucher_default_photo', label: 'Voucher', table: 'setting' },
+  { key: 'recipe_default_photo', label: 'Resep', table: 'setting' },
+  { key: 'seller_default_photo', label: 'Penjual', table: 'setting' },
+  { key: 'buyer_default_photo', label: 'Pembeli', table: 'setting' },
 ];
 
 function toggle(name, label, checked, help = '') {
