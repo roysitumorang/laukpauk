@@ -3,31 +3,131 @@ on:
   push:
     branches: [probe-uuid-api]
 jobs:
-  probe:
+  e2e:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: laukpauk
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 20
+      valkey:
+        image: valkey/valkey:8
+        ports: ["6379:6379"]
+      kafka:
+        image: apache/kafka:latest
+        ports: ["9092:9092"]
+    env:
+      DB_WRITE_URL: postgres://postgres:postgres@localhost:5432/laukpauk?sslmode=disable
     steps:
       - uses: actions/checkout@v4
         with:
+          path: probe-src
+      - uses: actions/checkout@v4
+        with:
           ref: 99261039f7bb9cdb637e1151dec3664968b114c8
-      - run: sudo apt-get update >/dev/null && sudo apt-get install -y libwebp-dev >/dev/null
+          path: backend
+      - run: sudo apt-get update >/dev/null && sudo apt-get install -y libwebp-dev postgresql-client >/dev/null
       - uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
-      - name: build
-        if: always()
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: build backend
+        working-directory: backend
+        run: |
+          go build -ldflags "-X github.com/roysitumorang/laukpauk/config.AppName=laukpauk" -o laukpauk . 2>&1 | sed 's/^/BUILD: /'
+      - name: configure backend
+        working-directory: backend
         shell: bash
         run: |
-          go build -gcflags=all=-e ./... 2>&1 | sed 's/^/BUILD: /'
-          exit ${PIPESTATUS[0]}
-      - name: vet
-        if: always()
+          openssl genrsa -out /tmp/key.pem 2048 2>/dev/null
+          openssl rsa -in /tmp/key.pem -pubout -out /tmp/pub.pem 2>/dev/null
+          mkdir -p images
+          cat > .env <<ENV
+          ENV=development
+          PORT=19000
+          DB_WRITE_URL=$DB_WRITE_URL
+          DB_READ_URL=$DB_WRITE_URL
+          DB_MAX_CONNECTIONS=10
+          REDIS_URL=redis://localhost:6379
+          TZ=Asia/Jakarta
+          SENTRY_ENABLED=false
+          SENTRY_DSN=
+          BASIC_AUTH_USERNAME=admin
+          BASIC_AUTH_PASSWORD={SHA256}$(printf admin | openssl dgst -sha256 -binary | base64)
+          ACCESS_TOKEN_AGE=24h
+          JWT_ISSUER=laukpauk
+          RSA_PRIVATE_KEY=$(base64 -w0 /tmp/key.pem)
+          RSA_PUBLIC_KEY=$(base64 -w0 /tmp/pub.pem)
+          KAFKA_BROKERS=localhost:9092
+          LOGIN_MAX_FAILED_ATTEMPTS=5
+          LOGIN_LOCKOUT_DURATION=1h
+          SQIDS_MIN_LENGTH=6
+          PHOTO_DIRECTORY=images
+          SELLER_DEFAULT_PHOTO=seller-default.png
+          BUYER_DEFAULT_PHOTO=buyer-default.png
+          BANNER_DEFAULT_PHOTO=banner-default.png
+          PRODUCT_CATEGORY_DEFAULT_PHOTO=product-category-default.png
+          PRODUCT_DEFAULT_PHOTO=product-default.png
+          VOUCHER_DEFAULT_PHOTO=voucher-default.png
+          RECIPE_DEFAULT_PHOTO=recipe-default.png
+          EXTERNAL_API_CALL_TIMEOUT_DURATION=10s
+          ZENZIVA_BASE_URL=http://localhost:1
+          ZENZIVA_USER_KEY=x
+          ZENZIVA_API_KEY=x
+          ZENZIVA_MESSAGE_MAX_LENGTH=160
+          WHATSAPP_BASE_URL=http://localhost:1
+          WHATSAPP_API_VERSION=v27.0
+          WHATSAPP_PHONE_NUMBER_ID=1
+          WHATSAPP_ACCESS_TOKEN=x
+          WHATSAPP_APP_SECRET=x
+          WHATSAPP_WEBHOOK_VERIFY_TOKEN=x
+          GOOGLE_APPLICATION_CREDENTIALS=
+          FIREBASE_PROJECT_ID=test
+          GOOGLE_API_KEY=x
+          ROUTES_API_ENDPOINT=http://localhost:1
+          DEFAULT_PASSWORD=c2VjcmV0LXBhc3N3b3Jk
+          XENDIT_BASE_URL=http://localhost:1
+          XENDIT_API_KEY=x
+          XENDIT_WEBHOOK_TOKEN=x
+          OTP_DURATION=5m
+          OTP_MAX_ATTEMPTS=3
+          ENCRYPTION_SECRET_KEY=0123456789abcdef0123456789abcdef
+          DOMAIN=http://localhost:19000
+          ENV
+      - name: start backend
+        working-directory: backend
         shell: bash
         run: |
-          go vet ./... 2>&1 | sed 's/^/VET: /'
-          exit ${PIPESTATUS[0]}
-      - name: test
-        if: always()
+          for i in $(seq 1 30); do (echo > /dev/tcp/localhost/9092) 2>/dev/null && break; sleep 2; done
+          nohup ./laukpauk run > /tmp/backend.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:19000/ping >/dev/null && break; sleep 2; done
+          curl -s http://localhost:19000/ping | sed 's/^/PING: /' || true
+          tail -c 3000 /tmp/backend.log | sed 's/^/BACKEND: /'
+      - name: install playwright
+        working-directory: probe-src/e2e
+        run: |
+          npm init -y >/dev/null && npm i playwright@latest >/dev/null 2>&1 && npx playwright install --with-deps chromium >/dev/null 2>&1
+          npx playwright --version | sed 's/^/TEST: /'
+      - name: e2e
+        working-directory: probe-src/e2e
         shell: bash
         run: |
-          go test -count=1 ./... 2>&1 | sed 's/^/TEST: /'
-          exit ${PIPESTATUS[0]}
+          python3 -m http.server 8080 -d app > /tmp/static.log 2>&1 &
+          python3 -c "import zlib,struct;w=h=64;raw=b''.join(b'\x00'+bytes([46,160,90])*w for _ in range(h));c=lambda t,d:struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)&0xffffffff);open('photo.png','wb').write(b'\x89PNG\r\n\x1a\n'+c(b'IHDR',struct.pack('>IIBBBBB',w,h,8,2,0,0,0))+c(b'IDAT',zlib.compress(raw))+c(b'IEND',b''))"
+          sleep 1
+          PHOTO_FILE=$PWD/photo.png node test.mjs 2>&1 | sed 's/^/TEST: /'
+          status=${PIPESTATUS[0]}
+          grep -iE "error|panic" /tmp/backend.log | grep -v '"level":"INFO"' | tail -40 | cut -c1-400 | sed 's/^/BACKEND: /'
+          exit $status
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: probe-src/e2e/shots
