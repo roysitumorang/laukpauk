@@ -47,6 +47,13 @@ type UserRepository interface {
 		wallet int64,
 		now time.Time,
 	) (*models.User, error)
+	ReplacePhoto(
+		ctx context.Context,
+		tx pgx.Tx,
+		role,
+		oldPhoto,
+		newPhoto string,
+	) error
 }
 
 type userRepository struct {
@@ -1448,4 +1455,31 @@ func (q *userRepository) AddUserBalances(
 		return nil, err
 	}
 	return &response, nil
+}
+
+func (q *userRepository) ReplacePhoto(
+	ctx context.Context,
+	tx pgx.Tx,
+	role,
+	oldPhoto,
+	newPhoto string,
+) error {
+	ctxt := "UserRepository-ReplacePhoto"
+	if oldPhoto == newPhoto {
+		return nil
+	}
+	_, err := tx.Exec(
+		ctx,
+		`UPDATE users SET
+			photo = $1
+		WHERE role = $2
+			AND photo = $3`,
+		newPhoto,
+		role,
+		oldPhoto,
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+	}
+	return err
 }

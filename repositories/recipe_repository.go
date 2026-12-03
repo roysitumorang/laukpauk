@@ -41,6 +41,12 @@ type RecipeRepository interface {
 		tx pgx.Tx,
 		request *models.Recipe,
 	) (*models.Recipe, error)
+	ReplacePhoto(
+		ctx context.Context,
+		tx pgx.Tx,
+		oldPhoto,
+		newPhoto string,
+	) error
 }
 
 type recipeRepository struct {
@@ -88,6 +94,7 @@ func (q *recipeRepository) FindRecipes(
 		`id
 		, record_status
 		, name
+		, deleted_name
 		, photo
 		, description
 		, instagram_link
@@ -151,6 +158,7 @@ func (q *recipeRepository) FindRecipes(
 			&recipe.ID,
 			&recipe.RecordStatus,
 			&recipe.Name,
+			&recipe.DeletedName,
 			&recipe.Photo,
 			&recipe.Description,
 			&recipe.InstagramLink,
@@ -196,6 +204,7 @@ func (q *recipeRepository) FindRecipe(
 			id
 			, record_status
 			, name
+			, deleted_name
 			, photo
 			, description
 			, instagram_link
@@ -215,6 +224,7 @@ func (q *recipeRepository) FindRecipe(
 		&response.ID,
 		&response.RecordStatus,
 		&response.Name,
+		&response.DeletedName,
 		&response.Photo,
 		&response.Description,
 		&response.InstagramLink,
@@ -261,6 +271,7 @@ func (q *recipeRepository) CreateRecipe(
 		RETURNING id
 			, record_status
 			, name
+			, deleted_name
 			, photo
 			, description
 			, instagram_link
@@ -286,6 +297,7 @@ func (q *recipeRepository) CreateRecipe(
 		&response.ID,
 		&response.RecordStatus,
 		&response.Name,
+		&response.DeletedName,
 		&response.Photo,
 		&response.Description,
 		&response.InstagramLink,
@@ -323,6 +335,7 @@ func (q *recipeRepository) UpdateRecipe(
 			id
 			, record_status
 			, name
+			, deleted_name
 			, photo
 			, description
 			, instagram_link
@@ -342,6 +355,7 @@ func (q *recipeRepository) UpdateRecipe(
 		&response.ID,
 		&response.RecordStatus,
 		&response.Name,
+		&response.DeletedName,
 		&response.Photo,
 		&response.Description,
 		&response.InstagramLink,
@@ -479,6 +493,7 @@ func (q *recipeRepository) UpdateRecipe(
 		RETURNING id
 			, record_status
 			, name
+			, deleted_name
 			, photo
 			, description
 			, instagram_link
@@ -496,6 +511,7 @@ func (q *recipeRepository) UpdateRecipe(
 		&response.ID,
 		&response.RecordStatus,
 		&response.Name,
+		&response.DeletedName,
 		&response.Photo,
 		&response.Description,
 		&response.InstagramLink,
@@ -529,6 +545,30 @@ func (q *recipeRepository) SaveRecipe(
 		return q.CreateRecipe(ctx, tx, request)
 	}
 	return q.UpdateRecipe(ctx, tx, request)
+}
+
+func (q *recipeRepository) ReplacePhoto(
+	ctx context.Context,
+	tx pgx.Tx,
+	oldPhoto,
+	newPhoto string,
+) error {
+	ctxt := "RecipeRepository-ReplacePhoto"
+	if oldPhoto == newPhoto {
+		return nil
+	}
+	_, err := tx.Exec(
+		ctx,
+		`UPDATE recipes SET
+			photo = $1
+		WHERE photo = $2`,
+		newPhoto,
+		oldPhoto,
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+	}
+	return err
 }
 
 func (q *recipeRepository) buildCondition(request *models.RecipeFilter, sb *strings.Builder) (condition string, params []any) {

@@ -45,6 +45,12 @@ type ProductRepository interface {
 		tx pgx.Tx,
 		request *models.Product,
 	) (*models.Product, error)
+	ReplacePhoto(
+		ctx context.Context,
+		tx pgx.Tx,
+		oldPhoto,
+		newPhoto string,
+	) error
 }
 
 type productRepository struct {
@@ -715,6 +721,30 @@ func (q *productRepository) SaveProduct(
 		return q.CreateProduct(ctx, tx, request)
 	}
 	return q.UpdateProduct(ctx, tx, request)
+}
+
+func (q *productRepository) ReplacePhoto(
+	ctx context.Context,
+	tx pgx.Tx,
+	oldPhoto,
+	newPhoto string,
+) error {
+	ctxt := "ProductRepository-ReplacePhoto"
+	if oldPhoto == newPhoto {
+		return nil
+	}
+	_, err := tx.Exec(
+		ctx,
+		`UPDATE products SET
+			photo = $1
+		WHERE photo = $2`,
+		newPhoto,
+		oldPhoto,
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+	}
+	return err
 }
 
 func (q *productRepository) buildCondition(request *models.ProductFilter, sb *strings.Builder) (condition string, params []any) {

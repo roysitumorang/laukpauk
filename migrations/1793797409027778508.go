@@ -63,6 +63,13 @@ func init() {
 			}
 			if _, err = tx.Exec(
 				ctx,
+				`CREATE INDEX product_variants_product_photo_idx ON product_variants (product_photo);`,
+			); err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+				return
+			}
+			if _, err = tx.Exec(
+				ctx,
 				`CREATE INDEX product_variants_stock_unit_idx ON product_variants (stock_unit);`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")

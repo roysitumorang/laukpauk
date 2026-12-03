@@ -35,6 +35,12 @@ type RecipeService interface {
 		tx pgx.Tx,
 		request *models.Recipe,
 	) (*models.Recipe, error)
+	ReplacePhoto(
+		ctx context.Context,
+		tx pgx.Tx,
+		oldPhoto,
+		newPhoto string,
+	) error
 }
 
 type recipeService struct {
@@ -128,4 +134,18 @@ func (q *recipeService) SaveRecipe(
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSaveRecipe")
 	}
 	return response, err
+}
+
+func (q *recipeService) ReplacePhoto(
+	ctx context.Context,
+	tx pgx.Tx,
+	oldPhoto,
+	newPhoto string,
+) error {
+	ctxt := "RecipeService-ReplacePhoto"
+	err := q.recipeRepository.ReplacePhoto(ctx, tx, oldPhoto, newPhoto)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplacePhoto")
+	}
+	return err
 }

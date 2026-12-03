@@ -65,8 +65,8 @@ func NewPhotoFilter() *PhotoFilter {
 	}
 }
 
-func (q *PhotoFilter) WithPhotoIDs(voucherIDs ...uuid.UUID) *PhotoFilter {
-	q.PhotoIDs = voucherIDs
+func (q *PhotoFilter) WithPhotoIDs(photoIDs ...uuid.UUID) *PhotoFilter {
+	q.PhotoIDs = photoIDs
 	return q
 }
 

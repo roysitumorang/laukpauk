@@ -11,37 +11,41 @@ import (
 	"github.com/roysitumorang/laukpauk/repositories"
 )
 
-type (
-	ProductCategoryService interface {
-		FindProductCategories(
-			ctx context.Context,
-			request *models.ProductCategoryFilter,
-		) ([]*models.ProductCategory, *models.Pagination, error)
-		FindProductCategory(
-			ctx context.Context,
-			request *models.ProductCategoryFilter,
-		) (*models.ProductCategory, error)
-		CreateProductCategory(
-			ctx context.Context,
-			tx pgx.Tx,
-			request *models.ProductCategory,
-		) (*models.ProductCategory, error)
-		UpdateProductCategory(
-			ctx context.Context,
-			tx pgx.Tx,
-			request *models.ProductCategory,
-		) (*models.ProductCategory, error)
-		SaveProductCategory(
-			ctx context.Context,
-			tx pgx.Tx,
-			request *models.ProductCategory,
-		) (*models.ProductCategory, error)
-	}
+type ProductCategoryService interface {
+	FindProductCategories(
+		ctx context.Context,
+		request *models.ProductCategoryFilter,
+	) ([]*models.ProductCategory, *models.Pagination, error)
+	FindProductCategory(
+		ctx context.Context,
+		request *models.ProductCategoryFilter,
+	) (*models.ProductCategory, error)
+	CreateProductCategory(
+		ctx context.Context,
+		tx pgx.Tx,
+		request *models.ProductCategory,
+	) (*models.ProductCategory, error)
+	UpdateProductCategory(
+		ctx context.Context,
+		tx pgx.Tx,
+		request *models.ProductCategory,
+	) (*models.ProductCategory, error)
+	SaveProductCategory(
+		ctx context.Context,
+		tx pgx.Tx,
+		request *models.ProductCategory,
+	) (*models.ProductCategory, error)
+	ReplacePhoto(
+		ctx context.Context,
+		tx pgx.Tx,
+		oldPhoto,
+		newPhoto string,
+	) error
+}
 
-	productCategoryService struct {
-		productCategoryRepository repositories.ProductCategoryRepository
-	}
-)
+type productCategoryService struct {
+	productCategoryRepository repositories.ProductCategoryRepository
+}
 
 func NewProductCategoryService(
 	productCategoryRepository repositories.ProductCategoryRepository,
@@ -130,4 +134,18 @@ func (q *productCategoryService) SaveProductCategory(
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSaveProductCategory")
 	}
 	return response, err
+}
+
+func (q *productCategoryService) ReplacePhoto(
+	ctx context.Context,
+	tx pgx.Tx,
+	oldPhoto,
+	newPhoto string,
+) error {
+	ctxt := "ProductCategoryService-ReplacePhoto"
+	err := q.productCategoryRepository.ReplacePhoto(ctx, tx, oldPhoto, newPhoto)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplacePhoto")
+	}
+	return err
 }

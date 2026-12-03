@@ -11,38 +11,42 @@ import (
 	"github.com/roysitumorang/laukpauk/repositories"
 )
 
-type (
-	ProductVariantService interface {
-		FindProductVariants(
-			ctx context.Context,
-			request *models.ProductVariantFilter,
-		) ([]*models.ProductVariant, *models.Pagination, error)
-		FindProductVariant(
-			ctx context.Context,
-			request *models.ProductVariantFilter,
-		) (*models.ProductVariant, error)
-		CreateProductVariant(
-			ctx context.Context,
-			tx pgx.Tx,
-			request *models.ProductVariant,
-		) (*models.ProductVariant, error)
-		UpdateProductVariant(
-			ctx context.Context,
-			tx pgx.Tx,
-			request *models.ProductVariant,
-		) (*models.ProductVariant, error)
-		SaveProductVariant(
-			ctx context.Context,
-			tx pgx.Tx,
-			request *models.ProductVariant,
-		) (*models.ProductVariant, error)
-	}
+type ProductVariantService interface {
+	FindProductVariants(
+		ctx context.Context,
+		request *models.ProductVariantFilter,
+	) ([]*models.ProductVariant, *models.Pagination, error)
+	FindProductVariant(
+		ctx context.Context,
+		request *models.ProductVariantFilter,
+	) (*models.ProductVariant, error)
+	CreateProductVariant(
+		ctx context.Context,
+		tx pgx.Tx,
+		request *models.ProductVariant,
+	) (*models.ProductVariant, error)
+	UpdateProductVariant(
+		ctx context.Context,
+		tx pgx.Tx,
+		request *models.ProductVariant,
+	) (*models.ProductVariant, error)
+	SaveProductVariant(
+		ctx context.Context,
+		tx pgx.Tx,
+		request *models.ProductVariant,
+	) (*models.ProductVariant, error)
+	ReplaceProductPhoto(
+		ctx context.Context,
+		tx pgx.Tx,
+		oldProductPhoto,
+		newProductPhoto string,
+	) error
+}
 
-	productVariantService struct {
-		productVariantRepository repositories.ProductVariantRepository
-		productRepository        repositories.ProductRepository
-	}
-)
+type productVariantService struct {
+	productVariantRepository repositories.ProductVariantRepository
+	productRepository        repositories.ProductRepository
+}
 
 func NewProductVariantService(
 	productVariantRepository repositories.ProductVariantRepository,
@@ -136,4 +140,18 @@ func (q *productVariantService) SaveProductVariant(
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateProductVariant")
 	}
 	return response, err
+}
+
+func (q *productVariantService) ReplaceProductPhoto(
+	ctx context.Context,
+	tx pgx.Tx,
+	oldProductPhoto,
+	newProductPhoto string,
+) error {
+	ctxt := "ProductVariantService-ReplaceProductPhoto"
+	err := q.productVariantRepository.ReplaceProductPhoto(ctx, tx, oldProductPhoto, newProductPhoto)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplaceProductPhoto")
+	}
+	return err
 }

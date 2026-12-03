@@ -17,10 +17,17 @@ import (
 )
 
 type settingController struct {
-	userService         services.UserService
-	settingService      services.SettingService
-	jsonWebTokenService services.JsonWebTokenService
-	photoService        services.PhotoService
+	userService            services.UserService
+	settingService         services.SettingService
+	jsonWebTokenService    services.JsonWebTokenService
+	photoService           services.PhotoService
+	bannerService          services.BannerService
+	productCategoryService services.ProductCategoryService
+	productService         services.ProductService
+	productVariantService  services.ProductVariantService
+	voucherService         services.VoucherService
+	recipeService          services.RecipeService
+	recipeItemService      services.RecipeItemService
 }
 
 func NewSettingController(
@@ -28,12 +35,26 @@ func NewSettingController(
 	settingService services.SettingService,
 	jsonWebTokenService services.JsonWebTokenService,
 	photoService services.PhotoService,
+	bannerService services.BannerService,
+	productCategoryService services.ProductCategoryService,
+	productService services.ProductService,
+	productVariantService services.ProductVariantService,
+	voucherService services.VoucherService,
+	recipeService services.RecipeService,
+	recipeItemService services.RecipeItemService,
 ) *settingController {
 	return &settingController{
-		userService:         userService,
-		settingService:      settingService,
-		jsonWebTokenService: jsonWebTokenService,
-		photoService:        photoService,
+		userService:            userService,
+		settingService:         settingService,
+		jsonWebTokenService:    jsonWebTokenService,
+		photoService:           photoService,
+		bannerService:          bannerService,
+		productCategoryService: productCategoryService,
+		productService:         productService,
+		productVariantService:  productVariantService,
+		voucherService:         voucherService,
+		recipeService:          recipeService,
+		recipeItemService:      recipeItemService,
 	}
 }
 
@@ -84,61 +105,125 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	defaultPhotos := []struct {
-		attribute,
-		tableName,
-		previous,
-		current string
-	}{
-		{"seller_default_photo", "users", setting.SellerDefaultPhoto, request.SellerDefaultPhoto},
-		{"buyer_default_photo", "users", setting.BuyerDefaultPhoto, request.BuyerDefaultPhoto},
-		{"banner_default_photo", "banners", setting.BannerDefaultPhoto, request.BannerDefaultPhoto},
-		{"product_category_default_photo", "product_categories", setting.ProductCategoryDefaultPhoto, request.ProductCategoryDefaultPhoto},
-		{"product_default_photo", "products", setting.ProductDefaultPhoto, request.ProductDefaultPhoto},
-		{"voucher_default_photo", "vouchers", setting.VoucherDefaultPhoto, request.VoucherDefaultPhoto},
-		{"recipe_default_photo", "recipes", setting.RecipeDefaultPhoto, request.RecipeDefaultPhoto},
+	now := time.Now()
+	nowNano := models.NanoTime{Time: now}
+	request.UpdatedBy = currentUser.ID
+	request.UpdatedAt = nowNano
+	var oldfilenames []string
+	var newFilenames []string
+	if setting.SellerDefaultPhoto != request.SellerDefaultPhoto {
+		oldfilenames = append(oldfilenames, setting.SellerDefaultPhoto)
+		newFilenames = append(newFilenames, request.SellerDefaultPhoto)
 	}
-	var filenames []string
-	for _, defaultPhoto := range defaultPhotos {
-		if defaultPhoto.current != defaultPhoto.previous {
-			filenames = append(filenames, defaultPhoto.previous, defaultPhoto.current)
-		}
+	if setting.BuyerDefaultPhoto != request.BuyerDefaultPhoto {
+		oldfilenames = append(oldfilenames, setting.BuyerDefaultPhoto)
+		newFilenames = append(newFilenames, request.BuyerDefaultPhoto)
 	}
-	var photos []*models.Photo
-	if len(filenames) > 0 {
-		if photos, _, err = q.photoService.FindPhotos(
+	if setting.BannerDefaultPhoto != request.BannerDefaultPhoto {
+		oldfilenames = append(oldfilenames, setting.BannerDefaultPhoto)
+		newFilenames = append(newFilenames, request.BannerDefaultPhoto)
+	}
+	if setting.ProductCategoryDefaultPhoto != request.ProductCategoryDefaultPhoto {
+		oldfilenames = append(oldfilenames, setting.ProductCategoryDefaultPhoto)
+		newFilenames = append(newFilenames, request.ProductCategoryDefaultPhoto)
+	}
+	if setting.ProductDefaultPhoto != request.ProductDefaultPhoto {
+		oldfilenames = append(oldfilenames, setting.ProductDefaultPhoto)
+		newFilenames = append(newFilenames, request.ProductDefaultPhoto)
+	}
+	if setting.VoucherDefaultPhoto != request.VoucherDefaultPhoto {
+		oldfilenames = append(oldfilenames, setting.VoucherDefaultPhoto)
+		newFilenames = append(newFilenames, request.VoucherDefaultPhoto)
+	}
+	if setting.RecipeDefaultPhoto != request.RecipeDefaultPhoto {
+		oldfilenames = append(oldfilenames, setting.RecipeDefaultPhoto)
+		newFilenames = append(newFilenames, request.RecipeDefaultPhoto)
+	}
+	var oldPhotos []*models.Photo
+	if len(oldfilenames) > 0 {
+		if oldPhotos, _, err = q.photoService.FindPhotos(
 			ctx,
 			models.NewPhotoFilter().
 				WithRecordStatuses(models.RecordStatusActive).
-				WithTableIDs().
-				WithFilenames(filenames...),
+				WithTableNames("setting").
+				WithTableIDs(setting.ID).
+				WithFilenames(oldfilenames...),
 		); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPhotos")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
 				SetMessage(err.Error()).
 				JSON(c)
 		}
-		for _, defaultPhoto := range defaultPhotos {
-			if defaultPhoto.current == defaultPhoto.previous {
-				continue
-			}
-			var found bool
-			for _, photo := range photos {
-				if found = photo.Filename == defaultPhoto.current && photo.TableName == defaultPhoto.tableName; found {
-					break
-				}
-			}
-			if !found {
-				return helper.NewResponse(fiber.StatusUnprocessableEntity).
-					SetMessage(defaultPhoto.attribute + ": not found").
-					JSON(c)
-			}
+	}
+	var newPhotos []*models.Photo
+	mapNewPhotos := map[string]struct{}{}
+	if len(newFilenames) > 0 {
+		if newPhotos, _, err = q.photoService.FindPhotos(
+			ctx,
+			models.NewPhotoFilter().
+				WithRecordStatuses(models.RecordStatusActive).
+				WithTableNames("setting").
+				WithTableIDs(setting.ID).
+				WithFilenames(newFilenames...),
+		); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPhotos")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+		for _, newPhoto := range newPhotos {
+			mapNewPhotos[newPhoto.Filename] = struct{}{}
 		}
 	}
-	now := time.Now()
-	nowNano := models.NanoTime{Time: now}
-	request.UpdatedBy = currentUser.ID
-	request.UpdatedAt = nowNano
+	if setting.SellerDefaultPhoto != request.SellerDefaultPhoto {
+		if _, ok := mapNewPhotos[request.SellerDefaultPhoto]; !ok {
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage("seller_default_photo: not found").
+				JSON(c)
+		}
+	}
+	if setting.BuyerDefaultPhoto != request.BuyerDefaultPhoto {
+		if _, ok := mapNewPhotos[request.BuyerDefaultPhoto]; !ok {
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage("buyer_default_photo: not found").
+				JSON(c)
+		}
+	}
+	if setting.BannerDefaultPhoto != request.BannerDefaultPhoto {
+		if _, ok := mapNewPhotos[request.BannerDefaultPhoto]; !ok {
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage("banner_default_photo: not found").
+				JSON(c)
+		}
+	}
+	if setting.ProductCategoryDefaultPhoto != request.ProductCategoryDefaultPhoto {
+		if _, ok := mapNewPhotos[request.ProductCategoryDefaultPhoto]; !ok {
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage("product_category_default_photo: not found").
+				JSON(c)
+		}
+	}
+	if setting.ProductDefaultPhoto != request.ProductDefaultPhoto {
+		if _, ok := mapNewPhotos[request.ProductDefaultPhoto]; !ok {
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage("product_default_photo: not found").
+				JSON(c)
+		}
+	}
+	if setting.VoucherDefaultPhoto != request.VoucherDefaultPhoto {
+		if _, ok := mapNewPhotos[request.VoucherDefaultPhoto]; !ok {
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage("voucher_default_photo: not found").
+				JSON(c)
+		}
+	}
+	if setting.RecipeDefaultPhoto != request.RecipeDefaultPhoto {
+		if _, ok := mapNewPhotos[request.RecipeDefaultPhoto]; !ok {
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage("recipe_default_photo: not found").
+				JSON(c)
+		}
+	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
@@ -161,28 +246,141 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if err = q.settingService.ReplaceDefaultPhotos(ctx, tx, setting, response); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplaceDefaultPhotos")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
-			JSON(c)
+	for _, photo := range oldPhotos {
+		photo.RecordStatus = models.RecordStatusDeleted
+		photo.DeletedBy = &currentUser.ID
+		photo.DeletedAt = &nowNano
+		if _, err = q.photoService.UpdatePhoto(ctx, tx, photo); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePhoto")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
 	}
-	for _, photo := range photos {
-		for _, defaultPhoto := range defaultPhotos {
-			if defaultPhoto.current != defaultPhoto.previous &&
-				photo.Filename == defaultPhoto.previous &&
-				photo.TableName == defaultPhoto.tableName {
-				photo.RecordStatus = models.RecordStatusDeleted
-				photo.DeletedBy = &currentUser.ID
-				photo.DeletedAt = &nowNano
-				if _, err = q.photoService.UpdatePhoto(ctx, tx, photo); err != nil {
-					helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePhoto")
-					return helper.NewResponse(fiber.StatusUnprocessableEntity).
-						SetMessage(err.Error()).
-						JSON(c)
-				}
-				break
-			}
+	for _, photo := range newPhotos {
+		photo.TableID = &setting.ID
+		photo.UpdatedBy = currentUser.ID
+		photo.UpdatedAt = nowNano
+		if _, err = q.photoService.UpdatePhoto(ctx, tx, photo); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePhoto")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+	}
+	if setting.SellerDefaultPhoto != response.SellerDefaultPhoto {
+		if err = q.userService.ReplacePhoto(
+			ctx,
+			tx,
+			models.RoleSeller,
+			setting.SellerDefaultPhoto,
+			response.SellerDefaultPhoto,
+		); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplacePhoto")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+	}
+	if setting.BuyerDefaultPhoto != response.BuyerDefaultPhoto {
+		if err = q.userService.ReplacePhoto(
+			ctx,
+			tx,
+			models.RoleBuyer,
+			setting.BuyerDefaultPhoto,
+			response.BuyerDefaultPhoto,
+		); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplacePhoto")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+	}
+	if setting.BannerDefaultPhoto != response.BannerDefaultPhoto {
+		if err = q.bannerService.ReplacePhoto(
+			ctx,
+			tx,
+			setting.BannerDefaultPhoto,
+			response.BannerDefaultPhoto,
+		); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplacePhoto")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+	}
+	if setting.ProductCategoryDefaultPhoto != response.ProductCategoryDefaultPhoto {
+		if err = q.productCategoryService.ReplacePhoto(
+			ctx,
+			tx,
+			setting.ProductCategoryDefaultPhoto,
+			response.ProductCategoryDefaultPhoto,
+		); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplacePhoto")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+	}
+	if setting.ProductDefaultPhoto != response.ProductDefaultPhoto {
+		if err = q.productService.ReplacePhoto(
+			ctx,
+			tx,
+			setting.ProductDefaultPhoto,
+			response.ProductDefaultPhoto,
+		); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplacePhoto")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+		if err = q.productVariantService.ReplaceProductPhoto(
+			ctx,
+			tx,
+			setting.ProductDefaultPhoto,
+			response.ProductDefaultPhoto,
+		); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplaceProductPhoto")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+		if err = q.recipeItemService.ReplaceProductPhoto(
+			ctx,
+			tx,
+			setting.ProductDefaultPhoto,
+			response.ProductDefaultPhoto,
+		); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplaceProductPhoto")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+	}
+	if setting.VoucherDefaultPhoto != response.VoucherDefaultPhoto {
+		if err = q.voucherService.ReplacePhoto(
+			ctx,
+			tx,
+			setting.VoucherDefaultPhoto,
+			response.VoucherDefaultPhoto,
+		); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplacePhoto")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+	}
+	if setting.RecipeDefaultPhoto != response.RecipeDefaultPhoto {
+		if err = q.recipeService.ReplacePhoto(
+			ctx,
+			tx,
+			setting.RecipeDefaultPhoto,
+			response.RecipeDefaultPhoto,
+		); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplacePhoto")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
 		}
 	}
 	if err = tx.Commit(ctx); err != nil {
