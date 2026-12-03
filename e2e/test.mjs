@@ -1094,15 +1094,36 @@ await step('push: registers the service worker and sends the FID', async () => {
   const logs = [];
   try {
     const p2 = await persistent.newPage();
-    p2.on('console', (m) => logs.push(m.text()));
+    p2.on('console', (m) => logs.push(m.type() + ': ' + m.text()));
+    p2.on('requestfailed', (r) => logs.push('failed ' + r.url().slice(0, 100)));
+    p2.on('response', (r) => { if (/googleapis|firebase/.test(r.url())) logs.push(r.status() + ' ' + r.url().slice(0, 100)); });
     await p2.goto(base);
     await p2.evaluate((v) => localStorage.setItem('laukpauk.seller.session', v), session);
     await p2.goto(base + '#/transactions');
     let fid = null;
     for (let i = 0; i < 30 && !fid; i++) { await p2.waitForTimeout(1000); fid = await p2.evaluate(() => localStorage.getItem('laukpauk.seller.fid')); }
     await p2.waitForTimeout(2000);
+    const dbg = await p2.evaluate(async (vapid) => {
+      const out = { permission: Notification.permission };
+      const regs = await navigator.serviceWorker.getRegistrations();
+      out.workers = regs.map((r) => [(r.active || r.installing || r.waiting)?.scriptURL?.split('?')[0], r.active ? 'active' : r.installing ? 'installing' : 'waiting']);
+      const reg = regs[0];
+      if (reg) {
+        out.sub = !!(await reg.pushManager.getSubscription());
+        const key = Uint8Array.from(atob(vapid.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+        out.subscribe = await Promise.race([
+          reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }).then((x) => 'ok ' + x.endpoint.slice(0, 40), (e) => 'err ' + e.name + ': ' + e.message),
+          new Promise((r) => setTimeout(() => r('timeout'), 10000)),
+        ]);
+      }
+      try {
+        const dbs = await indexedDB.databases(); out.idb = dbs.map((d) => d.name);
+      } catch (e) { out.idb = String(e); }
+      return out;
+    }, 'BMNjy4x4XOVtSplXSxg4Xq8ZAlc-6pTZRI-tAMDcYn5in5jrOd5yAEuOMn6I92QEDsrZYicsXNklWjwAFjl5CLk');
+    console.log(`   debug: ${JSON.stringify(dbg)}`);
     const rows = execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', `SELECT u.role || '|' || (t.firebase_installation_id = '${fid}') FROM notification_targets t JOIN users u ON u.id = t.user_id`]).toString().trim().replace(/\n/g, ' ; ');
-    console.log(`   persistent profile: fid=${fid}; targets: ${rows}; logs: ${JSON.stringify(logs.slice(-3))}`);
+    console.log(`   persistent profile: fid=${fid}; targets: ${rows}; logs: ${JSON.stringify(logs.slice(-12))}`);
     if (!fid || !rows.includes('seller|t')) throw new Error('FID not registered or not saved');
   } finally {
     await persistent.close();
