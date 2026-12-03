@@ -368,7 +368,7 @@ await step('settings: changes a default photo', async () => {
     const png = Uint8Array.from(atob(photoB64), (c) => c.charCodeAt(0));
     const wrongTable = (await call('POST', '/v1/seller/photos/banners', png, 'image/png')).json?.data?.filename;
     const misfiled = await call('POST', '/v1/seller/setting', JSON.stringify({ ...setting, product_category_default_photo: wrongTable }));
-    const second = (await call('POST', '/v1/seller/photos/product_categories', png, 'image/png')).json?.data?.filename;
+    const second = (await call('POST', '/v1/seller/photos/setting', png, 'image/png')).json?.data?.filename;
     const changed = await call('POST', '/v1/seller/setting', JSON.stringify({ ...setting, product_category_default_photo: second }));
     return { bogus: [bogus.status, bogus.json?.message], misfiled: [misfiled.status, misfiled.json?.message], changed: changed.status, second, first };
   }, { photoB64: readPhoto(PHOTO).toString('base64'), first: after.def });
@@ -1010,10 +1010,10 @@ await step('settings: buyer and seller defaults move the right users', async () 
     };
     const png = Uint8Array.from(atob(photoB64), (c) => c.charCodeAt(0));
     const setting = (await call('GET', '/v1/seller/setting')).json?.data;
-    const buyer = (await call('POST', '/v1/seller/photos/users', png, 'image/png')).json?.data?.filename;
+    const buyer = (await call('POST', '/v1/seller/photos/setting', png, 'image/png')).json?.data?.filename;
     const r1 = await call('POST', '/v1/seller/setting', JSON.stringify({ ...setting, buyer_default_photo: buyer }));
     const s2 = (await call('GET', '/v1/seller/setting')).json?.data;
-    const seller = (await call('POST', '/v1/seller/photos/users', png, 'image/png')).json?.data?.filename;
+    const seller = (await call('POST', '/v1/seller/photos/setting', png, 'image/png')).json?.data?.filename;
     const r2 = await call('POST', '/v1/seller/setting', JSON.stringify({ ...s2, seller_default_photo: seller }));
     return { buyer, seller, r1: r1.status, r2: r2.status };
   }, readPhoto(PHOTO).toString('base64'));
@@ -1040,7 +1040,7 @@ await step('settings: product default moves variants and recipe items', async ()
     };
     const png = Uint8Array.from(atob(photoB64), (c) => c.charCodeAt(0));
     const setting = (await call('GET', '/v1/seller/setting')).json?.data;
-    const photo = (await call('POST', '/v1/seller/photos/products', png, 'image/png')).json?.data?.filename;
+    const photo = (await call('POST', '/v1/seller/photos/setting', png, 'image/png')).json?.data?.filename;
     const r = await call('POST', '/v1/seller/setting', JSON.stringify({ ...setting, product_default_photo: photo }));
     return { photo, status: r.status };
   }, readPhoto(PHOTO).toString('base64'));
