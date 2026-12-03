@@ -1,6 +1,6 @@
 # Old endpoints used by laukpauk_mobile
 
-Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://github.com/roysitumorang/laukpauk_mobile), branch `dev`) makes, taken from its Retrofit interfaces in `android/app/src/main/java/id/laukpauk/data/remote/`. The list reflects the app after its seller and market code was removed (all products belong to a single seller) and after every call moved to JSON bodies, JWT auth and the `X-Version-Code` / `X-Request-Id` headers ([laukpauk_mobile#12](https://github.com/roysitumorang/laukpauk_mobile/pull/12)). Sign-in is `POST buyer/users/sign_in` and buyer registration is `POST buyer/users` ([laukpauk_mobile#13](https://github.com/roysitumorang/laukpauk_mobile/pull/13), [#14](https://github.com/roysitumorang/laukpauk_mobile/pull/14), [#26](https://github.com/roysitumorang/laukpauk_mobile/pull/26)), the home banners come from `GET buyer/banners` ([laukpauk_mobile#21](https://github.com/roysitumorang/laukpauk_mobile/pull/21)), the product lists and product search use `GET buyer/products` ([laukpauk_mobile#22](https://github.com/roysitumorang/laukpauk_mobile/pull/22)), the product detail screen uses `GET buyer/products/{id}` ([laukpauk_mobile#23](https://github.com/roysitumorang/laukpauk_mobile/pull/23)) and the cart uses `GET` / `POST buyer/cart` ([laukpauk_mobile#25](https://github.com/roysitumorang/laukpauk_mobile/pull/25), [#27](https://github.com/roysitumorang/laukpauk_mobile/pull/27)), checkout's delivery address comes from `buyer/delivery_addresses` ([laukpauk_mobile#28](https://github.com/roysitumorang/laukpauk_mobile/pull/28), [#38](https://github.com/roysitumorang/laukpauk_mobile/pull/38)) and its delivery schedule options from `GET buyer/delivery_plans/now` ([laukpauk_mobile#29](https://github.com/roysitumorang/laukpauk_mobile/pull/29)), and its delivery cost is the address's `distance_km` times `delivery_cost_per_km` of `GET buyer/setting` ([laukpauk_mobile#39](https://github.com/roysitumorang/laukpauk_mobile/pull/39)). These are the endpoints the app calls, not the endpoints this repository serves; use this list to map the app onto the current API.
+Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://github.com/roysitumorang/laukpauk_mobile), branch `dev`) makes, taken from its Retrofit interfaces in `android/app/src/main/java/id/laukpauk/data/remote/`. The list reflects the app after its seller and market code was removed (all products belong to a single seller) and after every call moved to JSON bodies, JWT auth and the `X-Version-Code` / `X-Request-Id` headers ([laukpauk_mobile#12](https://github.com/roysitumorang/laukpauk_mobile/pull/12)). Sign-in is `POST buyer/users/sign_in` and buyer registration is `POST buyer/users` ([laukpauk_mobile#13](https://github.com/roysitumorang/laukpauk_mobile/pull/13), [#14](https://github.com/roysitumorang/laukpauk_mobile/pull/14), [#26](https://github.com/roysitumorang/laukpauk_mobile/pull/26)), the home banners come from `GET buyer/banners` ([laukpauk_mobile#21](https://github.com/roysitumorang/laukpauk_mobile/pull/21)), the product lists and product search use `GET buyer/products` ([laukpauk_mobile#22](https://github.com/roysitumorang/laukpauk_mobile/pull/22)), the product detail screen uses `GET buyer/products/{id}` ([laukpauk_mobile#23](https://github.com/roysitumorang/laukpauk_mobile/pull/23)) and the cart uses `GET` / `POST buyer/cart` ([laukpauk_mobile#25](https://github.com/roysitumorang/laukpauk_mobile/pull/25), [#27](https://github.com/roysitumorang/laukpauk_mobile/pull/27)), checkout's delivery address comes from `buyer/delivery_addresses` ([laukpauk_mobile#28](https://github.com/roysitumorang/laukpauk_mobile/pull/28), [#38](https://github.com/roysitumorang/laukpauk_mobile/pull/38)) and its delivery schedule options from `GET buyer/delivery_plans/now` ([laukpauk_mobile#29](https://github.com/roysitumorang/laukpauk_mobile/pull/29)), and its delivery cost is the address's `distance_km` times `delivery_cost_per_km` of `GET buyer/setting` ([laukpauk_mobile#39](https://github.com/roysitumorang/laukpauk_mobile/pull/39)), and push notifications register the app's Firebase Installation ID with `POST buyer/notification_targets` ([laukpauk-mobile#64](https://github.com/roysitumorang/laukpauk-mobile/pull/64)). These are the endpoints the app calls, not the endpoints this repository serves; use this list to map the app onto the current API.
 
 ## Conventions
 
@@ -30,7 +30,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 - [PaymentApi](#paymentapi) (2)
 - [ProductApi](#productapi) (8)
 - [PromoApi](#promoapi) (2)
-- [PushApi](#pushapi) (2)
+- [PushApi](#pushapi) (1)
 - [RepeatOrderApi](#repeatorderapi) (2)
 - [RecipeApi](#recipeapi) (3)
 - [SettingApi](#settingapi) (3)
@@ -96,8 +96,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 | GET | `Produk/isThisProductInCA` | no | `ProductApi.isThisProductInCA` |
 | GET | `Promo/getPromoAroundOfThisLatLong` | yes | `PromoApi.getPromoAroundOfThisLatLong` |
 | GET | `Promo/getPromoItem/{idPromoItem}` | no | `PromoApi.getPromoItem` |
-| POST | `User/registerFcmToken` | yes | `PushApi.registerFcmToken` |
-| POST | `User/unregisterFcmToken` | yes | `PushApi.unregisterFcmToken` |
+| POST | `buyer/notification_targets` | yes | `PushApi.saveNotificationTarget` |
 | GET | `RO/getItemTransaksi` | yes | `RepeatOrderApi.getTransactionItem` |
 | POST | `RO/addToCart` | yes | `RepeatOrderApi.addToCart` |
 | GET | `buyer/recipes` | no | `RecipeApi.buyerRecipes` |
@@ -1704,56 +1703,38 @@ Response (`PromoResponses.Detail`):
 
 ## PushApi
 
-### `POST User/registerFcmToken`
+### `POST buyer/notification_targets`
 
-App method: `PushApi.registerFcmToken`.
+App method: `PushApi.saveNotificationTarget`.
 
-Links this device's FCM token to the signed-in user (idempotent: re-sending the same token is fine).
-
-Request:
-
-```http
-POST User/registerFcmToken
-Authorization: Bearer <JWT>
-Content-Type: application/json
-
-{
-  "fcmToken": "<fcmToken>",
-  "platform": "<platform>"
-}
-```
-
-Response (`PushResponses.Register`):
-
-```json
-{
-  "statusRegister": true
-}
-```
-
-### `POST User/unregisterFcmToken`
-
-App method: `PushApi.unregisterFcmToken`.
-
-Unlinks the token from the user (sign-out).
+Links this app instance's Firebase Installation ID (FID) to the signed-in buyer, so the backend can send the buyer personal push notifications. FCM registers the app by FID (`firebase_messaging_installation_id_enabled`), so there is no FCM token. The app sends the FID from `FirebaseInstallations.getId()` on sign-in and app start, and every FID that `FirebaseMessagingService.onRegistered` reports. Re-sending the same FID is fine; a FID saved for another user moves to this buyer (shared device). On sign-out the app deletes its FID on the device instead of calling an endpoint. Answers `201` with the target in `data`; a missing `fid` answers `400` with `fid: is required`.
 
 Request:
 
 ```http
-POST User/unregisterFcmToken
-Authorization: Bearer <JWT>
+POST buyer/notification_targets
 Content-Type: application/json
+Authorization: Bearer <JWT>
 
 {
-  "fcmToken": "<fcmToken>"
+  "fid": "string"
 }
 ```
 
-Response (`PushResponses.Unregister`):
+Response (`PushResponses.NotificationTargetEnvelope`):
 
 ```json
 {
-  "statusUnregister": true
+  "status_code": 201,
+  "status": "Created",
+  "message": "",
+  "data": {
+    "id": "string",
+    "user_id": "string",
+    "fid": "string",
+    "created_at": "2026-12-03T18:00:00+07:00",
+    "updated_at": "2026-12-03T18:00:00+07:00"
+  }
 }
 ```
 
