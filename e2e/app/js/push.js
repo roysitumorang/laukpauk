@@ -1,10 +1,11 @@
 import { initializeApp } from '../vendor/firebase/firebase-app.js';
+import { getId, getInstallations } from '../vendor/firebase/firebase-installations.js';
 import { getMessaging, isSupported, onMessage, onRegistered, register } from '../vendor/firebase/firebase-messaging.js';
 import { api } from './api.js';
 import { isSignedIn } from './auth.js';
 import { toast } from './ui.js';
 
-const FID_KEY = 'laukpauk.seller.fid';
+let app;
 let messaging;
 
 function saveTarget(fid) {
@@ -22,18 +23,15 @@ export async function startPush() {
     if (Notification.permission === 'default') await Notification.requestPermission();
     if (Notification.permission !== 'granted') return;
     if (!messaging) {
-      messaging = getMessaging(initializeApp(firebase));
-      onRegistered(messaging, (fid) => {
-        try { localStorage.setItem(FID_KEY, fid); } catch { /* storage unavailable */ }
-        saveTarget(fid);
-      });
+      app = initializeApp(firebase);
+      messaging = getMessaging(app);
+      onRegistered(messaging, saveTarget);
       onMessage(messaging, ({ notification }) => {
         const text = [notification?.title, notification?.body].filter(Boolean).join(': ');
         if (text) toast(text, 'info');
       });
     }
-    // a seller signing in on a browser that is already registered gets its FID too
-    try { saveTarget(localStorage.getItem(FID_KEY)); } catch { /* storage unavailable */ }
+    saveTarget(await getId(getInstallations(app)));
     const serviceWorkerRegistration = await navigator.serviceWorker.register(
       `firebase-messaging-sw.js?${new URLSearchParams(firebase)}`,
     );

@@ -1087,6 +1087,7 @@ await step('push: registers the service worker and sends the FID', async () => {
   });
   const targets = execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', `SELECT u.role, count(*) FROM notification_targets t JOIN users u ON u.id = t.user_id GROUP BY 1`]).toString().trim().replace(/\n/g, ' ; ');
   console.log(`   push: ${JSON.stringify(res)}; targets: ${targets}; logs: ${JSON.stringify(pushLogs.slice(-3))}`);
+  if (!/seller\|1/.test(targets)) throw new Error('FID from getId not saved');
   if (!res.workers.some((u) => u?.endsWith('/firebase-messaging-sw.js'))) throw new Error('service worker not registered');
   const session = await page.evaluate(() => localStorage.getItem('laukpauk.seller.session'));
   const base = new URL(page.url()).origin + '/';
@@ -1101,9 +1102,12 @@ await step('push: registers the service worker and sends the FID', async () => {
     await p2.evaluate((v) => localStorage.setItem('laukpauk.seller.session', v), session);
     await p2.goto(base + '#/transactions');
     await p2.reload();
-    let fid = null;
-    for (let i = 0; i < 30 && !fid; i++) { await p2.waitForTimeout(1000); fid = await p2.evaluate(() => localStorage.getItem('laukpauk.seller.fid')); }
-    await p2.waitForTimeout(2000);
+    const posted = [];
+    p2.on('request', (r) => { if (r.url().endsWith('/v1/seller/notification_targets') && r.method() === 'POST') posted.push(JSON.parse(r.postData() || '{}').fid); });
+    for (let i = 0; i < 30 && !logs.some((l) => /fcmregistrations/.test(l)); i++) await p2.waitForTimeout(1000);
+    await p2.waitForTimeout(3000);
+    const fid = posted[0] ?? null;
+    console.log(`   posted FIDs: ${JSON.stringify(posted)}`);
     const dbg = await p2.evaluate(async (vapid) => {
       const out = { permission: Notification.permission };
       const regs = await navigator.serviceWorker.getRegistrations();
@@ -1125,7 +1129,7 @@ await step('push: registers the service worker and sends the FID', async () => {
     console.log(`   debug: ${JSON.stringify(dbg)}`);
     const rows = execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', `SELECT u.role || '|' || (t.firebase_installation_id = '${fid}') FROM notification_targets t JOIN users u ON u.id = t.user_id`]).toString().trim().replace(/\n/g, ' ; ');
     console.log(`   persistent profile: fid=${fid}; targets: ${rows}; logs: ${JSON.stringify(logs.slice(-12))}`);
-    if (!fid || !rows.includes('seller|t')) throw new Error('FID not registered or not saved');
+    if (!fid || posted.some((f) => f !== fid) || !rows.includes('seller|t') || !logs.some((l) => /200 .*fcmregistrations/.test(l))) throw new Error('FID not registered or not saved');
   } finally {
     await persistent.close();
   }
