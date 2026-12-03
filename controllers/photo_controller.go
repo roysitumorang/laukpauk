@@ -85,10 +85,15 @@ func (q *photoController) V1SellerCreate(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	committed := false
+	defer func() {
+		if !committed {
+			_ = os.Remove(dst)
+		}
+	}()
 	switch request.Mimetype {
 	case "image/jpeg":
 		if err = helper.Jpeg2Webp(dst, dst); err != nil {
-			_ = os.Remove(dst)
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrJpeg2Webp")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
 				SetMessage(err.Error()).
@@ -96,7 +101,6 @@ func (q *photoController) V1SellerCreate(c fiber.Ctx) (err error) {
 		}
 	case "image/png":
 		if err = helper.Png2Webp(dst, dst); err != nil {
-			_ = os.Remove(dst)
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrPng2Webp")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
 				SetMessage(err.Error()).
@@ -105,7 +109,6 @@ func (q *photoController) V1SellerCreate(c fiber.Ctx) (err error) {
 	}
 	file, err := os.Open(dst)
 	if err != nil {
-		_ = os.Remove(dst)
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrOpen")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
@@ -120,7 +123,6 @@ func (q *photoController) V1SellerCreate(c fiber.Ctx) (err error) {
 		err = nil
 	}
 	if err != nil {
-		_ = os.Remove(dst)
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReadFull")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
@@ -130,7 +132,6 @@ func (q *photoController) V1SellerCreate(c fiber.Ctx) (err error) {
 	hasher.Write(buffer[:n])
 	remainingBytes, err := io.Copy(hasher, file)
 	if err != nil {
-		_ = os.Remove(dst)
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCopy")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
@@ -175,6 +176,7 @@ func (q *photoController) V1SellerCreate(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	committed = true
 	return helper.NewResponse(fiber.StatusCreated).
 		SetMessage("photo created successfully").
 		SetData(response).
