@@ -1063,6 +1063,20 @@ await step('photos: a broken JPG gets a 400', async () => {
   if (res[0] !== 400 || res[1] !== "photo: invalid JPG/PNG/WEBP file") throw new Error(`broken jpg: ${res}`);
 });
 
+await step('loads no assets from outside', async () => {
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+  const res = await page.evaluate(() => {
+    const entries = performance.getEntriesByType('resource').map((e) => e.name);
+    const external = entries.filter((u) => !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(u));
+    const fonts = [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family);
+    const icon = document.querySelector('.fa-solid, .fas, [class*="fa-"]');
+    return { total: entries.length, external, fonts: [...new Set(fonts)], iconFont: icon ? getComputedStyle(icon, '::before').fontFamily : null, bootstrap: typeof window.bootstrap };
+  });
+  console.log(`   assets: ${JSON.stringify(res)}`);
+  if (res.external.length || res.bootstrap !== 'object' || !res.fonts.some((f) => /Font Awesome/.test(f))) throw new Error('external assets or missing vendor files');
+});
+
 await step('signs out', async () => {
   await page.getByRole('button', { name: 'Keluar' }).click();
   await page.waitForURL(/#\/login/);
