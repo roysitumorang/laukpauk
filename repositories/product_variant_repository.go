@@ -36,6 +36,12 @@ type ProductVariantRepository interface {
 		tx pgx.Tx,
 		request *models.ProductVariant,
 	) (*models.ProductVariant, error)
+	ReplaceProductPhoto(
+		ctx context.Context,
+		tx pgx.Tx,
+		oldProductPhoto,
+		newProductPhoto string,
+	) error
 }
 
 type productVariantRepository struct {
@@ -709,6 +715,30 @@ func (q *productVariantRepository) UpdateProductVariant(
 		return nil, err
 	}
 	return (&response).Populate(), nil
+}
+
+func (q *productVariantRepository) ReplaceProductPhoto(
+	ctx context.Context,
+	tx pgx.Tx,
+	oldProductPhoto,
+	newProductPhoto string,
+) error {
+	ctxt := "ProductVariantRepository-ReplaceProductPhoto"
+	if oldProductPhoto == newProductPhoto {
+		return nil
+	}
+	_, err := tx.Exec(
+		ctx,
+		`UPDATE product_variants SET
+			product_photo = $1
+		WHERE product_photo = $2`,
+		newProductPhoto,
+		oldProductPhoto,
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+	}
+	return err
 }
 
 func (q *productVariantRepository) buildCondition(request *models.ProductVariantFilter, sb *strings.Builder) (condition string, params []any) {

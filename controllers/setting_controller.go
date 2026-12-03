@@ -24,8 +24,10 @@ type settingController struct {
 	bannerService          services.BannerService
 	productCategoryService services.ProductCategoryService
 	productService         services.ProductService
+	productVariantService  services.ProductVariantService
 	voucherService         services.VoucherService
 	recipeService          services.RecipeService
+	recipeItemService      services.RecipeItemService
 }
 
 func NewSettingController(
@@ -36,8 +38,10 @@ func NewSettingController(
 	bannerService services.BannerService,
 	productCategoryService services.ProductCategoryService,
 	productService services.ProductService,
+	productVariantService services.ProductVariantService,
 	voucherService services.VoucherService,
 	recipeService services.RecipeService,
+	recipeItemService services.RecipeItemService,
 ) *settingController {
 	return &settingController{
 		userService:            userService,
@@ -47,8 +51,10 @@ func NewSettingController(
 		bannerService:          bannerService,
 		productCategoryService: productCategoryService,
 		productService:         productService,
+		productVariantService:  productVariantService,
 		voucherService:         voucherService,
 		recipeService:          recipeService,
+		recipeItemService:      recipeItemService,
 	}
 }
 
@@ -235,6 +241,28 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 			response.ProductDefaultPhoto,
 		); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplacePhoto")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+		if err = q.productVariantService.ReplaceProductPhoto(
+			ctx,
+			tx,
+			setting.ProductDefaultPhoto,
+			response.ProductDefaultPhoto,
+		); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplaceProductPhoto")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+		if err = q.recipeItemService.ReplaceProductPhoto(
+			ctx,
+			tx,
+			setting.ProductDefaultPhoto,
+			response.ProductDefaultPhoto,
+		); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplaceProductPhoto")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
 				SetMessage(err.Error()).
 				JSON(c)
