@@ -51,6 +51,13 @@ func init() {
 			}
 			if _, err = tx.Exec(
 				ctx,
+				`CREATE INDEX banners_photo_idx ON banners (photo);`,
+			); err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+				return
+			}
+			if _, err = tx.Exec(
+				ctx,
 				`CREATE INDEX banners_visible_idx ON banners (visible);`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")

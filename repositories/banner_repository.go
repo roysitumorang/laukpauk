@@ -493,6 +493,12 @@ func (q *bannerRepository) buildCondition(request *models.BannerFilter, sb *stri
 			conds = append(conds, "NOT visible")
 		}
 	}
+	if request.Photo != "" {
+		params = append(params, request.Photo)
+		sb.Reset()
+		_, _ = fmt.Fprintf(sb, "photo = $%d", len(params))
+		conds = append(conds, sb.String())
+	}
 	if request.Keyword != "" {
 		sb.Reset()
 		_, _ = fmt.Fprintf(sb, "%%%s%%", request.Keyword)

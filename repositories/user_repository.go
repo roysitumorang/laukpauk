@@ -465,6 +465,12 @@ func (q *userRepository) buildCondition(request *models.UserFilter, sb *strings.
 		_, _ = fmt.Fprintf(sb, "password_reset_token = $%d", len(params))
 		conds = append(conds, sb.String())
 	}
+	if request.Photo != "" {
+		params = append(params, request.Photo)
+		sb.Reset()
+		_, _ = fmt.Fprintf(sb, "photo = $%d", len(params))
+		conds = append(conds, sb.String())
+	}
 	if len(conds) > 0 {
 		sb.Reset()
 		_, _ = sb.WriteString("WHERE")

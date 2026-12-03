@@ -902,6 +902,12 @@ func (q *voucherRepository) buildCondition(request *models.VoucherFilter, sb *st
 		_, _ = sb.WriteString(")")
 		conds = append(conds, sb.String())
 	}
+	if request.Photo != "" {
+		params = append(params, request.Photo)
+		sb.Reset()
+		_, _ = fmt.Fprintf(sb, "photo = $%d", len(params))
+		conds = append(conds, sb.String())
+	}
 	if request.Keyword != "" {
 		sb.Reset()
 		_, _ = fmt.Fprintf(sb, "%%%s%%", request.Keyword)
