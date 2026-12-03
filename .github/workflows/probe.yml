@@ -2,19 +2,18 @@ name: probe
 on:
   push:
     branches: [probe-uuid-api]
+permissions:
+  contents: write
 jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - shell: bash
         run: |
-          mkdir fb && cd fb
+          mkdir -p fb
           for f in firebase-app.js firebase-messaging.js firebase-app-compat.js firebase-messaging-compat.js; do
-            curl -fsSL -o $f https://www.gstatic.com/firebasejs/13.4.0/$f
+            curl -fsSL -o fb/$f https://www.gstatic.com/firebasejs/13.4.0/$f
           done
-          ls -la
-          grep -o 'https://www.gstatic.com/firebasejs/[^"]*' *.js | sort | uniq -c
-      - uses: actions/upload-artifact@v4
-        with:
-          name: firebase
-          path: fb/
+          git config user.name probe; git config user.email probe@example.invalid
+          git add fb && git commit -qm "firebase 13.4.0 files" && git push -q origin HEAD:probe-uuid-api
