@@ -17,8 +17,10 @@ import { renderRecipeDetail } from './pages/recipe-detail.js';
 import { renderNotifications } from './pages/notifications.js';
 import { renderBuyerPoints } from './pages/buyer-points.js';
 import { renderUsers } from './pages/users.js';
+import { startPush } from './push.js';
 
 const PUBLIC_ROUTES = new Set(['/login']);
+let pushStarted = false;
 
 function showChrome(signedIn) {
   $('#topbar').classList.toggle('d-none', !signedIn);
@@ -55,6 +57,10 @@ guard((path) => {
     return false;
   }
   showChrome(signedIn);
+  if (signedIn && !pushStarted) {
+    pushStarted = true;
+    startPush();
+  }
   document.getElementById('app').focus({ preventScroll: true });
   return true;
 });
@@ -84,6 +90,7 @@ setUnauthorizedHandler(redirectToLogin);
 
 $('#signOut').addEventListener('click', () => {
   clearSession();
+  pushStarted = false;
   navigate('/login');
 });
 

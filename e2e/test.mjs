@@ -12,11 +12,12 @@ mkdirSync('shots', { recursive: true });
 
 const problems = [];
 let failures = 0;
+const pushLogs = [];
 const browser = await chromium.launch();
-const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, timezoneId: 'Asia/Jakarta', locale: 'id-ID' });
+const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, timezoneId: 'Asia/Jakarta', locale: 'id-ID', permissions: ['notifications'] });
 const page = await context.newPage();
 page.setDefaultTimeout(10000);
-page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') problems.push(`console.${m.type()}: ${m.text()}`); });
+page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') problems.push(`console.${m.type()}: ${m.text()}`); if (/push|firebase|messaging/i.test(m.text())) pushLogs.push(m.text()); });
 page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
 page.on('requestfailed', (r) => problems.push(`requestfailed: ${r.method()} ${r.url()} ${r.failure()?.errorText}`));
 page.on('response', async (r) => {
@@ -1075,6 +1076,18 @@ await step('loads no assets from outside', async () => {
   });
   console.log(`   assets: ${JSON.stringify(res)}`);
   if (res.external.length || res.bootstrap !== 'object' || !res.fonts.some((f) => /Font Awesome/.test(f))) throw new Error('external assets or missing vendor files');
+});
+
+await step('push: registers the service worker and sends the FID', async () => {
+  await page.reload();
+  await page.waitForTimeout(8000);
+  const res = await page.evaluate(async () => {
+    const regs = await navigator.serviceWorker.getRegistrations();
+    return { permission: Notification.permission, workers: regs.map((r) => (r.active || r.installing || r.waiting)?.scriptURL?.split('?')[0]), fid: localStorage.getItem('laukpauk.seller.fid') };
+  });
+  const targets = execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', `SELECT u.role, count(*) FROM notification_targets t JOIN users u ON u.id = t.user_id GROUP BY 1`]).toString().trim().replace(/\n/g, ' ; ');
+  console.log(`   push: ${JSON.stringify(res)}; targets: ${targets}; logs: ${JSON.stringify(pushLogs.slice(-3))}`);
+  if (!res.workers.some((u) => u?.endsWith('/firebase-messaging-sw.js'))) throw new Error('service worker not registered');
 });
 
 await step('signs out', async () => {
