@@ -3,7 +3,6 @@ package controllers
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"os"
 	"strconv"
@@ -700,9 +699,23 @@ func (q *userController) V1SellerIndex(c fiber.Ctx) (err error) {
 }
 
 func (q *userController) V1SellerShow(c fiber.Ctx) (err error) {
-	user, statusCode, err := q.findUserByParam(c)
+	ctx := c.Context()
+	ctxt := "UserController-V1SellerShow"
+	userID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		return helper.NewResponse(statusCode).
+		return helper.NewResponse(fiber.StatusNotFound).
+			SetMessage(models.ErrUserNotFound.Error()).
+			JSON(c)
+	}
+	user, err := q.userService.FindUser(ctx, models.NewUserFilter().WithUserIDs(userID))
+	if errors.Is(err, models.ErrUserNotFound) {
+		return helper.NewResponse(fiber.StatusNotFound).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
 			JSON(c)
 	}
@@ -767,10 +780,32 @@ func (q *userController) V1SellerCreate(c fiber.Ctx) (err error) {
 			}
 		}
 	}
-	if err = q.checkAccountIsUnique(ctx, request, nil); err != nil {
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
-			JSON(c)
+	uniqueChecks := []struct {
+		field  string
+		filter *models.UserFilter
+	}{
+		{"username", models.NewUserFilter().WithUsername(request.Username)},
+		{"mobile_phone", models.NewUserFilter().WithMobilePhone(request.MobilePhone)},
+	}
+	if request.Email != nil {
+		uniqueChecks = append(uniqueChecks, struct {
+			field  string
+			filter *models.UserFilter
+		}{"email", models.NewUserFilter().WithEmail(*request.Email)})
+	}
+	for _, check := range uniqueChecks {
+		_, err = q.userService.FindUser(ctx, check.filter)
+		if err == nil {
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(check.field + ": already exists").
+				JSON(c)
+		}
+		if !errors.Is(err, models.ErrUserNotFound) {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
 	}
 	encryptedPassword, err := helper.HashPassword(request.Password)
 	if err != nil {
@@ -801,27 +836,49 @@ func (q *userController) V1SellerCreate(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	response, statusCode, err := q.saveUser(ctx, ctxt, user, true, func(tx pgx.Tx, saved *models.User) error {
-		nowNano := models.NanoTime{Time: time.Now()}
-		for _, photo := range photos {
-			if photo.Filename != saved.Photo {
-				photo.RecordStatus = models.RecordStatusDeleted
-				photo.DeletedBy = &currentUser.ID
-				photo.DeletedAt = &nowNano
-			} else if photo.TableID == nil {
-				photo.TableID = &saved.ID
-				photo.UpdatedBy = currentUser.ID
-				photo.UpdatedAt = nowNano
-			}
-			if _, err = q.photoService.UpdatePhoto(ctx, tx, photo); err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePhoto")
-				return err
-			}
-		}
-		return nil
-	})
+	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		return helper.NewResponse(statusCode).
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	defer func(ctx context.Context) {
+		if err = tx.Rollback(ctx); errors.Is(err, pgx.ErrTxClosed) {
+			err = nil
+		}
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
+		}
+	}(ctx)
+	response, err := q.userService.CreateUser(ctx, tx, user)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateUser")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	nowNano := models.NanoTime{Time: time.Now()}
+	for _, photo := range photos {
+		if photo.Filename != response.Photo {
+			photo.RecordStatus = models.RecordStatusDeleted
+			photo.DeletedBy = &currentUser.ID
+			photo.DeletedAt = &nowNano
+		} else if photo.TableID == nil {
+			photo.TableID = &response.ID
+			photo.UpdatedBy = currentUser.ID
+			photo.UpdatedAt = nowNano
+		}
+		if _, err = q.photoService.UpdatePhoto(ctx, tx, photo); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePhoto")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+	}
+	if err = tx.Commit(ctx); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
 			JSON(c)
 	}
@@ -837,9 +894,21 @@ func (q *userController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "UserController-V1SellerUpdate"
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
-	user, statusCode, err := q.findUserByParam(c)
+	userID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		return helper.NewResponse(statusCode).
+		return helper.NewResponse(fiber.StatusNotFound).
+			SetMessage(models.ErrUserNotFound.Error()).
+			JSON(c)
+	}
+	user, err := q.userService.FindUser(ctx, models.NewUserFilter().WithUserIDs(userID))
+	if errors.Is(err, models.ErrUserNotFound) {
+		return helper.NewResponse(fiber.StatusNotFound).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
 			JSON(c)
 	}
@@ -909,10 +978,33 @@ func (q *userController) V1SellerUpdate(c fiber.Ctx) (err error) {
 		}
 	}
 	currentPhoto := user.Photo
-	if err = q.checkAccountIsUnique(ctx, request, &user.ID); err != nil {
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
-			JSON(c)
+	uniqueChecks := []struct {
+		field  string
+		filter *models.UserFilter
+	}{
+		{"username", models.NewUserFilter().WithUsername(request.Username)},
+		{"mobile_phone", models.NewUserFilter().WithMobilePhone(request.MobilePhone)},
+	}
+	if request.Email != nil {
+		uniqueChecks = append(uniqueChecks, struct {
+			field  string
+			filter *models.UserFilter
+		}{"email", models.NewUserFilter().WithEmail(*request.Email)})
+	}
+	for _, check := range uniqueChecks {
+		check.filter.WithExcludedUserIDs(user.ID)
+		_, err = q.userService.FindUser(ctx, check.filter)
+		if err == nil {
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(check.field + ": already exists").
+				JSON(c)
+		}
+		if !errors.Is(err, models.ErrUserNotFound) {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
 	}
 	now := models.NanoTime{Time: time.Now()}
 	user.Name = request.Name
@@ -921,7 +1013,7 @@ func (q *userController) V1SellerUpdate(c fiber.Ctx) (err error) {
 		user.MobilePhone = request.MobilePhone
 		user.MobilePhoneConfirmedAt = nil
 	}
-	if !equalStrings(user.Email, request.Email) {
+	if (user.Email == nil) != (request.Email == nil) || (user.Email != nil && *user.Email != *request.Email) {
 		user.Email = request.Email
 		user.EmailConfirmedAt = nil
 	}
@@ -945,29 +1037,51 @@ func (q *userController) V1SellerUpdate(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	response, statusCode, err := q.saveUser(ctx, ctxt, user, false, func(tx pgx.Tx, saved *models.User) error {
-		if saved.Photo != currentPhoto {
-			nowNano := models.NanoTime{Time: time.Now()}
-			for _, photo := range photos {
-				if photo.Filename != saved.Photo {
-					photo.RecordStatus = models.RecordStatusDeleted
-					photo.DeletedBy = &currentUser.ID
-					photo.DeletedAt = &nowNano
-				} else if photo.TableID == nil {
-					photo.TableID = &saved.ID
-					photo.UpdatedBy = currentUser.ID
-					photo.UpdatedAt = nowNano
-				}
-				if _, err = q.photoService.UpdatePhoto(ctx, tx, photo); err != nil {
-					helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePhoto")
-					return err
-				}
+	tx, err := repositories.BeginTx(ctx)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	defer func(ctx context.Context) {
+		if err = tx.Rollback(ctx); errors.Is(err, pgx.ErrTxClosed) {
+			err = nil
+		}
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
+		}
+	}(ctx)
+	response, err := q.userService.UpdateUser(ctx, tx, user)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if response.Photo != currentPhoto {
+		nowNano := models.NanoTime{Time: time.Now()}
+		for _, photo := range photos {
+			if photo.Filename != response.Photo {
+				photo.RecordStatus = models.RecordStatusDeleted
+				photo.DeletedBy = &currentUser.ID
+				photo.DeletedAt = &nowNano
+			} else if photo.TableID == nil {
+				photo.TableID = &response.ID
+				photo.UpdatedBy = currentUser.ID
+				photo.UpdatedAt = nowNano
+			}
+			if _, err = q.photoService.UpdatePhoto(ctx, tx, photo); err != nil {
+				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePhoto")
+				return helper.NewResponse(fiber.StatusUnprocessableEntity).
+					SetMessage(err.Error()).
+					JSON(c)
 			}
 		}
-		return nil
-	})
-	if err != nil {
-		return helper.NewResponse(statusCode).
+	}
+	if err = tx.Commit(ctx); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
 			JSON(c)
 	}
@@ -982,9 +1096,21 @@ func (q *userController) V1SellerUpdatePassword(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "UserController-V1SellerUpdatePassword"
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
-	user, statusCode, err := q.findUserByParam(c)
+	userID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		return helper.NewResponse(statusCode).
+		return helper.NewResponse(fiber.StatusNotFound).
+			SetMessage(models.ErrUserNotFound.Error()).
+			JSON(c)
+	}
+	user, err := q.userService.FindUser(ctx, models.NewUserFilter().WithUserIDs(userID))
+	if errors.Is(err, models.ErrUserNotFound) {
+		return helper.NewResponse(fiber.StatusNotFound).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
 			JSON(c)
 	}
@@ -1011,9 +1137,31 @@ func (q *userController) V1SellerUpdatePassword(c fiber.Ctx) (err error) {
 	user.PasswordChangedAt = &now
 	user.UpdatedBy = &currentUser.ID
 	user.UpdatedAt = now
-	response, statusCode, err := q.saveUser(ctx, ctxt, user, false)
+	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		return helper.NewResponse(statusCode).
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	defer func(ctx context.Context) {
+		if err = tx.Rollback(ctx); errors.Is(err, pgx.ErrTxClosed) {
+			err = nil
+		}
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
+		}
+	}(ctx)
+	response, err := q.userService.UpdateUser(ctx, tx, user)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err = tx.Commit(ctx); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
 			JSON(c)
 	}
@@ -1028,10 +1176,27 @@ func (q *userController) V1SellerDeactivate(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "UserController-V1SellerDeactivate"
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
-	user, statusCode, err := q.findManageableUser(c, currentUser)
+	userID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		return helper.NewResponse(statusCode).
+		return helper.NewResponse(fiber.StatusNotFound).
+			SetMessage(models.ErrUserNotFound.Error()).
+			JSON(c)
+	}
+	user, err := q.userService.FindUser(ctx, models.NewUserFilter().WithUserIDs(userID))
+	if errors.Is(err, models.ErrUserNotFound) {
+		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if user.Role == models.RoleSeller && !currentUser.SellerOwner() {
+		return helper.NewResponse(fiber.StatusForbidden).
+			SetMessage(models.ErrAccessDenied.Error()).
 			JSON(c)
 	}
 	if user.ID == currentUser.ID {
@@ -1057,9 +1222,31 @@ func (q *userController) V1SellerDeactivate(c fiber.Ctx) (err error) {
 	user.DeactivationReason = &request.Reason
 	user.UpdatedBy = &currentUser.ID
 	user.UpdatedAt = now
-	response, statusCode, err := q.saveUser(ctx, ctxt, user, false)
+	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		return helper.NewResponse(statusCode).
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	defer func(ctx context.Context) {
+		if err = tx.Rollback(ctx); errors.Is(err, pgx.ErrTxClosed) {
+			err = nil
+		}
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
+		}
+	}(ctx)
+	response, err := q.userService.UpdateUser(ctx, tx, user)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err = tx.Commit(ctx); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
 			JSON(c)
 	}
@@ -1074,10 +1261,27 @@ func (q *userController) V1SellerActivate(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "UserController-V1SellerActivate"
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
-	user, statusCode, err := q.findManageableUser(c, currentUser)
+	userID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		return helper.NewResponse(statusCode).
+		return helper.NewResponse(fiber.StatusNotFound).
+			SetMessage(models.ErrUserNotFound.Error()).
+			JSON(c)
+	}
+	user, err := q.userService.FindUser(ctx, models.NewUserFilter().WithUserIDs(userID))
+	if errors.Is(err, models.ErrUserNotFound) {
+		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if user.Role == models.RoleSeller && !currentUser.SellerOwner() {
+		return helper.NewResponse(fiber.StatusForbidden).
+			SetMessage(models.ErrAccessDenied.Error()).
 			JSON(c)
 	}
 	if user.Status == models.UserStatusActive {
@@ -1094,93 +1298,12 @@ func (q *userController) V1SellerActivate(c fiber.Ctx) (err error) {
 	user.DeactivationReason = nil
 	user.UpdatedBy = &currentUser.ID
 	user.UpdatedAt = models.NanoTime{Time: time.Now()}
-	response, statusCode, err := q.saveUser(ctx, ctxt, user, false)
-	if err != nil {
-		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	return helper.NewResponse(fiber.StatusOK).
-		SetMessage("user activated successfully").
-		SetData(response).
-		JSON(c)
-}
-
-// findUserByParam finds the seller or buyer whose id is in the path.
-func (q *userController) findUserByParam(c fiber.Ctx) (*models.User, int, error) {
-	ctx := c.Context()
-	ctxt := "UserController-findUserByParam"
-	userID, err := uuid.Parse(c.Params("id"))
-	if err != nil {
-		return nil, fiber.StatusNotFound, models.ErrUserNotFound
-	}
-	user, err := q.userService.FindUser(ctx, models.NewUserFilter().WithUserIDs(userID))
-	if errors.Is(err, models.ErrUserNotFound) {
-		return nil, fiber.StatusNotFound, err
-	}
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
-		return nil, fiber.StatusUnprocessableEntity, err
-	}
-	return user, fiber.StatusOK, nil
-}
-
-// findManageableUser is findUserByParam, limited to buyers unless the current seller is an owner.
-func (q *userController) findManageableUser(c fiber.Ctx, currentUser *models.User) (*models.User, int, error) {
-	user, statusCode, err := q.findUserByParam(c)
-	if err != nil {
-		return nil, statusCode, err
-	}
-	if user.Role == models.RoleSeller && !currentUser.SellerOwner() {
-		return nil, fiber.StatusForbidden, models.ErrAccessDenied
-	}
-	return user, fiber.StatusOK, nil
-}
-
-// checkAccountIsUnique rejects a username, mobile phone or email that another user already has.
-func (q *userController) checkAccountIsUnique(ctx context.Context, request *models.SellerAccount, excludeID *uuid.UUID) error {
-	ctxt := "UserController-checkAccountIsUnique"
-	checks := []struct {
-		field  string
-		filter *models.UserFilter
-	}{
-		{"username", models.NewUserFilter().WithUsername(request.Username)},
-		{"mobile_phone", models.NewUserFilter().WithMobilePhone(request.MobilePhone)},
-	}
-	if request.Email != nil {
-		checks = append(checks, struct {
-			field  string
-			filter *models.UserFilter
-		}{"email", models.NewUserFilter().WithEmail(*request.Email)})
-	}
-	for _, check := range checks {
-		if excludeID != nil {
-			check.filter.WithExcludedUserIDs(*excludeID)
-		}
-		_, err := q.userService.FindUser(ctx, check.filter)
-		if err == nil {
-			return fmt.Errorf("%s: already exists", check.field)
-		}
-		if !errors.Is(err, models.ErrUserNotFound) {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
-			return err
-		}
-	}
-	return nil
-}
-
-// saveUser creates or updates a user in its own transaction.
-func (q *userController) saveUser(
-	ctx context.Context,
-	ctxt string,
-	user *models.User,
-	creating bool,
-	afterSave ...func(tx pgx.Tx, saved *models.User) error,
-) (*models.User, int, error) {
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
-		return nil, fiber.StatusUnprocessableEntity, err
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
 	}
 	defer func(ctx context.Context) {
 		if err = tx.Rollback(ctx); errors.Is(err, pgx.ErrTxClosed) {
@@ -1190,29 +1313,21 @@ func (q *userController) saveUser(
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
 		}
 	}(ctx)
-	var response *models.User
-	if creating {
-		response, err = q.userService.CreateUser(ctx, tx, user)
-	} else {
-		response, err = q.userService.UpdateUser(ctx, tx, user)
-	}
+	response, err := q.userService.UpdateUser(ctx, tx, user)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSaveUser")
-		return nil, fiber.StatusUnprocessableEntity, err
-	}
-	for _, f := range afterSave {
-		if err = f(tx, response); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAfterSave")
-			return nil, fiber.StatusUnprocessableEntity, err
-		}
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
-		return nil, fiber.StatusUnprocessableEntity, err
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
 	}
-	return response, fiber.StatusOK, nil
-}
-
-func equalStrings(a, b *string) bool {
-	return (a == nil && b == nil) || (a != nil && b != nil && *a == *b)
+	return helper.NewResponse(fiber.StatusOK).
+		SetMessage("user activated successfully").
+		SetData(response).
+		JSON(c)
 }
