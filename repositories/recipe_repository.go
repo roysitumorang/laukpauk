@@ -88,6 +88,7 @@ func (q *recipeRepository) FindRecipes(
 		`id
 		, record_status
 		, name
+		, deleted_name
 		, photo
 		, description
 		, instagram_link
@@ -151,6 +152,7 @@ func (q *recipeRepository) FindRecipes(
 			&recipe.ID,
 			&recipe.RecordStatus,
 			&recipe.Name,
+			&recipe.DeletedName,
 			&recipe.Photo,
 			&recipe.Description,
 			&recipe.InstagramLink,
@@ -196,6 +198,7 @@ func (q *recipeRepository) FindRecipe(
 			id
 			, record_status
 			, name
+			, deleted_name
 			, photo
 			, description
 			, instagram_link
@@ -215,6 +218,7 @@ func (q *recipeRepository) FindRecipe(
 		&response.ID,
 		&response.RecordStatus,
 		&response.Name,
+		&response.DeletedName,
 		&response.Photo,
 		&response.Description,
 		&response.InstagramLink,
@@ -261,6 +265,7 @@ func (q *recipeRepository) CreateRecipe(
 		RETURNING id
 			, record_status
 			, name
+			, deleted_name
 			, photo
 			, description
 			, instagram_link
@@ -286,6 +291,7 @@ func (q *recipeRepository) CreateRecipe(
 		&response.ID,
 		&response.RecordStatus,
 		&response.Name,
+		&response.DeletedName,
 		&response.Photo,
 		&response.Description,
 		&response.InstagramLink,
@@ -323,6 +329,7 @@ func (q *recipeRepository) UpdateRecipe(
 			id
 			, record_status
 			, name
+			, deleted_name
 			, photo
 			, description
 			, instagram_link
@@ -342,6 +349,7 @@ func (q *recipeRepository) UpdateRecipe(
 		&response.ID,
 		&response.RecordStatus,
 		&response.Name,
+		&response.DeletedName,
 		&response.Photo,
 		&response.Description,
 		&response.InstagramLink,
@@ -479,6 +487,7 @@ func (q *recipeRepository) UpdateRecipe(
 		RETURNING id
 			, record_status
 			, name
+			, deleted_name
 			, photo
 			, description
 			, instagram_link
@@ -496,6 +505,7 @@ func (q *recipeRepository) UpdateRecipe(
 		&response.ID,
 		&response.RecordStatus,
 		&response.Name,
+		&response.DeletedName,
 		&response.Photo,
 		&response.Description,
 		&response.InstagramLink,
