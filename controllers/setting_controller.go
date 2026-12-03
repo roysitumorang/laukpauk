@@ -145,6 +145,7 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 			ctx,
 			models.NewPhotoFilter().
 				WithRecordStatuses(models.RecordStatusActive).
+				WithTableNames("setting").
 				WithFilenames(oldfilenames...),
 		); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPhotos")
@@ -160,6 +161,7 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 			ctx,
 			models.NewPhotoFilter().
 				WithRecordStatuses(models.RecordStatusActive).
+				WithTableNames("setting").
 				WithPhotoIDs().
 				WithFilenames(newFilenames...),
 		); err != nil {
