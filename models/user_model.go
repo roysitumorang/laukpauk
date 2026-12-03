@@ -161,8 +161,7 @@ type UserFilter struct {
 	ExcludedUserIDs []uuid.UUID
 	Roles,
 	Statuses,
-	ReferralCodes,
-	Photos []string
+	ReferralCodes []string
 	Login,
 	Keyword,
 	Username,
@@ -206,11 +205,6 @@ func (q *UserFilter) WithStatuses(statuses ...string) *UserFilter {
 
 func (q *UserFilter) WithReferralCodes(referralCodes ...string) *UserFilter {
 	q.ReferralCodes = referralCodes
-	return q
-}
-
-func (q *UserFilter) WithPhotos(photos ...string) *UserFilter {
-	q.Photos = photos
 	return q
 }
 

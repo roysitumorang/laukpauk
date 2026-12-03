@@ -85,7 +85,6 @@ type ProductFilter struct {
 	RecordStatuses []RecordStatus
 	Names          []string
 	ReadyStock     *bool
-	Photo,
 	Keyword,
 	PaginationURL string
 	Sortings    []Sorting
@@ -134,11 +133,6 @@ func (q *ProductFilter) WithNames(names ...string) *ProductFilter {
 
 func (q *ProductFilter) WithReadyStock(readyStock *bool) *ProductFilter {
 	q.ReadyStock = readyStock
-	return q
-}
-
-func (q *ProductFilter) WithPhoto(photo string) *ProductFilter {
-	q.Photo = photo
 	return q
 }
 

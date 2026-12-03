@@ -62,7 +62,6 @@ type BannerFilter struct {
 	BannerIDs      []uuid.UUID
 	RecordStatuses []RecordStatus
 	Visible        *bool
-	Photo,
 	Keyword,
 	PaginationURL string
 	Sortings    []Sorting
@@ -91,11 +90,6 @@ func (q *BannerFilter) WithRecordStatuses(recordStatuses ...RecordStatus) *Banne
 
 func (q *BannerFilter) WithVisible(visible *bool) *BannerFilter {
 	q.Visible = visible
-	return q
-}
-
-func (q *BannerFilter) WithPhoto(photo string) *BannerFilter {
-	q.Photo = photo
 	return q
 }
 
