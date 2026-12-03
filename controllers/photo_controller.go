@@ -153,6 +153,9 @@ func (q *photoController) V1SellerCreate(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	defer func() {
+		_ = dst.Close()
+	}()
 	hasher := sha256.New()
 	multiWriter := io.MultiWriter(dst, hasher)
 	if request.Bytesize, err = io.Copy(multiWriter, tmp); err != nil {
