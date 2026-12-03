@@ -1096,10 +1096,11 @@ await step('push: registers the service worker and sends the FID', async () => {
     const p2 = await persistent.newPage();
     p2.on('console', (m) => logs.push(m.type() + ': ' + m.text()));
     p2.on('requestfailed', (r) => logs.push('failed ' + r.url().slice(0, 100)));
-    p2.on('response', (r) => { if (/googleapis|firebase/.test(r.url())) logs.push(r.status() + ' ' + r.url().slice(0, 100)); });
+    p2.on('response', (r) => { if (/googleapis|firebase|fcm/.test(r.url()) || r.status() >= 400) logs.push(r.status() + ' ' + r.url().slice(0, 100)); });
     await p2.goto(base);
     await p2.evaluate((v) => localStorage.setItem('laukpauk.seller.session', v), session);
     await p2.goto(base + '#/transactions');
+    await p2.reload();
     let fid = null;
     for (let i = 0; i < 30 && !fid; i++) { await p2.waitForTimeout(1000); fid = await p2.evaluate(() => localStorage.getItem('laukpauk.seller.fid')); }
     await p2.waitForTimeout(2000);
