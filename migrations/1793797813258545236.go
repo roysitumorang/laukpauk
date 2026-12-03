@@ -21,7 +21,7 @@ func init() {
 			if _, err = tx.Exec(
 				ctx,
 				`CREATE TABLE setting (
-					id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY CHECK (id = 1)
+					id UUID NOT NULL PRIMARY KEY DEFAULT uuidv7()
 					, vacation_mode BOOLEAN NOT NULL
 					, vacation_end_date bigint
 					, voucher_enabled BOOLEAN NOT NULL
@@ -53,6 +53,13 @@ func init() {
 					, updated_by UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, updated_at bigint NOT NULL
 				);`,
+			); err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+				return
+			}
+			if _, err = tx.Exec(
+				ctx,
+				`CREATE UNIQUE INDEX setting_single_row_idx ON setting ((true));`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 				return
