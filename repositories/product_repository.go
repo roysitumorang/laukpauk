@@ -822,12 +822,6 @@ func (q *productRepository) buildCondition(request *models.ProductFilter, sb *st
 			conds = append(conds, "NOT ready_stock")
 		}
 	}
-	if request.Photo != "" {
-		params = append(params, request.Photo)
-		sb.Reset()
-		_, _ = fmt.Fprintf(sb, "photo = $%d", len(params))
-		conds = append(conds, sb.String())
-	}
 	if request.Keyword != "" {
 		sb.Reset()
 		_, _ = fmt.Fprintf(sb, "%%%s%%", request.Keyword)

@@ -425,19 +425,6 @@ func (q *userRepository) buildCondition(request *models.UserFilter, sb *strings.
 		_, _ = sb.WriteString(")")
 		conds = append(conds, sb.String())
 	}
-	if len(request.Photos) > 0 {
-		sb.Reset()
-		_, _ = sb.WriteString("photo IN (")
-		for i, photo := range request.Photos {
-			params = append(params, photo)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
-		conds = append(conds, sb.String())
-	}
 	if request.Login != "" {
 		params = append(params, request.Login)
 		n := len(params)

@@ -63,7 +63,6 @@ type ProductCategoryFilter struct {
 	ExcludedProductCategoryIDs []uuid.UUID
 	RecordStatuses []RecordStatus
 	Names          []string
-	Photo,
 	Keyword,
 	PaginationURL string
 	Sortings    []Sorting
@@ -97,11 +96,6 @@ func (q *ProductCategoryFilter) WithRecordStatuses(recordStatuses ...RecordStatu
 
 func (q *ProductCategoryFilter) WithNames(names ...string) *ProductCategoryFilter {
 	q.Names = names
-	return q
-}
-
-func (q *ProductCategoryFilter) WithPhoto(photo string) *ProductCategoryFilter {
-	q.Photo = photo
 	return q
 }
 
