@@ -1,0 +1,28 @@
+compile failures: 0
+rendered backend sessions/create
+rendered backend home/index
+rendered backend products/create
+rendered frontend sessions/create
+rendered frontend home/index
+PHP Warning:  Undefined variable $provinceId in /tmp/cache/backend/_home_runner_work_laukpauk_laukpauk_mk_apps_backend_views_partials_form_user.volt.php on line 89
+PHP Warning:  Undefined variable $cityId in /tmp/cache/backend/_home_runner_work_laukpauk_laukpauk_mk_apps_backend_views_partials_form_user.volt.php on line 93
+PHP Warning:  Undefined variable $subdistrictId in /tmp/cache/backend/_home_runner_work_laukpauk_laukpauk_mk_apps_backend_views_partials_form_user.volt.php on line 97
+rendered backend users/create
+rendered backend messages/index
+rendered backend messages/show
+rendered backend messages/create
+rendered backend orders/index
+PHP Warning:  Attempt to read property "subdistrict" on null in /tmp/cache/frontend/_home_runner_work_laukpauk_laukpauk_mk_apps_frontend_views_coverage_areas_index.volt.php on line 25
+PHP Warning:  Attempt to read property "city" on null in /tmp/cache/frontend/_home_runner_work_laukpauk_laukpauk_mk_apps_frontend_views_coverage_areas_index.volt.php on line 25
+PHP Warning:  Attempt to read property "province" on null in /tmp/cache/frontend/_home_runner_work_laukpauk_laukpauk_mk_apps_frontend_views_coverage_areas_index.volt.php on line 25
+PHP Warning:  Attempt to read property "id" on null in /tmp/cache/frontend/_home_runner_work_laukpauk_laukpauk_mk_apps_frontend_views_coverage_areas_index.volt.php on line 25
+PHP Warning:  Attempt to read property "subdistrict" on null in /tmp/cache/frontend/_home_runner_work_laukpauk_laukpauk_mk_apps_frontend_views_coverage_areas_index.volt.php on line 37
+PHP Warning:  Attempt to read property "city" on null in /tmp/cache/frontend/_home_runner_work_laukpauk_laukpauk_mk_apps_frontend_views_coverage_areas_index.volt.php on line 37
+PHP Warning:  Attempt to read property "id" on null in /tmp/cache/frontend/_home_runner_work_laukpauk_laukpauk_mk_apps_frontend_views_coverage_areas_index.volt.php on line 37
+PHP Warning:  Attempt to read property "subdistrict" on null in /tmp/cache/frontend/_home_runner_work_laukpauk_laukpauk_mk_apps_frontend_views_coverage_areas_index.volt.php on line 49
+PHP Warning:  Attempt to read property "id" on null in /tmp/cache/frontend/_home_runner_work_laukpauk_laukpauk_mk_apps_frontend_views_coverage_areas_index.volt.php on line 49
+PHP Warning:  Attempt to read property "id" on null in /tmp/cache/frontend/_home_runner_work_laukpauk_laukpauk_mk_apps_frontend_views_coverage_areas_index.volt.php on line 63
+PHP Warning:  Undefined variable $cities in /tmp/cache/frontend/_home_runner_work_laukpauk_laukpauk_mk_apps_frontend_views_coverage_areas_index.volt.php on line 132
+PHP Warning:  Undefined variable $subdistricts in /tmp/cache/frontend/_home_runner_work_laukpauk_laukpauk_mk_apps_frontend_views_coverage_areas_index.volt.php on line 132
+PHP Warning:  Undefined variable $villages in /tmp/cache/frontend/_home_runner_work_laukpauk_laukpauk_mk_apps_frontend_views_coverage_areas_index.volt.php on line 132
+rendered frontend coverage_areas/index
