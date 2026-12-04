@@ -105,8 +105,8 @@ foreach ([['backend', 'sessions/create', false], ['backend', 'home/index', true]
 		$view = view($panel, $di);
 		$view->setVars($vars);
 		$content = $view->render($page, $vars);
-		$view->setContent($content);
-		$html = $view->render('index', $vars);
+		file_put_contents(APP_PATH . "apps/$panel/views/zz_layout.volt", str_replace('{{ content() }}', '{{ pageContent }}', file_get_contents(APP_PATH . "apps/$panel/views/index.volt")));
+		$html = $view->render('zz_layout', $vars + ['pageContent' => $content]);
 		file_put_contents(APP_PATH . 'public/_render/' . $panel . '-' . str_replace('/', '-', $page) . '.html', $html);
 		echo "rendered $panel $page\n";
 	} catch (Throwable $e) {
