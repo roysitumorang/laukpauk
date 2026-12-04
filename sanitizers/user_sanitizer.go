@@ -131,14 +131,14 @@ func ValidateSellerAccount(ctx context.Context, c fiber.Ctx, creating bool) (*mo
 	return &response, fiber.StatusOK, nil
 }
 
-func ValidatePasswordChange(ctx context.Context, c fiber.Ctx) (*models.PasswordChange, int, error) {
+func ValidatePasswordChange(ctx context.Context, c fiber.Ctx, includeCurrentPassword bool) (*models.PasswordChange, int, error) {
 	ctxt := "UserSanitizer-ValidatePasswordChange"
 	var response models.PasswordChange
 	if err := c.Bind().JSON(&response); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrJSON")
 		return nil, fiber.StatusBadRequest, err
 	}
-	if err := (&response).Validate(); err != nil {
+	if err := (&response).Validate(includeCurrentPassword); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
 		return nil, fiber.StatusBadRequest, err
 	}
