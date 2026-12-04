@@ -1,0 +1,51 @@
+COMPILE frontend /home/runner/work/laukpauk/laukpauk/mk/apps/frontend/views/partials/inbox.volt: Unknown filter "count" in /home/runner/work/laukpauk/laukpauk/mk/apps/frontend/views/partials/inbox.volt on line 5
+compile failures: 1
+rendered backend sessions/create
+rendered backend home/index
+PHP Warning:  Undefined variable $categories in /tmp/cache/backend/_home_runner_work_laukpauk_laukpauk_mk_apps_backend_views_partials_form_product.volt.php on line 9
+PHP Warning:  Undefined variable $product in /tmp/cache/backend/_home_runner_work_laukpauk_laukpauk_mk_apps_backend_views_partials_form_product.volt.php on line 9
+PHP Warning:  Attempt to read property "productCategoryId" on null in /tmp/cache/backend/_home_runner_work_laukpauk_laukpauk_mk_apps_backend_views_partials_form_product.volt.php on line 9
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+	<h1 class="page-title mb-0"><a href="/admin/products/create">Tambah Produk</a></h1>
+	<nav aria-label="breadcrumb">
+		<ol class="breadcrumb">
+			<li class="breadcrumb-item"><a aria-label="Dashboard" href="/admin"><i class="fa-solid fa-house"></i></a></li>
+			<li class="breadcrumb-item"><a href="/admin/products">Daftar Produk</a></li>
+			<li class="breadcrumb-item active" aria-current="page">Tambah Produk</li>
+		</ol>
+	</nav>
+</div>
+<div class="card">
+<div class="card-header">
+	<h2 class="card-title h6 mb-0">Tambah Produk</h2>
+</div>
+<div class="card-body">
+		<div class="alert alert-success">Contoh pesan flash</div><i style="float:right"><font color="red"><b>*</b> harus diisi</font></i>
+<form action="/admin/products/create" method="post" enctype="multipart/form-data">	<table class="table table-striped">
+		<tr>
+			<td>
+				<b><font color="#000099">Kategori</font> <font color="red">*</font></b>
+				<br>
+				RENDER backend products/create: Application\Library\View\SelectField::__invoke(): Argument #2 ($options) must be of type Traversable|array, null given @ /home/runner/work/laukpauk/laukpauk/mk/apps/library/View/SelectField.php:21
+rendered frontend sessions/create
+<!doctype html>
+<html lang="id" data-bs-theme="light">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="robots" content="noindex, nofollow">
+	<title>Merchant / LaukPauk.id</title>
+	<link rel="icon" href="/favicon.ico">
+	<link rel="stylesheet" href="/assets/vendor/bootstrap/css/bootstrap.min.css">
+	<link rel="stylesheet" href="/assets/vendor/fontawesome/css/all.min.css">
+	<link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body data-base-url="" data-inbox-url="/home/inbox" data-notification-read-url="/web_notifications/update/{id}/read:1" data-sign-in-url="/sessions/create">
+<nav class="navbar navbar-dark bg-success sticky-top app-topbar" aria-label="Menu utama">
+	<div class="container-fluid flex-nowrap">
+		<button class="btn btn-success d-lg-none me-2" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebar" aria-controls="sidebar" aria-label="Buka menu">
+			<i class="fa-solid fa-bars"></i>
+		</button>
+		<a class="navbar-brand fw-semibold me-auto text-truncate" href="/><i class="fa-solid fa-store me-2"></i>LaukPauk.id <span class="fw-normal opacity-75">Merchant</span></a>
+		<div class="d-flex align-items-center gap-1" id="inbox">
+			RENDER frontend home/index: Unknown filter "count" in /home/runner/work/laukpauk/laukpauk/mk/apps/frontend/views/partials/inbox.volt on line 5 @ /tmp/cache/frontend/_home_runner_work_laukpauk_laukpauk_mk_apps_frontend_views_partials_top_menu.volt.php:8
