@@ -2,13 +2,13 @@
 	<button class="btn btn-success position-relative" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Pesan">
 		<i class="fa-solid fa-envelope"></i>
 		{% if count(unreadMessages) %}
-		<span class="position-absolute top-0 start-100 translate-middle badge rounded-pill text-bg-danger">{{ unreadMessages | count }}</span>
+		<span class="position-absolute top-0 start-100 translate-middle badge rounded-pill text-bg-danger">{{ count(unreadMessages) }}</span>
 		{% endif %}
 	</button>
 	<div class="dropdown-menu dropdown-menu-end inbox-menu p-0">
 		<div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom">
 			<span class="fw-semibold">Pesan</span>
-			<span class="badge text-bg-secondary">{{ unreadMessages | count }}</span>
+			<span class="badge text-bg-secondary">{{ count(unreadMessages) }}</span>
 		</div>
 		<div class="list-group list-group-flush">
 		{% for message in unreadMessages %}
@@ -29,13 +29,13 @@
 	<button class="btn btn-success position-relative" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifikasi">
 		<i class="fa-solid fa-bell"></i>
 		{% if count(unreadNotifications) %}
-		<span class="position-absolute top-0 start-100 translate-middle badge rounded-pill text-bg-danger">{{ unreadNotifications | count }}</span>
+		<span class="position-absolute top-0 start-100 translate-middle badge rounded-pill text-bg-danger">{{ count(unreadNotifications) }}</span>
 		{% endif %}
 	</button>
 	<div class="dropdown-menu dropdown-menu-end inbox-menu p-0">
 		<div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom">
 			<span class="fw-semibold">Notifikasi</span>
-			<span class="badge text-bg-secondary">{{ unreadNotifications | count }}</span>
+			<span class="badge text-bg-secondary">{{ count(unreadNotifications) }}</span>
 		</div>
 		<div class="list-group list-group-flush">
 		{% for notification in unreadNotifications %}

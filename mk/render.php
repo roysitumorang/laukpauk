@@ -103,6 +103,7 @@ foreach ([['backend', 'sessions/create', false], ['backend', 'home/index', true]
 		$vars = $common($panel);
 		if (!$auth) $vars['currentUser'] = null;
 		$view = view($panel, $di);
+		$view->setVars($vars);
 		$content = $view->render($page, $vars);
 		$view->setContent($content);
 		$html = $view->render('index', $vars);

@@ -1,6 +1,0 @@
-HTTP 404 desktop: http://127.0.0.1:8000/_render/backend-products-create.html
-CONSOLE desktop: error Failed to load resource: the server responded with a status of 404 (Not Found)
-HTTP 404 desktop: http://127.0.0.1:8000/_render/frontend-home-index.html
-CONSOLE desktop: error Failed to load resource: the server responded with a status of 404 (Not Found)
-HTTP 404 mobile: http://127.0.0.1:8000/_render/frontend-home-index.html
-CONSOLE mobile: error Failed to load resource: the server responded with a status of 404 (Not Found)

@@ -3,7 +3,7 @@
 		<button class="btn btn-success d-lg-none me-2" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebar" aria-controls="sidebar" aria-label="Buka menu">
 			<i class="fa-solid fa-bars"></i>
 		</button>
-		<a class="navbar-brand fw-semibold me-auto text-truncate" href="/><i class="fa-solid fa-store me-2"></i>LaukPauk.id <span class="fw-normal opacity-75">Merchant</span></a>
+		<a class="navbar-brand fw-semibold me-auto text-truncate" href="/"><i class="fa-solid fa-store me-2"></i>LaukPauk.id <span class="fw-normal opacity-75">Merchant</span></a>
 		<div class="d-flex align-items-center gap-1" id="inbox">
 			{{ partial('partials/inbox', ['unreadNotifications': unreadNotifications, 'unreadMessages': unreadMessages]) }}
 		</div>
