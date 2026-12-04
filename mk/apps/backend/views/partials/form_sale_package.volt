@@ -109,7 +109,7 @@
 	</form>
 	<script>
 		{% if salePackage.picture %}
-		document.querySelector('.delete-picture').addEventListener('click', event => {
+		document.querySelector('.delete-picture')?.addEventListener('click', event => {
 			if (event.preventDefault(), confirm('Anda yakin mau menghapus gambar ini ?')) {
 				let form = document.createElement('form');
 				form.method = 'POST',

@@ -205,7 +205,7 @@
 </div>
 <script>
 	let coupon = document.querySelector('#coupon_id'), scheduled_delivery = document.querySelector('#scheduled_delivery');
-	document.querySelector('#search').addEventListener('submit', event => {
+	document.querySelector('#search')?.addEventListener('submit', event => {
 		let url = event.target.action, replacement = {' ': '+', ':': '', '\/': ''};
 		event.preventDefault(),
 		event.target.product_category_id.value && (url += '/product_category_id:' + event.target.product_category_id.value),

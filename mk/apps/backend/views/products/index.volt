@@ -95,7 +95,7 @@
 	</div>
 </div>
 <script>
-	document.querySelector('#search').addEventListener('submit', event => {
+	document.querySelector('#search')?.addEventListener('submit', event => {
 		let url = event.target.action, replacement = {' ': '+', ':': '', '\/': ''};
 		event.preventDefault(),
 		event.target.category_id.value && (url += '/category_id:' + event.target.category_id.value),

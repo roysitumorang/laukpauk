@@ -340,3 +340,11 @@ body {
 .app-main .note-editor .note-editable {
   background: var(--bs-body-bg);
 }
+
+.app-main .form-label {
+	display: block;
+}
+
+.app-main .input-group > .form-select {
+	flex: 1 1 0;
+}

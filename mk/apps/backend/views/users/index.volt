@@ -130,7 +130,7 @@
 	</div>
 </div>
 <script>
-	document.querySelector('#search').addEventListener('submit', event => {
+	document.querySelector('#search')?.addEventListener('submit', event => {
 		let url = '/admin/users/index', replacement = {' ': '+', ':': '', '\/': ''};
 		event.preventDefault(),
 		event.target.status.value && (url += '/status:' + event.target.status.value),

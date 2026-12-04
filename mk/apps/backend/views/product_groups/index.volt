@@ -107,7 +107,7 @@
 			form.submit()
 		}, false)
 	}),
-	document.querySelector('#search').addEventListener('submit', event => {
+	document.querySelector('#search')?.addEventListener('submit', event => {
 		event.preventDefault();
 		if (event.target.keyword.value) {
 			url += '/keyword:' + event.target.keyword.value.trim().replace(/ |:|\//g, match => {

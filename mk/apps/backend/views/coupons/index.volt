@@ -104,7 +104,7 @@
 			form.submit()
 		}, false)
 	}),
-	document.querySelector('#search').addEventListener('submit', event => {
+	document.querySelector('#search')?.addEventListener('submit', event => {
 		let url = event.target.action, replacement = {' ': '+', ':': '', '\/': ''};
 		event.preventDefault(),
 		event.target.keyword.value && (url += '/keyword:' + event.target.keyword.value.trim().replace(/ |:|\//g, match => {

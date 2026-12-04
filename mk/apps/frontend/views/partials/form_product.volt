@@ -53,8 +53,8 @@
 	</div>
 	<div class="mb-3">
 		<label class="form-label fw-semibold">Produk Ditampilkan ?</label>
-		<label class="form-check form-check-inline"><input class="form-check-input" type="radio" name="published" value="1"{% if product.published %} checked{% endif %}> <span class="form-check-label">Y</span></label>a&nbsp;&nbsp;
-		<label class="form-check form-check-inline"><input class="form-check-input" type="radio" name="published" value="0"{% if !product.published %} checked{% endif %}> <span class="form-check-label">T</span></label>idak
+		<label class="form-check form-check-inline"><input class="form-check-input" type="radio" name="published" value="1"{% if product.published %} checked{% endif %}> <span class="form-check-label">Ya</span></label>
+		<label class="form-check form-check-inline"><input class="form-check-input" type="radio" name="published" value="0"{% if !product.published %} checked{% endif %}> <span class="form-check-label">Tidak</span></label>
 		<div class="form-text">Pilih "Ya" jika Anda ingin menampilkan jenis produk ini atau "Tidak" jika Anda tidak ingin menampilkan jenis produk ini</div>
 	</div>
 	<div class="mb-3">

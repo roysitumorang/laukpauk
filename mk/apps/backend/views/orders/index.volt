@@ -130,7 +130,7 @@
 	</div>
 </div>
 <script>
-	document.querySelector('#search').addEventListener('submit', event => {
+	document.querySelector('#search')?.addEventListener('submit', event => {
 		let url = event.target.action, replacement = {' ': '+', ':': '', '\/': ''};
 		event.preventDefault(),
 		['from', 'to', 'code', 'status', 'mobile_phone'].forEach(function(attribute) {

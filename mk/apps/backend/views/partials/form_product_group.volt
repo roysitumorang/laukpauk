@@ -21,8 +21,8 @@
 			<strong>Tampilkan:</strong>
 		</div>
 		<div class="col-sm-6 col-lg">
-			<label class="form-check form-check-inline"><input class="form-check-input" type="radio" name="published" value="1"{% if productGroup.published %} checked{% endif %}> <span class="form-check-label">Y</span></label>a
-			<label class="form-check form-check-inline"><input class="form-check-input" type="radio" name="published" value="0"{% if !productGroup.published %} checked{% endif %}> <span class="form-check-label">T</span></label>idak
+			<label class="form-check form-check-inline"><input class="form-check-input" type="radio" name="published" value="1"{% if productGroup.published %} checked{% endif %}> <span class="form-check-label">Ya</span></label>
+			<label class="form-check form-check-inline"><input class="form-check-input" type="radio" name="published" value="0"{% if !productGroup.published %} checked{% endif %}> <span class="form-check-label">Tidak</span></label>
 		</div>
 	</div>
 	<div class="mb-3">

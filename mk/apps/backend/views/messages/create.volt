@@ -22,8 +22,8 @@
 		<div class="mb-3">
 			<label class="form-label fw-semibold">Kepada</label>
 			<input class="form-control" type="text" name="recipients" value=""><br>
-			<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="email_recipient"> <span class="form-check-label">K</span></label>irim pesan ke email user<br>
-			<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="send_to_all_users"> <span class="form-check-label">K</span></label>irim pesan ini kepada semua member
+			<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="email_recipient"> <span class="form-check-label">Kirim pesan ke email user</span></label>
+			<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="send_to_all_users"> <span class="form-check-label">Kirim pesan ini kepada semua member</span></label>
 		</div>
 		<div class="mb-3">
 			<label class="form-label fw-semibold">Subject</label>

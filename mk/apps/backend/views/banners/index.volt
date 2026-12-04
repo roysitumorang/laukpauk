@@ -21,8 +21,8 @@
 			</div>
 			<div class="col-sm-6 col-lg">
 				<label class="form-label fw-semibold">Status</label>
-				<label class="form-check form-check-inline">{{ tag.inputRadio('published', 1, ['class': 'form-check-input', 'checked': banner.published ? true: null, 'id': 'published_' ~ 1]) }} <span class="form-check-label">T</span></label>ampilkan&nbsp;&nbsp;
-				<label class="form-check form-check-inline">{{ tag.inputRadio('published', 0, ['class': 'form-check-input', 'checked': banner.published ? null: true, 'id': 'published_' ~ 0]) }} <span class="form-check-label">S</span></label>embunyikan
+				<label class="form-check form-check-inline">{{ tag.inputRadio('published', 1, ['class': 'form-check-input', 'checked': banner.published ? true: null, 'id': 'published_' ~ 1]) }} <span class="form-check-label">Tampilkan</span></label>
+				<label class="form-check form-check-inline">{{ tag.inputRadio('published', 0, ['class': 'form-check-input', 'checked': banner.published ? null: true, 'id': 'published_' ~ 0]) }} <span class="form-check-label">Sembunyikan</span></label>
 			</div>
 			<div class="col-sm-6 col-lg">
 				<button type="submit" class="btn btn-primary">UPLOAD</button>

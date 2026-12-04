@@ -102,20 +102,22 @@
 	</div>
 	<div class="mb-3">
 		<label class="form-label fw-semibold">Hari Operasional (<span class="text-danger">*</span> untuk merchant)</label>
-		<label class="form-check form-check-inline">{{ tag.inputCheckbox('open_on_sunday', 1, ['class': 'form-check-input', 'checked': user.openOnSunday ? true : null]) }} <span class="form-check-label">M</span></label>inggu&nbsp;&nbsp;
-		<label class="form-check form-check-inline">{{ tag.inputCheckbox('open_on_monday', 1, ['class': 'form-check-input', 'checked': user.openOnMonday ? true : null]) }} <span class="form-check-label">S</span></label>enin&nbsp;&nbsp;
-		<label class="form-check form-check-inline">{{ tag.inputCheckbox('open_on_tuesday', 1, ['class': 'form-check-input', 'checked': user.openOnTuesday ? true : null]) }} <span class="form-check-label">S</span></label>elasa&nbsp;&nbsp;
-		<label class="form-check form-check-inline">{{ tag.inputCheckbox('open_on_wednesday', 1, ['class': 'form-check-input', 'checked': user.openOnWednesday ? true : null]) }} <span class="form-check-label">R</span></label>abu&nbsp;&nbsp;
-		<label class="form-check form-check-inline">{{ tag.inputCheckbox('open_on_thursday', 1, ['class': 'form-check-input', 'checked': user.openOnThursday ? true : null]) }} <span class="form-check-label">K</span></label>amis&nbsp;&nbsp;
-		<label class="form-check form-check-inline">{{ tag.inputCheckbox('open_on_friday', 1, ['class': 'form-check-input', 'checked': user.openOnFriday ? true : null]) }} <span class="form-check-label">J</span></label>umat&nbsp;&nbsp;
-		<label class="form-check form-check-inline">{{ tag.inputCheckbox('open_on_saturday', 1, ['class': 'form-check-input', 'checked': user.openOnSaturday ? true : null]) }} <span class="form-check-label">S</span></label>abtu
+		<label class="form-check form-check-inline">{{ tag.inputCheckbox('open_on_sunday', 1, ['class': 'form-check-input', 'checked': user.openOnSunday ? true : null]) }} <span class="form-check-label">Minggu</span></label>
+		<label class="form-check form-check-inline">{{ tag.inputCheckbox('open_on_monday', 1, ['class': 'form-check-input', 'checked': user.openOnMonday ? true : null]) }} <span class="form-check-label">Senin</span></label>
+		<label class="form-check form-check-inline">{{ tag.inputCheckbox('open_on_tuesday', 1, ['class': 'form-check-input', 'checked': user.openOnTuesday ? true : null]) }} <span class="form-check-label">Selasa</span></label>
+		<label class="form-check form-check-inline">{{ tag.inputCheckbox('open_on_wednesday', 1, ['class': 'form-check-input', 'checked': user.openOnWednesday ? true : null]) }} <span class="form-check-label">Rabu</span></label>
+		<label class="form-check form-check-inline">{{ tag.inputCheckbox('open_on_thursday', 1, ['class': 'form-check-input', 'checked': user.openOnThursday ? true : null]) }} <span class="form-check-label">Kamis</span></label>
+		<label class="form-check form-check-inline">{{ tag.inputCheckbox('open_on_friday', 1, ['class': 'form-check-input', 'checked': user.openOnFriday ? true : null]) }} <span class="form-check-label">Jumat</span></label>
+		<label class="form-check form-check-inline">{{ tag.inputCheckbox('open_on_saturday', 1, ['class': 'form-check-input', 'checked': user.openOnSaturday ? true : null]) }} <span class="form-check-label">Sabtu</span></label>
 	</div>
 	<div class="mb-3">
 		<label class="form-label fw-semibold">Jam Operasional (<span class="text-danger">*</span> untuk merchant)</label>
-		Buka
-		{{ tag.selectField('business_opening_hour', businessHours, user.businessOpeningHour, ['class': 'form-select'], null, '') }}
-		- Tutup
-		{{ tag.selectField('business_closing_hour', businessHours, user.businessClosingHour, ['class': 'form-select'], null, '') }}
+		<div class="input-group">
+			<span class="input-group-text">Buka</span>
+			{{ tag.selectField('business_opening_hour', businessHours, user.businessOpeningHour, ['class': 'form-select'], null, '') }}
+			<span class="input-group-text">Tutup</span>
+			{{ tag.selectField('business_closing_hour', businessHours, user.businessClosingHour, ['class': 'form-select'], null, '') }}
+		</div>
 	</div>
 	<div class="mb-3">
 		<label class="form-label fw-semibold">Jam Pengantaran (<span class="text-danger">*</span> untuk merchant)</label>
@@ -159,7 +161,7 @@
 {{ tag.close('form') }}
 <script>
 	let city = document.querySelector('#city_id'), subdistrict = document.querySelector('#subdistrict_id'), village = document.querySelector('#village_id');
-	document.querySelector('#province_id').addEventListener('change', event => {
+	document.querySelector('#province_id')?.addEventListener('change', event => {
 		city.options.length = 1,
 		subdistrict.options.length = 1,
 		village.options.length = 1,
@@ -195,7 +197,7 @@
 			})
 		})
 	}, false),
-	document.querySelector('.delete-avatar').addEventListener('click', event => {
+	document.querySelector('.delete-avatar')?.addEventListener('click', event => {
 		if (confirm('Anda yakin menghapus gambar ini ?')) {
 			let form = document.createElement('form');
 			form.method = 'POST',

@@ -57,8 +57,8 @@
 			<b>Status</b>
 		</div>
 		<div class="col-sm-6 col-lg">
-			<label class="form-check form-check-inline"><input class="form-check-input" type="radio" name="published" value="0"{% if !category.published %} checked{% endif %}> <span class="form-check-label">S</span></label>embunyikan
-			<label class="form-check form-check-inline"><input class="form-check-input" type="radio" name="published" value="1"{% if category.published %} checked{% endif %}> <span class="form-check-label">T</span></label>ampilkan
+			<label class="form-check form-check-inline"><input class="form-check-input" type="radio" name="published" value="0"{% if !category.published %} checked{% endif %}> <span class="form-check-label">Sembunyikan</span></label>
+			<label class="form-check form-check-inline"><input class="form-check-input" type="radio" name="published" value="1"{% if category.published %} checked{% endif %}> <span class="form-check-label">Tampilkan</span></label>
 		</div>
 	</div>
 	<div class="row g-2 align-items-end mb-3">

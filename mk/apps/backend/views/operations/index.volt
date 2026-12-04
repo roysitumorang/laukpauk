@@ -22,13 +22,13 @@
 	</form>
 	<form method="POST" action="/admin/operations/update_all{% if keyword %}/keyword:{{ keyword }}{% endif %}{% if page.current > 1 %}/page:{{ page.current }}{% endif %}">
 		<div class="mb-3">
-			<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="open_on_sunday" value="1"> <span class="form-check-label">M</span></label>inggu
-			<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="open_on_monday" value="1"> <span class="form-check-label">S</span></label>enin
-			<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="open_on_tuesday" value="1"> <span class="form-check-label">S</span></label>elasa
-			<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="open_on_wednesday" value="1"> <span class="form-check-label">R</span></label>abu
-			<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="open_on_thursday" value="1"> <span class="form-check-label">K</span></label>amis
-			<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="open_on_friday" value="1"> <span class="form-check-label">J</span></label>umat
-			<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="open_on_saturday" value="1"> <span class="form-check-label">S</span></label>abtu
+			<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="open_on_sunday" value="1"> <span class="form-check-label">Minggu</span></label>
+			<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="open_on_monday" value="1"> <span class="form-check-label">Senin</span></label>
+			<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="open_on_tuesday" value="1"> <span class="form-check-label">Selasa</span></label>
+			<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="open_on_wednesday" value="1"> <span class="form-check-label">Rabu</span></label>
+			<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="open_on_thursday" value="1"> <span class="form-check-label">Kamis</span></label>
+			<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="open_on_friday" value="1"> <span class="form-check-label">Jumat</span></label>
+			<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="open_on_saturday" value="1"> <span class="form-check-label">Sabtu</span></label>
 			<button type="submit" class="btn btn-danger"><i class="fa-solid fa-triangle-exclamation"></i> SIMPAN UNTUK SEMUA MERCHANT</button>
 		</div>
 	</form>
@@ -50,30 +50,32 @@
 						<td>
 							Hari :
 							<br>
-							<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="merchants[{{ merchant.id }}][open_on_sunday]" value="1"> <span class="form-check-label">M</span></label>inggu
-							<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="merchants[{{ merchant.id }}][open_on_monday]" value="1"> <span class="form-check-label">S</span></label>enin
-							<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="merchants[{{ merchant.id }}][open_on_tuesday]" value="1"> <span class="form-check-label">S</span></label>elasa
-							<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="merchants[{{ merchant.id }}][open_on_wednesday]" value="1"> <span class="form-check-label">R</span></label>abu
-							<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="merchants[{{ merchant.id }}][open_on_thursday]" value="1"> <span class="form-check-label">K</span></label>amis
-							<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="merchants[{{ merchant.id }}][open_on_friday]" value="1"> <span class="form-check-label">J</span></label>umat
-							<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="merchants[{{ merchant.id }}][open_on_saturday]" value="1"> <span class="form-check-label">S</span></label>abtu
+							<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="merchants[{{ merchant.id }}][open_on_sunday]" value="1"> <span class="form-check-label">Minggu</span></label>
+							<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="merchants[{{ merchant.id }}][open_on_monday]" value="1"> <span class="form-check-label">Senin</span></label>
+							<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="merchants[{{ merchant.id }}][open_on_tuesday]" value="1"> <span class="form-check-label">Selasa</span></label>
+							<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="merchants[{{ merchant.id }}][open_on_wednesday]" value="1"> <span class="form-check-label">Rabu</span></label>
+							<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="merchants[{{ merchant.id }}][open_on_thursday]" value="1"> <span class="form-check-label">Kamis</span></label>
+							<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="merchants[{{ merchant.id }}][open_on_friday]" value="1"> <span class="form-check-label">Jumat</span></label>
+							<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="merchants[{{ merchant.id }}][open_on_saturday]" value="1"> <span class="form-check-label">Sabtu</span></label>
 							<br>
 							Jam :
 							<br>
-							Buka
-							<select class="form-select" name="merchants[{{ merchant.id }}][business_opening_hour]">
-								<option value="">-</option>
-								{% for hour, label in businessHours %}
-									<option value="{{ hour }}"{% if merchant.businessOpeningHour == hour %} selected{% endif %}>{{ label }}</option>
-								{% endfor %}
-							</select>
-							- Tutup
-							<select class="form-select" name="merchants[{{ merchant.id }}][business_closing_hour]">
-								<option value="">-</option>
-								{% for hour, label in businessHours %}
-									<option value="{{ hour }}"{% if merchant.businessClosingHour == hour %} selected{% endif %}>{{ label }}</option>
-								{% endfor %}
-							</select>
+							<div class="input-group input-group-sm">
+								<span class="input-group-text">Buka</span>
+								<select class="form-select" name="merchants[{{ merchant.id }}][business_opening_hour]">
+									<option value="">-</option>
+									{% for hour, label in businessHours %}
+										<option value="{{ hour }}"{% if merchant.businessOpeningHour == hour %} selected{% endif %}>{{ label }}</option>
+									{% endfor %}
+								</select>
+								<span class="input-group-text">Tutup</span>
+								<select class="form-select" name="merchants[{{ merchant.id }}][business_closing_hour]">
+									<option value="">-</option>
+									{% for hour, label in businessHours %}
+										<option value="{{ hour }}"{% if merchant.businessClosingHour == hour %} selected{% endif %}>{{ label }}</option>
+									{% endfor %}
+								</select>
+							</div>
 							<br>
 							Pengantaran :
 							<br>

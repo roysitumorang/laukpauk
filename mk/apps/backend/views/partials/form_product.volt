@@ -26,7 +26,7 @@
 				<i class="fa-regular fa-trash-can fa-2x"></i>
 			</a>
 			<script>
-				document.querySelector('.delete').addEventListener('click', event => {
+				document.querySelector('.delete')?.addEventListener('click', event => {
 					if (event.preventDefault(), confirm('Anda yakin menghapus gambar ini ?')) {
 						let form = document.createElement('form');
 						form.method = 'POST',
@@ -40,8 +40,8 @@
 	</div>
 	<div class="mb-3">
 		<label class="form-label fw-semibold">Produk Ditampilkan ?</label>
-		<label class="form-check form-check-inline">{{ tag.inputRadio('published', 1, ['class': 'form-check-input', 'checked': product.published ? true : null, 'id': 'published_' ~ 1]) }} <span class="form-check-label">Y</span></label>a&nbsp;&nbsp;
-		<label class="form-check form-check-inline">{{ tag.inputRadio('published', 0, ['class': 'form-check-input', 'checked': product.published ? null : true, 'id': 'published_' ~ 0]) }} <span class="form-check-label">T</span></label>idak
+		<label class="form-check form-check-inline">{{ tag.inputRadio('published', 1, ['class': 'form-check-input', 'checked': product.published ? true : null, 'id': 'published_' ~ 1]) }} <span class="form-check-label">Ya</span></label>
+		<label class="form-check form-check-inline">{{ tag.inputRadio('published', 0, ['class': 'form-check-input', 'checked': product.published ? null : true, 'id': 'published_' ~ 0]) }} <span class="form-check-label">Tidak</span></label>
 		<div class="form-text">Pilih "Ya" jika Anda ingin menampilkan jenis produk ini atau "Tidak" jika Anda tidak ingin menampilkan jenis produk ini</div>
 	</div>
 	<div class="mb-3">
