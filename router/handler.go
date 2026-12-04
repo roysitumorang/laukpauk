@@ -78,10 +78,12 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCreateDbConnection")
 		return nil, err
 	}
-	dbWrite, err := config.CreateDbConnection(ctx, os.Getenv("DB_WRITE_URL"), maxConns)
-	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCreateDbConnection")
-		return nil, err
+	dbWrite := dbRead
+	if os.Getenv("DB_WRITE_URL") != os.Getenv("DB_READ_URL") {
+		if dbWrite, err = config.CreateDbConnection(ctx, os.Getenv("DB_WRITE_URL"), maxConns); err != nil {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCreateDbConnection")
+			return nil, err
+		}
 	}
 	migrator := migrations.NewMigrator(dbWrite)
 	kafkaClient, err := externals.NewKafkaClient(ctx, strings.Split(os.Getenv("KAFKA_BROKERS"), ","))

@@ -80,6 +80,7 @@ func main() {
 					g.Go(func() error {
 						c := cron.New(cron.WithChain(
 							cron.Recover(cron.DefaultLogger),
+							cron.SkipIfStillRunning(cron.DefaultLogger),
 						))
 						// run every minute
 						entryID, err := c.AddFunc("* * * * *", func() {
