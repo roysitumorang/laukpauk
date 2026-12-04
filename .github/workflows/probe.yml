@@ -2,32 +2,21 @@ name: probe
 on:
   push:
     branches: [probe-uuid-api]
+permissions:
+  contents: write
 jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: 6d9ab38e1d1b4b497d41405671a793db20cade67
-      - run: sudo apt-get update >/dev/null && sudo apt-get install -y libwebp-dev >/dev/null
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-      - name: build
-        if: always()
-        shell: bash
+      - shell: bash
         run: |
-          go build -gcflags=all=-e ./... 2>&1 | sed 's/^/BUILD: /'
-          exit ${PIPESTATUS[0]}
-      - name: vet
-        if: always()
-        shell: bash
-        run: |
-          go vet ./... 2>&1 | sed 's/^/VET: /'
-          exit ${PIPESTATUS[0]}
-      - name: test
-        if: always()
-        shell: bash
-        run: |
-          go test -count=1 ./... 2>&1 | sed 's/^/TEST: /'
-          exit ${PIPESTATUS[0]}
+          mkdir -p vend && cd vend
+          npm view summernote version > summernote-version.txt
+          npm view jquery version > jquery-latest.txt
+          npm view jquery versions --json > jquery-versions.json
+          npm pack summernote@latest >/dev/null && tar xzf summernote-*.tgz && mv package summernote && rm summernote-*.tgz
+          ls summernote/dist > summernote-dist.txt
+          cd ..
+          git config user.name probe; git config user.email probe@example.invalid
+          git add vend && git commit -qm "vendor downloads" && git push -q origin HEAD:probe-uuid-api
