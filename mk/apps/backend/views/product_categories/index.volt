@@ -13,72 +13,75 @@
 </div>
 <div class="card-body">
 		{{ flashSession.output() }}
-	<table class="table table-striped">
-		<tr>
-			<td>
-				<form method="GET" action="/admin/product_categories" id="search">
-					<input type="text" name="keyword" value="{{ keyword }}" placeholder="Nama">&nbsp;
-					<button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass"></i> CARI</button>
-					<a type="button" href="/admin/product_categories/create" class="btn btn-primary"><i class="fa-solid fa-square-plus"></i> Tambah</a>
-				</form>
-			</td>
-		</tr>
-	</table>
-	<table class="table table-striped">
-		<thead>
+	<div class="table-responsive">
+		<table class="table table-striped align-middle">
 			<tr>
-				<th width="1%"><b>No</b></th>
-				<th><b>Nama</b></th>
-				<th><b>Permalink</b></th>
-				<th><b>#</b></th>
-			</tr>
-		</thead>
-		<tbody>
-		{% for category in categories %}
-			<tr id="{{ category.id }}">
-				<td>{{ category.rank }}</td>
 				<td>
-					{% if category.picture %}
-						<a class="image-popup-no-margins" href="/assets/image/{{ category.picture }}">
-							<img src="{{ category.thumbnail }}" border="0">
-						</a>
-						<br>
-					{% endif %}
-					<a href="/admin/products/index/category_id:{{ category.id }}" title="{{ category.name }}" target="_blank">{{ category.name }} ({{ category.totalProducts }})</a>
-				</td>
-				<td>
-					<i>{{ category.permalink }}</i>
-				</td>
-				<td>
-					<a href="javascript:void(0)" class="published" data-id="{{ category.id }}" data-published="{{ category.published }}">
-						<i class="fa-solid fa-eye{% if !category.published %}-slash{% endif %} fa-2x"></i>
-					</a>
-					<a href="/admin/product_categories/{{ category.id }}/update" title="Ubah"><i class="fa-solid fa-pen-to-square fa-2x"></i></a>
-					{% if !category.totalProducts %}
-					<a href="javascript:void(0)" class="delete" data-id="{{ category.id }}" title="Hapus"><i class="fa-regular fa-trash-can fa-2x"></i></a>
-					{% endif %}
+					<form method="GET" action="/admin/product_categories" id="search">
+						<input class="form-control" type="text" name="keyword" value="{{ keyword }}" placeholder="Nama">&nbsp;
+						<button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass"></i> CARI</button>
+						<a type="button" href="/admin/product_categories/create" class="btn btn-primary"><i class="fa-solid fa-square-plus"></i> Tambah</a>
+					</form>
 				</td>
 			</tr>
-		{% elsefor %}
-			<tr>
-				<td colspan="3"><i>Belum ada kategori</i></td>
-			</tr>
-		{% endfor %}
-		</tbody>
-	</table>
-	{% if page.last > 1 %}
-	<div class="weepaging">
-		<p>
-			<b>Halaman:</b>&nbsp;&nbsp;
-			{% for i in pages %}
-				{% if i == page.current %}
-				<b>{{ i }}</b>
-				{% else %}
-				<a href="/admin/product_categories/index{% if keyword %}/keyword:{{ keyword }}{% endif %}{% if i > 1 %}/page:{{ i }}{% endif %}">{{ i }}</a>
-				{% endif %}
-			{% endfor %}
-		</p>
+		</table>
 	</div>
+	<div class="table-responsive">
+		<table class="table table-striped align-middle">
+			<thead>
+				<tr>
+					<th width="1%"><b>No</b></th>
+					<th><b>Nama</b></th>
+					<th><b>Permalink</b></th>
+					<th><b>#</b></th>
+				</tr>
+			</thead>
+			<tbody>
+			{% for category in categories %}
+				<tr id="{{ category.id }}">
+					<td>{{ category.rank }}</td>
+					<td>
+						{% if category.picture %}
+							<a class="image-popup-no-margins" href="/assets/image/{{ category.picture }}">
+								<img src="{{ category.thumbnail }}">
+							</a>
+							<br>
+						{% endif %}
+						<a href="/admin/products/index/category_id:{{ category.id }}" title="{{ category.name }}" target="_blank">{{ category.name }} ({{ category.totalProducts }})</a>
+					</td>
+					<td>
+						<i>{{ category.permalink }}</i>
+					</td>
+					<td>
+						<a href="javascript:void(0)" class="published" data-id="{{ category.id }}" data-published="{{ category.published }}">
+							<i class="fa-solid fa-eye{% if !category.published %}-slash{% endif %} fa-2x"></i>
+						</a>
+						<a href="/admin/product_categories/{{ category.id }}/update" title="Ubah"><i class="fa-solid fa-pen-to-square fa-2x"></i></a>
+						{% if !category.totalProducts %}
+						<a href="javascript:void(0)" class="delete" data-id="{{ category.id }}" title="Hapus"><i class="fa-regular fa-trash-can fa-2x"></i></a>
+						{% endif %}
+					</td>
+				</tr>
+			{% elsefor %}
+				<tr>
+					<td colspan="3"><i>Belum ada kategori</i></td>
+				</tr>
+			{% endfor %}
+			</tbody>
+		</table>
+	</div>
+	{% if page.last > 1 %}
+	<nav aria-label="Halaman">
+		<ul class="pagination pagination-sm flex-wrap mb-0">
+			{% for i in pages %}
+			{% if i == page.current %}
+			<li class="page-item active" aria-current="page"><span class="page-link">{{ i }}</span></li>
+			{% else %}
+			<li class="page-item"><a class="page-link" href="/admin/product_categories/index{% if keyword %}/keyword:{{ keyword }}{% endif %}{% if i > 1 %}/page:{{ i }}{% endif %}">{{ i }}</a></li>
+			{% endif %}
+			{% endfor %}
+		</ul>
+	</nav>
 	{% endif %}
 	</div>
 </div>

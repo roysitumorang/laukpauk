@@ -14,88 +14,83 @@
 <div class="card-body">
 		{{ flashSession.output() }}
 	{{ tag.form(['action': '/admin/products/index', 'method': 'GET', 'id': 'search']) }}
-		<table class="table table-striped">
-			<tr>
-				<td>
-					<b>Kategori :</b>
-					<br>
-					{{ tag.selectField('category_id', categories, categoryId, [], null, '- semua kategori -') }}
-				</td>
-				<td>
-					<b>Status :</b>
-					<br>
-					{{ tag.selectField('published', ['Tersembunyi', 'Tampil'], published, [], null, '- semua -') }}
-				</td>
-				<td>
-					<b>ID / Nama :</b>
-					<br>
-					{{ tag.inputText('keyword', keyword, ['placeholder': 'ID / Nama']) }}
-				</td>
-				<td>
-					<br>
-					<button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass"></i> CARI</button>
-					<a type="button" href="/admin/products/create" class="btn btn-primary"><i class="fa-solid fa-square-plus"></i> Tambah</a>
-				</td>
-			</tr>
-		</table>
+		<div class="row g-2 align-items-end mb-3">
+			<div class="col-sm-6 col-lg">
+				<label class="form-label fw-semibold">Kategori</label>
+				{{ tag.selectField('category_id', categories, categoryId, ['class': 'form-select'], null, '- semua kategori -') }}
+			</div>
+			<div class="col-sm-6 col-lg">
+				<label class="form-label fw-semibold">Status</label>
+				{{ tag.selectField('published', ['Tersembunyi', 'Tampil'], published, ['class': 'form-select'], null, '- semua -') }}
+			</div>
+			<div class="col-sm-6 col-lg">
+				<label class="form-label fw-semibold">ID / Nama</label>
+				{{ tag.inputText('keyword', keyword, ['class': 'form-control', 'placeholder': 'ID / Nama']) }}
+			</div>
+			<div class="col-sm-6 col-lg">
+				<button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass"></i> CARI</button>
+				<a type="button" href="/admin/products/create" class="btn btn-primary"><i class="fa-solid fa-square-plus"></i> Tambah</a>
+			</div>
+		</div>
 	{{ tag.close('form') }}
 	{% if pagination.totalItems %}
-	<span style="float:right"><strong>Total : {{ pagination.totalItems }} produk</strong></span>
+	<span class="float-end"><strong>Total : {{ pagination.totalItems }} produk</strong></span>
 	{% endif %}
-	<table class="table table-striped">
-		<thead>
-			<tr>
-				<th width="25" class="text-center"><b>No</b></th>
-				<th colspan="2" class="text-center"><b>Produk</b></th>
-				<th class="text-center"><b>#</b></th>
-			</tr>
-		</thead>
-		<tbody>
-		{% for product in products %}
-			{% if product.published %}
-				{% set background = '' %}
-			{% else %}
-				{% set background = ' style="opacity:0.4;filter:alpha(opacity=40)"' %}
-			{% endif %}
-			<tr id="{{ product.id }}">
-				<td{{ background }} class="text-end">{{ product.rank }}</td>
-				<td{{ background }} width="5%">
-					<img src="{{ product.thumbnail(120) }}" border="0">
-				</td>
-				<td{{ background }}>
-					<font size="4">{{ product.name }}</font><br>
-					<strong>ID :</strong>&nbsp;#{{ product.id }}<br>
-					<strong>Satuan :</strong>&nbsp;{{ product.stockUnit }}<br>
-					<strong>Kategori :</strong>&nbsp;{{ product.category.name }}
-				</td>
-				<td{{ background }} class="text-center">
-					<a href="/admin/products/{{ product.id}}/update?next={{ next }}" title="Ubah"><i class="fa-solid fa-pen-to-square fa-2x"></i></a>
-					<a href="javascript:void(0)" class="published" data-id="{{ product.id }}" data-published="{{ product.published }}">
-						<i class="fa-solid fa-eye{% if !product.published %}-slash{% endif %} fa-2x"></i>
-					</a>
-					<a href="javascript:void(0)" data-id="{{ product.id }}" class="delete" title="Hapus"><i class="fa-regular fa-trash-can fa-2x"></i></a>
-				</td>
-			</tr>
-		{% elsefor %}
-			<tr>
-				<td colspan="4"><i>Belum ada produk</i></td>
-			</tr>
-		{% endfor %}
-		</tbody>
-	</table>
-	{% if pagination.last > 1 %}
-	<div class="weepaging">
-		<p>
-			<b>Halaman:</b>&nbsp;&nbsp;
-			{% for i in pages %}
-				{% if i == pagination.current %}
-					<b>{{ i }}</b>
+	<div class="table-responsive">
+		<table class="table table-striped align-middle">
+			<thead>
+				<tr>
+					<th width="25" class="text-center"><b>No</b></th>
+					<th colspan="2" class="text-center"><b>Produk</b></th>
+					<th class="text-center"><b>#</b></th>
+				</tr>
+			</thead>
+			<tbody>
+			{% for product in products %}
+				{% if product.published %}
+					{% set background = '' %}
 				{% else %}
-					<a href="/admin/products/index{% if categoryId %}/category_id:{{ categoryId }}{% endif %}{% if ctype_digit(published) %}/published:{{ published }}{% endif %}{% if keyword %}/keyword:{{ keyword }}{% endif %}{% if i > 1 %}/page:{{ i }}{% endif %}">{{ i }}</a>
+					{% set background = ' style="opacity:0.4;filter:alpha(opacity=40)"' %}
 				{% endif %}
+				<tr id="{{ product.id }}">
+					<td{{ background }} class="text-end">{{ product.rank }}</td>
+					<td{{ background }} width="5%">
+						<img src="{{ product.thumbnail(120) }}">
+					</td>
+					<td{{ background }}>
+						<span class="fs-5">{{ product.name }}</span><br>
+						<strong>ID :</strong>&nbsp;#{{ product.id }}<br>
+						<strong>Satuan :</strong>&nbsp;{{ product.stockUnit }}<br>
+						<strong>Kategori :</strong>&nbsp;{{ product.category.name }}
+					</td>
+					<td{{ background }} class="text-center">
+						<a href="/admin/products/{{ product.id}}/update?next={{ next }}" title="Ubah"><i class="fa-solid fa-pen-to-square fa-2x"></i></a>
+						<a href="javascript:void(0)" class="published" data-id="{{ product.id }}" data-published="{{ product.published }}">
+							<i class="fa-solid fa-eye{% if !product.published %}-slash{% endif %} fa-2x"></i>
+						</a>
+						<a href="javascript:void(0)" data-id="{{ product.id }}" class="delete" title="Hapus"><i class="fa-regular fa-trash-can fa-2x"></i></a>
+					</td>
+				</tr>
+			{% elsefor %}
+				<tr>
+					<td colspan="4"><i>Belum ada produk</i></td>
+				</tr>
 			{% endfor %}
-		</p>
+			</tbody>
+		</table>
 	</div>
+	{% if pagination.last > 1 %}
+	<nav aria-label="Halaman">
+		<ul class="pagination pagination-sm flex-wrap mb-0">
+			{% for i in pages %}
+			{% if i == pagination.current %}
+			<li class="page-item active" aria-current="page"><span class="page-link">{{ i }}</span></li>
+			{% else %}
+			<li class="page-item"><a class="page-link" href="/admin/products/index{% if categoryId %}/category_id:{{ categoryId }}{% endif %}{% if ctype_digit(published) %}/published:{{ published }}{% endif %}{% if keyword %}/keyword:{{ keyword }}{% endif %}{% if i > 1 %}/page:{{ i }}{% endif %}">{{ i }}</a></li>
+			{% endif %}
+			{% endfor %}
+		</ul>
+	</nav>
 	{% endif %}
 	</div>
 </div>

@@ -14,111 +14,104 @@
 <div class="card-body">
 		{{ flashSession.output() }}
 	<form method="GET" action="/admin/operations/index" id="search">
-		<table class="table table-striped">
-			<tr>
-				<td>
-					<input type="text" name="keyword" value="{{ keyword }}" placeholder="Merchant">
-					<button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass"></i> CARI</button>
-					<strong>{{ page.totalItems }} Merchant</strong>
-				</td>
-			</tr>
-		</table>
+		<div class="mb-3">
+			<input class="form-control" type="text" name="keyword" value="{{ keyword }}" placeholder="Merchant">
+			<button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass"></i> CARI</button>
+			<strong>{{ page.totalItems }} Merchant</strong>
+		</div>
 	</form>
 	<form method="POST" action="/admin/operations/update_all{% if keyword %}/keyword:{{ keyword }}{% endif %}{% if page.current > 1 %}/page:{{ page.current }}{% endif %}">
-		<table class="table table-striped">
-			<tr>
-				<td>
-					<input type="checkbox" name="open_on_sunday" value="1"> Minggu
-					<input type="checkbox" name="open_on_monday" value="1"> Senin
-					<input type="checkbox" name="open_on_tuesday" value="1"> Selasa
-					<input type="checkbox" name="open_on_wednesday" value="1"> Rabu
-					<input type="checkbox" name="open_on_thursday" value="1"> Kamis
-					<input type="checkbox" name="open_on_friday" value="1"> Jumat
-					<input type="checkbox" name="open_on_saturday" value="1"> Sabtu
-					<button type="submit" class="btn btn-danger"><i class="fa-solid fa-triangle-exclamation"></i> SIMPAN UNTUK SEMUA MERCHANT</button>
-				</td>
-			</tr>
-		</table>
+		<div class="mb-3">
+			<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="open_on_sunday" value="1"> <span class="form-check-label">M</span></label>inggu
+			<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="open_on_monday" value="1"> <span class="form-check-label">S</span></label>enin
+			<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="open_on_tuesday" value="1"> <span class="form-check-label">S</span></label>elasa
+			<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="open_on_wednesday" value="1"> <span class="form-check-label">R</span></label>abu
+			<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="open_on_thursday" value="1"> <span class="form-check-label">K</span></label>amis
+			<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="open_on_friday" value="1"> <span class="form-check-label">J</span></label>umat
+			<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="open_on_saturday" value="1"> <span class="form-check-label">S</span></label>abtu
+			<button type="submit" class="btn btn-danger"><i class="fa-solid fa-triangle-exclamation"></i> SIMPAN UNTUK SEMUA MERCHANT</button>
+		</div>
 	</form>
 	<form method="POST" action="/admin/operations/update{% if keyword %}/keyword:{{ keyword }}{% endif %}{% if page.current > 1 %}/page:{{ page.current }}{% endif %}">
-		<table class="table table-striped">
-			<thead>
-				<tr>
-					<th width="25" class="text-center">No</th>
-					<th class="text-center">Nama</th>
-					<th class="text-center">Operasional</th>
-				</tr>
-			</thead>
-			<tbody>
-			{% for merchant in merchants %}
-				<tr>
-					<td class="text-end">{{ merchant.rank }}</td>
-					<td>{{ merchant.company }}</td>
-					<td>
-						Hari :
-						<br>
-						<input type="checkbox" name="merchants[{{ merchant.id }}][open_on_sunday]" value="1"> Minggu
-						<input type="checkbox" name="merchants[{{ merchant.id }}][open_on_monday]" value="1"> Senin
-						<input type="checkbox" name="merchants[{{ merchant.id }}][open_on_tuesday]" value="1"> Selasa
-						<input type="checkbox" name="merchants[{{ merchant.id }}][open_on_wednesday]" value="1"> Rabu
-						<input type="checkbox" name="merchants[{{ merchant.id }}][open_on_thursday]" value="1"> Kamis
-						<input type="checkbox" name="merchants[{{ merchant.id }}][open_on_friday]" value="1"> Jumat
-						<input type="checkbox" name="merchants[{{ merchant.id }}][open_on_saturday]" value="1"> Sabtu
-						<br>
-						Jam :
-						<br>
-						Buka
-						<select name="merchants[{{ merchant.id }}][business_opening_hour]">
-							<option value="">-</option>
+		<div class="table-responsive">
+			<table class="table table-striped align-middle">
+				<thead>
+					<tr>
+						<th width="25" class="text-center">No</th>
+						<th class="text-center">Nama</th>
+						<th class="text-center">Operasional</th>
+					</tr>
+				</thead>
+				<tbody>
+				{% for merchant in merchants %}
+					<tr>
+						<td class="text-end">{{ merchant.rank }}</td>
+						<td>{{ merchant.company }}</td>
+						<td>
+							Hari :
+							<br>
+							<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="merchants[{{ merchant.id }}][open_on_sunday]" value="1"> <span class="form-check-label">M</span></label>inggu
+							<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="merchants[{{ merchant.id }}][open_on_monday]" value="1"> <span class="form-check-label">S</span></label>enin
+							<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="merchants[{{ merchant.id }}][open_on_tuesday]" value="1"> <span class="form-check-label">S</span></label>elasa
+							<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="merchants[{{ merchant.id }}][open_on_wednesday]" value="1"> <span class="form-check-label">R</span></label>abu
+							<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="merchants[{{ merchant.id }}][open_on_thursday]" value="1"> <span class="form-check-label">K</span></label>amis
+							<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="merchants[{{ merchant.id }}][open_on_friday]" value="1"> <span class="form-check-label">J</span></label>umat
+							<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="merchants[{{ merchant.id }}][open_on_saturday]" value="1"> <span class="form-check-label">S</span></label>abtu
+							<br>
+							Jam :
+							<br>
+							Buka
+							<select class="form-select" name="merchants[{{ merchant.id }}][business_opening_hour]">
+								<option value="">-</option>
+								{% for hour, label in businessHours %}
+									<option value="{{ hour }}"{% if merchant.businessOpeningHour == hour %} selected{% endif %}>{{ label }}</option>
+								{% endfor %}
+							</select>
+							- Tutup
+							<select class="form-select" name="merchants[{{ merchant.id }}][business_closing_hour]">
+								<option value="">-</option>
+								{% for hour, label in businessHours %}
+									<option value="{{ hour }}"{% if merchant.businessClosingHour == hour %} selected{% endif %}>{{ label }}</option>
+								{% endfor %}
+							</select>
+							<br>
+							Pengantaran :
+							<br>
 							{% for hour, label in businessHours %}
-								<option value="{{ hour }}"{% if merchant.businessOpeningHour == hour %} selected{% endif %}>{{ label }}</option>
+							<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="merchants[{{ merchant.id }}][delivery_hours][]" value="{{ hour }}"{% if in_array(hour, merchant.deliveryHours) %} checked{% endif %}> <span class="form-check-label">{{ label }}</span></label>
 							{% endfor %}
-						</select>
-						- Tutup
-						<select name="merchants[{{ merchant.id }}][business_closing_hour]">
-							<option value="">-</option>
-							{% for hour, label in businessHours %}
-								<option value="{{ hour }}"{% if merchant.businessClosingHour == hour %} selected{% endif %}>{{ label }}</option>
-							{% endfor %}
-						</select>
-						<br>
-						Pengantaran :
-						<br>
-						{% for hour, label in businessHours %}
-						<input type="checkbox" name="merchants[{{ merchant.id }}][delivery_hours][]" value="{{ hour }}"{% if in_array(hour, merchant.deliveryHours) %} checked{% endif %}> {{ label }}&nbsp;&nbsp;
-						{% endfor %}
-						<br>
-						Minimal Order :
-						<br>
-						<input type="text" name="merchants[{{ merchant.id }}][minimum_purchase]" value="{{ merchant.minimumPurchase }}">
-						<br>
-						Alamat :
-						<br>
-						<input type="text" name="merchants[{{ merchant.id }}][address]" value="{{ merchant.address }}">
-					</td>
-				</tr>
-			{% elsefor %}
-				<tr>
-					<td colspan="3"><i>Belum ada produk</i></td>
-				</tr>
-			{% endfor %}
-			</tbody>
-		</table>
+							<br>
+							Minimal Order :
+							<br>
+							<input class="form-control" type="text" name="merchants[{{ merchant.id }}][minimum_purchase]" value="{{ merchant.minimumPurchase }}">
+							<br>
+							Alamat :
+							<br>
+							<input class="form-control" type="text" name="merchants[{{ merchant.id }}][address]" value="{{ merchant.address }}">
+						</td>
+					</tr>
+				{% elsefor %}
+					<tr>
+						<td colspan="3"><i>Belum ada produk</i></td>
+					</tr>
+				{% endfor %}
+				</tbody>
+			</table>
+		</div>
 		<button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> SIMPAN</button>
 	</form>
 	{% if page.last > 1 %}
-	<div class="weepaging">
-		<p>
-			<b>Halaman:</b>&nbsp;&nbsp;
+	<nav aria-label="Halaman">
+		<ul class="pagination pagination-sm flex-wrap mb-0">
 			{% for i in pages %}
-				{% if i == page.current %}
-				<b>{{ i }}</b>
-				{% else %}
-				<a href="/admin/operations/index{% if keyword %}/keyword:{{ keyword }}{% endif %}{% if i > 1 %}/page:{{ i }}{% endif %}">{{ i }}</a>
-				{% endif %}
+			{% if i == page.current %}
+			<li class="page-item active" aria-current="page"><span class="page-link">{{ i }}</span></li>
+			{% else %}
+			<li class="page-item"><a class="page-link" href="/admin/operations/index{% if keyword %}/keyword:{{ keyword }}{% endif %}{% if i > 1 %}/page:{{ i }}{% endif %}">{{ i }}</a></li>
+			{% endif %}
 			{% endfor %}
-		</p>
-	</div>
+		</ul>
+	</nav>
 	{% endif %}
 	</div>
 </div>

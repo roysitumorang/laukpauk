@@ -18,84 +18,90 @@
 		{{ partial('partials/tabs_user', ['user': user, 'expand': 'show_user']) }}
 		<div class="tab-content">
 			<div id="show_user" class="tab-pane active">
-				<table class="table table-striped">
-					<thead>
+				<div class="table-responsive">
+					<table class="table table-striped align-middle">
+						<thead>
+							<tr>
+								<th><b>Nama</b></td>
+								<th><b>Login Terakhir</b></td>
+								<th><b>Status</b></td>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td>
+									{{ user.name }}{% if user.company %} / {{ user.company }}{% endif %}
+								</td>
+								<td>
+									<i class="fa-solid fa-right-to-bracket"></i>&nbsp;{{ lastLogin | default('No login yet') }}
+								</td>
+								<td>
+									{{ status[user.status] }}
+								</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+				<div class="table-responsive">
+					<table class="table table-striped align-middle">
 						<tr>
-							<th><b>Nama</b></td>
-							<th><b>Login Terakhir</b></td>
-							<th><b>Status</b></td>
+							<td rowspan="{% if user.email %}9{% else %}8{% endif %}" width="5%">
+							{% if user.avatar %}
+								<img src="/assets/image/{{ user.thumbnail }}"><br>
+								<form method="POST" action="/users/{{ user.id }}/delete_avatar" onsubmit="if(!confirm('Anda yakin menghapus gambar ini ?'))return !1">
+									<button type="submit"><i class="fa-regular fa-trash-can fa-2x"></i></button>
+								</form>
+							{% else %}
+								<img src="/assets/image/no_picture_300.png">
+							{% endif %}
+							</td>
 						</tr>
-					</thead>
-					<tbody>
 						<tr>
-							<td>
-								<font size="5">{{ user.name }}{% if user.company %} / {{ user.company }}{% endif %}</font>
-							</td>
-							<td>
-								<i class="fa-solid fa-right-to-bracket"></i>&nbsp;{{ lastLogin | default('No login yet') }}
-							</td>
-							<td>
-								{{ status[user.status] }}
-							</td>
+							<td>Tanggal Lahir</td>
+							<td>{{ user.dateOfBirth | default('Belum ada data') }}</td>
 						</tr>
-					</tbody>
-				</table>
-				<table class="table table-striped">
-					<tr>
-						<td rowspan="{% if user.email %}9{% else %}8{% endif %}" width="5%">
-						{% if user.avatar %}
-							<img src="/assets/image/{{ user.thumbnail }}" border="0"><br>
-							<form method="POST" action="/users/{{ user.id }}/delete_avatar" onsubmit="if(!confirm('Anda yakin menghapus gambar ini ?'))return !1">
-								<button type="submit"><i class="fa-regular fa-trash-can fa-2x"></i></button>
-							</form>
-						{% else %}
-							<img src="/assets/image/no_picture_300.png" border="0">
+						<tr>
+							<td>Jenis Kelamin</td>
+							<td>{{ user.gender | default('Belum ada data') }}</td>
+						</tr>
+						{% if user.role.name == 'Merchant' %}
+						<tr>
+							<td>Buka</td>
+							<td>{{ user.businessDays() }} ({{ user.businessOpeningHour }}.00-{{ user.businessClosingHour }}.00 WIB)</td>
+						</tr>
+						<tr>
+							<td>Pengantaran</td>
+							<td>{{ user.deliveryHours() }}</td>
+						</tr>
 						{% endif %}
-						</td>
-					</tr>
-					<tr>
-						<td>Tanggal Lahir</td>
-						<td>{{ user.dateOfBirth | default('Belum ada data') }}</td>
-					</tr>
-					<tr>
-						<td>Jenis Kelamin</td>
-						<td>{{ user.gender | default('Belum ada data') }}</td>
-					</tr>
-					{% if user.role.name == 'Merchant' %}
-					<tr>
-						<td>Buka</td>
-						<td>{{ user.businessDays() }} ({{ user.businessOpeningHour }}.00-{{ user.businessClosingHour }}.00 WIB)</td>
-					</tr>
-					<tr>
-						<td>Pengantaran</td>
-						<td>{{ user.deliveryHours() }}</td>
-					</tr>
-					{% endif %}
-				</table>
-				<table class="table table-striped">
-					<tr>
-						<td>Alamat</td>
-						<td>{{ user.address | default('-') }}, {{ user.village.name }}, {{ user.village.subdistrict.name }}, {{ user.village.subdistrict.city.name }}, {{ user.village.subdistrict.city.province.name }}</td>
-					</tr>
-					<tr>
-						<td>Tanggal / IP Pendaftaran / Aktivasi </td>
-						<td>{{ user.createdAt }} /{{ user.registrationIp }} / {{ user.activatedAt | default('Belum aktif') }}
-					</tr>
-					<tr>
-						<td>Total Order / Pending / Completed / Cancelled</td>
-						<td>{{ total.orders }} / {{ total.pending_orders }} / {{ total.completed_orders }} / {{ total.cancelled_orders }}</td>
-					</tr>
-					{% if user.role.name == 'Merchant' %}
-					<tr>
-						<td>Produk</td>
-						<td>{{ totalProducts }}</td>
-					</tr>
-					<tr>
-						<td>Service Area</td>
-						<td>{{ totalCoverageAreas }}</td>
-					</tr>
-					{% endif %}
-				</table>
+					</table>
+				</div>
+				<div class="table-responsive">
+					<table class="table table-striped align-middle">
+						<tr>
+							<td>Alamat</td>
+							<td>{{ user.address | default('-') }}, {{ user.village.name }}, {{ user.village.subdistrict.name }}, {{ user.village.subdistrict.city.name }}, {{ user.village.subdistrict.city.province.name }}</td>
+						</tr>
+						<tr>
+							<td>Tanggal / IP Pendaftaran / Aktivasi </td>
+							<td>{{ user.createdAt }} /{{ user.registrationIp }} / {{ user.activatedAt | default('Belum aktif') }}
+						</tr>
+						<tr>
+							<td>Total Order / Pending / Completed / Cancelled</td>
+							<td>{{ total.orders }} / {{ total.pending_orders }} / {{ total.completed_orders }} / {{ total.cancelled_orders }}</td>
+						</tr>
+						{% if user.role.name == 'Merchant' %}
+						<tr>
+							<td>Produk</td>
+							<td>{{ totalProducts }}</td>
+						</tr>
+						<tr>
+							<td>Service Area</td>
+							<td>{{ totalCoverageAreas }}</td>
+						</tr>
+						{% endif %}
+					</table>
+				</div>
 			</div>
 		</div>
 	</div>

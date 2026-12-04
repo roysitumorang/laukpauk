@@ -13,43 +13,44 @@
 </div>
 <div class="card-body">
 		{{ flashSession.output() }}
-	<table class="table table-striped">
-		<thead>
-			<tr>
-				<th width="1%"><b>No</b></th>
-				<th><b>Keterangan</b></th>
-				<th><b>Tanggal</b></th>
-				<th><b>Status</b></th>
-			</tr>
-		</thead>
-		<tbody>
-		{% for notification in notifications %}
-			<tr class="notification"{% if !notification.readAt %} data-id="{{ notification.id }}"{% endif %} data-target-url="{{ notification.adminTargetUrl }}">
-				<td>{{ notification.rank }}</td>
-				<td>{{ notification.title }}<br><strong>Link:</strong>&nbsp;{{ notification.adminTargetUrl }}</td>
-				<td>{{ notification.createdAt }}</td>
-				<td>{% if notification.readAt %}Read{% else %}<i><font color="#FF0000">Unread</font></i>{% endif %}</td>
-			</tr>
-		{% elsefor %}
-			<tr>
-				<td colspan="4"><i>Belum ada data</i></td>
-			</tr>
-		{% endfor %}
-		</tbody>
-	</table>
-	{% if page.last > 1 %}
-	<div class="weepaging">
-		<p>
-			<b>Halaman:</b>&nbsp;&nbsp;
-			{% for i in pages %}
-				{% if i == page.current %}
-					<b>{{ i }}</b>
-				{% else %}
-					<a href="/admin/notifications{% if i > 1 %}/index/page:{{ i }}{% endif %}">{{ i }}</a>
-				{% endif %}
+	<div class="table-responsive">
+		<table class="table table-striped align-middle">
+			<thead>
+				<tr>
+					<th width="1%"><b>No</b></th>
+					<th><b>Keterangan</b></th>
+					<th><b>Tanggal</b></th>
+					<th><b>Status</b></th>
+				</tr>
+			</thead>
+			<tbody>
+			{% for notification in notifications %}
+				<tr class="notification"{% if !notification.readAt %} data-id="{{ notification.id }}"{% endif %} data-target-url="{{ notification.adminTargetUrl }}">
+					<td>{{ notification.rank }}</td>
+					<td>{{ notification.title }}<br><strong>Link:</strong>&nbsp;{{ notification.adminTargetUrl }}</td>
+					<td>{{ notification.createdAt }}</td>
+					<td>{% if notification.readAt %}Read{% else %}<i><span class="text-danger">Unread</span></i>{% endif %}</td>
+				</tr>
+			{% elsefor %}
+				<tr>
+					<td colspan="4"><i>Belum ada data</i></td>
+				</tr>
 			{% endfor %}
-		</p>
+			</tbody>
+		</table>
 	</div>
+	{% if page.last > 1 %}
+	<nav aria-label="Halaman">
+		<ul class="pagination pagination-sm flex-wrap mb-0">
+			{% for i in pages %}
+			{% if i == page.current %}
+			<li class="page-item active" aria-current="page"><span class="page-link">{{ i }}</span></li>
+			{% else %}
+			<li class="page-item"><a class="page-link" href="/admin/notifications{% if i > 1 %}/index/page:{{ i }}{% endif %}">{{ i }}</a></li>
+			{% endif %}
+			{% endfor %}
+		</ul>
+	</nav>
 	{% endif %}
 	</div>
 </div>

@@ -31,6 +31,7 @@ class UsersController extends ControllerBase {
 				'a.address',
 				'a.villageId',
 				'a.mobilePhone',
+				'a.email',
 				'a.status',
 				'a.activatedAt',
 				'a.activationToken',

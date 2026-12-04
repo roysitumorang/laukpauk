@@ -8,6 +8,12 @@ use Phalcon\Mvc\View\Simple;
 define('APP_PATH', getcwd() . '/');
 require APP_PATH . 'apps/library/View/SelectField.php';
 
+class Bag {
+	function __construct(private array $data = []) {}
+	function __get($name) { return $this->data[$name] ?? null; }
+	function __isset($name) { return isset($this->data[$name]); }
+	function readAttribute($name) { return $this->data[$name] ?? null; }
+}
 class FlashStub { function output() { echo '<div class="alert alert-success">Contoh pesan flash</div>'; } }
 
 $di = new FactoryDefault;
@@ -98,9 +104,22 @@ $common = fn($p) => [
 	'activeTab' => 'product', 'action' => '/admin/products/create',
 ];
 @mkdir(APP_PATH . 'public/_render', 0777, true);
-foreach ([['backend', 'sessions/create', false], ['backend', 'home/index', true], ['backend', 'products/create', true], ['frontend', 'sessions/create', false], ['frontend', 'home/index', true]] as [$panel, $page, $auth]) {
+$extra = [
+	'users/create' => [
+		'user' => new Bag(['name' => 'Budi', 'mobilePhone' => '08123456789', 'roleId' => 2, 'gender' => 'Pria', 'role' => new Bag(['name' => 'Merchant']), 'deliveryHours' => [8, 9]]),
+		'roles' => [new Bag(['id' => 1, 'name' => 'Admin']), new Bag(['id' => 2, 'name' => 'Merchant'])],
+		'genders' => ['Pria', 'Wanita'], 'provinces' => [1 => 'DKI Jakarta'], 'cities' => [1 => 'Jakarta Selatan'],
+		'subdistricts' => [1 => 'Kebayoran Baru'], 'villages' => [1 => 'Senayan'], 'businessHours' => array_combine(range(6, 22), range(6, 22)),
+	],
+	'messages/show' => ['message' => new Bag(['id' => 3, 'subject' => 'Jadwal pengiriman', 'body' => "Halo,\npengiriman besok mulai jam 7.", 'createdAt' => '2026-12-04 08:15:00', 'sender' => new Bag(['name' => 'Siti'])])],
+	'messages/create' => ['message' => new Bag([])],
+	'messages/index' => ['messages' => [new Bag(['id' => 3, 'rank' => 1, 'subject' => 'Jadwal pengiriman', 'body' => 'Halo, pengiriman besok mulai jam 7.', 'createdAt' => '2026-12-04 08:15:00', 'sender' => new Bag(['name' => 'Siti'])])], 'page' => new Bag(['current' => 1, 'last' => 3]), 'pages' => [1, 2, 3], 'keyword' => ''],
+	'orders/index' => ['orderStatus' => ['HOLD' => 'HOLD', 'COMPLETED' => 'COMPLETED'], 'currentStatus' => '', 'from' => '2026-12-01', 'to' => '2026-12-04', 'code' => '', 'mobilePhone' => '', 'pagination' => new Bag(['totalItems' => 0, 'current' => 1, 'last' => 1]), 'page' => new Bag(['totalItems' => 0, 'current' => 1, 'last' => 1]), 'totalFinalBill' => 0, 'totalAdminFee' => 0, 'orders' => [], 'pages' => [1]],
+	'coverage_areas/index' => ['coverageArea' => new Bag([]), 'coverageAreas' => [], 'provinces' => [1 => 'DKI Jakarta'], 'currentCities' => [1 => 'Jakarta Selatan'], 'currentSubdistricts' => [1 => 'Kebayoran Baru'], 'currentVillages' => [1 => 'Senayan'], 'page' => new Bag(['current' => 1, 'last' => 1]), 'pages' => [1]],
+];
+foreach ([['backend', 'sessions/create', false], ['backend', 'home/index', true], ['backend', 'products/create', true], ['frontend', 'sessions/create', false], ['frontend', 'home/index', true], ['backend', 'users/create', true], ['backend', 'messages/index', true], ['backend', 'messages/show', true], ['backend', 'messages/create', true], ['backend', 'orders/index', true], ['frontend', 'coverage_areas/index', true]] as [$panel, $page, $auth]) {
 	try {
-		$vars = $common($panel);
+		$vars = ($extra[$page] ?? []) + $common($panel);
 		if (!$auth) $vars['currentUser'] = null;
 		$view = view($panel, $di);
 		$view->setVars($vars);

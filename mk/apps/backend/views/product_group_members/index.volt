@@ -19,31 +19,27 @@
 			<div id="group" class="tab-pane active">
 				{{ flashSession.output() }}
 				<form method="GET" action="/admin/product_group_members/index" id="search">
-					<table class="table table-striped">
-						<tr>
-							<td>
-								<strong>Group Produk</strong>
-								<select name="product_group_id">
-									{% for item in productGroups %}
-										<option value="{{ item.id }}"{% if item.id == productGroup.id %} selected{% endif %}>{{ item.name }} ({{ item.total_products }})</option>
-									{% endfor %}
-								</select>
-								<br>
-								<br>
-								<strong>Kategori Produk</strong>
-								<select name="product_category_id">
-									<option value="">Semua Kategori</option>
-									{% for item in productCategories %}
-										<option value="{{ item.id }}"{% if item.id == productCategoryId %} selected{% endif %}>{{ item.name }} ({{ item.total_products }})</option>
-									{% endfor %}
-								</select>
-								<strong>Nama Produk</strong>
-								<input type="text" name="keyword" value="{{ keyword }}" placeholder="Nama produk">
-								<button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-magnifying-glass"></i> Cari</button>
-								<a type="button" href="/admin/product_group_members/create/product_group_id:{{ productGroup.id }}" class="btn btn-primary btn-sm"><i class="fa-solid fa-plus"></i> Tambah Produk Ke Group</button>
-							</td>
-						</tr>
-					</table>
+					<div class="mb-3">
+						<strong>Group Produk</strong>
+						<select class="form-select" name="product_group_id">
+							{% for item in productGroups %}
+								<option value="{{ item.id }}"{% if item.id == productGroup.id %} selected{% endif %}>{{ item.name }} ({{ item.total_products }})</option>
+							{% endfor %}
+						</select>
+						<br>
+						<br>
+						<strong>Kategori Produk</strong>
+						<select class="form-select" name="product_category_id">
+							<option value="">Semua Kategori</option>
+							{% for item in productCategories %}
+								<option value="{{ item.id }}"{% if item.id == productCategoryId %} selected{% endif %}>{{ item.name }} ({{ item.total_products }})</option>
+							{% endfor %}
+						</select>
+						<strong>Nama Produk</strong>
+						<input class="form-control" type="text" name="keyword" value="{{ keyword }}" placeholder="Nama produk">
+						<button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-magnifying-glass"></i> Cari</button>
+						<a type="button" href="/admin/product_group_members/create/product_group_id:{{ productGroup.id }}" class="btn btn-primary btn-sm"><i class="fa-solid fa-plus"></i> Tambah Produk Ke Group</button>
+					</div>
 				</form>
 				{% if count(products) %}
 					<div class="card">
@@ -58,12 +54,12 @@
 					{% for product in products %}
 						<div class="col-md-3 card">
 							<div class="card-body text-center">
-								<img src="/assets/image/{% if product.picture %}{{ product.thumbnails[0] }}{% else %}no_picture_120.png{% endif %}" border="0" width="150" height="150">
+								<img src="/assets/image/{% if product.picture %}{{ product.thumbnails[0] }}{% else %}no_picture_120.png{% endif %}" width="150" height="150">
 								<br>
 								<strong>{{ product.name }}<br>({{ product.stockUnit }})</strong><br>
 								<form method="POST" action="/admin/product_group_members/delete/product_group_id:{{ productGroup.id }}/product_id:{{ product.id }}" onsubmit="return confirm('Hapus produk ini dari group ?')">
 									<button type="submit" class="btn btn-danger btn-sm"><i class="fa-regular fa-trash-can"></i></button>
-									{% if !product.published %} <font color="#FF0000"><i class="fa-solid fa-eye-slash"></i></font>{% endif %}
+									{% if !product.published %} <span class="text-danger"><i class="fa-solid fa-eye-slash"></i></span>{% endif %}
 								</form>
 							</div>
 						</div>
@@ -75,18 +71,17 @@
 					</div>
 				{% endif %}
 				{% if page.last > 1 %}
-					<div class="weepaging">
-						<p>
-							<b>Halaman:</b>&nbsp;&nbsp;
+					<nav aria-label="Halaman">
+						<ul class="pagination pagination-sm flex-wrap mb-0">
 							{% for i in pages %}
-								{% if i == page.current %}
-								<b>{{ i }}</b>
-								{% else %}
-								<a href="/admin/product_group_members/index/product_group_id:{{ productGroup.id }}{% if productCategoryId %}/product_category_id:{{ productCategoryId }}{% endif %}{% if keyword %}/keyword:{{ keyword }}{% endif %}/page:{{ i }}">{{ i }}</a>
-								{% endif %}
+							{% if i == page.current %}
+							<li class="page-item active" aria-current="page"><span class="page-link">{{ i }}</span></li>
+							{% else %}
+							<li class="page-item"><a class="page-link" href="/admin/product_group_members/index/product_group_id:{{ productGroup.id }}{% if productCategoryId %}/product_category_id:{{ productCategoryId }}{% endif %}{% if keyword %}/keyword:{{ keyword }}{% endif %}/page:{{ i }}">{{ i }}</a></li>
+							{% endif %}
 							{% endfor %}
-						</p>
-					</div>
+						</ul>
+					</nav>
 				{% endif %}
 			</div>
 		</div>

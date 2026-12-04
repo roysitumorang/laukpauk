@@ -21,48 +21,45 @@
 				{{ flashSession.output() }}
 				{% if provinces %}
 					{{ tag.form(['action': '/admin/users/' ~ user.id ~ '/coverage_areas/create']) }}
-						<table class="table table-striped">
-							<tr>
-								<td>
-									<b>Propinsi :</b><br>
-									{% if coverageArea.id %}
-										{{ coverageArea.village.subdistrict.city.province.name }}
-									{% else %}
-										{{ tag.selectField('province_id', provinces, provinceId, [], ['id', 'name'], '- pilih -') }}
-									{% endif %}
-									<br>
-									<b>Kecamatan :</b><br>
-									{% if coverageArea.id %}
-										{{ coverageArea.village.subdistrict.name }}
-									{% else %}
-										{{ tag.selectField('subdistrict_id', subdistricts, subdistrictId, [], null, '- pilih -') }}
-									{% endif %}
-								</td>
-								<td>
-									<b>Kab/Kota :</b><br>
-									{% if coverageArea.id %}
-										{{ coverageArea.village.subdistrict.city.name }}
-									{% else %}
-										{{ tag.selectField('city_id', cities, cityId, [], null, '- pilih -') }}
-									{% endif %}
-									<br>
-									<b>Kelurahan :</b><br>
-									{% if coverageArea.id %}
-										{{ coverageArea.village.name }}
-									{% else %}
-										{{ tag.selectField('village_id', villages, coverageArea.villageId, []) }}
-									{% endif %}
-								</td>
-								<td>
-									<b>Ongkos Kirim :</b><br>
-									{{ tag.inputText('shipping_cost', coverageArea.shippingCost, ['placeholder': 'Ongkos Kirim']) }}
-								</td>
-								<td class="text-end">
-									<br>
-									<button type="submit" class="btn btn-primary"><i class="fa-solid fa-square-plus"></i> Tambah</button>
-								</td>
-							</tr>
-						</table>
+						<div class="row g-2 align-items-end mb-3">
+							<div class="col-sm-6 col-lg">
+								<label class="form-label fw-semibold">Propinsi</label>
+								{% if coverageArea.id %}
+									{{ coverageArea.village.subdistrict.city.province.name }}
+								{% else %}
+									{{ tag.selectField('province_id', provinces, provinceId, ['class': 'form-select'], ['id', 'name'], '- pilih -') }}
+								{% endif %}
+								<br>
+								<b>Kecamatan :</b><br>
+								{% if coverageArea.id %}
+									{{ coverageArea.village.subdistrict.name }}
+								{% else %}
+									{{ tag.selectField('subdistrict_id', subdistricts, subdistrictId, ['class': 'form-select'], null, '- pilih -') }}
+								{% endif %}
+							</div>
+							<div class="col-sm-6 col-lg">
+								<label class="form-label fw-semibold">Kab/Kota</label>
+								{% if coverageArea.id %}
+									{{ coverageArea.village.subdistrict.city.name }}
+								{% else %}
+									{{ tag.selectField('city_id', cities, cityId, ['class': 'form-select'], null, '- pilih -') }}
+								{% endif %}
+								<br>
+								<b>Kelurahan :</b><br>
+								{% if coverageArea.id %}
+									{{ coverageArea.village.name }}
+								{% else %}
+									{{ tag.selectField('village_id', villages, coverageArea.villageId, ['class': 'form-select']) }}
+								{% endif %}
+							</div>
+							<div class="col-sm-6 col-lg">
+								<label class="form-label fw-semibold">Ongkos Kirim</label>
+								{{ tag.inputText('shipping_cost', coverageArea.shippingCost, ['class': 'form-control', 'placeholder': 'Ongkos Kirim']) }}
+							</div>
+							<div class="col-sm-6 col-lg">
+								<button type="submit" class="btn btn-primary"><i class="fa-solid fa-square-plus"></i> Tambah</button>
+							</div>
+						</div>
 					{{ tag.close('form') }}
 				{% endif %}
 				{% if coverageAreas %}
@@ -70,51 +67,52 @@
 						<a type="button" href="/admin/users/{{ user.id }}/coverage_areas/update{% if pagination.current > 1 %}/page:{{ pagination.current }}{% endif %}" class="btn btn-primary"><i class="fa-solid fa-pencil"></i> Update Ongkos Kirim</a>
 					</p>
 				{% endif %}
-				<table class="table table-striped">
-					<thead>
-						<tr>
-							<th width="5%"><b>No</b></th>
-							<th><b>Propinsi</b></th>
-							<th><b>Kabupaten / Kota</b></th>
-							<th><b>Kecamatan</b></th>
-							<th><b>Kelurahan</b></th>
-							<th><b>Ongkos Kirim</b></th>
-							<th><b>#</b></th>
-						</tr>
-					</thead>
-					<tbody>
-					{% for coverageArea in coverageAreas %}
-						<tr>
-							<td>{{ coverageArea.rank }}</td>
-							<td>{{ coverageArea.provinceName }}</td>
-							<td>{{ coverageArea.cityName }}</td>
-							<td>{{ coverageArea.subdistrictName }}</td>
-							<td>{{ coverageArea.villageName }}</td>
-							<td>{% if coverageArea.shippingCost %}Rp. {{ coverageArea.shippingCost | number_format(0, ',', '.') }}{% else %}-{% endif %}</td>
-							<td>
-								<a href="javascript:void(0)" data-user-id="{{ user.id }}" data-id="{{ coverageArea.villageId }}" class="delete" title="Hapus"><i class="fa-regular fa-trash-can fa-2x"></i></a>
-							</td>
-						</tr>
-					{% elsefor %}
-						<tr>
-							<td colspan="7"><i>Belum ada data</i></td>
-						</tr>
-					{% endfor %}
-					</tbody>
-				</table>
-				{% if pagination.last > 1 %}
-				<div class="weepaging">
-					<p>
-						<b>Halaman:</b>&nbsp;&nbsp;
-						{% for i in pages %}
-							{% if i == pagination.current %}
-								<b>{{ i }}</b>
-							{% else %}
-								<a href="/admin/users/{{ user.id }}/coverage_areas{% if i > 1 %}/index/page:{{ i }}{% endif %}">{{ i }}</a>
-							{% endif %}
+				<div class="table-responsive">
+					<table class="table table-striped align-middle">
+						<thead>
+							<tr>
+								<th width="5%"><b>No</b></th>
+								<th><b>Propinsi</b></th>
+								<th><b>Kabupaten / Kota</b></th>
+								<th><b>Kecamatan</b></th>
+								<th><b>Kelurahan</b></th>
+								<th><b>Ongkos Kirim</b></th>
+								<th><b>#</b></th>
+							</tr>
+						</thead>
+						<tbody>
+						{% for coverageArea in coverageAreas %}
+							<tr>
+								<td>{{ coverageArea.rank }}</td>
+								<td>{{ coverageArea.provinceName }}</td>
+								<td>{{ coverageArea.cityName }}</td>
+								<td>{{ coverageArea.subdistrictName }}</td>
+								<td>{{ coverageArea.villageName }}</td>
+								<td>{% if coverageArea.shippingCost %}Rp. {{ coverageArea.shippingCost | number_format(0, ',', '.') }}{% else %}-{% endif %}</td>
+								<td>
+									<a href="javascript:void(0)" data-user-id="{{ user.id }}" data-id="{{ coverageArea.villageId }}" class="delete" title="Hapus"><i class="fa-regular fa-trash-can fa-2x"></i></a>
+								</td>
+							</tr>
+						{% elsefor %}
+							<tr>
+								<td colspan="7"><i>Belum ada data</i></td>
+							</tr>
 						{% endfor %}
-					</p>
+						</tbody>
+					</table>
 				</div>
+				{% if pagination.last > 1 %}
+				<nav aria-label="Halaman">
+					<ul class="pagination pagination-sm flex-wrap mb-0">
+						{% for i in pages %}
+						{% if i == pagination.current %}
+						<li class="page-item active" aria-current="page"><span class="page-link">{{ i }}</span></li>
+						{% else %}
+						<li class="page-item"><a class="page-link" href="/admin/users/{{ user.id }}/coverage_areas{% if i > 1 %}/index/page:{{ i }}{% endif %}">{{ i }}</a></li>
+						{% endif %}
+						{% endfor %}
+					</ul>
+				</nav>
 				{% endif %}
 			</div>
 		</div>

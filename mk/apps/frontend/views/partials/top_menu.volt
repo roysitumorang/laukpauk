@@ -5,7 +5,7 @@
 		</button>
 		<a class="navbar-brand fw-semibold me-auto text-truncate" href="/"><i class="fa-solid fa-store me-2"></i>LaukPauk.id <span class="fw-normal opacity-75">Merchant</span></a>
 		<div class="d-flex align-items-center gap-1" id="inbox">
-			{{ partial('partials/inbox', ['unreadNotifications': unreadNotifications, 'unreadMessages': unreadMessages]) }}
+			{{ partial('partials/inbox', ['unreadNotifications': unreadNotifications]) }}
 		</div>
 		<div class="dropdown ms-2">
 			<button class="btn btn-success dropdown-toggle d-flex align-items-center gap-2" type="button" data-bs-toggle="dropdown" aria-expanded="false">

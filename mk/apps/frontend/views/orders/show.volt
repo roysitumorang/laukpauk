@@ -20,140 +20,142 @@
 <div class="card">
 <div class="card-body">
 		{{ flashSession.output() }}
-	<table class="table table-striped">
-		<tr>
-			<td style="background:#{% if order.status == 'COMPLETED' %}CCFFCC{% elseif order.status == 'CANCELLED' %}E6B800{% else %}FFCCCC{% endif %}" colspan="2" width="40%">
-				<b>Status Order</b>
-				<br>
-				<font size="4">
-					<strong>
-						<i class="fa-solid fa-{% if order.status == 'COMPLETED' %}check-circle{% elseif order.status == 'CANCELLED' %}times-circle{% else %}paper-plane{% endif %}"></i>
-						{{ order.status }}
-					</strong>
-				</font>
-			</td>
-			{% if order.status === 'HOLD' %}
-			<td class="text-end">
-				<form method="POST" action="/orders/{{ order.id }}/complete">
-					<button type="submit" class="complete btn btn-primary"><i class="fa-solid fa-check"></i> COMPLETE</button>
-				</form>
-			</td>
-			<td>
-				<form method="POST" action="/orders/{{ order.id }}/cancel">
-					<input type="text" name="cancellation_reason" placeholder="Alasan pembatalan">
-					<button type="submit" class="cancel btn btn-danger"><i class="fa-solid fa-xmark"></i> CANCEL</button>
-				</form>
-			</td>
-			{% else %}
-			<td colspan="2"></td>
-			{% endif %}
-		</tr>
-		<tr>
-			<td bgcolor="#e0ebeb" colspan="2">
-				<b><font color="#000099">Total Tagihan</font></b>
-				<br>
-				<font size="6">
-					<strong>
-					{% if order.coupon %}
-						<span style="text-decoration:line-through">Rp. {{ number_format(order.originalBill) }}</span>&nbsp;&nbsp;
-						Rp. {{ number_format(order.finalBill) }}
-					{% else %}
-						Rp. {{ number_format(order.originalBill) }}
-					{% endif %}
-					</strong>
-				</font>
-			</td>
-			<td bgcolor="#E0EBEB" colspan="2">
-				<b><font color="#000099">Biaya Admin</font></b>
-				<br>
-				Rp. {{ number_format(order.adminFee) }}
-			</td>
-		</tr>
-		<tr>
-			<td>
-				<b><font color="#000099">Pembeli :</font></b>
-			</td>
-			<td>
-				<b><font color="#000099">Nama</font></b>
-				<br>
-				{{ order.name }}
-			</td>
-			<td colspan="2">
-				<b><font color="#000099">Nomor HP</font></b>
-				<br>
-				{{ order.mobilePhone }}
-			</td>
-		</tr>
-		<tr>
-			<td>&nbsp;</td>
-			<td colspan="3">
-				<b><font color="#000099">Alamat</font></b>
-				<br>
-				{{ order.address }}
-			</td>
-		</tr>
-		<tr>
-			<td>&nbsp;</td>
-			<td>
-				<b><font color="#000099">Kelurahan</font></b>
-				<br>
-				{{ village.name }}
-			</td>
-			<td colspan="2">
-				<b><font color="#000099">Kecamatan</font></b>
-				<br>
-				{{ village.subdistrict.name }}
-			</td>
-		</tr>
-		<tr>
-			<td>
-				<b><font color="#000099">Tgl. Order</font></b>
-				<br>
-				{{ date('Y-m-d H:i', strtotime(order.createdAt)) }}
-			</td>
-			<td>
-				<b><font color="#000099">Jadwal Pengantaran</font></b>
-				<br>
-				{{ date('Y-m-d H:i', strtotime(order.scheduledDelivery)) }}
-			</td>
-			<td colspan="2">
-				<b><font color="#000099">Aktual Pengantaran</font></b>
-				<br>
-				{% if order.status == 'COMPLETED' %}
-				{{ date('Y-m-d H:i', strtotime(order.actualDelivery)) }}
+	<div class="table-responsive">
+		<table class="table table-striped align-middle">
+			<tr>
+				<td style="background:#{% if order.status == 'COMPLETED' %}CCFFCC{% elseif order.status == 'CANCELLED' %}E6B800{% else %}FFCCCC{% endif %}" colspan="2" width="40%">
+					<b>Status Order</b>
+					<br>
+					<span class="fs-5">
+						<strong>
+							<i class="fa-solid fa-{% if order.status == 'COMPLETED' %}check-circle{% elseif order.status == 'CANCELLED' %}times-circle{% else %}paper-plane{% endif %}"></i>
+							{{ order.status }}
+						</strong>
+					</span>
+				</td>
+				{% if order.status === 'HOLD' %}
+				<td class="text-end">
+					<form method="POST" action="/orders/{{ order.id }}/complete">
+						<button type="submit" class="complete btn btn-primary"><i class="fa-solid fa-check"></i> COMPLETE</button>
+					</form>
+				</td>
+				<td>
+					<form method="POST" action="/orders/{{ order.id }}/cancel">
+						<input class="form-control" type="text" name="cancellation_reason" placeholder="Alasan pembatalan">
+						<button type="submit" class="cancel btn btn-danger"><i class="fa-solid fa-xmark"></i> CANCEL</button>
+					</form>
+				</td>
 				{% else %}
-				-
+				<td colspan="2"></td>
 				{% endif %}
-			</td>
-		</tr>
-		<tr>
-			<td colspan="4">
-				<b><font color="#000099">Ongkos Kirim</font></b>
-				<br>
-				{% if order.shippingCost %}Rp. {{ number_format(order.shippingCost) }}{% else %}-{% endif %}
-			</td>
-		</tr>
-		<tr>
-			<td colspan="4">
-				<b><font color="#000099">Items</font></b>
-			</td>
-		</tr>
-		{% for item in order.orderProducts %}
-		<tr>
-			<td colspan="2">
-				<b>{{ item.name }}</b><br>
-				{{ item.quantity }} x Rp. {{ number_format(item.price) }} @ {{ item.stockUnit }}
-			</td>
-			<td colspan="2"><b>Rp. {{ number_format(item.quantity * item.price) }}</b></td>
-		</tr>
-		{% endfor %}
-		<tr>
-			<td colspan="4">
-				<b><font color="#000099">Catatan Tambahan</font></b><br>
-				{{ order.note | default('-') }}
-			</td>
-		</tr>
-	</table>
+			</tr>
+			<tr>
+				<td colspan="2">
+					<b>Total Tagihan</b>
+					<br>
+					
+						<strong>
+						{% if order.coupon %}
+							<span style="text-decoration:line-through">Rp. {{ number_format(order.originalBill) }}</span>&nbsp;&nbsp;
+							Rp. {{ number_format(order.finalBill) }}
+						{% else %}
+							Rp. {{ number_format(order.originalBill) }}
+						{% endif %}
+						</strong>
+					
+				</td>
+				<td colspan="2">
+					<b>Biaya Admin</b>
+					<br>
+					Rp. {{ number_format(order.adminFee) }}
+				</td>
+			</tr>
+			<tr>
+				<td>
+					<b>Pembeli :</b>
+				</td>
+				<td>
+					<b>Nama</b>
+					<br>
+					{{ order.name }}
+				</td>
+				<td colspan="2">
+					<b>Nomor HP</b>
+					<br>
+					{{ order.mobilePhone }}
+				</td>
+			</tr>
+			<tr>
+				<td>&nbsp;</td>
+				<td colspan="3">
+					<b>Alamat</b>
+					<br>
+					{{ order.address }}
+				</td>
+			</tr>
+			<tr>
+				<td>&nbsp;</td>
+				<td>
+					<b>Kelurahan</b>
+					<br>
+					{{ village.name }}
+				</td>
+				<td colspan="2">
+					<b>Kecamatan</b>
+					<br>
+					{{ village.subdistrict.name }}
+				</td>
+			</tr>
+			<tr>
+				<td>
+					<b>Tgl. Order</b>
+					<br>
+					{{ date('Y-m-d H:i', strtotime(order.createdAt)) }}
+				</td>
+				<td>
+					<b>Jadwal Pengantaran</b>
+					<br>
+					{{ date('Y-m-d H:i', strtotime(order.scheduledDelivery)) }}
+				</td>
+				<td colspan="2">
+					<b>Aktual Pengantaran</b>
+					<br>
+					{% if order.status == 'COMPLETED' %}
+					{{ date('Y-m-d H:i', strtotime(order.actualDelivery)) }}
+					{% else %}
+					-
+					{% endif %}
+				</td>
+			</tr>
+			<tr>
+				<td colspan="4">
+					<b>Ongkos Kirim</b>
+					<br>
+					{% if order.shippingCost %}Rp. {{ number_format(order.shippingCost) }}{% else %}-{% endif %}
+				</td>
+			</tr>
+			<tr>
+				<td colspan="4">
+					<b>Items</b>
+				</td>
+			</tr>
+			{% for item in order.orderProducts %}
+			<tr>
+				<td colspan="2">
+					<b>{{ item.name }}</b><br>
+					{{ item.quantity }} x Rp. {{ number_format(item.price) }} @ {{ item.stockUnit }}
+				</td>
+				<td colspan="2"><b>Rp. {{ number_format(item.quantity * item.price) }}</b></td>
+			</tr>
+			{% endfor %}
+			<tr>
+				<td colspan="4">
+					<b>Catatan Tambahan</b><br>
+					{{ order.note | default('-') }}
+				</td>
+			</tr>
+		</table>
+	</div>
 	</div>
 </div>
 </div>

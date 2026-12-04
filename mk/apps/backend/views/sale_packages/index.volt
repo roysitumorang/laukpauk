@@ -20,62 +20,59 @@
 			<div id="sale_packages" class="tab-pane active">
 				{{ flashSession.output() }}
 				<form method="GET" action="/admin/users/{{ user.id }}/sale_packages/index" id="search">
-					<table class="table table-striped">
-						<tr>
-							<td>
-								<input type="text" name="keyword" value="{{ keyword }}" placeholder="Cari">
-								<button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass"></i> Cari</button>
-								<a type="button" href="/admin/users/{{ user.id }}/sale_packages/create" class="btn btn-primary"><i class="fa-solid fa-square-plus"></i> Tambah</a>
-							</td>
-						</tr>
-					</table>
+					<div class="mb-3">
+						<input class="form-control" type="text" name="keyword" value="{{ keyword }}" placeholder="Cari">
+						<button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass"></i> Cari</button>
+						<a type="button" href="/admin/users/{{ user.id }}/sale_packages/create" class="btn btn-primary"><i class="fa-solid fa-square-plus"></i> Tambah</a>
+					</div>
 				</form>
-				<table class="table table-striped">
-					<thead>
-						<tr>
-							<th class="text-center" width="5%">No</th>
-							<th class="text-center">Nama</th>
-							<th class="text-center">Harga</th>
-							<th class="text-center">Stok</th>
-							<th class="text-center"><b>#</b></th>
-						</tr>
-					</thead>
-					<tbody>
-					{% for salePackage in salePackages %}
-						<tr>
-							<td class="text-end">{{ salePackage.rank }}</td>
-							<td>{{ salePackage.name }}</td>
-							<td>Rp. {{ salePackage.price | number_format(0, ',', '.') }}</td>
-							<td>{{ salePackage.stock | orElse('-') }}</td>
-							<td class="text-center">
-								<a href="javascript:void(0)" data-user-id="{{ salePackage.userId }}" data-id="{{ salePackage.id }}" class="publish">
-									<i class="fa-solid fa-eye{% if !salePackage.published %}-slash{% endif %} fa-2x"></i>
-								</a>
-								<a href="/admin/users/{{ salePackage.userId }}/sale_packages/{{ salePackage.id }}/update">
-									<i class="fa-solid fa-pencil fa-2x"></i>
-								</a>
-							</td>
-						</tr>
-					{% elsefor %}
-						<tr>
-							<td colspan="5"><i>Belum ada data</i></td>
-						</tr>
-					{% endfor %}
-					</tbody>
-				</table>
-				{% if page.last > 1 %}
-				<div class="weepaging">
-					<p>
-						<b>Halaman:</b>&nbsp;&nbsp;
-						{% for i in pages %}
-							{% if i == page.current %}
-								<b>{{ i }}</b>
-							{% else %}
-								<a href="/admin/users/{{ user.id }}/sale_packages{% if i > 1 %}/index{% if keyword %}/keyword:{{ keyword }}{% endif %}/page:{{ i }}{% endif %}">{{ i }}</a>
-							{% endif %}
+				<div class="table-responsive">
+					<table class="table table-striped align-middle">
+						<thead>
+							<tr>
+								<th class="text-center" width="5%">No</th>
+								<th class="text-center">Nama</th>
+								<th class="text-center">Harga</th>
+								<th class="text-center">Stok</th>
+								<th class="text-center"><b>#</b></th>
+							</tr>
+						</thead>
+						<tbody>
+						{% for salePackage in salePackages %}
+							<tr>
+								<td class="text-end">{{ salePackage.rank }}</td>
+								<td>{{ salePackage.name }}</td>
+								<td>Rp. {{ salePackage.price | number_format(0, ',', '.') }}</td>
+								<td>{{ salePackage.stock | orElse('-') }}</td>
+								<td class="text-center">
+									<a href="javascript:void(0)" data-user-id="{{ salePackage.userId }}" data-id="{{ salePackage.id }}" class="publish">
+										<i class="fa-solid fa-eye{% if !salePackage.published %}-slash{% endif %} fa-2x"></i>
+									</a>
+									<a href="/admin/users/{{ salePackage.userId }}/sale_packages/{{ salePackage.id }}/update">
+										<i class="fa-solid fa-pencil fa-2x"></i>
+									</a>
+								</td>
+							</tr>
+						{% elsefor %}
+							<tr>
+								<td colspan="5"><i>Belum ada data</i></td>
+							</tr>
 						{% endfor %}
-					</p>
+						</tbody>
+					</table>
 				</div>
+				{% if page.last > 1 %}
+				<nav aria-label="Halaman">
+					<ul class="pagination pagination-sm flex-wrap mb-0">
+						{% for i in pages %}
+						{% if i == page.current %}
+						<li class="page-item active" aria-current="page"><span class="page-link">{{ i }}</span></li>
+						{% else %}
+						<li class="page-item"><a class="page-link" href="/admin/users/{{ user.id }}/sale_packages{% if i > 1 %}/index{% if keyword %}/keyword:{{ keyword }}{% endif %}/page:{{ i }}{% endif %}">{{ i }}</a></li>
+						{% endif %}
+						{% endfor %}
+					</ul>
+				</nav>
 				{% endif %}
 			</div>
 		</div>

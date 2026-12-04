@@ -2,7 +2,7 @@
 
 namespace Application\Backend\Controllers;
 
-use Application\Models\Message;
+use Application\Models\{Message, MessageRecipient};
 use Phalcon\Paginator\Adapter\QueryBuilder;
 
 class MessagesController extends ControllerBase {
@@ -58,7 +58,35 @@ class MessagesController extends ControllerBase {
 		$this->view->message = $message;
 	}
 
-	function showAction($id) {}
+	function showAction($id) {
+		$messageRecipient = MessageRecipient::findFirst([
+			'conditions' => 'userId = ?0 AND messageId = ?1',
+			'bind'       => [$this->currentUser->id, $id],
+		]);
+		if (!$messageRecipient) {
+			$this->flashSession->error('Pesan tidak ditemukan.');
+			return $this->response->redirect('/admin/messages');
+		}
+		if (!$messageRecipient->readAt) {
+			$messageRecipient->assign(['readAt' => $this->currentDatetime->format('Y-m-d H:i:s')])->update();
+		}
+		$this->view->menu    = $this->_menu('Mailbox');
+		$this->view->message = Message::findFirst($id);
+	}
 
-	function deleteAction($id) {}
+	function deleteAction($id) {
+		if (!$this->request->isPost()) {
+			return $this->response->redirect('/admin/messages');
+		}
+		$messageRecipient = MessageRecipient::findFirst([
+			'conditions' => 'userId = ?0 AND messageId = ?1',
+			'bind'       => [$this->currentUser->id, $id],
+		]);
+		if ($messageRecipient && $messageRecipient->delete()) {
+			$this->flashSession->success('Pesan berhasil dihapus.');
+		} else {
+			$this->flashSession->error('Pesan tidak ditemukan.');
+		}
+		return $this->response->redirect('/admin/messages');
+	}
 }

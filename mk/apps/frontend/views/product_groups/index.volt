@@ -17,63 +17,66 @@
 		<div class="tab-content">
 			<div id="group" class="tab-pane active">
 				{{ flashSession.output() }}
-				<table class="table table-striped">
-					<tr>
-						<td>
-							<form method="GET" action="/product_groups/index" id="search">
-								<input type="text" name="keyword" value="{{ keyword }}" size="40" placeholder="Nama">&nbsp;
-								<button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass"></i> Cari</button>
-							</form>
-						</td>
-					</tr>
-				</table>
-				<p style="margin-left:5px"><i class="fa-solid fa-square-plus"></i>&nbsp;<a href="/product_groups/create">Tambah Group Produk</a></p>
-				<table class="table table-striped">
-					<thead>
+				<div class="table-responsive">
+					<table class="table table-striped align-middle">
 						<tr>
-							<th width="1%">No</th>
-							<th>Nama</th>
-							<th>Jumlah Produk</th>
-							<th>#</th>
-						</tr>
-					</thead>
-					<tbody>
-					{% for productGroup in productGroups %}
-						<tr id="{{ productGroup.id }}">
-							<td>{{ productGroup.rank }}</td>
-							<td>{{ productGroup.name }}</td>
-							<td>{{ productGroup.totalProducts }}</td>
 							<td>
-								<a href="/product_group_members/index/product_group_id:{{ productGroup.id }}"><i class="fa-solid fa-circle-info fa-2x"></i></a>
-								<a href="javascript:void(0)" class="published" data-id="{{ productGroup.id }}" data-published="{{ productGroup.published }}">
-									<i class="fa-solid fa-eye{% if !productGroup.published %}-slash{% endif %} fa-2x"></i>
-								</a>
-								<a href="/product_groups/update/{{ productGroup.id }}" title="Ubah"><i class="fa-solid fa-pen-to-square fa-2x"></i></a>
-								{% if !productGroup.totalProducts %}
-								<a href="javascript:void(0)" class="delete" data-id="{{ productGroup.id }}" title="Hapus"><i class="fa-regular fa-trash-can fa-2x"></i></a>
-								{% endif %}
+								<form method="GET" action="/product_groups/index" id="search">
+									<input class="form-control" type="text" name="keyword" value="{{ keyword }}" placeholder="Nama">&nbsp;
+									<button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass"></i> Cari</button>
+								</form>
 							</td>
 						</tr>
-					{% elsefor %}
-						<tr>
-							<td colspan="4"><i>Belum ada group produk</i></td>
-						</tr>
-					{% endfor %}
-					</tbody>
-				</table>
-				{% if page.last > 1 %}
-				<div class="weepaging">
-					<p>
-						<b>Halaman:</b>&nbsp;&nbsp;
-						{% for i in pages %}
-							{% if i == page.current %}
-							<b>{{ i }}</b>
-							{% else %}
-							<a href="/product_groups/index{% if keyword %}/keyword:{{ keyword }}{% endif %}{% if i > 1 %}/page:{{ i }}{% endif %}">{{ i }}</a>
-							{% endif %}
-						{% endfor %}
-					</p>
+					</table>
 				</div>
+				<p style="margin-left:5px"><i class="fa-solid fa-square-plus"></i>&nbsp;<a href="/product_groups/create">Tambah Group Produk</a></p>
+				<div class="table-responsive">
+					<table class="table table-striped align-middle">
+						<thead>
+							<tr>
+								<th width="1%">No</th>
+								<th>Nama</th>
+								<th>Jumlah Produk</th>
+								<th>#</th>
+							</tr>
+						</thead>
+						<tbody>
+						{% for productGroup in productGroups %}
+							<tr id="{{ productGroup.id }}">
+								<td>{{ productGroup.rank }}</td>
+								<td>{{ productGroup.name }}</td>
+								<td>{{ productGroup.totalProducts }}</td>
+								<td>
+									<a href="/product_group_members/index/product_group_id:{{ productGroup.id }}"><i class="fa-solid fa-circle-info fa-2x"></i></a>
+									<a href="javascript:void(0)" class="published" data-id="{{ productGroup.id }}" data-published="{{ productGroup.published }}">
+										<i class="fa-solid fa-eye{% if !productGroup.published %}-slash{% endif %} fa-2x"></i>
+									</a>
+									<a href="/product_groups/update/{{ productGroup.id }}" title="Ubah"><i class="fa-solid fa-pen-to-square fa-2x"></i></a>
+									{% if !productGroup.totalProducts %}
+									<a href="javascript:void(0)" class="delete" data-id="{{ productGroup.id }}" title="Hapus"><i class="fa-regular fa-trash-can fa-2x"></i></a>
+									{% endif %}
+								</td>
+							</tr>
+						{% elsefor %}
+							<tr>
+								<td colspan="4"><i>Belum ada group produk</i></td>
+							</tr>
+						{% endfor %}
+						</tbody>
+					</table>
+				</div>
+				{% if page.last > 1 %}
+				<nav aria-label="Halaman">
+					<ul class="pagination pagination-sm flex-wrap mb-0">
+						{% for i in pages %}
+						{% if i == page.current %}
+						<li class="page-item active" aria-current="page"><span class="page-link">{{ i }}</span></li>
+						{% else %}
+						<li class="page-item"><a class="page-link" href="/product_groups/index{% if keyword %}/keyword:{{ keyword }}{% endif %}{% if i > 1 %}/page:{{ i }}{% endif %}">{{ i }}</a></li>
+						{% endif %}
+						{% endfor %}
+					</ul>
+				</nav>
 				{% endif %}
 			</div>
 		</div>

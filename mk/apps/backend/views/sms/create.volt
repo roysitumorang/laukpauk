@@ -15,45 +15,35 @@
 <div class="card-body">
 		{{ flashSession.output() }}
 	<form method="POST" action="/admin/sms/create">
-		<table class="table table-striped">
-			<tr>
-				<td>
-					<b>Dari :</b><br>
-					{{ currentUser.name }}
-				</td>
-			</tr>
-			<tr>
-				<td>
-					<b>Kepada :</b><br>
-					Role
-					<select name="role_id" id="role_id">
-						<option value="">Merchant + Buyer</option>
-						{% for role in roles %}
-							<option value="{{ role.id }}"{% if role.id == roleId %} selected{% endif %}>{{ role.name }} aja</option>
-						{% endfor %}
-					</select>
-					Member
-					<select name="user_id" id="user_id">
-						<option value="">Semua Member</option>
-						{% for user in users %}
-							<option value="{{ user.id }}"{% if user.id == userId %} selected{% endif %}>{{ user.mobilePhone }} / {{ user.name }}</option>
-						{% endfor %}
-					</select>
-				</td>
-			</tr>
-			<tr>
-				<td>
-					<b>Pesan :</b><br>
-					<textarea name="body" cols="80" rows="3" maxlength="140">{{ sms.body }}</textarea>
-				</td>
-			</tr>
-			<tr>
-				<td>
-					<a type="button" class="btn btn-outline-secondary" href="/admin/sms"><i class="fa-solid fa-chevron-left"></i> Kembali</a>
-					<button type="submit" class="btn btn-primary"><i class="fa-solid fa-paper-plane"></i> Kirim</button>
-				</td>
-			</tr>
-		</table>
+		<div class="mb-3">
+			<label class="form-label fw-semibold">Dari</label>
+			{{ currentUser.name }}
+		</div>
+		<div class="mb-3">
+			<label class="form-label fw-semibold">Kepada</label>
+			Role
+			<select class="form-select" name="role_id" id="role_id">
+				<option value="">Merchant + Buyer</option>
+				{% for role in roles %}
+					<option value="{{ role.id }}"{% if role.id == roleId %} selected{% endif %}>{{ role.name }} aja</option>
+				{% endfor %}
+			</select>
+			Member
+			<select class="form-select" name="user_id" id="user_id">
+				<option value="">Semua Member</option>
+				{% for user in users %}
+					<option value="{{ user.id }}"{% if user.id == userId %} selected{% endif %}>{{ user.mobilePhone }} / {{ user.name }}</option>
+				{% endfor %}
+			</select>
+		</div>
+		<div class="mb-3">
+			<label class="form-label fw-semibold">Pesan</label>
+			<textarea class="form-control" name="body" rows="3" maxlength="140">{{ sms.body }}</textarea>
+		</div>
+		<div class="mb-3">
+			<a type="button" class="btn btn-outline-secondary" href="/admin/sms"><i class="fa-solid fa-chevron-left"></i> Kembali</a>
+			<button type="submit" class="btn btn-primary"><i class="fa-solid fa-paper-plane"></i> Kirim</button>
+		</div>
 	</form>
 	</div>
 </div>

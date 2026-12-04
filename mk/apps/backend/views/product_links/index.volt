@@ -20,69 +20,72 @@
 			<div id="accessors" class="tab-pane active">
 				{{ flashSession.output() }}
 				<form method="POST" action="/admin/products/{{ product.id }}/links/create">
-					<table class="table table-striped">
-						<tr>
-							<td>Kategori :</td>
-							<td>
-								<select id="category_id">
-								{% for id, category in categories %}
-									<option value="{{ id }}">{{ category['name'] }}</option>
-								{% endfor %}
-								</select>
-							</td>
-							<td>Produk :</td>
-							<td>
-								<select name="product_id">
-								{% for nomination in categories[defaultCategory]['products'] %}
-									<option value="{{ nomination.id }}">{{ nomination.name }}</option
-								{% endfor %}
-								</select>
-							</td>
-							<td>
-								<button type="submit" class="btn btn-info"><i class="fa-solid fa-user-plus"></i> TAMBAH</button>
-							</td>
-						</tr>
-					</table>
+					<div class="row g-2 align-items-end mb-3">
+						<div class="col-sm-6 col-lg">
+							Kategori :
+						</div>
+						<div class="col-sm-6 col-lg">
+							<select class="form-select" id="category_id">
+							{% for id, category in categories %}
+								<option value="{{ id }}">{{ category['name'] }}</option>
+							{% endfor %}
+							</select>
+						</div>
+						<div class="col-sm-6 col-lg">
+							Produk :
+						</div>
+						<div class="col-sm-6 col-lg">
+							<select class="form-select" name="product_id">
+							{% for nomination in categories[defaultCategory]['products'] %}
+								<option value="{{ nomination.id }}">{{ nomination.name }}</option
+							{% endfor %}
+							</select>
+						</div>
+						<div class="col-sm-6 col-lg">
+							<button type="submit" class="btn btn-primary"><i class="fa-solid fa-user-plus"></i> TAMBAH</button>
+						</div>
+					</div>
 				</form>
-				<table class="table table-striped">
-					<thead>
-						<tr>
-							<th class="text-center" width="5%"><b>No</b></th>
-							<th class="text-center"><b>Kategori</b></th>
-							<th class="text-center"><b>Produk</b></th>
-							<th class="text-center"><b>#</b></th>
-						</tr>
-					</thead>
-					<tbody>
-					{% for linkedProduct in linkedProducts %}
-						<tr>
-							<td class="text-end">{{ linkedProduct.rank }}</td>
-							<td>{{ linkedProduct.category.name }}</td>
-							<td>{{ linkedProduct.name }} ({{ linkedProduct.stockUnit }})</td>
-							<td class="text-center">
-								<a href="javascript:void(0)" data-product-id="{{ product.id }}" data-linked-product-id="{{ linkedProduct.id }}" class="delete"><i class="fa-regular fa-trash-can fa-2x"></i></a>
-							</td>
-						</tr>
-					{% elsefor %}
-						<tr>
-							<td colspan="4"><i>Belum ada produk terkait</i></td>
-						</tr>
-					{% endfor %}
-					</tbody>
-				</table>
-				{% if page.last > 1 %}
-				<div class="weepaging">
-					<p>
-						<b>Halaman:</b>&nbsp;&nbsp;
-						{% for i in pages %}
-							{% if i == page.current %}
-							<b>{{ i }}</b>
-							{% else %}
-							<a href="/admin/products/{{ product.id }}/links{% if i > 1 %}/index/page:{{ i }}{% endif %}">{{ i }}</a>
-							{% endif %}
+				<div class="table-responsive">
+					<table class="table table-striped align-middle">
+						<thead>
+							<tr>
+								<th class="text-center" width="5%"><b>No</b></th>
+								<th class="text-center"><b>Kategori</b></th>
+								<th class="text-center"><b>Produk</b></th>
+								<th class="text-center"><b>#</b></th>
+							</tr>
+						</thead>
+						<tbody>
+						{% for linkedProduct in linkedProducts %}
+							<tr>
+								<td class="text-end">{{ linkedProduct.rank }}</td>
+								<td>{{ linkedProduct.category.name }}</td>
+								<td>{{ linkedProduct.name }} ({{ linkedProduct.stockUnit }})</td>
+								<td class="text-center">
+									<a href="javascript:void(0)" data-product-id="{{ product.id }}" data-linked-product-id="{{ linkedProduct.id }}" class="delete"><i class="fa-regular fa-trash-can fa-2x"></i></a>
+								</td>
+							</tr>
+						{% elsefor %}
+							<tr>
+								<td colspan="4"><i>Belum ada produk terkait</i></td>
+							</tr>
 						{% endfor %}
-					</p>
+						</tbody>
+					</table>
 				</div>
+				{% if page.last > 1 %}
+				<nav aria-label="Halaman">
+					<ul class="pagination pagination-sm flex-wrap mb-0">
+						{% for i in pages %}
+						{% if i == page.current %}
+						<li class="page-item active" aria-current="page"><span class="page-link">{{ i }}</span></li>
+						{% else %}
+						<li class="page-item"><a class="page-link" href="/admin/products/{{ product.id }}/links{% if i > 1 %}/index/page:{{ i }}{% endif %}">{{ i }}</a></li>
+						{% endif %}
+						{% endfor %}
+					</ul>
+				</nav>
 				{% endif %}
 			</div>
 		</div>

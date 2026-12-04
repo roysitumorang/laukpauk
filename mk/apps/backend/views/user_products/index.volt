@@ -20,119 +20,114 @@
 			<div id="user_products" class="tab-pane active">
 				{{ flashSession.output() }}
 				<form method="POST" action="/admin/users/{{ user.id }}/products/create">
-					<table class="table table-striped">
-						<tr>
-							<td class="text-end text-nowrap">
-								<b>Kategori :</b>
-							</td>
-							<td>
-								{% if userProduct.id %}
-								{{ userProduct.product.category.name }}
-								{% else %}
-								<select id="category_id">
-									{% for category in categories %}
-									<option value="{{ category.id }}"{% if userProduct.product and category.id == userProduct.product.category.id %} selected{% endif %}>{{ category.name }}</option>
-									{% endfor %}
-								</select>
-								{% endif %}
-							</td>
-							<td class="text-end text-nowrap">
-								<b>Produk :</b>
-							</td>
-							<td colspan="2">
-								{% if userProduct.id %}
-								{{ userProduct.product.name }} ({{ userProduct.product.stockUnit }})
-								{% else %}
-								<select name="product_id" id="product_id">
-									{% for product in currentProducts %}
-									<option value="{{ product.id }}"{% if product.id == userProduct.productId %} selected{% endif %}>{{ product.name }} ({{ product.stockUnit }})</option>
-									{% endfor %}
-								</select>
-								{% endif %}
-							</td>
-						</tr>
-						<tr>
-							<td class="text-end">
-								<b>Harga :</b>
-							</td>
-							<td>
-								<input type="text" name="price" value="{{ userProduct.price }}" placeholder="Harga">
-							</td>
-							<td class="text-end">
-								<b>Stok :</b>
-							</td>
-							<td>
-								<input type="text" name="stock" value="{{ userProduct.stock }}" placeholder="Stok">
-							</td>
-							<td class="text-end">
-								<button type="submit" class="btn btn-primary"><i class="fa-solid fa-square-plus"></i> Tambah</button>
-							</td>
-						</tr>
-					</table>
+					<div class="row g-2 align-items-end mb-3">
+						<div class="col-sm-6 col-lg">
+							<b>Kategori :</b>
+						</div>
+						<div class="col-sm-6 col-lg">
+							{% if userProduct.id %}
+							{{ userProduct.product.category.name }}
+							{% else %}
+							<select class="form-select" id="category_id">
+								{% for category in categories %}
+								<option value="{{ category.id }}"{% if userProduct.product and category.id == userProduct.product.category.id %} selected{% endif %}>{{ category.name }}</option>
+								{% endfor %}
+							</select>
+							{% endif %}
+						</div>
+						<div class="col-sm-6 col-lg">
+							<b>Produk :</b>
+						</div>
+						<div class="col-sm-6 col-lg">
+							{% if userProduct.id %}
+							{{ userProduct.product.name }} ({{ userProduct.product.stockUnit }})
+							{% else %}
+							<select class="form-select" name="product_id" id="product_id">
+								{% for product in currentProducts %}
+								<option value="{{ product.id }}"{% if product.id == userProduct.productId %} selected{% endif %}>{{ product.name }} ({{ product.stockUnit }})</option>
+								{% endfor %}
+							</select>
+							{% endif %}
+						</div>
+					</div>
+					<div class="row g-2 align-items-end mb-3">
+						<div class="col-sm-6 col-lg">
+							<b>Harga :</b>
+						</div>
+						<div class="col-sm-6 col-lg">
+							<input class="form-control" type="text" name="price" value="{{ userProduct.price }}" placeholder="Harga">
+						</div>
+						<div class="col-sm-6 col-lg">
+							<b>Stok :</b>
+						</div>
+						<div class="col-sm-6 col-lg">
+							<input class="form-control" type="text" name="stock" value="{{ userProduct.stock }}" placeholder="Stok">
+						</div>
+						<div class="col-sm-6 col-lg">
+							<button type="submit" class="btn btn-primary"><i class="fa-solid fa-square-plus"></i> Tambah</button>
+						</div>
+					</div>
 				</form>
 				<form method="GET" action="/admin/users/{{ user.id }}/products/index" id="search">
-					<table class="table table-striped">
-						<tr>
-							<td>
-								<input type="text" name="keyword" value="{{ keyword }}" placeholder="Cari">
-								<button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass"></i> Cari</button>
-								{% if userProducts %}
-									<a type="button" href="/admin/users/{{ user.id }}/products/update{% if page.current > 1 %}/page:{{ page.current }}{% endif %}" class="btn btn-primary"><i class="fa-solid fa-pencil"></i> Update Harga &amp; Stok</a>
-								{% endif %}
-							</td>
-						</tr>
-					</table>
+					<div class="mb-3">
+						<input class="form-control" type="text" name="keyword" value="{{ keyword }}" placeholder="Cari">
+						<button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass"></i> Cari</button>
+						{% if userProducts %}
+							<a type="button" href="/admin/users/{{ user.id }}/products/update{% if page.current > 1 %}/page:{{ page.current }}{% endif %}" class="btn btn-primary"><i class="fa-solid fa-pencil"></i> Update Harga &amp; Stok</a>
+						{% endif %}
+					</div>
 				</form>
-				<table class="table table-striped">
-					<thead>
-						<tr>
-							<th class="text-center" width="5%"><b>No</b></th>
-							<th class="text-center"><b>Kategori</b></th>
-							<th class="text-center"><b>Produk</b></th>
-							<th class="text-center"><b>Harga</b></th>
-							<th class="text-center"><b>Stok</b></th>
-							<th class="text-center"><b>#</b></th>
-						</tr>
-					</thead>
-					<tbody>
-					{% for userProduct in userProducts %}
-						<tr>
-							<td class="text-end">{{ userProduct.rank }}</td>
-							<td>{{ userProduct.category }}</td>
-							<td>{{ userProduct.name }} ({{ userProduct.stockUnit }})</td>
-							<td>Rp. {{ userProduct.price | number_format(0, ',', '.') }}</td>
-							<td class="text-center">{{ userProduct.stock }}</td>
-							<td class="text-center">
-								{% if userProduct.price %}
-								<a href="javascript:void(0)" data-user-id="{{ user.id }}" data-id="{{ userProduct.productId }}" data-published="{{ userProduct.published }}" class="publish">
-								{% endif %}
-								<i class="fa-solid fa-eye{% if !userProduct.published %}-slash{% endif %} fa-2x"></i>
-								{% if userProduct.price %}
-								</a>
-								{% endif %}
-								<a href="javascript:void(0)" data-user-id="{{ user.id }}" data-id="{{ userProduct.productId }}" class="delete" title="Hapus"><i class="fa-regular fa-trash-can fa-2x"></i></a>
-							</td>
-						</tr>
-					{% elsefor %}
-						<tr>
-							<td colspan="6"><i>Belum ada produk</i></td>
-						</tr>
-					{% endfor %}
-					</tbody>
-				</table>
-				{% if page.last > 1 %}
-				<div class="weepaging">
-					<p>
-						<b>Halaman:</b>&nbsp;&nbsp;
-						{% for i in pages %}
-							{% if i == page.current %}
-							<b>{{ i }}</b>
-							{% else %}
-							<a href="/admin/users/{{ user.id }}/products{% if i > 1 %}/index{% if keyword %}/keyword:{{ keyword }}{% endif %}/page:{{ i }}{% endif %}">{{ i }}</a>
-							{% endif %}
+				<div class="table-responsive">
+					<table class="table table-striped align-middle">
+						<thead>
+							<tr>
+								<th class="text-center" width="5%"><b>No</b></th>
+								<th class="text-center"><b>Kategori</b></th>
+								<th class="text-center"><b>Produk</b></th>
+								<th class="text-center"><b>Harga</b></th>
+								<th class="text-center"><b>Stok</b></th>
+								<th class="text-center"><b>#</b></th>
+							</tr>
+						</thead>
+						<tbody>
+						{% for userProduct in userProducts %}
+							<tr>
+								<td class="text-end">{{ userProduct.rank }}</td>
+								<td>{{ userProduct.category }}</td>
+								<td>{{ userProduct.name }} ({{ userProduct.stockUnit }})</td>
+								<td>Rp. {{ userProduct.price | number_format(0, ',', '.') }}</td>
+								<td class="text-center">{{ userProduct.stock }}</td>
+								<td class="text-center">
+									{% if userProduct.price %}
+									<a href="javascript:void(0)" data-user-id="{{ user.id }}" data-id="{{ userProduct.productId }}" data-published="{{ userProduct.published }}" class="publish">
+									{% endif %}
+									<i class="fa-solid fa-eye{% if !userProduct.published %}-slash{% endif %} fa-2x"></i>
+									{% if userProduct.price %}
+									</a>
+									{% endif %}
+									<a href="javascript:void(0)" data-user-id="{{ user.id }}" data-id="{{ userProduct.productId }}" class="delete" title="Hapus"><i class="fa-regular fa-trash-can fa-2x"></i></a>
+								</td>
+							</tr>
+						{% elsefor %}
+							<tr>
+								<td colspan="6"><i>Belum ada produk</i></td>
+							</tr>
 						{% endfor %}
-					</p>
+						</tbody>
+					</table>
 				</div>
+				{% if page.last > 1 %}
+				<nav aria-label="Halaman">
+					<ul class="pagination pagination-sm flex-wrap mb-0">
+						{% for i in pages %}
+						{% if i == page.current %}
+						<li class="page-item active" aria-current="page"><span class="page-link">{{ i }}</span></li>
+						{% else %}
+						<li class="page-item"><a class="page-link" href="/admin/users/{{ user.id }}/products{% if i > 1 %}/index{% if keyword %}/keyword:{{ keyword }}{% endif %}/page:{{ i }}{% endif %}">{{ i }}</a></li>
+						{% endif %}
+						{% endfor %}
+					</ul>
+				</nav>
 				{% endif %}
 			</div>
 		</div>

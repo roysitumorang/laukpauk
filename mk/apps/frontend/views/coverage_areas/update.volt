@@ -16,66 +16,67 @@
 	{% if coverageAreas %}
 	<form method="POST" action="/coverage_areas/update{% if page.current > 1 %}/page:{{ page.current }}{% endif %}">
 	{% endif %}
-		<table class="table table-striped">
-			<thead>
-				<tr>
-					<th width="5%"><b>No</b></th>
-					<th><b>Propinsi</b></th>
-					<th><b>Kabupaten / Kota</b></th>
-					<th><b>Kecamatan</b></th>
-					<th><b>Kelurahan</b></th>
-					<th><b>Ongkos Kirim</b></th>
-					<th><b>#</b></th>
-				</tr>
-			</thead>
-			<tbody>
-			{% for coverageArea in coverageAreas %}
-				<tr>
-					<td>
-						{{ coverageArea.rank }}
-						<input type="hidden" name="id[]" value="{{ coverageArea.id }}">
-					</td>
-					<td>{{ coverageArea.provinceName }}</td>
-					<td>{{ coverageArea.cityName }}</td>
-					<td>{{ coverageArea.subdistrictName }}</td>
-					<td>{{ coverageArea.villageName }}</td>
-					<td>
-						<input type="text" name="shipping_cost[]" value="{{ coverageArea.shippingCost }}" placeholder="Ongkos Kirim">
-					</td>
-					<td>
-						<a href="javascript:void(0)" data-user-id="{{ user.id }}" data-id="{{ coverageArea.villageId }}" class="delete" title="Hapus"><i class="fa-regular fa-trash-can fa-2x"></i></a>
-					</td>
-				</tr>
-			{% elsefor %}
-				<tr>
-					<td colspan="7"><i>Belum ada area operasional</i></td>
-				</tr>
-			{% endfor %}
-			{% if coverageAreas %}
-				<tr>
-					<td colspan="7" class="text-end">
-						<button type="submit" class="btn btn-info">SIMPAN</button>
-					</td>
-				</tr>
-			{% endif %}
-			</tbody>
-		</table>
+		<div class="table-responsive">
+			<table class="table table-striped align-middle">
+				<thead>
+					<tr>
+						<th width="5%"><b>No</b></th>
+						<th><b>Propinsi</b></th>
+						<th><b>Kabupaten / Kota</b></th>
+						<th><b>Kecamatan</b></th>
+						<th><b>Kelurahan</b></th>
+						<th><b>Ongkos Kirim</b></th>
+						<th><b>#</b></th>
+					</tr>
+				</thead>
+				<tbody>
+				{% for coverageArea in coverageAreas %}
+					<tr>
+						<td>
+							{{ coverageArea.rank }}
+							<input type="hidden" name="id[]" value="{{ coverageArea.id }}">
+						</td>
+						<td>{{ coverageArea.provinceName }}</td>
+						<td>{{ coverageArea.cityName }}</td>
+						<td>{{ coverageArea.subdistrictName }}</td>
+						<td>{{ coverageArea.villageName }}</td>
+						<td>
+							<input class="form-control" type="text" name="shipping_cost[]" value="{{ coverageArea.shippingCost }}" placeholder="Ongkos Kirim">
+						</td>
+						<td>
+							<a href="javascript:void(0)" data-user-id="{{ user.id }}" data-id="{{ coverageArea.villageId }}" class="delete" title="Hapus"><i class="fa-regular fa-trash-can fa-2x"></i></a>
+						</td>
+					</tr>
+				{% elsefor %}
+					<tr>
+						<td colspan="7"><i>Belum ada area operasional</i></td>
+					</tr>
+				{% endfor %}
+				{% if coverageAreas %}
+					<tr>
+						<td colspan="7" class="text-end">
+							<button type="submit" class="btn btn-primary">SIMPAN</button>
+						</td>
+					</tr>
+				{% endif %}
+				</tbody>
+			</table>
+		</div>
 	{% if coverageAreas %}
 	</form>
 	{% endif %}
 	{% if page.last > 1 %}
-	<div class="weepaging">
-		<p>
-			<b>Halaman:</b>&nbsp;&nbsp;
+	<nav aria-label="Halaman">
+		<ul class="pagination pagination-sm flex-wrap mb-0">
 			{% for i in pages %}
-				{% if i == page.current %}
-				<b>{{ i }}</b>
-				{% else %}
-				<a href="/coverage_areas/update{% if i > 1 %}/page:{{ i }}{% endif %}">{{ i }}</a>
-				{% endif %}
+			{% if i == page.current %}
+			<li class="page-item active" aria-current="page"><span class="page-link">{{ i }}</span></li>
+			{% else %}
+			<li class="page-item"><a class="page-link" href="/coverage_areas/update{% if i > 1 %}/page:{{ i }}{% endif %}">{{ i }}</a></li>
+			{% endif %}
 			{% endfor %}
-		</p>
-	</div>
+		</ul>
+	</nav>
 	{% endif %}
 </div>
 </div>

@@ -14,14 +14,16 @@
 <div class="card-body">
 		{{ flashSession.output() }}
 	<form method="POST" action="/admin/posts" enctype="multipart/form-data">
-		<table class="table table-striped">
-			{% for post in posts %}
-			<tr>
-				<td>{{ post.subject }} :</td>
-				<td><textarea name="body[{{ post.id }}]" cols="70" rows="10" placeholder="{{ post.subject }}">{{ post.body }}</textarea></td>
-			</tr>
-			{% endfor %}
-		</table>
+		{% for post in posts %}
+		<div class="row g-2 align-items-end mb-3">
+			<div class="col-sm-6 col-lg">
+				{{ post.subject }} :
+			</div>
+			<div class="col-sm-6 col-lg">
+				<textarea class="form-control" name="body[{{ post.id }}]" rows="10" placeholder="{{ post.subject }}">{{ post.body }}</textarea>
+			</div>
+		</div>
+		{% endfor %}
 		<button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> SIMPAN</button>
 	</form>
 	</div>

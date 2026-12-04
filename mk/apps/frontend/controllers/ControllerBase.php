@@ -42,11 +42,6 @@ class ControllerBase extends Controller {
 		}
 		$this->view->currentUser         = $this->currentUser;
 		$this->view->unreadNotifications = $unreadNotifications;
-		$this->view->unreadMessages      = $this->currentUser->getRelated('messages', [
-			'conditions' => 'Application\Models\MessageRecipient.readAt IS NULL',
-			'columns'    => 'Application\Models\Message.id, Application\Models\Message.subject, Application\Models\Message.body',
-			'order'      => 'Application\Models\Message.id DESC',
-		]);
 		$this->currentUser->assign(['lastSeen' => $this->currentDatetime->format('Y-m-d H:i:s')])->update();
 	}
 

@@ -19,39 +19,40 @@
 		<div class="tab-content">
 			<div id="merchants" class="tab-pane active">
 				{{ flashSession.output() }}
-				<table class="table table-striped">
-					<thead>
-						<tr>
-							<th width="25">No</th>
-							<th>Merchant</th>
-						</tr>
-					</thead>
-					<tbody>
-					{% for user in users %}
-						<tr>
-							<td class="text-end">{{ user.rank }}</td>
-							<td>{{ user.company }}</td>
-						</tr>
-					{% elsefor %}
-						<tr>
-							<td colspan="2"><i>Belum ada merchant</i></td>
-						</tr>
-					{% endfor %}
-					</tbody>
-				</table>
-				{% if pagination.last > 1 %}
-				<div class="weepaging">
-					<p>
-						<b>Halaman:</b>&nbsp;&nbsp;
-						{% for i in pages %}
-							{% if i == pagination.current %}
-								<b>{{ i }}</b>
-							{% else %}
-								<a href="/admin/products/merchants/{{ product.id }}{% if i > 1 %}/page:{{ i }}{% endif %}">{{ i }}</a>
-							{% endif %}
+				<div class="table-responsive">
+					<table class="table table-striped align-middle">
+						<thead>
+							<tr>
+								<th width="25">No</th>
+								<th>Merchant</th>
+							</tr>
+						</thead>
+						<tbody>
+						{% for user in users %}
+							<tr>
+								<td class="text-end">{{ user.rank }}</td>
+								<td>{{ user.company }}</td>
+							</tr>
+						{% elsefor %}
+							<tr>
+								<td colspan="2"><i>Belum ada merchant</i></td>
+							</tr>
 						{% endfor %}
-					</p>
+						</tbody>
+					</table>
 				</div>
+				{% if pagination.last > 1 %}
+				<nav aria-label="Halaman">
+					<ul class="pagination pagination-sm flex-wrap mb-0">
+						{% for i in pages %}
+						{% if i == pagination.current %}
+						<li class="page-item active" aria-current="page"><span class="page-link">{{ i }}</span></li>
+						{% else %}
+						<li class="page-item"><a class="page-link" href="/admin/products/merchants/{{ product.id }}{% if i > 1 %}/page:{{ i }}{% endif %}">{{ i }}</a></li>
+						{% endif %}
+						{% endfor %}
+					</ul>
+				</nav>
 				{% endif %}
 			</div>
 		</div>

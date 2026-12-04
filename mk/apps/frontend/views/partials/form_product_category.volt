@@ -1,80 +1,107 @@
 {{ flashSession.output() }}
 <form method="POST" action="{{ action }}" enctype="multipart/form-data">
-	<table class="table table-striped">
-		<tr>
-			<td colspan="2" bgcolor="#999999"><b><font color="#FFFFFF">Input Kategori</font></b></td>
-		</tr>
-		<tr>
-			<td width="30%"><b>Nama</b></td>
-			<td><input type="text" name="name" value="{{ category.name }}" size="40" placeholder="Nama"></td>
-		</tr>
-		<tr>
-			<td><b>Permalink</b></td>
-			<td>
-				<input type="text" name="new_permalink" value="{{ category.newPermalink }}" size="40" placeholder="Permalink"><br>
-				<i>Kosongkan jika Anda ingin system mengisi permalink secara otomatis</i>
-			</td>
-		</tr>
-		<tr>
-			<td><b>Icon</b></td>
-			<td><input type="file" name="picture" size="40"></td>
-		</tr>
-		{% if category.picture %}
-		<tr>
-			<td>&nbsp;</td>
-			<td>
-				<a class="image-popup-no-margins" href="/assets/image/{{ category.picture }}">
-					<img src="{{ category.thumbnail }}" border="0">
-				</a>
-				<br>
-				<a href="javascript:void(0)" class="delete" data-user-id="{{ user.id }}" data-id="{{ category.id }}">
-					<i class="fa-regular fa-trash-can fa-2x"></i>
-				</a>
-				<script>
-					let removal_link = document.querySelector('.delete');
-					removal_link.onclick = () => {
-						if (confirm('Anda yakin menghapus gambar ini ?')) {
-							let form = document.createElement('form');
-							form.method = 'POST',
-							form.action = '/product_categories/' + removal_link.dataset.id + '/delete_picture',
-							document.body.appendChild(form),
-							form.submit()
-						}
+	<div class="mb-3">
+		<b><span style="color:#FFFFFF">Input Kategori</span></b>
+	</div>
+	<div class="row g-2 align-items-end mb-3">
+		<div class="col-sm-6 col-lg">
+			<b>Nama</b>
+		</div>
+		<div class="col-sm-6 col-lg">
+			<input class="form-control" type="text" name="name" value="{{ category.name }}" placeholder="Nama">
+		</div>
+	</div>
+	<div class="row g-2 align-items-end mb-3">
+		<div class="col-sm-6 col-lg">
+			<b>Permalink</b>
+		</div>
+		<div class="col-sm-6 col-lg">
+			<input class="form-control" type="text" name="new_permalink" value="{{ category.newPermalink }}" placeholder="Permalink"><div class="form-text">Kosongkan jika Anda ingin system mengisi permalink secara otomatis</div>
+		</div>
+	</div>
+	<div class="row g-2 align-items-end mb-3">
+		<div class="col-sm-6 col-lg">
+			<b>Icon</b>
+		</div>
+		<div class="col-sm-6 col-lg">
+			<input class="form-control" type="file" name="picture">
+		</div>
+	</div>
+	{% if category.picture %}
+	<div class="row g-2 align-items-end mb-3">
+		<div class="col-sm-6 col-lg">
+			&nbsp;
+		</div>
+		<div class="col-sm-6 col-lg">
+			<a class="image-popup-no-margins" href="/assets/image/{{ category.picture }}">
+				<img src="{{ category.thumbnail }}">
+			</a>
+			<br>
+			<a href="javascript:void(0)" class="delete" data-user-id="{{ user.id }}" data-id="{{ category.id }}">
+				<i class="fa-regular fa-trash-can fa-2x"></i>
+			</a>
+			<script>
+				let removal_link = document.querySelector('.delete');
+				removal_link.onclick = () => {
+					if (confirm('Anda yakin menghapus gambar ini ?')) {
+						let form = document.createElement('form');
+						form.method = 'POST',
+						form.action = '/product_categories/' + removal_link.dataset.id + '/delete_picture',
+						document.body.appendChild(form),
+						form.submit()
 					}
-				</script>
-			</td>
-		</tr>
-		{% endif %}
-		<tr>
-			<td><b>Status</b></td>
-			<td>
-				<input type="radio" name="published" value="0"{% if !category.published %} checked{% endif %}> Sembunyikan
-				<input type="radio" name="published" value="1"{% if category.published %} checked{% endif %}> Tampilkan
-			</td>
-		</tr>
-		<tr>
-			<td><b>Deskripsi</b></td>
-			<td>
-				<textarea name="description" cols="60" rows="5" placeholder="Deskripsi">{{ category.description }}</textarea>
-			</td>
-		</tr>
-		<tr>
-			<td><b>Meta Title</b></td>
-			<td><input type="text" name="meta_title" value="{{ category.metaTitle }}" size="40" placeholder="Meta Title"></td>
-		</tr>
-		<tr>
-			<td><b>Meta Desc</b></td>
-			<td>
-				<textarea name="meta_desc" cols="60" rows="2" placeholder="Meta Desc">{{ category.metaDesc }}</textarea>
-			</td>
-		</tr>
-		<tr>
-			<td><b>Meta Keyword</b></td>
-			<td><input type="text" name="meta_keyword" value="{{ category.metaKeyword }}" size="40" placeholder="Meta Desc"></td>
-		</tr>
-		<tr>
-			<td>&nbsp;</td>
-			<td><button type="submit" class="btn btn-info">SIMPAN</button></td>
-		</tr>
-	</table>
+				}
+			</script>
+		</div>
+	</div>
+	{% endif %}
+	<div class="row g-2 align-items-end mb-3">
+		<div class="col-sm-6 col-lg">
+			<b>Status</b>
+		</div>
+		<div class="col-sm-6 col-lg">
+			<label class="form-check form-check-inline"><input class="form-check-input" type="radio" name="published" value="0"{% if !category.published %} checked{% endif %}> <span class="form-check-label">S</span></label>embunyikan
+			<label class="form-check form-check-inline"><input class="form-check-input" type="radio" name="published" value="1"{% if category.published %} checked{% endif %}> <span class="form-check-label">T</span></label>ampilkan
+		</div>
+	</div>
+	<div class="row g-2 align-items-end mb-3">
+		<div class="col-sm-6 col-lg">
+			<b>Deskripsi</b>
+		</div>
+		<div class="col-sm-6 col-lg">
+			<textarea class="form-control" name="description" rows="5" placeholder="Deskripsi">{{ category.description }}</textarea>
+		</div>
+	</div>
+	<div class="row g-2 align-items-end mb-3">
+		<div class="col-sm-6 col-lg">
+			<b>Meta Title</b>
+		</div>
+		<div class="col-sm-6 col-lg">
+			<input class="form-control" type="text" name="meta_title" value="{{ category.metaTitle }}" placeholder="Meta Title">
+		</div>
+	</div>
+	<div class="row g-2 align-items-end mb-3">
+		<div class="col-sm-6 col-lg">
+			<b>Meta Desc</b>
+		</div>
+		<div class="col-sm-6 col-lg">
+			<textarea class="form-control" name="meta_desc" rows="2" placeholder="Meta Desc">{{ category.metaDesc }}</textarea>
+		</div>
+	</div>
+	<div class="row g-2 align-items-end mb-3">
+		<div class="col-sm-6 col-lg">
+			<b>Meta Keyword</b>
+		</div>
+		<div class="col-sm-6 col-lg">
+			<input class="form-control" type="text" name="meta_keyword" value="{{ category.metaKeyword }}" placeholder="Meta Desc">
+		</div>
+	</div>
+	<div class="row g-2 align-items-end mb-3">
+		<div class="col-sm-6 col-lg">
+			&nbsp;
+		</div>
+		<div class="col-sm-6 col-lg">
+			<button type="submit" class="btn btn-primary">SIMPAN</button>
+		</div>
+	</div>
 </form>

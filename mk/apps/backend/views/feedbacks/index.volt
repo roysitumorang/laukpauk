@@ -14,43 +14,44 @@
 <div class="card-body">
 		{{ flashSession.output() }}
 	<!-- Main Content //-->
-	<table class="table table-striped">
-		<thead>
+	<div class="table-responsive">
+		<table class="table table-striped align-middle">
+			<thead>
+				<tr>
+					<th width="5%"><b>No</b></th>
+					<th><b>Dari</b></th>
+					<th><b>Tanggal</b></th>
+					<th><b>Subject</b></th>
+				</tr>
+			</thead>
+			<tbody>
+			{% for feedback in feedbacks %}
+				<tr>
+					<td>{{ feedback.rank }}</td>
+					<td>{{ feedback.user.mobilePhone }} / {{ feedback.user.name }}</td>
+					<td>{{ feedback.createdAt }}</td>
+					<td>{{ feedback.content }}</td>
+				</tr>
+			{% elsefor %}
 			<tr>
-				<th width="5%"><b>No</b></th>
-				<th><b>Dari</b></th>
-				<th><b>Tanggal</b></th>
-				<th><b>Subject</b></th>
+				<td colspan="4">Belum ada data</td>
 			</tr>
-		</thead>
-		<tbody>
-		{% for feedback in feedbacks %}
-			<tr>
-				<td>{{ feedback.rank }}</td>
-				<td>{{ feedback.user.mobilePhone }} / {{ feedback.user.name }}</td>
-				<td>{{ feedback.createdAt }}</td>
-				<td>{{ feedback.content }}</td>
-			</tr>
-		{% elsefor %}
-		<tr>
-			<td colspan="4">Belum ada data</td>
-		</tr>
-		{% endfor %}
-		</tbody>
-	</table>
-	{% if page.last > 1 %}
-	<div class="weepaging">
-		<p>
-			<b>Halaman:</b>&nbsp;&nbsp;
-			{% for i in pages %}
-				{% if i == page.current %}
-				<b>{{ i }}</b>
-				{% else %}
-				<a href="/admin/feedbacks/index/page:{{ i }}">{{ i }}</a>
-				{% endif %}
 			{% endfor %}
-		</p>
+			</tbody>
+		</table>
 	</div>
+	{% if page.last > 1 %}
+	<nav aria-label="Halaman">
+		<ul class="pagination pagination-sm flex-wrap mb-0">
+			{% for i in pages %}
+			{% if i == page.current %}
+			<li class="page-item active" aria-current="page"><span class="page-link">{{ i }}</span></li>
+			{% else %}
+			<li class="page-item"><a class="page-link" href="/admin/feedbacks/index/page:{{ i }}">{{ i }}</a></li>
+			{% endif %}
+			{% endfor %}
+		</ul>
+	</nav>
 	{% endif %}
 	</div>
 </div>
