@@ -11,12 +11,8 @@ jobs:
       - uses: actions/checkout@v4
       - shell: bash
         run: |
-          mkdir -p vend && cd vend
-          npm view summernote version > summernote-version.txt
-          npm view jquery version > jquery-latest.txt
-          npm view jquery versions --json > jquery-versions.json
-          npm pack summernote@latest >/dev/null && tar xzf summernote-*.tgz && mv package summernote && rm summernote-*.tgz
-          ls summernote/dist > summernote-dist.txt
+          mkdir -p vend2 && cd vend2
+          npm pack jquery@3.8.0 >/dev/null && tar xzf jquery-*.tgz && mkdir jquery && cp package/dist/jquery.min.js package/LICENSE.txt jquery/ && rm -rf package jquery-*.tgz
           cd ..
           git config user.name probe; git config user.email probe@example.invalid
-          git add vend && git commit -qm "vendor downloads" && git push -q origin HEAD:probe-uuid-api
+          git add vend2 && git commit -qm "jquery download" && git push -q origin HEAD:probe-uuid-api
