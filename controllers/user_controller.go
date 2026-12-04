@@ -793,13 +793,15 @@ func (q *userController) V1SellerCreate(c fiber.Ctx) (err error) {
 		}{"email", models.NewUserFilter().WithEmail(*request.Email)})
 	}
 	for _, check := range uniqueChecks {
-		_, err = q.userService.FindUser(ctx, check.filter)
-		if err == nil {
+		if _, err = q.userService.FindUser(ctx, check.filter); err == nil {
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(check.field + ": already exists").
+				SetMessage(helper.Sprintf("%s: already exists", check.field)).
 				JSON(c)
 		}
-		if !errors.Is(err, models.ErrUserNotFound) {
+		if errors.Is(err, models.ErrUserNotFound) {
+			err = nil
+		}
+		if err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
 				SetMessage(err.Error()).
