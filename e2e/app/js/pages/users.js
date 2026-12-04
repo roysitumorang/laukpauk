@@ -1,5 +1,5 @@
 // Sellers and buyers. Any seller can see both and deactivate buyers; owners also add, edit and deactivate sellers.
-import { api } from '../api.js';
+import { api, ApiError } from '../api.js';
 import { encodePassword, getSession } from '../auth.js';
 import { dateTime, number } from '../format.js';
 import { currentQuery, setQuery } from '../router.js';
@@ -114,9 +114,9 @@ export async function renderUsers(params, query, isCurrent) {
   });
 }
 
-function passwordFields(required) {
+function passwordFields(required, label = required ? 'Kata sandi' : 'Kata sandi baru') {
   return html`<div class="col-sm-6">
-      <label class="form-label" for="userPassword">${required ? 'Kata sandi' : 'Kata sandi baru'}</label>
+      <label class="form-label" for="userPassword">${label}</label>
       <input class="form-control" id="userPassword" name="password" type="password" minlength="8" autocomplete="new-password" ${required ? 'required' : ''}>
       <div class="invalid-feedback">Minimal 8 karakter.</div>
       ${required ? '' : html`<div class="form-text">Kosongkan jika tidak diganti.</div>`}
@@ -197,12 +197,43 @@ function sellerForm(user) {
 function passwordForm(user) {
   return formModal({
     title: 'Ganti kata sandi',
-    body: html`<p class="mb-3">Untuk <strong>${user.name}</strong>.</p><div class="row g-3">${passwordFields(true)}</div>`,
+    body: html`<p class="mb-3">Untuk <strong>${user.name}</strong>.</p><div class="row g-3">${passwordFields(true, 'Kata sandi baru')}</div>`,
     onOpen: checkPasswordsMatch,
     onSubmit: async (form) => {
-      const saved = await api.put(`${PATH}/${user.id}/password`, { password: encodePassword(form.password.value) });
+      const saved = await api.put(`${PATH}/${user.id}/password`, { new_password: encodePassword(form.password.value) });
       toast('Kata sandi diganti.');
       return saved ?? true;
+    },
+  });
+}
+
+export function ownPasswordForm() {
+  return formModal({
+    title: 'Ganti kata sandi Anda',
+    body: html`<div class="row g-3">
+      <div class="col-12">
+        <label class="form-label" for="currentPassword">Kata sandi sekarang</label>
+        <input class="form-control" id="currentPassword" name="current_password" type="password" autocomplete="current-password" required>
+        <div class="invalid-feedback">Kata sandi sekarang wajib diisi.</div>
+      </div>
+      ${passwordFields(true, 'Kata sandi baru')}
+    </div>`,
+    onOpen: checkPasswordsMatch,
+    onSubmit: async (form) => {
+      try {
+        await api.put(`${PATH}/password`, {
+          current_password: encodePassword(form.current_password.value),
+          new_password: encodePassword(form.password.value),
+        });
+      } catch (error) {
+        if (error instanceof ApiError && error.message === 'current_password: invalid') {
+          form.current_password.select();
+          throw new ApiError(error.status, 'Kata sandi sekarang salah.');
+        }
+        throw error;
+      }
+      toast('Kata sandi Anda diganti.');
+      return true;
     },
   });
 }

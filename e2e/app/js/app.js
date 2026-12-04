@@ -16,7 +16,7 @@ import { renderRecipes } from './pages/recipes.js';
 import { renderRecipeDetail } from './pages/recipe-detail.js';
 import { renderNotifications } from './pages/notifications.js';
 import { renderBuyerPoints } from './pages/buyer-points.js';
-import { renderUsers } from './pages/users.js';
+import { ownPasswordForm, renderUsers } from './pages/users.js';
 import { startPush, stopPush } from './push.js';
 
 const PUBLIC_ROUTES = new Set(['/login']);
@@ -87,6 +87,8 @@ fallback(() => mount(html`<div class="text-center py-5"><h1 class="h4">Halaman t
   <a class="btn btn-success mt-2" href="#/transactions">Ke daftar transaksi</a></div>`));
 
 setUnauthorizedHandler(redirectToLogin);
+
+$('#changePassword').addEventListener('click', () => ownPasswordForm());
 
 $('#signOut').addEventListener('click', async () => {
   await Promise.race([
