@@ -11,32 +11,33 @@ import (
 	"github.com/roysitumorang/laukpauk/repositories"
 )
 
-type (
-	JsonWebTokenService interface {
-		FindJsonWebTokens(
-			ctx context.Context,
-			request *models.JsonWebTokenFilter,
-		) ([]*models.JsonWebToken, *models.Pagination, error)
-		FindJsonWebToken(
-			ctx context.Context,
-			request *models.JsonWebTokenFilter,
-		) (*models.JsonWebToken, error)
-		CreateJsonWebToken(
-			ctx context.Context,
-			tx pgx.Tx,
-			request *models.JsonWebToken,
-		) (*models.JsonWebToken, error)
-		DeleteJsonWebToken(
-			ctx context.Context,
-			tx pgx.Tx,
-			request *models.JsonWebTokenFilter,
-		) (int64, error)
-	}
+type JsonWebTokenService interface {
+	FindJsonWebTokens(
+		ctx context.Context,
+		request *models.JsonWebTokenFilter,
+	) ([]*models.JsonWebToken, *models.Pagination, error)
+	FindJsonWebToken(
+		ctx context.Context,
+		request *models.JsonWebTokenFilter,
+	) (*models.JsonWebToken, error)
+	CreateJsonWebToken(
+		ctx context.Context,
+		tx pgx.Tx,
+		request *models.JsonWebToken,
+	) (*models.JsonWebToken, error)
+	DeleteJsonWebToken(
+		ctx context.Context,
+		tx pgx.Tx,
+		request *models.JsonWebTokenFilter,
+	) (int64, error)
+	AutoDeleteExpiredJsonWebTokens(
+		ctx context.Context,
+	) (int64, error)
+}
 
-	jsonWebTokenService struct {
-		jsonWebTokenRepository repositories.JsonWebTokenRepository
-	}
-)
+type jsonWebTokenService struct {
+	jsonWebTokenRepository repositories.JsonWebTokenRepository
+}
 
 func NewJsonWebTokenService(
 	jsonWebTokenRepository repositories.JsonWebTokenRepository,
@@ -110,6 +111,40 @@ func (q *jsonWebTokenService) DeleteJsonWebToken(
 	response, err := q.jsonWebTokenRepository.DeleteJsonWebToken(ctx, tx, request)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteJsonWebToken")
+	}
+	return response, err
+}
+
+func (q *jsonWebTokenService) AutoDeleteExpiredJsonWebTokens(
+	ctx context.Context,
+) (int64, error) {
+	ctxt := "JsonWebTokenService-AutoDeleteExpiredJsonWebTokens"
+	tx, err := repositories.BeginTx(ctx)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		return 0, err
+	}
+	defer func(ctx context.Context) {
+		if err = tx.Rollback(ctx); errors.Is(err, pgx.ErrTxClosed) {
+			err = nil
+		}
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
+		}
+	}(ctx)
+	response, err := q.jsonWebTokenRepository.DeleteJsonWebToken(
+		ctx,
+		tx,
+		models.NewJsonWebTokenFilter().
+			WithExpired(new(true)),
+	)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteJsonWebToken")
+		return 0, err
+	}
+	if err = tx.Commit(ctx); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		return 0, err
 	}
 	return response, nil
 }

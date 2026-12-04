@@ -239,6 +239,17 @@ func (q *userController) V1SellerChangePassword(c fiber.Ctx) (err error) {
 				SetMessage("current_password: invalid").
 				JSON(c)
 		}
+		if matched, err = helper.VerifyPassword(request.NewPassword, *currentUser.EncryptedPassword); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrVerifyPassword")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+		if matched {
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage("new_password: current password reuse prohibited").
+				JSON(c)
+		}
 	}
 	encryptedPassword, err := helper.HashPassword(request.NewPassword)
 	if err != nil {
@@ -247,9 +258,10 @@ func (q *userController) V1SellerChangePassword(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	now := models.NanoTime{Time: time.Now()}
+	now := time.Now()
+	nowNano := models.NanoTime{Time: now}
 	currentUser.EncryptedPassword = &encryptedPassword
-	currentUser.PasswordChangedAt = &now
+	currentUser.PasswordChangedAt = &nowNano
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
@@ -265,9 +277,19 @@ func (q *userController) V1SellerChangePassword(c fiber.Ctx) (err error) {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
 		}
 	}(ctx)
-	response, err := q.userService.UpdateUser(ctx, tx, currentUser)
-	if err != nil {
+	if _, err = q.userService.UpdateUser(ctx, tx, currentUser); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if _, err = q.jsonWebTokenService.DeleteJsonWebToken(
+		ctx,
+		tx,
+		models.NewJsonWebTokenFilter().
+			WithUserIDs(currentUser.ID),
+	); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteJsonWebToken")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
 			JSON(c)
@@ -278,10 +300,8 @@ func (q *userController) V1SellerChangePassword(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	return helper.NewResponse(fiber.StatusOK).
-		SetMessage("password updated successfully").
-		SetData(response).
-		JSON(c)
+	return helper.NewResponse(fiber.StatusNoContent).
+		SendStatus(c)
 }
 
 func (q *userController) V1SellerSignOut(c fiber.Ctx) error {
@@ -656,6 +676,17 @@ func (q *userController) V1BuyerChangePassword(c fiber.Ctx) (err error) {
 				SetMessage("current_password: invalid").
 				JSON(c)
 		}
+		if matched, err = helper.VerifyPassword(request.NewPassword, *currentUser.EncryptedPassword); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrVerifyPassword")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+		if matched {
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage("new_password: current password reuse prohibited").
+				JSON(c)
+		}
 	}
 	encryptedPassword, err := helper.HashPassword(request.NewPassword)
 	if err != nil {
@@ -664,9 +695,10 @@ func (q *userController) V1BuyerChangePassword(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	now := models.NanoTime{Time: time.Now()}
+	now := time.Now()
+	nowNano := models.NanoTime{Time: now}
 	currentUser.EncryptedPassword = &encryptedPassword
-	currentUser.PasswordChangedAt = &now
+	currentUser.PasswordChangedAt = &nowNano
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
@@ -682,9 +714,19 @@ func (q *userController) V1BuyerChangePassword(c fiber.Ctx) (err error) {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
 		}
 	}(ctx)
-	response, err := q.userService.UpdateUser(ctx, tx, currentUser)
-	if err != nil {
+	if _, err = q.userService.UpdateUser(ctx, tx, currentUser); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if _, err = q.jsonWebTokenService.DeleteJsonWebToken(
+		ctx,
+		tx,
+		models.NewJsonWebTokenFilter().
+			WithUserIDs(currentUser.ID),
+	); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteJsonWebToken")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
 			JSON(c)
@@ -695,10 +737,8 @@ func (q *userController) V1BuyerChangePassword(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	return helper.NewResponse(fiber.StatusOK).
-		SetMessage("password updated successfully").
-		SetData(response).
-		JSON(c)
+	return helper.NewResponse(fiber.StatusNoContent).
+		SendStatus(c)
 }
 
 func (q *userController) V1BuyerSignOut(c fiber.Ctx) error {
