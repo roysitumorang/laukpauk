@@ -1,7 +1,7 @@
 import { api, setUnauthorizedHandler } from './api.js';
 import { clearSession, getSession, isSignedIn } from './auth.js';
 import { currentPath, fallback, guard, navigate, route, start } from './router.js';
-import { $, $$, html, mount } from './ui.js';
+import { $, $$, html, mount, toast } from './ui.js';
 import { renderLogin } from './pages/login.js';
 import { renderTransactions, renderTransaction } from './pages/transactions.js';
 import { renderProducts, renderProduct } from './pages/products.js';
@@ -88,7 +88,13 @@ fallback(() => mount(html`<div class="text-center py-5"><h1 class="h4">Halaman t
 
 setUnauthorizedHandler(redirectToLogin);
 
-$('#changePassword').addEventListener('click', () => ownPasswordForm());
+$('#changePassword').addEventListener('click', async () => {
+  if (!(await ownPasswordForm())) return;
+  clearSession();
+  pushStarted = false;
+  navigate('/login');
+  toast('Kata sandi Anda diganti. Silakan masuk lagi dengan kata sandi baru.');
+});
 
 $('#signOut').addEventListener('click', async () => {
   await Promise.race([

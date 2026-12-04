@@ -1,6 +1,7 @@
 // Sellers and buyers. Any seller can see both and deactivate buyers; owners also add, edit and deactivate sellers.
 import { api, ApiError } from '../api.js';
 import { encodePassword, getSession } from '../auth.js';
+import { startPush, stopPush } from '../push.js';
 import { dateTime, number } from '../format.js';
 import { currentQuery, setQuery } from '../router.js';
 import {
@@ -220,19 +221,25 @@ export function ownPasswordForm() {
     </div>`,
     onOpen: checkPasswordsMatch,
     onSubmit: async (form) => {
+      // a changed password deletes every JWT of the seller, so the push target goes while this one still works
+      await stopPush();
       try {
         await api.put(`${PATH}/password`, {
           current_password: encodePassword(form.current_password.value),
           new_password: encodePassword(form.password.value),
         });
       } catch (error) {
+        startPush();
         if (error instanceof ApiError && error.message === 'current_password: invalid') {
           form.current_password.select();
           throw new ApiError(error.status, 'Kata sandi sekarang salah.');
         }
+        if (error instanceof ApiError && error.message === 'new_password: current password reuse prohibited') {
+          form.password.select();
+          throw new ApiError(error.status, 'Kata sandi baru harus berbeda dari kata sandi sekarang.');
+        }
         throw error;
       }
-      toast('Kata sandi Anda diganti.');
       return true;
     },
   });

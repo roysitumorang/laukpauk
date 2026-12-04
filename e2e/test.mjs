@@ -889,25 +889,44 @@ await step('users: an owner adds, edits and deactivates a staff seller', async (
   if (await page.getByRole('button', { name: /^Nonaktifkan Ben/ }).count()) throw new Error('the signed-in owner can deactivate themselves');
 });
 
-await step('changes the signed-in seller\'s own password', async () => {
+await step('changes the signed-in seller\'s own password and signs in again', async () => {
   await closeToasts();
+  const oldToken = await page.evaluate(() => JSON.parse(localStorage.getItem('laukpauk.seller.session')).token);
   await page.locator('#changePassword').click();
   await modal().getByLabel('Kata sandi sekarang').fill('wrong-password');
   await modal().getByLabel('Kata sandi baru', { exact: true }).fill('ganti12345');
   await modal().getByLabel('Ulangi kata sandi').fill('ganti12345');
   await modal().getByRole('button', { name: 'Simpan' }).click();
   await modal().locator('.alert', { hasText: 'Kata sandi sekarang salah.' }).waitFor();
-  await shot('21b-own-password-wrong');
   await modal().getByLabel('Kata sandi sekarang').fill(PASSWORD);
+  await modal().getByLabel('Kata sandi baru', { exact: true }).fill(PASSWORD);
+  await modal().getByLabel('Ulangi kata sandi').fill(PASSWORD);
   await modal().getByRole('button', { name: 'Simpan' }).click();
-  await toast('Kata sandi Anda diganti.');
-  const changed = await apiAs(null, 'POST', '/v1/seller/users/sign_in', { login: LOGIN, password: Buffer.from('ganti12345').toString('base64') });
-  if (changed.status >= 300) throw new Error(`own new password doesn't work: ${changed.status}`);
+  await modal().locator('.alert', { hasText: 'Kata sandi baru harus berbeda' }).waitFor();
+  await shot('21b-own-password-reuse');
+  await modal().getByLabel('Kata sandi baru', { exact: true }).fill('ganti12345');
+  await modal().getByLabel('Ulangi kata sandi').fill('ganti12345');
+  await modal().getByRole('button', { name: 'Simpan' }).click();
+  await page.waitForURL(/#\/login/);
+  await toast('Silakan masuk lagi dengan kata sandi baru.');
+  await shot('21c-own-password-signed-out');
+  if (await page.evaluate(() => localStorage.getItem('laukpauk.seller.session'))) throw new Error('the session was kept');
+  const me = await apiAs(oldToken, 'GET', '/v1/seller/users/me');
+  if (me.status !== 401) throw new Error(`the old JWT still works: ${me.status}`);
   const old = await apiAs(null, 'POST', '/v1/seller/users/sign_in', { login: LOGIN, password: Buffer.from(PASSWORD).toString('base64') });
   if (old.status < 300) throw new Error('the old password still works');
-  const back = await apiAs(changed.json.data.id_token, 'PUT', '/v1/seller/users/password', { current_password: Buffer.from('ganti12345').toString('base64'), new_password: Buffer.from(PASSWORD).toString('base64') });
-  if (back.status >= 300) throw new Error(`restoring the password failed: ${back.status}`);
+  await page.locator('#login').fill(LOGIN);
+  await page.locator('#password').fill('ganti12345');
+  await page.getByRole('button', { name: /Masuk/ }).click();
+  await page.locator('#topbar').waitFor({ state: 'visible' });
+  const token = await page.evaluate(() => JSON.parse(localStorage.getItem('laukpauk.seller.session')).token);
+  const back = await apiAs(token, 'PUT', '/v1/seller/users/password', { current_password: Buffer.from('ganti12345').toString('base64'), new_password: Buffer.from(PASSWORD).toString('base64') });
+  if (back.status !== 204) throw new Error(`restoring the password: ${back.status}`);
   await page.reload();
+  await page.waitForURL(/#\/login/);
+  await page.locator('#login').fill(LOGIN);
+  await page.locator('#password').fill(PASSWORD);
+  await page.getByRole('button', { name: /Masuk/ }).click();
   await page.locator('#topbar').waitFor({ state: 'visible' });
 });
 
