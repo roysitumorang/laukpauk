@@ -108,6 +108,10 @@
     stylesheet.href = '/assets/vendor/summernote/summernote-bs5.min.css';
     document.head.append(stylesheet);
     await loadScript('/assets/vendor/jquery/jquery.min.js');
+    for (const [name, plugin] of Object.entries({ tooltip: 'Tooltip', popover: 'Popover', dropdown: 'Dropdown', modal: 'Modal', collapse: 'Collapse' })) {
+      window.jQuery.fn[name] = window.bootstrap[plugin].jQueryInterface;
+      window.jQuery.fn[name].Constructor = window.bootstrap[plugin];
+    }
     await loadScript('/assets/vendor/summernote/summernote-bs5.min.js');
     await loadScript('/assets/vendor/summernote/lang/summernote-id-ID.min.js');
     for (const editor of editors) {
