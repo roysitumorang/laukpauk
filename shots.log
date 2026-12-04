@@ -1,0 +1,11 @@
+CONSOLE desktop: error TypeError: e.attr(...).tooltip is not a function
+    at t.callback (http://127.0.0.1:8000/assets/vendor/summernote/summernote-bs5.min.js:2:171775)
+    at t.value (http://127.0.0.1:8000/assets/vendor/summernote/summernote-bs5.min.js:2:166454)
+    at http://127.0.0.1:8000/assets/vendor/summernote/summernote-bs5.min.js:2:103610
+    at t.value (http://127.0.0.1:8000/assets/vendor/summernote/summernote-bs5.min.js:2:117719)
+    at t.value (http://127.0.0.1:8000/assets/vendor/summernote/summernote-bs5.min.js:2:21106)
+    at t.value (http://127.0.0.1:8000/assets/vendor/summernote/summernote-bs5.min.js:2:121588)
+    at t.value (http://127.0.0.1:8000/assets/vendor/summernote/summernote-bs5.min.js:2:19915)
+    at http://127.0.0.1:8000/assets/vendor/summernote/summernote-bs5.min.js:2:18455
+    at Array.forEach (<anonymous>)
+    at t.value (http://127.0.0.1:8000/assets/vendor/summernote/summernote-bs5.min.js:2:18432)
