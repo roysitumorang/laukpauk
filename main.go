@@ -115,7 +115,7 @@ func main() {
 						}
 						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("cron: entry added with ID %d", entryID), ctxt, "")
 						if entryID, err = c.AddFunc("* * * * *", func() {
-							if err = service.TransactionService.AutoCompleteTransactions(ctx); err != nil {
+							if err := service.TransactionService.AutoCompleteTransactions(ctx); err != nil {
 								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAutoCompleteTransactions")
 							}
 						}); err != nil {
@@ -124,7 +124,7 @@ func main() {
 						}
 						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("cron: entry added with ID %d", entryID), ctxt, "")
 						if entryID, err = c.AddFunc("* * * * *", func() {
-							if err = service.TransactionService.AutoCancelOverdueTransactions(ctx); err != nil {
+							if err := service.TransactionService.AutoCancelOverdueTransactions(ctx); err != nil {
 								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAutoCancelOverdueTransactions")
 							}
 						}); err != nil {
@@ -133,7 +133,7 @@ func main() {
 						}
 						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("cron: entry added with ID %d", entryID), ctxt, "")
 						if entryID, err = c.AddFunc("* * * * *", func() {
-							if err = service.DeliveryPlanService.AutoUpdateDate(ctx); err != nil {
+							if err := service.DeliveryPlanService.AutoUpdateDate(ctx); err != nil {
 								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAutoUpdateDate")
 							}
 						}); err != nil {
@@ -142,7 +142,7 @@ func main() {
 						}
 						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("cron: entry added with ID %d", entryID), ctxt, "")
 						if entryID, err = c.AddFunc("* * * * *", func() {
-							if _, err = service.JsonWebTokenService.AutoDeleteExpiredJsonWebTokens(ctx); err != nil {
+							if _, err := service.JsonWebTokenService.AutoDeleteExpiredJsonWebTokens(ctx); err != nil {
 								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAutoDeleteExpiredJsonWebTokens")
 							}
 						}); err != nil {
