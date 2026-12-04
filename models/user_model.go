@@ -479,19 +479,29 @@ func (q *SellerAccount) Validate(creating bool) error {
 
 // PasswordChange is a seller owner's request to set a seller's password.
 type PasswordChange struct {
-	Base64Password string `json:"password"`
-	Password       string `json:"-"`
+	Base64CurrentPassword string `json:"current_password"`
+	CurrentPassword       string `json:"-"`
+	Base64NewPassword     string `json:"new_password"`
+	NewPassword           string `json:"-"`
 }
 
-func (q *PasswordChange) Validate() (err error) {
-	if q.Base64Password = strings.TrimSpace(q.Base64Password); q.Base64Password == "" {
-		return errors.New("password: is required")
+func (q *PasswordChange) Validate(includeCurrentPassword bool) (err error) {
+	if includeCurrentPassword {
+		if q.Base64CurrentPassword = strings.TrimSpace(q.Base64CurrentPassword); q.Base64CurrentPassword == "" {
+			return errors.New("current_password: is required")
+		}
+		if q.CurrentPassword, err = helper.Base64Decode(q.Base64CurrentPassword); err != nil {
+			return fmt.Errorf("current_password: %s", err.Error())
+		}
 	}
-	if q.Password, err = helper.Base64Decode(q.Base64Password); err != nil {
-		return fmt.Errorf("password: %s", err.Error())
+	if q.Base64NewPassword = strings.TrimSpace(q.Base64NewPassword); q.Base64NewPassword == "" {
+		return errors.New("new_password: is required")
 	}
-	if utf8.RuneCountInString(q.Password) < MinPasswordLength {
-		return fmt.Errorf("password: requires at least %d characters", MinPasswordLength)
+	if q.NewPassword, err = helper.Base64Decode(q.Base64NewPassword); err != nil {
+		return fmt.Errorf("new_password: %s", err.Error())
+	}
+	if utf8.RuneCountInString(q.NewPassword) < MinPasswordLength {
+		return fmt.Errorf("new_password: requires at least %d characters", MinPasswordLength)
 	}
 	return nil
 }
