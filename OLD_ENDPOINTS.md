@@ -18,7 +18,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 
 ## Contents
 
-- [AccountApi](#accountapi) (5)
+- [AccountApi](#accountapi) (6)
 - [AddressApi](#addressapi) (4)
 - [AuthApi](#authapi) (5)
 - [CartApi](#cartapi) (4)
@@ -35,7 +35,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 - [RecipeApi](#recipeapi) (3)
 - [SettingApi](#settingapi) (3)
 - [TransactionApi](#transactionapi) (6)
-- [UserApi](#userapi) (6)
+- [UserApi](#userapi) (5)
 - [VoucherApi](#voucherapi) (2)
 
 76 endpoint definitions in total.
@@ -45,6 +45,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 | Method | Path | JWT required | App method |
 |---|---|---|---|
 | DELETE | `buyer/users/sign_out` | yes | `AccountApi.signOut` |
+| PUT | `buyer/users/password` | yes | `AccountApi.changePassword` |
 | POST | `Auth/gantiNomor` | yes | `AccountApi.changeNumber` |
 | POST | `Auth/verifikasiNomor` | yes | `AccountApi.numberVerification` |
 | GET | `Auth/jumlahGantiNomorHPForToday` | yes | `AccountApi.phoneNumberChangeCountForToday` |
@@ -117,7 +118,6 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 | GET | `User/getRiwayatPoint` | yes | `UserApi.getPointRecords` |
 | POST | `User/updateProfil` | yes | `UserApi.updateProfile` |
 | POST | `User/updateFotoProfil` | yes | `UserApi.updateProfilePhoto` |
-| PUT | `buyer/users/password` | yes | `UserApi.changePassword` |
 | GET | `buyer/vouchers` | yes | `VoucherApi.buyerVouchers` |
 | GET | `buyer/vouchers/{id}` | yes | `VoucherApi.buyerVoucher` |
 
@@ -134,6 +134,27 @@ Request:
 ```http
 DELETE buyer/users/sign_out
 Authorization: Bearer <JWT>
+```
+
+Response: `204 No Content`.
+
+### `PUT buyer/users/password`
+
+App method: `AccountApi.changePassword`.
+
+"Simpan Password Baru" on Profil Saya. Body: `current_password` and `new_password`, each the standard base64 (with padding) of the password's UTF-8 bytes, like sign-in's `password`; the repeated new password is only checked on the device. The backend checks `current_password` only when the buyer already has a password, and the new one needs at least 8 characters and must differ from the current one. Answers `204` with no body and deletes every JWT of the buyer. So the app removes the device's push target first (`DELETE buyer/notification_targets/{fid}`, while the JWT still works) and saves it again when the change fails; on success it clears the session like sign-out, shows "Berhasil memperbaharui password anda ! Silakan masuk lagi dengan password baru." and opens the login screen. Failures: `422` `current_password: invalid` shows "Password lama anda salah !", `422` `new_password: current password reuse prohibited` shows "Password baru harus berbeda dari password lama !", and anything else (for example `400` `new_password: requires at least 8 characters`) shows "Pembaharuan password gagal diproses !". Replaces `User/gantiPassword`.
+
+Request:
+
+```http
+PUT buyer/users/password
+Authorization: Bearer <JWT>
+Content-Type: application/json
+
+{
+  "current_password": "cmFoYXNpYTEyMw==",
+  "new_password": "YmFydTEyMzQ1"
+}
 ```
 
 Response: `204 No Content`.
@@ -2367,38 +2388,6 @@ Response (`AccountResponses.UpdateFoto`):
 ```json
 {
   "saveFotoProfil": true
-}
-```
-
-### `PUT buyer/users/password`
-
-App method: `UserApi.changePassword`.
-
-"Simpan Password Baru" on Profil Saya. Body: `current_password` and `new_password`, each the standard base64 (with padding) of the password's UTF-8 bytes, like sign-in's `password`; the repeated new password is only checked on the device. The backend checks `current_password` only when the buyer already has a password, and the new one needs at least 8 characters. Answers `200` with the buyer in `data` (shaped like `GET buyer/users/me`), which the app does not read; it shows "Berhasil memperbaharui password anda !" and returns to the Akun dashboard. A wrong current password answers `422` with `message` `current_password: invalid`, shown as "Password lama anda salah !"; any other failure (for example `400` `new_password: requires at least 8 characters`) shows "Pembaharuan password gagal diproses !". Replaces `User/gantiPassword`.
-
-Request:
-
-```http
-PUT buyer/users/password
-Authorization: Bearer <JWT>
-Content-Type: application/json
-
-{
-  "current_password": "cmFoYXNpYTEyMw==",
-  "new_password": "YmFydTEyMzQ1"
-}
-```
-
-Response:
-
-```json
-{
-  "status_code": 200,
-  "message": "password updated successfully",
-  "data": {
-    "id": "string",
-    "name": "string"
-  }
 }
 ```
 
