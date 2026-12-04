@@ -9,10 +9,28 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - shell: bash
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: phalcon5
+      - name: render
+        shell: bash
+        working-directory: mk
         run: |
-          mkdir -p vend2 && cd vend2
-          npm pack jquery@3.8.0 >/dev/null && tar xzf jquery-*.tgz && mkdir jquery && cp package/dist/jquery.min.js package/LICENSE.txt jquery/ && rm -rf package jquery-*.tgz
-          cd ..
+          php -m | grep -i phalcon
+          php -r 'echo Phalcon\Support\Version::get(), "\n";'
+          php render.php 2>&1 | tee ../render.log
+      - name: shots
+        if: always()
+        shell: bash
+        working-directory: mk
+        run: |
+          php -S 127.0.0.1:8000 -t public >/dev/null 2>&1 &
+          npm i --silent playwright@1 >/dev/null && npx playwright install --with-deps chromium >/dev/null 2>&1
+          mkdir -p ../shots && cd .. && cp mk/shot.mjs mk/node_modules/.. 2>/dev/null; cd mk && mkdir -p shots && node shot.mjs 2>&1 | tee ../shots.log; mv shots/* ../shots/
+      - name: push
+        if: always()
+        shell: bash
+        run: |
           git config user.name probe; git config user.email probe@example.invalid
-          git add vend2 && git commit -qm "jquery download" && git push -q origin HEAD:probe-uuid-api
+          git add render.log shots.log shots && git commit -qm "marketplace render" && git push -q origin HEAD:probe-uuid-api
