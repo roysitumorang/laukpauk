@@ -9,9 +9,9 @@ require (
 	github.com/getsentry/sentry-go v0.50.0
 	github.com/goccy/go-json v0.12.0
 	github.com/godruoyi/go-snowflake v0.0.2
-	github.com/gofiber/contrib/v3/monitor v1.2.8
-	github.com/gofiber/contrib/v3/sentry v1.1.19
-	github.com/gofiber/contrib/v3/swaggo v1.0.19
+	github.com/gofiber/contrib/v3/monitor v1.2.9
+	github.com/gofiber/contrib/v3/sentry v1.1.20
+	github.com/gofiber/contrib/v3/swaggo v1.0.20
 	github.com/gofiber/fiber/v3 v3.7.0
 	github.com/gofiber/storage/valkey v0.5.0
 	github.com/gofiber/utils/v2 v2.6.6
@@ -30,7 +30,7 @@ require (
 	github.com/twmb/franz-go v1.22.4
 	github.com/urfave/cli/v3 v3.14.0
 	github.com/valyala/fasthttp v1.81.0
-	golang.org/x/crypto v0.59.0
+	golang.org/x/crypto v0.60.0
 	golang.org/x/sync v0.25.0
 )
 
