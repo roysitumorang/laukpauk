@@ -116,10 +116,35 @@ func (q *userController) V1SellerSignIn(c fiber.Ctx) error {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	tx, err := repositories.BeginTx(ctx)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	defer func(ctx context.Context) {
+		if err = tx.Rollback(ctx); errors.Is(err, pgx.ErrTxClosed) {
+			err = nil
+		}
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
+		}
+	}(ctx)
 	loginMaxFailedAttempts := helper.GetLoginMaxFailedAttempts()
 	var unlockToken string
 	if !matched {
-		if user.FailedAttempts++; user.FailedAttempts >= loginMaxFailedAttempts {
+		if user, err = q.userService.AddFailedAttempts(
+			ctx,
+			tx,
+			user.ID,
+		); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddFailedAttempts")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+		if user.FailedAttempts >= loginMaxFailedAttempts && user.UnlockToken == nil {
 			unlockToken = helper.RandomNumber(6)
 			user.UnlockToken = new(helper.ComputeHMAC(unlockToken))
 			user.LockedAt = new(models.NanoTime{Time: now})
@@ -138,21 +163,6 @@ func (q *userController) V1SellerSignIn(c fiber.Ctx) error {
 		user.UnlockToken = nil
 		user.LockedAt = nil
 	}
-	tx, err := repositories.BeginTx(ctx)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	defer func(ctx context.Context) {
-		if err = tx.Rollback(ctx); errors.Is(err, pgx.ErrTxClosed) {
-			err = nil
-		}
-		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
-		}
-	}(ctx)
 	response, err := q.userService.UpdateUser(
 		ctx,
 		tx,
@@ -593,10 +603,35 @@ func (q *userController) V1BuyerSignIn(c fiber.Ctx) error {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	tx, err := repositories.BeginTx(ctx)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	defer func(ctx context.Context) {
+		if err = tx.Rollback(ctx); errors.Is(err, pgx.ErrTxClosed) {
+			err = nil
+		}
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
+		}
+	}(ctx)
 	loginMaxFailedAttempts := helper.GetLoginMaxFailedAttempts()
 	var unlockToken string
 	if !matched {
-		if user.FailedAttempts++; user.FailedAttempts >= loginMaxFailedAttempts {
+		if user, err = q.userService.AddFailedAttempts(
+			ctx,
+			tx,
+			user.ID,
+		); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddFailedAttempts")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+		if user.FailedAttempts >= loginMaxFailedAttempts && user.UnlockToken == nil {
 			unlockToken = helper.RandomNumber(6)
 			user.UnlockToken = new(helper.ComputeHMAC(unlockToken))
 			user.LockedAt = new(models.NanoTime{Time: now})
@@ -615,21 +650,6 @@ func (q *userController) V1BuyerSignIn(c fiber.Ctx) error {
 		user.UnlockToken = nil
 		user.LockedAt = nil
 	}
-	tx, err := repositories.BeginTx(ctx)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	defer func(ctx context.Context) {
-		if err = tx.Rollback(ctx); errors.Is(err, pgx.ErrTxClosed) {
-			err = nil
-		}
-		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
-		}
-	}(ctx)
 	response, err := q.userService.UpdateUser(
 		ctx,
 		tx,
