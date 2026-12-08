@@ -118,11 +118,13 @@ func (q *userController) V1SellerSignIn(c fiber.Ctx) error {
 			JSON(c)
 	}
 	loginMaxFailedAttempts, _ := strconv.Atoi(os.Getenv("LOGIN_MAX_FAILED_ATTEMPTS"))
+	var locked bool
+	var unlockToken string
 	if !matched {
 		user.FailedAttempts++
-		if user.FailedAttempts >= loginMaxFailedAttempts {
+		if locked = user.FailedAttempts >= loginMaxFailedAttempts; locked {
 			secretKey := os.Getenv("ENCRYPTION_SECRET_KEY")
-			unlockToken := helper.RandomNumber(6)
+			unlockToken = helper.RandomNumber(6)
 			user.UnlockToken = new(helper.ComputeHMAC(unlockToken, secretKey))
 			user.LockedAt = new(models.NanoTime{Time: now})
 		}
@@ -163,7 +165,42 @@ func (q *userController) V1SellerSignIn(c fiber.Ctx) error {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	var textMessage *models.TextMessage
 	if !matched {
+		if locked {
+			if textMessage, err = q.textMessageService.CreateTextMessage(
+				ctx,
+				tx,
+				&models.TextMessage{
+					UserID:      response.ID,
+					MobilePhone: response.MobilePhone,
+					MessageType: models.TextMessageTypeOtp,
+					Body:        helper.Sprintf("Use %s to unlock your account. If you did not sign up, ignore this message.", unlockToken),
+					CreatedBy:   &response.ID,
+					CreatedAt:   models.NanoTime{Time: now},
+					UpdatedAt:   models.NanoTime{Time: now},
+				},
+			); err != nil {
+				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateTextMessage")
+				return helper.NewResponse(fiber.StatusUnprocessableEntity).
+					SetMessage(err.Error()).
+					JSON(c)
+			}
+		}
+		if textMessage != nil {
+			go func() {
+				if err = q.kafkaClient.Publish(
+					ctx,
+					models.TopicMessage{
+						Topic: models.TopicTextMessage,
+						Event: models.TopicTextMessageEventSend,
+						ID:    textMessage.ID,
+					},
+				); err != nil {
+					helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrPublish")
+				}
+			}()
+		}
 		if err = tx.Commit(ctx); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
@@ -558,11 +595,13 @@ func (q *userController) V1BuyerSignIn(c fiber.Ctx) error {
 			JSON(c)
 	}
 	loginMaxFailedAttempts, _ := strconv.Atoi(os.Getenv("LOGIN_MAX_FAILED_ATTEMPTS"))
+	var locked bool
+	var unlockToken string
 	if !matched {
 		user.FailedAttempts++
-		if user.FailedAttempts >= loginMaxFailedAttempts {
+		if locked = user.FailedAttempts >= loginMaxFailedAttempts; locked {
 			secretKey := os.Getenv("ENCRYPTION_SECRET_KEY")
-			unlockToken := helper.RandomNumber(6)
+			unlockToken = helper.RandomNumber(6)
 			user.UnlockToken = new(helper.ComputeHMAC(unlockToken, secretKey))
 			user.LockedAt = new(models.NanoTime{Time: now})
 		}
@@ -603,7 +642,42 @@ func (q *userController) V1BuyerSignIn(c fiber.Ctx) error {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	var textMessage *models.TextMessage
 	if !matched {
+		if locked {
+			if textMessage, err = q.textMessageService.CreateTextMessage(
+				ctx,
+				tx,
+				&models.TextMessage{
+					UserID:      response.ID,
+					MobilePhone: response.MobilePhone,
+					MessageType: models.TextMessageTypeOtp,
+					Body:        helper.Sprintf("Use %s to unlock your account. If you did not sign up, ignore this message.", unlockToken),
+					CreatedBy:   &response.ID,
+					CreatedAt:   models.NanoTime{Time: now},
+					UpdatedAt:   models.NanoTime{Time: now},
+				},
+			); err != nil {
+				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateTextMessage")
+				return helper.NewResponse(fiber.StatusUnprocessableEntity).
+					SetMessage(err.Error()).
+					JSON(c)
+			}
+		}
+		if textMessage != nil {
+			go func() {
+				if err = q.kafkaClient.Publish(
+					ctx,
+					models.TopicMessage{
+						Topic: models.TopicTextMessage,
+						Event: models.TopicTextMessageEventSend,
+						ID:    textMessage.ID,
+					},
+				); err != nil {
+					helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrPublish")
+				}
+			}()
+		}
 		if err = tx.Commit(ctx); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
