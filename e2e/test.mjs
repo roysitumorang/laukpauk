@@ -1221,14 +1221,14 @@ await step('account locking after too many failed sign-ins', async () => {
 
   const signUp = await api('POST', '/v1/buyer/users', { name: 'Kunci Pembeli', username: 'kuncibeli', mobile_phone: '081299990078', password: b64('rahasia123') });
   out.buyerSignUp = `${signUp.status} ${signUp.message}`;
-  out.buyerConfirmToken = sql(`SELECT octet_length(mobile_phone_confirmation_token) FROM users WHERE username = 'kuncibeli'`);
+  out.buyerConfirmToken = sql(`SELECT mobile_phone_confirmation_token ~ '^[0-9a-f]{64}$' FROM users WHERE username = 'kuncibeli'`);
   const buyerIn = await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('rahasia123') });
   out.buyerSignIn = `${buyerIn.status} ${buyerIn.message}`;
   const sellerViaBuyer = await api('POST', '/v1/buyer/users/sign_in', { login: 'sari', password: b64('baru12345') });
   out.sellerViaBuyerEndpoint = `${sellerViaBuyer.status} ${sellerViaBuyer.message}`;
   const buyerToken = buyerIn.json?.data?.id_token;
   if (buyerToken) {
-    const otp = sql(`SELECT substring(body from 'Use ([0-9]{6})') FROM text_messages WHERE mobile_phone LIKE '%81299990078' ORDER BY created_at LIMIT 1`);
+    const otp = sql(`SELECT substring(body from 'Use ([0-9]{6})') FROM text_messages WHERE user_id = (SELECT id FROM users WHERE username = 'kuncibeli') ORDER BY created_at LIMIT 1`);
     const confirm = await api('POST', '/v1/buyer/users/mobile_phone/confirm', { token: b64(otp) }, buyerToken);
     out.buyerConfirm = `${confirm.status} ${confirm.message}`;
   }
@@ -1237,7 +1237,10 @@ await step('account locking after too many failed sign-ins', async () => {
     const r = await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('salah-' + i) });
     out.buyerAttempts.push(`${i}: ${r.status} ${r.message}`);
   }
-  out.buyerRow = sql(`SELECT failed_attempts, locked_at IS NOT NULL, octet_length(unlock_token) FROM users WHERE username = 'kuncibeli'`);
+  out.buyerRow = sql(`SELECT failed_attempts, locked_at IS NOT NULL, unlock_token ~ '^[0-9a-f]{64}$' FROM users WHERE username = 'kuncibeli'`);
+  out.buyerUnlockSms = sql(`SELECT count(*) FROM text_messages WHERE user_id = (SELECT id FROM users WHERE username = 'kuncibeli') AND body LIKE '%unlock%'`);
+  const buyerRight = await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('rahasia123') });
+  out.buyerRightWhileLocked = `${buyerRight.status} ${buyerRight.message}`;
   for (const [k, v] of Object.entries(out)) console.log(`   ${k}: ${Array.isArray(v) ? '\n      ' + v.join('\n      ') : v}`);
 });
 
