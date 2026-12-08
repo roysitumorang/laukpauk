@@ -104,6 +104,11 @@ func (q *userController) V1SellerSignIn(c fiber.Ctx) error {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	if user.LockedAt != nil {
+		return helper.NewResponse(fiber.StatusBadRequest).
+			SetMessage(models.ErrUserLocked.Error()).
+			JSON(c)
+	}
 	now := time.Now().In(time.Local)
 	matched, err := helper.VerifyPassword(request.Password, *user.EncryptedPassword)
 	if err != nil {
@@ -112,13 +117,12 @@ func (q *userController) V1SellerSignIn(c fiber.Ctx) error {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	loginMaxFailedAttempts, _ := strconv.Atoi(os.Getenv("LOGIN_MAX_FAILED_ATTEMPTS"))
 	if !matched {
 		user.FailedAttempts++
-		loginMaxFailedAttempts, _ := strconv.Atoi(os.Getenv("LOGIN_MAX_FAILED_ATTEMPTS"))
 		if user.FailedAttempts >= loginMaxFailedAttempts {
 			secretKey := os.Getenv("ENCRYPTION_SECRET_KEY")
 			unlockToken := helper.RandomNumber(6)
-			user.Status = models.UserStatusLocked
 			user.UnlockToken = new(helper.ComputeHMAC(unlockToken, secretKey))
 			user.LockedAt = new(models.NanoTime{Time: now})
 		}
@@ -167,8 +171,10 @@ func (q *userController) V1SellerSignIn(c fiber.Ctx) error {
 				JSON(c)
 		}
 		err = models.ErrLoginFailed
-		if response.Status == models.UserStatusLocked {
+		if response.LockedAt != nil {
 			err = models.ErrUserLocked
+		} else if response.FailedAttempts == loginMaxFailedAttempts-1 {
+			err = models.ErrUserSignInLastAttempt
 		}
 		return helper.NewResponse(fiber.StatusBadRequest).
 			SetMessage(err.Error()).
@@ -523,35 +529,41 @@ func (q *userController) V1BuyerSignIn(c fiber.Ctx) error {
 	user, err := q.userService.FindUser(
 		ctx,
 		models.NewUserFilter().
-			WithRoles(models.RoleBuyer).
+			WithRoles(models.RoleSeller).
 			WithLogin(request.Login).
 			WithStatuses(models.UserStatusActive),
 	)
 	if errors.Is(err, models.ErrUserNotFound) || user.EncryptedPassword == nil {
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+		return helper.NewResponse(fiber.StatusBadRequest).
 			SetMessage(models.ErrLoginFailed.Error()).
 			JSON(c)
 	}
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+		return helper.NewResponse(fiber.StatusBadRequest).
 			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if user.LockedAt != nil {
+		return helper.NewResponse(fiber.StatusBadRequest).
+			SetMessage(models.ErrUserLocked.Error()).
 			JSON(c)
 	}
 	now := time.Now().In(time.Local)
 	matched, err := helper.VerifyPassword(request.Password, *user.EncryptedPassword)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrVerifyPassword")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+		return helper.NewResponse(fiber.StatusBadRequest).
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	loginMaxFailedAttempts, _ := strconv.Atoi(os.Getenv("LOGIN_MAX_FAILED_ATTEMPTS"))
 	if !matched {
 		user.FailedAttempts++
-		loginMaxFailedAttempts, _ := strconv.Atoi(os.Getenv("LOGIN_MAX_FAILED_ATTEMPTS"))
 		if user.FailedAttempts >= loginMaxFailedAttempts {
-			user.Status = models.UserStatusLocked
-			user.UnlockToken = new(helper.RandomNumber(6))
+			secretKey := os.Getenv("ENCRYPTION_SECRET_KEY")
+			unlockToken := helper.RandomNumber(6)
+			user.UnlockToken = new(helper.ComputeHMAC(unlockToken, secretKey))
 			user.LockedAt = new(models.NanoTime{Time: now})
 		}
 	} else {
@@ -587,7 +599,7 @@ func (q *userController) V1BuyerSignIn(c fiber.Ctx) error {
 	)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+		return helper.NewResponse(fiber.StatusBadRequest).
 			SetMessage(err.Error()).
 			JSON(c)
 	}
@@ -599,10 +611,12 @@ func (q *userController) V1BuyerSignIn(c fiber.Ctx) error {
 				JSON(c)
 		}
 		err = models.ErrLoginFailed
-		if response.Status == models.UserStatusLocked {
+		if response.LockedAt != nil {
 			err = models.ErrUserLocked
+		} else if response.FailedAttempts == loginMaxFailedAttempts-1 {
+			err = models.ErrUserSignInLastAttempt
 		}
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+		return helper.NewResponse(fiber.StatusBadRequest).
 			SetMessage(err.Error()).
 			JSON(c)
 	}
