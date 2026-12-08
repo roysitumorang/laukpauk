@@ -1253,6 +1253,13 @@ await step('account locking after too many failed sign-ins', async () => {
   const expiredRight = await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('rahasia123') });
   out.expiredLockRightPassword = `${expiredRight.status} ${expiredRight.message}${expiredRight.json?.data?.id_token ? ' [GOT A JWT]' : ''}`;
   out.afterExpiredRight = sql(`SELECT failed_attempts, locked_at IS NULL, unlock_token IS NULL FROM users WHERE username = 'kuncibeli'`);
+  for (let i = 1; i <= 4; i++) await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('serial-' + i) });
+  out.beforeBurst = sql(`SELECT failed_attempts, locked_at IS NOT NULL FROM users WHERE username = 'kuncibeli'`);
+  const burst = await Promise.all(Array.from({ length: 16 }, (_, i) => api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64(i % 4 === 3 ? 'rahasia123' : 'burst-' + i) })));
+  const tally = {};
+  for (const r of burst) { const k = `${r.status} ${r.message}${r.json?.data?.id_token ? ' [GOT A JWT]' : ''}`; tally[k] = (tally[k] ?? 0) + 1; }
+  out.burstResults = Object.entries(tally).map(([k, n]) => `${n}x ${k}`);
+  out.afterBurst = sql(`SELECT failed_attempts, locked_at IS NOT NULL FROM users WHERE username = 'kuncibeli'`);
   for (const [k, v] of Object.entries(out)) console.log(`   ${k}: ${Array.isArray(v) ? '\n      ' + v.join('\n      ') : v}`);
 });
 
