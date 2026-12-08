@@ -1189,7 +1189,7 @@ await step('push: registers the service worker and sends the FID', async () => {
 
 await step('account locking after too many failed sign-ins', async () => {
   const { execFileSync: run } = await import('node:child_process');
-  const sql = (q) => run('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
+  const sql = (q) => { try { return run('psql', [process.env.DB_WRITE_URL, '-At', '-c', q], { stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim(); } catch (e) { return 'SQL ERROR ' + String(e.stderr ?? e.message).slice(0, 200); } };
   const api = async (method, path, body, token) => {
     const headers = { 'Content-Type': 'application/json' };
     if (token) headers.Authorization = `Bearer ${token}`;
@@ -1199,10 +1199,12 @@ await step('account locking after too many failed sign-ins', async () => {
     return { status: r.status, message: json?.message ?? text.slice(0, 200), json };
   };
   const b64 = (s) => Buffer.from(s).toString('base64');
-  const owner = (await api('POST', '/v1/seller/users/sign_in', { login: LOGIN, password: b64(PASSWORD) })).json?.data?.id_token;
+  const ownerIn = await api('POST', '/v1/seller/users/sign_in', { login: LOGIN, password: b64(PASSWORD) });
+  console.log(`   ownerSignIn: ${ownerIn.status} ${ownerIn.message}`);
+  const owner = ownerIn.json?.data?.id_token;
   const out = {};
   const staff = await api('POST', '/v1/seller/users', { name: 'Kunci Staf', username: 'kuncistaf', mobile_phone: '081299990077', user_level: 'staff', password: b64('benar12345') }, owner);
-  out.createStaff = staff.status;
+  out.createStaff = `${staff.status} ${staff.message}`;
   const staffId = staff.json?.data?.id;
   out.sellerAttempts = [];
   for (let i = 1; i <= 6; i++) {
