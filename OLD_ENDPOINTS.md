@@ -1,6 +1,6 @@
 # Old endpoints used by laukpauk_mobile
 
-Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://github.com/roysitumorang/laukpauk_mobile), branch `dev`) makes, taken from its Retrofit interfaces in `android/app/src/main/java/id/laukpauk/data/remote/`. The list reflects the app after its seller and market code was removed (all products belong to a single seller) and after every call moved to JSON bodies, JWT auth and the `X-Version-Code` / `X-Request-Id` headers ([laukpauk_mobile#12](https://github.com/roysitumorang/laukpauk_mobile/pull/12)). Sign-in is `POST buyer/users/sign_in` and buyer registration is `POST buyer/users` ([laukpauk_mobile#13](https://github.com/roysitumorang/laukpauk_mobile/pull/13), [#14](https://github.com/roysitumorang/laukpauk_mobile/pull/14), [#26](https://github.com/roysitumorang/laukpauk_mobile/pull/26)), the home banners come from `GET buyer/banners` ([laukpauk_mobile#21](https://github.com/roysitumorang/laukpauk_mobile/pull/21)), the product lists and product search use `GET buyer/products` ([laukpauk_mobile#22](https://github.com/roysitumorang/laukpauk_mobile/pull/22)), the product detail screen uses `GET buyer/products/{id}` ([laukpauk_mobile#23](https://github.com/roysitumorang/laukpauk_mobile/pull/23)) and the cart uses `GET` / `POST buyer/cart` ([laukpauk_mobile#25](https://github.com/roysitumorang/laukpauk_mobile/pull/25), [#27](https://github.com/roysitumorang/laukpauk_mobile/pull/27)), checkout's delivery address comes from `buyer/delivery_addresses` ([laukpauk_mobile#28](https://github.com/roysitumorang/laukpauk_mobile/pull/28), [#38](https://github.com/roysitumorang/laukpauk_mobile/pull/38)) and its delivery schedule options from `GET buyer/delivery_plans/now` ([laukpauk_mobile#29](https://github.com/roysitumorang/laukpauk_mobile/pull/29)), and its delivery cost is the address's `distance_km` times `delivery_cost_per_km` of `GET buyer/setting` ([laukpauk_mobile#39](https://github.com/roysitumorang/laukpauk_mobile/pull/39)), and push notifications register the app's Firebase Installation ID with `POST buyer/notification_targets` and remove it on sign-out with `DELETE buyer/notification_targets/{fid}`, after which `DELETE buyer/users/sign_out` deletes the JWT ([laukpauk-mobile#64](https://github.com/roysitumorang/laukpauk-mobile/pull/64), [#65](https://github.com/roysitumorang/laukpauk-mobile/pull/65), [#67](https://github.com/roysitumorang/laukpauk-mobile/pull/67)), the profile screen changes the password with `PUT buyer/users/password` ([laukpauk-mobile#68](https://github.com/roysitumorang/laukpauk-mobile/pull/68)), and a locked account is unlocked with the code sent over WhatsApp through `POST buyer/users/unlock` ([laukpauk-mobile#70](https://github.com/roysitumorang/laukpauk-mobile/pull/70), [#71](https://github.com/roysitumorang/laukpauk-mobile/pull/71)), and a forgotten password is reset with a code sent over WhatsApp through `POST buyer/users/password_reset` and `POST buyer/users/password_reset/confirm` ([laukpauk-mobile#72](https://github.com/roysitumorang/laukpauk-mobile/pull/72)). These are the endpoints the app calls, not the endpoints this repository serves; use this list to map the app onto the current API.
+Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://github.com/roysitumorang/laukpauk_mobile), branch `dev`) makes, taken from its Retrofit interfaces in `android/app/src/main/java/id/laukpauk/data/remote/`. The list reflects the app after its seller and market code was removed (all products belong to a single seller) and after every call moved to JSON bodies, JWT auth and the `X-Version-Code` / `X-Request-Id` headers ([laukpauk_mobile#12](https://github.com/roysitumorang/laukpauk_mobile/pull/12)). Sign-in is `POST buyer/users/sign_in` and buyer registration is `POST buyer/users` ([laukpauk_mobile#13](https://github.com/roysitumorang/laukpauk_mobile/pull/13), [#14](https://github.com/roysitumorang/laukpauk_mobile/pull/14), [#26](https://github.com/roysitumorang/laukpauk_mobile/pull/26)), the home banners come from `GET buyer/banners` ([laukpauk_mobile#21](https://github.com/roysitumorang/laukpauk_mobile/pull/21)), the product lists and product search use `GET buyer/products` ([laukpauk_mobile#22](https://github.com/roysitumorang/laukpauk_mobile/pull/22)), the product detail screen uses `GET buyer/products/{id}` ([laukpauk_mobile#23](https://github.com/roysitumorang/laukpauk_mobile/pull/23)) and the cart uses `GET` / `POST buyer/cart` ([laukpauk_mobile#25](https://github.com/roysitumorang/laukpauk_mobile/pull/25), [#27](https://github.com/roysitumorang/laukpauk_mobile/pull/27)), checkout's delivery address comes from `buyer/delivery_addresses` ([laukpauk_mobile#28](https://github.com/roysitumorang/laukpauk_mobile/pull/28), [#38](https://github.com/roysitumorang/laukpauk_mobile/pull/38)) and its delivery schedule options from `GET buyer/delivery_plans/now` ([laukpauk_mobile#29](https://github.com/roysitumorang/laukpauk_mobile/pull/29)), and its delivery cost is the address's `distance_km` times `delivery_cost_per_km` of `GET buyer/setting` ([laukpauk_mobile#39](https://github.com/roysitumorang/laukpauk_mobile/pull/39)), and push notifications register the app's Firebase Installation ID with `POST buyer/notification_targets` and remove it on sign-out with `DELETE buyer/notification_targets/{fid}`, after which `DELETE buyer/users/sign_out` deletes the JWT ([laukpauk-mobile#64](https://github.com/roysitumorang/laukpauk-mobile/pull/64), [#65](https://github.com/roysitumorang/laukpauk-mobile/pull/65), [#67](https://github.com/roysitumorang/laukpauk-mobile/pull/67)), the profile screen changes the password with `PUT buyer/users/password` ([laukpauk-mobile#68](https://github.com/roysitumorang/laukpauk-mobile/pull/68)), and a locked account is unlocked with the code sent over WhatsApp through `POST buyer/users/unlock` ([laukpauk-mobile#70](https://github.com/roysitumorang/laukpauk-mobile/pull/70), [#71](https://github.com/roysitumorang/laukpauk-mobile/pull/71)), and a forgotten password is reset with a code sent over WhatsApp through `POST buyer/users/password_reset` and `POST buyer/users/password_reset/confirm` ([laukpauk-mobile#72](https://github.com/roysitumorang/laukpauk-mobile/pull/72)), and sign-in asks for a code sent over WhatsApp when setting `otp_required_for_login` is on ([laukpauk-mobile#73](https://github.com/roysitumorang/laukpauk-mobile/pull/73)). These are the endpoints the app calls, not the endpoints this repository serves; use this list to map the app onto the current API.
 
 ## Conventions
 
@@ -374,6 +374,13 @@ App method: `AuthApi.signIn`.
 
 Sign-in. Body: `login` (string) and `password` (string, base64 of the UTF-8 password). The backend matches `login` exactly against `username`, `email` and `mobile_phone` (stored in E.164), so the app sends a phone number typed as `0812…`, `62812…` or `812…` as `+62812…`, and a username or email lower-cased. Answers `201` with `id_token` (the JWT), `expired_at` (RFC 3339 date-time) and `user` (the signed-in user) inside the backend's `data` envelope. Wrong credentials answer `400 login failed`. After `LOGIN_MAX_FAILED_ATTEMPTS` wrong passwords in a row the account locks for `LOGIN_LOCKOUT_DURATION`: the attempt before that answers `400 you have one more attempt before your account is locked`, shown as "Kombinasi nomor telepon dan password tidak sesuai !" plus "Satu kali lagi gagal, akun anda akan terkunci. …", and a locked account answers `400 your account has been locked due to too many failed attempts`, shown as "Akun anda terkunci karena terlalu banyak percobaan masuk yang gagal." ([laukpauk-mobile#69](https://github.com/roysitumorang/laukpauk-mobile/pull/69)). The app matches these messages exactly. When the account locks the backend sends a 6-digit code over WhatsApp, and the locked alert offers "Masukkan Kode", which opens the unlock screen (`POST buyer/users/unlock`).
 
+When setting `otp_required_for_login` is on, sign-in takes two requests ([laukpauk-mobile#73](https://github.com/roysitumorang/laukpauk-mobile/pull/73)):
+
+1. **Password only.** A right password without `otp` answers `202 otp required` with no `data`. The backend sends a 6-digit code over WhatsApp, unless the pending one is younger than `LOGIN_OTP_RESEND_INTERVAL`. The login screen then hides the number and password and shows six code boxes, "Kirim ulang kode" after 60 seconds (the same sign-in without `otp`), and "Ganti nomor HP atau password".
+2. **Password and code.** The same body plus `otp` (the standard base64 of the code) answers `201` as above, while the code is younger than `LOGIN_OTP_TOKEN_AGE`. A right code also confirms an unconfirmed mobile phone.
+
+A wrong, used or expired code counts as a failed attempt. It answers `400 login otp failed`, shown as "Kode salah, sudah dipakai, atau kedaluwarsa. …". The last-attempt and locked answers are the same as for a wrong password; on the code screen the last attempt shows "Kode salah. Satu kali lagi gagal, akun anda akan terkunci.". With the setting off, `otp` is ignored.
+
 Request:
 
 ```http
@@ -383,6 +390,29 @@ Content-Type: application/json
 {
   "login": "+6281234567890",
   "password": "<base64 of the password>"
+}
+```
+
+The request with the code:
+
+```http
+POST buyer/users/sign_in
+Content-Type: application/json
+
+{
+  "login": "+6281234567890",
+  "password": "<base64 of the password>",
+  "otp": "MTIzNDU2"
+}
+```
+
+Response to the password alone when a code is needed:
+
+```json
+{
+  "status_code": 202,
+  "status": "Accepted",
+  "message": "otp required"
 }
 ```
 
