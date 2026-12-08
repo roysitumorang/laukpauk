@@ -17,10 +17,11 @@ import { renderRecipeDetail } from './pages/recipe-detail.js';
 import { renderNotifications } from './pages/notifications.js';
 import { renderBuyerPoints } from './pages/buyer-points.js';
 import { ownPasswordForm, renderUsers } from './pages/users.js';
+import { renderPasswordReset } from './pages/password-reset.js';
 import { renderUnlock } from './pages/unlock.js';
 import { startPush, stopPush } from './push.js';
 
-const PUBLIC_ROUTES = new Set(['/login', '/unlock']);
+const PUBLIC_ROUTES = new Set(['/login', '/unlock', '/password_reset']);
 let pushStarted = false;
 
 function showChrome(signedIn) {
@@ -53,7 +54,7 @@ guard((path) => {
     redirectToLogin();
     return false;
   }
-  if (signedIn && (path === '/login' || path === '/unlock' || path === '/')) {
+  if (signedIn && (path === '/login' || path === '/unlock' || path === '/password_reset' || path === '/')) {
     navigate('/transactions', { replace: true });
     return false;
   }
@@ -68,6 +69,7 @@ guard((path) => {
 
 route('/login', renderLogin);
 route('/unlock', renderUnlock);
+route('/password_reset', renderPasswordReset);
 route('/transactions', renderTransactions);
 route('/transactions/:id', renderTransaction);
 route('/products', renderProducts);

@@ -1449,7 +1449,7 @@ await step('login: a locked seller unlocks with the texted code', async () => {
     const code = decryptCode(sql(`SELECT body FROM messages WHERE user_id = (SELECT id FROM users WHERE username = 'sari') AND message_type = 'unlock' ORDER BY created_at DESC LIMIT 1`));
     const wrong = code === '000000' ? '111111' : '000000';
     await p.getByRole('button', { name: 'Buka kunci' }).click();
-    await p.locator('#codeFeedback', { hasText: 'Isi ke-6 digit kode.' }).waitFor({ state: 'visible' });
+    await p.locator('.code-feedback', { hasText: 'Isi ke-6 digit kode.' }).waitFor({ state: 'visible' });
     await boxes.first().focus();
     await p.keyboard.type(wrong);
     const typed = await boxes.evaluateAll((els) => els.map((el) => el.value).join(''));
@@ -1467,13 +1467,68 @@ await step('login: a locked seller unlocks with the texted code', async () => {
     await boxes.first().fill(code);
     const filled = await boxes.evaluateAll((els) => els.map((el) => el.value).join(''));
     if (filled !== code) throw new Error(`a whole code in the first box did not spread: ${filled}`);
-    if (await p.locator('#codeFeedback').isVisible()) throw new Error('the missing-digits note is still shown');
+    if (await p.locator('.code-feedback').isVisible()) throw new Error('the missing-digits note is still shown');
     await p.screenshot({ path: 'shots/22b-unlock.png' });
     await p.getByRole('button', { name: 'Buka kunci' }).click();
     await p.waitForURL(/#\/login\?login=sari/);
     await p.locator('.toast', { hasText: 'Kunci akun dibuka. Silakan masuk.' }).waitFor();
     await p.locator('#loginForm').waitFor();
     if (await p.locator('#login').inputValue() !== 'sari') throw new Error('the login is not filled in after unlocking');
+    await p.locator('#password').fill('baru12345');
+    await p.getByRole('button', { name: /Masuk/ }).click();
+    await p.locator('#topbar').waitFor({ state: 'visible' });
+  } finally {
+    await ctx.close();
+  }
+});
+
+await step('login: a seller resets a forgotten password with a WhatsApp code', async () => {
+  const { execFileSync: run } = await import('node:child_process');
+  const sql = (q) => run('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
+  const lastCode = () => decryptCode(sql(`SELECT body FROM messages WHERE user_id = (SELECT id FROM users WHERE username = 'sari') AND message_type = 'password_reset' ORDER BY created_at DESC LIMIT 1`));
+  const sent = () => Number(sql(`SELECT count(*) FROM messages WHERE user_id = (SELECT id FROM users WHERE username = 'sari') AND message_type = 'password_reset'`));
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const p = await ctx.newPage();
+  try {
+    await new Promise((r) => setTimeout(r, 2200));
+    await p.goto(APP + '#/login');
+    await p.locator('#login').fill('sari');
+    await p.getByRole('link', { name: 'Lupa password?' }).click();
+    await p.waitForURL(/#\/password_reset\?login=sari/);
+    if (await p.locator('#login').inputValue() !== 'sari') throw new Error('the login is not carried over');
+    await p.screenshot({ path: 'shots/23a-password-reset-request.png' });
+    const before = sent();
+    await p.getByRole('button', { name: 'Kirim kode' }).click();
+    await p.locator('#resetForm').waitFor({ state: 'visible' });
+    if (await p.locator('#resetLogin').textContent() !== 'sari') throw new Error('the reset form does not name the account');
+    for (let i = 0; i < 20 && sent() === before; i++) await p.waitForTimeout(250);
+    if (sent() !== before + 1) throw new Error('no password reset message was created');
+    const resend = p.locator('#resend');
+    if (!(await resend.isDisabled()) || !/Kirim ulang kode dalam \d+ detik/.test(await resend.textContent())) throw new Error(`resend is not counting down: ${await resend.textContent()}`);
+    const code = lastCode();
+    const boxes = p.locator('.code-box');
+    const save = p.getByRole('button', { name: 'Simpan password baru' });
+    await save.click();
+    await p.locator('.code-feedback', { hasText: 'Isi ke-6 digit kode.' }).waitFor({ state: 'visible' });
+    await boxes.first().fill(code === '000000' ? '111111' : '000000');
+    await p.locator('#password').fill('pendek');
+    await p.locator('#passwordConfirmation').fill('pendek');
+    await save.click();
+    if (!(await p.locator('#password').evaluate((el) => el.matches(':invalid')))) throw new Error('a short password passes');
+    await p.locator('#password').fill('baru12345');
+    await p.locator('#passwordConfirmation').fill('baru1234x');
+    await save.click();
+    if (!(await p.locator('#passwordConfirmation').evaluate((el) => el.matches(':invalid')))) throw new Error('a mismatched confirmation passes');
+    await p.locator('#passwordConfirmation').fill('baru12345');
+    await save.click();
+    await p.locator('#resetError', { hasText: 'Kode salah' }).waitFor();
+    const cleared = await boxes.evaluateAll((els) => els.map((el) => el.value).join(''));
+    if (cleared !== '') throw new Error(`the boxes are not cleared after a wrong code: ${cleared}`);
+    await boxes.first().fill(code);
+    await p.screenshot({ path: 'shots/23b-password-reset.png' });
+    await save.click();
+    await p.waitForURL(/#\/login\?login=sari/);
+    await p.locator('.toast', { hasText: 'Password diganti. Silakan masuk dengan password baru.' }).waitFor();
     await p.locator('#password').fill('baru12345');
     await p.getByRole('button', { name: /Masuk/ }).click();
     await p.locator('#topbar').waitFor({ state: 'visible' });

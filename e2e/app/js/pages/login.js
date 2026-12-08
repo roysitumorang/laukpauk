@@ -32,6 +32,7 @@ export async function renderLogin(_params, query) {
             </div>
             <button class="btn btn-success w-100" type="submit"><i class="fa-solid fa-right-to-bracket me-1"></i>Masuk</button>
           </form>
+          <div class="text-center mt-3"><a class="small" id="forgotPassword" href="#/password_reset">Lupa password?</a></div>
         </div>
       </div>
     </div>`);
@@ -45,6 +46,12 @@ export async function renderLogin(_params, query) {
     event.currentTarget.setAttribute('aria-label', show ? 'Sembunyikan password' : 'Tampilkan password');
   });
   (form.login.value ? password : form.login).focus();
+  // carries the typed login over to the password reset page
+  $('#forgotPassword').addEventListener('click', (event) => {
+    event.preventDefault();
+    const login = form.login.value.trim();
+    navigate(login ? `/password_reset?login=${encodeURIComponent(login)}` : '/password_reset');
+  });
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
