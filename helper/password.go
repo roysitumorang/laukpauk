@@ -2,7 +2,9 @@ package helper
 
 import (
 	"bytes"
+	"crypto/hmac"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
 	"errors"
@@ -137,4 +139,15 @@ func VerifyPassword(password, hash string) (bool, error) {
 	otherKeyLen := int32(len(otherKey))
 	return subtle.ConstantTimeEq(keyLen, otherKeyLen) == 1 &&
 		subtle.ConstantTimeCompare(key, otherKey) == 1, nil
+}
+
+func ComputeHMAC(message, key string) string {
+	mac := hmac.New(sha256.New, String2ByteSlice(key))
+	_, _ = mac.Write(String2ByteSlice(message))
+	return ByteSlice2String(mac.Sum(nil))
+}
+
+func VerifyHMAC(message, messageMAC, key string) bool {
+	expectedMAC := ComputeHMAC(message, key)
+	return hmac.Equal(String2ByteSlice(messageMAC), String2ByteSlice(expectedMAC))
 }
