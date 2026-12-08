@@ -172,10 +172,19 @@ func (q *messageService) ConsumeMessage(
 		}
 		var providerMessageID *int64
 		if message.MessageType != models.MessageTypeText {
-			otpMessage, err := helper.Decrypt(message.Body)
+			code, err := helper.Decrypt(message.Body)
 			if err != nil {
 				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDecrypt")
 				return err
+			}
+			var otpMessage string
+			switch message.MessageType {
+			case models.MessageTypeMobilePhoneConfirmation:
+				otpMessage = helper.Sprintf("Use %s to confirm your mobile number. If you did not sign up, ignore this message.", code)
+			case models.MessageTypeUnlock:
+				otpMessage = helper.Sprintf("Your account was locked after too many failed sign-in attempts. Use %s to unlock it.", code)
+			case models.MessageTypePasswordReset:
+				otpMessage = helper.Sprintf("Use %s to reset your password. If you did not ask for it, ignore this message.", code)
 			}
 			if providerMessageID, err = q.zenzivaClient.SendOTP(ctx, message.MobilePhone, otpMessage); err != nil {
 				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSendOTP")

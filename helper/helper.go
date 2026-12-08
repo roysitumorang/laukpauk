@@ -114,6 +114,9 @@ var (
 		if !ok || envEncryptionSecretKey == "" {
 			return errors.New("env ENCRYPTION_SECRET_KEY is required")
 		}
+		if n := len(envEncryptionSecretKey); n != 16 && n != 24 && n != 32 {
+			return errors.New("env ENCRYPTION_SECRET_KEY must be 16, 24 or 32 bytes (an AES key)")
+		}
 		encryptionSecretKey = String2ByteSlice(envEncryptionSecretKey)
 		return
 	})
@@ -317,8 +320,7 @@ func ValidLongitude(longitude float64) bool {
 }
 
 func Encrypt(plaintext string) (string, error) {
-	key := GetEncryptionSecretKey()
-	block, err := aes.NewCipher(key)
+	block, err := aes.NewCipher(encryptionSecretKey)
 	if err != nil {
 		return "", err
 	}
@@ -339,8 +341,7 @@ func Decrypt(cryptoText string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	key := GetEncryptionSecretKey()
-	block, err := aes.NewCipher(key)
+	block, err := aes.NewCipher(encryptionSecretKey)
 	if err != nil {
 		return "", err
 	}
