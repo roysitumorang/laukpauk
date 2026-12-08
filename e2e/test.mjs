@@ -1208,7 +1208,7 @@ await step('account locking after too many failed sign-ins', async () => {
   out.sellerAttempts = [];
   for (let i = 1; i <= 6; i++) {
     const r = await api('POST', '/v1/seller/users/sign_in', { login: 'sari', password: b64('salah-' + i) });
-    out.sellerAttempts.push(`${i}: ${r.status} ${r.message}`);
+    out.sellerAttempts.push(`${i}: ${r.status} ${r.message}${r.json?.data?.id_token ? ' [GOT A JWT]' : ''}`);
   }
   out.sellerRow = sql(`SELECT failed_attempts, locked_at IS NOT NULL, octet_length(unlock_token), unlock_token ~ '^[0-9a-f]{64}$' FROM users WHERE username = 'sari'`);
   out.sellerUnlockSms = sql(`SELECT count(*) FROM text_messages WHERE user_id = '${staffId}' AND body LIKE '%unlock%'`);
@@ -1235,7 +1235,7 @@ await step('account locking after too many failed sign-ins', async () => {
   out.buyerAttempts = [];
   for (let i = 1; i <= 6; i++) {
     const r = await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('salah-' + i) });
-    out.buyerAttempts.push(`${i}: ${r.status} ${r.message}`);
+    out.buyerAttempts.push(`${i}: ${r.status} ${r.message}${r.json?.data?.id_token ? ' [GOT A JWT]' : ''}`);
   }
   out.buyerRow = sql(`SELECT failed_attempts, locked_at IS NOT NULL, unlock_token ~ '^[0-9a-f]{64}$' FROM users WHERE username = 'kuncibeli'`);
   out.buyerUnlockSms = sql(`SELECT count(*) FROM text_messages WHERE user_id = (SELECT id FROM users WHERE username = 'kuncibeli') AND body LIKE '%unlock%'`);
