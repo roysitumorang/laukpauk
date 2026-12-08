@@ -1302,6 +1302,14 @@ await step('users: shows a locked buyer and unlocks it', async () => {
   for (let i = 1; i <= 5; i++) await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login: 'rina', password: Buffer.from('salah-ui-' + i).toString('base64') });
   await closeToasts();
   await page.goto(APP + '#/users?role=buyer&status=locked');
+  await page.waitForTimeout(500);
+  if (page.url().includes('#/login')) {
+    await page.locator('#login').fill(LOGIN);
+    await page.locator('#password').fill(PASSWORD);
+    await page.getByRole('button', { name: /Masuk/ }).click();
+    await page.locator('#topbar').waitFor({ state: 'visible' });
+    await page.goto(APP + '#/users?role=buyer&status=locked');
+  }
   const row = page.locator('tr', { hasText: 'Rina Pembeli' });
   await row.locator('.badge', { hasText: 'Terkunci' }).waitFor();
   if (await page.locator('tbody tr').count() !== 1) throw new Error('the Terkunci filter lists more than the locked buyer');
