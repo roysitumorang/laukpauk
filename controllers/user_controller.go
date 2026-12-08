@@ -877,19 +877,13 @@ func (q *userController) V1BuyerConfirmMobilePhone(c fiber.Ctx) error {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if currentUser.MobilePhoneConfirmationToken == nil {
+	if currentUser.MobilePhoneConfirmedAt != nil {
 		return helper.NewResponse(fiber.StatusOK).
 			SetMessage("mobile phone already confirmed").
 			JSON(c)
 	}
-	matched, err := helper.VerifyPassword(request.Token, *currentUser.MobilePhoneConfirmationToken)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrVerifyPassword")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	if !matched {
+	secretKey := os.Getenv("ENCRYPTION_SECRET_KEY")
+	if !helper.VerifyHMAC(request.Token, *currentUser.MobilePhoneConfirmationToken, secretKey) {
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage("mobile phone confirmation failed").
 			JSON(c)
