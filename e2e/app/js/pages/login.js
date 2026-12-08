@@ -1,7 +1,11 @@
 import { request } from '../api.js';
 import { encodePassword, saveSession } from '../auth.js';
+import { CODE_DIGITS, codeBoxes, codeBoxesHtml } from '../code-boxes.js';
 import { navigate } from '../router.js';
-import { $, alertBox, errorMessage, html, mount, setBusy } from '../ui.js';
+import { $, alertBox, errorMessage, html, mount, setBusy, toast } from '../ui.js';
+
+// seconds before another sign-in code can be asked for; the backend keeps a code younger than its own interval
+const RESEND_SECONDS = 60;
 
 export async function renderLogin(_params, query) {
   const next = query.get('next');
@@ -32,6 +36,16 @@ export async function renderLogin(_params, query) {
             </div>
             <button class="btn btn-success w-100" type="submit"><i class="fa-solid fa-right-to-bracket me-1"></i>Masuk</button>
           </form>
+          <form id="otpForm" class="d-none" novalidate>
+            <p class="small mb-3">Masukkan kode ${CODE_DIGITS} digit yang dikirim lewat WhatsApp ke nomor HP akun
+              <strong id="otpLogin"></strong>.
+              <button class="btn btn-link btn-sm p-0 align-baseline ms-1" type="button" id="changeAccount">Ganti</button></p>
+            ${codeBoxesHtml('Kode masuk')}
+            <button class="btn btn-success w-100" type="submit"><i class="fa-solid fa-right-to-bracket me-1"></i>Masuk</button>
+            <div class="text-center mt-2">
+              <button class="btn btn-link btn-sm" type="button" id="resendOtp" disabled></button>
+            </div>
+          </form>
           <div class="text-center mt-3"><a class="small" id="forgotPassword" href="#/password_reset">Lupa password?</a></div>
         </div>
       </div>
@@ -53,6 +67,59 @@ export async function renderLogin(_params, query) {
     navigate(login ? `/password_reset?login=${encodeURIComponent(login)}` : '/password_reset');
   });
 
+  const otpForm = $('#otpForm');
+  const resend = $('#resendOtp');
+  const code = codeBoxes(otpForm);
+  let timer;
+  const countdown = () => {
+    clearInterval(timer);
+    let left = RESEND_SECONDS;
+    const tick = () => {
+      // stops once the page is left
+      if (!resend.isConnected) return clearInterval(timer);
+      resend.disabled = left > 0;
+      resend.textContent = left > 0 ? `Kirim ulang kode dalam ${left} detik` : 'Kirim ulang kode';
+      if (left-- <= 0) clearInterval(timer);
+    };
+    tick();
+    timer = setInterval(tick, 1000);
+  };
+  const showError = (message, { otp = false } = {}) => {
+    const unlockUrl = `#/unlock?login=${encodeURIComponent(form.login.value.trim())}`;
+    $('#loginError').innerHTML = String(message === 'your account has been locked due to too many failed attempts'
+      ? alertBox(html`Akun Anda terkunci karena terlalu banyak percobaan masuk yang gagal.
+          <a class="alert-link" href="${unlockUrl}">Masukkan kode dari WhatsApp</a> untuk membukanya.`, 'warning')
+      : alertBox(message === 'you have one more attempt before your account is locked'
+        ? `${otp ? 'Kode' : 'Username atau password'} salah. Satu kali lagi gagal, akun Anda akan terkunci.`
+        : message === 'login otp failed'
+          ? 'Kode salah, sudah dipakai, atau kedaluwarsa. Periksa pesan WhatsApp terakhir dari kami, atau kirim ulang kode.'
+          : message));
+  };
+  // signs in, with the WhatsApp code when otp is given; answers false when the backend asks for a code (202)
+  const signIn = async (otp) => {
+    const json = { login: form.login.value.trim(), password: encodePassword(form.password.value) };
+    if (otp) json.otp = btoa(otp);
+    const data = await request('POST', '/v1/seller/users/sign_in', { auth: false, json });
+    if (!data) return false;
+    clearInterval(timer);
+    saveSession(data);
+    navigate(next && next.startsWith('/') ? next : '/transactions', { replace: true });
+    return true;
+  };
+  const backToPassword = () => {
+    clearInterval(timer);
+    otpForm.classList.add('d-none');
+    form.classList.remove('d-none');
+    $('#forgotPassword').parentElement.classList.remove('d-none');
+    password.select();
+  };
+  $('#changeAccount').addEventListener('click', () => {
+    $('#loginError').innerHTML = '';
+    form.password.value = '';
+    backToPassword();
+    form.login.select();
+  });
+
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!form.checkValidity()) {
@@ -63,24 +130,60 @@ export async function renderLogin(_params, query) {
     $('#loginError').innerHTML = '';
     setBusy(button, true);
     try {
-      const data = await request('POST', '/v1/seller/users/sign_in', {
-        auth: false,
-        json: { login: form.login.value.trim(), password: encodePassword(form.password.value) },
-      });
-      saveSession(data);
-      navigate(next && next.startsWith('/') ? next : '/transactions', { replace: true });
+      if (!await signIn()) {
+        // the setting asks for a WhatsApp code: the password stays in the hidden form for the next step
+        $('#otpLogin').textContent = form.login.value.trim();
+        form.classList.add('d-none');
+        $('#forgotPassword').parentElement.classList.add('d-none');
+        otpForm.classList.remove('d-none');
+        otpForm.classList.remove('was-validated');
+        code.clear();
+        countdown();
+      }
     } catch (error) {
-      const message = errorMessage(error);
-      const unlockUrl = `#/unlock?login=${encodeURIComponent(form.login.value.trim())}`;
-      $('#loginError').innerHTML = String(message === 'your account has been locked due to too many failed attempts'
-        ? alertBox(html`Akun Anda terkunci karena terlalu banyak percobaan masuk yang gagal.
-            <a class="alert-link" href="${unlockUrl}">Masukkan kode dari WhatsApp</a> untuk membukanya.`, 'warning')
-        : alertBox(message === 'you have one more attempt before your account is locked'
-          ? 'Username atau password salah. Satu kali lagi gagal, akun Anda akan terkunci.'
-          : message));
+      showError(errorMessage(error));
       password.select();
     } finally {
       setBusy(button, false);
+    }
+  });
+
+  otpForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!code.check()) {
+      otpForm.classList.add('was-validated');
+      return;
+    }
+    const button = otpForm.querySelector('[type=submit]');
+    $('#loginError').innerHTML = '';
+    setBusy(button, true);
+    try {
+      await signIn(code.code());
+    } catch (error) {
+      const message = errorMessage(error);
+      showError(message, { otp: true });
+      if (message === 'your account has been locked due to too many failed attempts' || message === 'login failed') {
+        backToPassword();
+      } else {
+        code.clear();
+      }
+    } finally {
+      setBusy(button, false);
+    }
+  });
+
+  resend.addEventListener('click', async () => {
+    $('#loginError').innerHTML = '';
+    setBusy(resend, true);
+    try {
+      await signIn();
+      code.clear();
+      toast('Kode baru dikirim lewat WhatsApp.');
+      countdown();
+    } catch (error) {
+      showError(errorMessage(error));
+    } finally {
+      setBusy(resend, false);
     }
   });
 }

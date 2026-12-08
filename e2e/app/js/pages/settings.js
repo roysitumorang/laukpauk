@@ -81,7 +81,7 @@ export async function renderSettings(_params, _query, isCurrent) {
               </div>
             </div>
           </div>
-          <div class="col-12">${toggle('otp_required_for_login', 'Wajib OTP saat pembeli masuk', s.otp_required_for_login)}</div>
+          <div class="col-12">${toggle('otp_required_for_login', 'Wajib kode WhatsApp saat masuk (penjual & pembeli)', s.otp_required_for_login)}</div>
         </div>`)}
 
       ${section('Pengiriman', 'fa-truck', html`

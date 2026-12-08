@@ -1600,6 +1600,54 @@ await step('login: a seller resets a forgotten password with a WhatsApp code', a
   }
 });
 
+await step('login: a WhatsApp code is asked when the setting is on', async () => {
+  const { execFileSync: run } = await import('node:child_process');
+  const sql = (q) => run('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
+  const lastCode = () => decryptCode(sql(`SELECT body FROM messages WHERE user_id = (SELECT id FROM users WHERE username = 'sari') AND message_type = 'login' ORDER BY created_at DESC LIMIT 1`));
+  const codes = () => Number(sql(`SELECT count(*) FROM messages WHERE user_id = (SELECT id FROM users WHERE username = 'sari') AND message_type = 'login'`));
+  // the owner turns it on in the settings page
+  await page.goto(APP + '#/settings');
+  const toggle = page.getByLabel('Wajib kode WhatsApp saat masuk (penjual & pembeli)');
+  await toggle.waitFor();
+  await toggle.check();
+  await page.getByRole('button', { name: 'Simpan pengaturan' }).click();
+  await page.locator('.toast', { hasText: 'Pengaturan disimpan.' }).waitFor();
+  if (sql(`SELECT otp_required_for_login FROM setting`) !== 't') throw new Error('the setting was not saved');
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const p = await ctx.newPage();
+  try {
+    await new Promise((r) => setTimeout(r, 2200));
+    await p.goto(APP + '#/login');
+    await p.locator('#login').fill('sari');
+    await p.locator('#password').fill('baru12345');
+    const before = codes();
+    await p.getByRole('button', { name: /Masuk/ }).first().click();
+    await p.locator('#otpForm').waitFor({ state: 'visible' });
+    if (await p.locator('#loginForm').isVisible()) throw new Error('the password form is still shown');
+    if (await p.locator('#otpLogin').textContent() !== 'sari') throw new Error('the code form does not name the account');
+    for (let i = 0; i < 20 && codes() === before; i++) await p.waitForTimeout(250);
+    if (codes() !== before + 1) throw new Error('no login message was created');
+    if (!(await p.locator('#resendOtp').isDisabled())) throw new Error('resend is not counting down');
+    const code = lastCode();
+    const boxes = p.locator('#otpForm .code-box');
+    const enter = p.locator('#otpForm').getByRole('button', { name: /Masuk/ });
+    await enter.click();
+    await p.locator('#otpForm .code-feedback', { hasText: 'Isi ke-6 digit kode.' }).waitFor({ state: 'visible' });
+    await boxes.first().fill(code === '000000' ? '111111' : '000000');
+    await enter.click();
+    await p.locator('#loginError', { hasText: 'Kode salah, sudah dipakai, atau kedaluwarsa' }).waitFor();
+    if (!(await p.locator('#otpForm').isVisible())) throw new Error('a wrong code left the code form');
+    await boxes.first().fill(code);
+    await p.screenshot({ path: 'shots/24-login-otp.png' });
+    await enter.click();
+    await p.locator('#topbar').waitFor({ state: 'visible' });
+    if (sql(`SELECT failed_attempts, otp_secret IS NULL FROM users WHERE username = 'sari'`) !== '0|t') throw new Error('the sign-in did not reset the code');
+  } finally {
+    await ctx.close();
+    sql(`UPDATE setting SET otp_required_for_login = false`);
+  }
+});
+
 await step('signs out', async () => {
   await page.getByRole('button', { name: 'Keluar' }).click();
   await page.waitForURL(/#\/login/);
