@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/roysitumorang/laukpauk/helper"
@@ -37,6 +38,11 @@ type UserService interface {
 		oldPhoto,
 		newPhoto string,
 	) error
+	AddFailedAttempts(
+		ctx context.Context,
+		tx pgx.Tx,
+		userID uuid.UUID,
+	) (*models.User, error)
 }
 
 type userService struct {
@@ -132,4 +138,20 @@ func (q *userService) ReplacePhoto(
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplacePhoto")
 	}
 	return err
+}
+
+func (q *userService) AddFailedAttempts(
+	ctx context.Context,
+	tx pgx.Tx,
+	userID uuid.UUID,
+) (*models.User, error) {
+	ctxt := "UserService-AddFailedAttempts"
+	response, err := q.userRepository.AddFailedAttempts(ctx, tx, userID)
+	if errors.Is(err, models.ErrUserNotFound) {
+		return response, err
+	}
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddFailedAttempts")
+	}
+	return response, err
 }
