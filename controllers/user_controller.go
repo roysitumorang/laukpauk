@@ -199,6 +199,13 @@ func (q *userController) signIn(c fiber.Ctx, role, ctxt string) error {
 	if !matched {
 		var message *models.Message
 		if unlockToken != "" {
+			var encryptedUnlockToken string
+			if encryptedUnlockToken, err = helper.Encrypt(unlockToken); err != nil {
+				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrEncrypt")
+				return helper.NewResponse(fiber.StatusUnprocessableEntity).
+					SetMessage(err.Error()).
+					JSON(c)
+			}
 			if message, err = q.messageService.CreateMessage(
 				ctx,
 				tx,
@@ -206,7 +213,7 @@ func (q *userController) signIn(c fiber.Ctx, role, ctxt string) error {
 					UserID:      response.ID,
 					MobilePhone: response.MobilePhone,
 					MessageType: models.MessageTypeUnlock,
-					Body:        helper.Sprintf("Your account was locked after too many failed sign-in attempts. Use %s to unlock it.", unlockToken),
+					Body:        encryptedUnlockToken,
 					CreatedBy:   &response.ID,
 					CreatedAt:   models.NanoTime{Time: now},
 					UpdatedAt:   models.NanoTime{Time: now},
@@ -541,6 +548,13 @@ func (q *userController) V1BuyerSignUp(c fiber.Ctx) error {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	encryptedMobilePhoneConfirmationCode, err := helper.Encrypt(mobilePhoneConfirmationToken)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrEncrypt")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
 	message, err := q.messageService.CreateMessage(
 		ctx,
 		tx,
@@ -548,7 +562,7 @@ func (q *userController) V1BuyerSignUp(c fiber.Ctx) error {
 			UserID:      response.ID,
 			MobilePhone: response.MobilePhone,
 			MessageType: models.MessageTypeMobilePhoneConfirmation,
-			Body:        helper.Sprintf("Use %s to confirm your mobile number. If you did not sign up, ignore this message.", mobilePhoneConfirmationToken),
+			Body:        encryptedMobilePhoneConfirmationCode,
 			CreatedBy:   &response.ID,
 			CreatedAt:   models.NanoTime{Time: now},
 			UpdatedAt:   models.NanoTime{Time: now},
