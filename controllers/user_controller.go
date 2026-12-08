@@ -54,6 +54,8 @@ func (q *userController) Mount(r fiber.Router) {
 	r.Group("/v1/seller").
 		Post("/sign_in", q.V1SellerSignIn).
 		Post("/unlock", q.V1SellerUnlock).
+		Post("/password_reset", q.V1SellerRequestPasswordReset).
+		Post("/password_reset/confirm", q.V1SellerResetPassword).
 		Get("/me", sellerKeyAuth, q.V1SellerMe).
 		Put("/password", sellerKeyAuth, q.V1SellerChangePassword).
 		Delete("/sign_out", sellerKeyAuth, q.V1SellerSignOut).
@@ -69,6 +71,8 @@ func (q *userController) Mount(r fiber.Router) {
 		Post("", q.V1BuyerSignUp).
 		Post("/sign_in", q.V1BuyerSignIn).
 		Post("/unlock", q.V1BuyerUnlock).
+		Post("/password_reset", q.V1BuyerRequestPasswordReset).
+		Post("/password_reset/confirm", q.V1BuyerResetPassword).
 		Get("/me", buyerKeyAuth, q.V1BuyerMe).
 		Put("/password", buyerKeyAuth, q.V1BuyerChangePassword).
 		Delete("/sign_out", buyerKeyAuth, q.V1BuyerSignOut).
@@ -613,6 +617,7 @@ func (q *userController) unlock(c fiber.Ctx, role, ctxt string) error {
 	ctx := c.Context()
 	request, statusCode, err := sanitizers.ValidateUnlock(ctx, c)
 	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateUnlock")
 		return helper.NewResponse(statusCode).
 			SetMessage(err.Error()).
 			JSON(c)
@@ -693,6 +698,262 @@ func (q *userController) unlock(c fiber.Ctx, role, ctxt string) error {
 	}
 	return helper.NewResponse(fiber.StatusOK).
 		SetMessage("account unlocked successfully").
+		JSON(c)
+}
+
+func (q *userController) V1SellerRequestPasswordReset(c fiber.Ctx) error {
+	return q.requestPasswordReset(c, models.RoleSeller, "UserController-V1SellerRequestPasswordReset")
+}
+
+func (q *userController) V1BuyerRequestPasswordReset(c fiber.Ctx) error {
+	return q.requestPasswordReset(c, models.RoleBuyer, "UserController-V1BuyerRequestPasswordReset")
+}
+
+// requestPasswordReset sends a 6-digit password reset code over WhatsApp to the account's mobile phone. It answers
+// the same whether or not the login exists, and sends nothing while the last code is younger than
+// PASSWORD_RESET_RESEND_INTERVAL.
+func (q *userController) requestPasswordReset(c fiber.Ctx, role, ctxt string) error {
+	ctx := c.Context()
+	request, statusCode, err := sanitizers.ValidatePasswordResetRequest(ctx, c)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidatePasswordResetRequest")
+		return helper.NewResponse(statusCode).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	const sentMessage = "if the account exists, a password reset code has been sent to its mobile phone"
+	user, err := q.userService.FindUser(
+		ctx,
+		models.NewUserFilter().
+			WithRoles(role).
+			WithLogin(request.Login).
+			WithStatuses(models.UserStatusActive),
+	)
+	if errors.Is(err, models.ErrUserNotFound) {
+		return helper.NewResponse(fiber.StatusOK).
+			SetMessage(sentMessage).
+			JSON(c)
+	}
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	tx, err := repositories.BeginTx(ctx)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	defer func(ctx context.Context) {
+		if err = tx.Rollback(ctx); errors.Is(err, pgx.ErrTxClosed) {
+			err = nil
+		}
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
+		}
+	}(ctx)
+	if user, err = q.userService.LockUser(ctx, tx, user.ID); err != nil {
+		if errors.Is(err, models.ErrUserNotFound) {
+			return helper.NewResponse(fiber.StatusOK).
+				SetMessage(sentMessage).
+				JSON(c)
+		}
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockUser")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	now := time.Now()
+	if user.Status != models.UserStatusActive ||
+		(user.PasswordResetSentAt != nil && user.PasswordResetSentAt.Add(helper.GetPasswordResetResendInterval()).After(now)) {
+		return helper.NewResponse(fiber.StatusOK).
+			SetMessage(sentMessage).
+			JSON(c)
+	}
+	passwordResetToken := helper.RandomNumber(6)
+	encryptedPasswordResetToken, err := helper.Encrypt(passwordResetToken)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrEncrypt")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	user.PasswordResetToken = new(helper.ComputeHMAC(passwordResetToken))
+	user.PasswordResetSentAt = new(models.NanoTime{Time: now})
+	if _, err = q.userService.UpdateUser(ctx, tx, user); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	message, err := q.messageService.CreateMessage(
+		ctx,
+		tx,
+		&models.Message{
+			UserID:      user.ID,
+			MobilePhone: user.MobilePhone,
+			MessageType: models.MessageTypePasswordReset,
+			Body:        encryptedPasswordResetToken,
+			CreatedBy:   &user.ID,
+			CreatedAt:   models.NanoTime{Time: now},
+			UpdatedAt:   models.NanoTime{Time: now},
+		},
+	)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateMessage")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err = tx.Commit(ctx); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	go func() {
+		if err := q.kafkaClient.Publish(
+			ctx,
+			models.TopicPayload{
+				Topic: models.TopicMessage,
+				Event: models.TopicMessageEventSend,
+				ID:    message.ID,
+			},
+		); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrPublish")
+		}
+	}()
+	return helper.NewResponse(fiber.StatusOK).
+		SetMessage(sentMessage).
+		JSON(c)
+}
+
+func (q *userController) V1SellerResetPassword(c fiber.Ctx) error {
+	return q.resetPassword(c, models.RoleSeller, "UserController-V1SellerResetPassword")
+}
+
+func (q *userController) V1BuyerResetPassword(c fiber.Ctx) error {
+	return q.resetPassword(c, models.RoleBuyer, "UserController-V1BuyerResetPassword")
+}
+
+// resetPassword sets a new password with a code from requestPasswordReset younger than PASSWORD_RESET_TOKEN_AGE. It
+// also unlocks the account and signs it out everywhere. A wrong code counts as a failed attempt, and from
+// 2 x LOGIN_MAX_FAILED_ATTEMPTS on it discards the code, so guessing needs a new code each time.
+func (q *userController) resetPassword(c fiber.Ctx, role, ctxt string) error {
+	ctx := c.Context()
+	request, statusCode, err := sanitizers.ValidatePasswordReset(ctx, c)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidatePasswordReset")
+		return helper.NewResponse(statusCode).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	user, err := q.userService.FindUser(
+		ctx,
+		models.NewUserFilter().
+			WithRoles(role).
+			WithLogin(request.Login).
+			WithStatuses(models.UserStatusActive),
+	)
+	if errors.Is(err, models.ErrUserNotFound) {
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(models.ErrPasswordResetFailed.Error()).
+			JSON(c)
+	}
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	tx, err := repositories.BeginTx(ctx)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	defer func(ctx context.Context) {
+		if err = tx.Rollback(ctx); errors.Is(err, pgx.ErrTxClosed) {
+			err = nil
+		}
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
+		}
+	}(ctx)
+	if user, err = q.userService.LockUser(ctx, tx, user.ID); err != nil {
+		if errors.Is(err, models.ErrUserNotFound) {
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(models.ErrPasswordResetFailed.Error()).
+				JSON(c)
+		}
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockUser")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	now := time.Now()
+	if user.Status != models.UserStatusActive ||
+		user.PasswordResetToken == nil ||
+		user.PasswordResetSentAt == nil ||
+		!user.PasswordResetSentAt.Add(helper.GetPasswordResetTokenAge()).After(now) {
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(models.ErrPasswordResetFailed.Error()).
+			JSON(c)
+	}
+	matched := helper.VerifyHMAC(request.Token, *user.PasswordResetToken)
+	if matched {
+		encryptedPassword, err := helper.HashPassword(request.Password)
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrHashPassword")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+		user.EncryptedPassword = &encryptedPassword
+		user.PasswordChangedAt = new(models.NanoTime{Time: now})
+		user.PasswordResetToken = nil
+		user.FailedAttempts = 0
+		user.UnlockToken = nil
+		user.LockedAt = nil
+	} else if user.FailedAttempts++; user.FailedAttempts >= 2*helper.GetLoginMaxFailedAttempts() {
+		user.PasswordResetToken = nil
+	}
+	if _, err = q.userService.UpdateUser(ctx, tx, user); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if matched {
+		if _, err = q.jsonWebTokenService.DeleteJsonWebToken(
+			ctx,
+			tx,
+			models.NewJsonWebTokenFilter().
+				WithUserIDs(user.ID),
+		); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteJsonWebToken")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+	}
+	if err = tx.Commit(ctx); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if !matched {
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(models.ErrPasswordResetFailed.Error()).
+			JSON(c)
+	}
+	return helper.NewResponse(fiber.StatusOK).
+		SetMessage("password reset successfully").
 		JSON(c)
 }
 
