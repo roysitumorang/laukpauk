@@ -341,7 +341,7 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 	controllers.NewUserController(
 		q.UserService,
 		q.JsonWebTokenService,
-		q.TextMessageService,
+		q.MessageService,
 		q.NotificationService,
 		q.KafkaClient,
 		q.SettingService,

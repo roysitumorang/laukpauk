@@ -108,9 +108,9 @@ func (q *transactionController) V1BuyerCreate(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	messages := make([]models.TopicMessage, len(notificationIDs))
+	messages := make([]models.TopicPayload, len(notificationIDs))
 	for i := range notificationIDs {
-		messages[i] = models.TopicMessage{
+		messages[i] = models.TopicPayload{
 			Topic: models.TopicNotification,
 			Event: models.TopicNotificationEventSend,
 			ID:    notificationIDs[i],

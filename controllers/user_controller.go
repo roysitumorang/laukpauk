@@ -21,7 +21,7 @@ import (
 type userController struct {
 	userService         services.UserService
 	jsonWebTokenService services.JsonWebTokenService
-	textMessageService  services.TextMessageService
+	messageService      services.MessageService
 	notificationService services.NotificationService
 	kafkaClient         *externals.KafkaClient
 	settingService      services.SettingService
@@ -31,7 +31,7 @@ type userController struct {
 func NewUserController(
 	userService services.UserService,
 	jsonWebTokenService services.JsonWebTokenService,
-	textMessageService services.TextMessageService,
+	messageService services.MessageService,
 	notificationService services.NotificationService,
 	kafkaClient *externals.KafkaClient,
 	settingService services.SettingService,
@@ -42,7 +42,7 @@ func NewUserController(
 		photoService:        photoService,
 		userService:         userService,
 		jsonWebTokenService: jsonWebTokenService,
-		textMessageService:  textMessageService,
+		messageService:      messageService,
 		notificationService: notificationService,
 		kafkaClient:         kafkaClient,
 	}
@@ -197,22 +197,29 @@ func (q *userController) signIn(c fiber.Ctx, role, ctxt string) error {
 			JSON(c)
 	}
 	if !matched {
-		var textMessage *models.TextMessage
+		var message *models.Message
 		if unlockToken != "" {
-			if textMessage, err = q.textMessageService.CreateTextMessage(
+			var encryptedUnlockToken string
+			if encryptedUnlockToken, err = helper.Encrypt(unlockToken); err != nil {
+				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrEncrypt")
+				return helper.NewResponse(fiber.StatusUnprocessableEntity).
+					SetMessage(err.Error()).
+					JSON(c)
+			}
+			if message, err = q.messageService.CreateMessage(
 				ctx,
 				tx,
-				&models.TextMessage{
+				&models.Message{
 					UserID:      response.ID,
 					MobilePhone: response.MobilePhone,
-					MessageType: models.TextMessageTypeOtp,
-					Body:        helper.Sprintf("Your account was locked after too many failed sign-in attempts. Use %s to unlock it.", unlockToken),
+					MessageType: models.MessageTypeUnlock,
+					Body:        encryptedUnlockToken,
 					CreatedBy:   &response.ID,
 					CreatedAt:   models.NanoTime{Time: now},
 					UpdatedAt:   models.NanoTime{Time: now},
 				},
 			); err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateTextMessage")
+				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateMessage")
 				return helper.NewResponse(fiber.StatusUnprocessableEntity).
 					SetMessage(err.Error()).
 					JSON(c)
@@ -224,14 +231,14 @@ func (q *userController) signIn(c fiber.Ctx, role, ctxt string) error {
 				SetMessage(err.Error()).
 				JSON(c)
 		}
-		if textMessage != nil {
+		if message != nil {
 			go func() {
 				if err := q.kafkaClient.Publish(
 					ctx,
-					models.TopicMessage{
-						Topic: models.TopicTextMessage,
-						Event: models.TopicTextMessageEventSend,
-						ID:    textMessage.ID,
+					models.TopicPayload{
+						Topic: models.TopicMessage,
+						Event: models.TopicMessageEventSend,
+						ID:    message.ID,
 					},
 				); err != nil {
 					helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrPublish")
@@ -541,21 +548,28 @@ func (q *userController) V1BuyerSignUp(c fiber.Ctx) error {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	textMessage, err := q.textMessageService.CreateTextMessage(
+	encryptedMobilePhoneConfirmationCode, err := helper.Encrypt(mobilePhoneConfirmationToken)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrEncrypt")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	message, err := q.messageService.CreateMessage(
 		ctx,
 		tx,
-		&models.TextMessage{
+		&models.Message{
 			UserID:      response.ID,
 			MobilePhone: response.MobilePhone,
-			MessageType: models.TextMessageTypeOtp,
-			Body:        helper.Sprintf("Use %s to confirm your mobile number. If you did not sign up, ignore this message.", mobilePhoneConfirmationToken),
+			MessageType: models.MessageTypeMobilePhoneConfirmation,
+			Body:        encryptedMobilePhoneConfirmationCode,
 			CreatedBy:   &response.ID,
 			CreatedAt:   models.NanoTime{Time: now},
 			UpdatedAt:   models.NanoTime{Time: now},
 		},
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateTextMessage")
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateMessage")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
 			JSON(c)
@@ -569,10 +583,10 @@ func (q *userController) V1BuyerSignUp(c fiber.Ctx) error {
 	go func() {
 		if err = q.kafkaClient.Publish(
 			ctx,
-			models.TopicMessage{
-				Topic: models.TopicTextMessage,
-				Event: models.TopicTextMessageEventSend,
-				ID:    textMessage.ID,
+			models.TopicPayload{
+				Topic: models.TopicMessage,
+				Event: models.TopicMessageEventSend,
+				ID:    message.ID,
 			},
 		); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrPublish")

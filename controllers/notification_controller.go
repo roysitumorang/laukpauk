@@ -567,7 +567,7 @@ func (q *notificationController) V1SellerSend(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if err = q.kafkaClient.Publish(ctx, models.TopicMessage{
+	if err = q.kafkaClient.Publish(ctx, models.TopicPayload{
 		Topic: models.TopicNotification,
 		Event: models.TopicNotificationEventSend,
 		ID:    response.ID,

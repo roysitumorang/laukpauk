@@ -37,7 +37,7 @@ type Service struct {
 	ProductCategoryService    services.ProductCategoryService
 	ProductService            services.ProductService
 	ProductVariantService     services.ProductVariantService
-	TextMessageService        services.TextMessageService
+	MessageService            services.MessageService
 	SettingService            services.SettingService
 	DeliveryPlanService       services.DeliveryPlanService
 	PointService              services.PointService
@@ -94,9 +94,9 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrPing")
 		return nil, err
 	}
-	messages := make([]models.TopicMessage, len(models.SliceTopics))
+	messages := make([]models.TopicPayload, len(models.SliceTopics))
 	for i, topic := range models.SliceTopics {
-		messages[i] = models.TopicMessage{
+		messages[i] = models.TopicPayload{
 			Topic: models.Topic(topic),
 		}
 	}
@@ -149,7 +149,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 	productCategoryRepository := repositories.NewProductCategoryRepository(dbRead, dbWrite)
 	productRepository := repositories.NewProductRepository(dbRead, dbWrite)
 	productVariantRepository := repositories.NewProductVariantRepository(dbRead, dbWrite)
-	textMessageRepository := repositories.NewTextMessageRepository(dbRead, dbWrite)
+	messageRepository := repositories.NewMessageRepository(dbRead, dbWrite)
 	settingRepository := repositories.NewSettingRepository(dbRead, dbWrite)
 	deliveryPlanRepository := repositories.NewDeliveryPlanRepository(dbRead, dbWrite)
 	pointRepository := repositories.NewPointRepository(dbRead, dbWrite)
@@ -175,7 +175,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 	productCategoryService := services.NewProductCategoryService(productCategoryRepository)
 	productService := services.NewProductService(productRepository)
 	productVariantService := services.NewProductVariantService(productVariantRepository, productRepository)
-	textMessageService := services.NewTextMessageService(textMessageRepository, kafkaClient, zenzivaClient)
+	messageService := services.NewMessageService(messageRepository, kafkaClient, zenzivaClient)
 	settingService := services.NewSettingService(settingRepository)
 	deliveryPlanService := services.NewDeliveryPlanService(deliveryPlanRepository)
 	pointService := services.NewPointService(
@@ -236,7 +236,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		ProductCategoryService:    productCategoryService,
 		ProductService:            productService,
 		ProductVariantService:     productVariantService,
-		TextMessageService:        textMessageService,
+		MessageService:            messageService,
 		SettingService:            settingService,
 		DeliveryPlanService:       deliveryPlanService,
 		PointService:              pointService,
@@ -290,12 +290,12 @@ func (q *Service) Consume(ctx context.Context) error {
 		q.KafkaClient.AllowRebalance()
 		for _, record := range records {
 			now := time.Now()
-			var message models.TopicMessage
+			var message models.TopicPayload
 			err := json.Unmarshal(record.Value, &message)
 			if err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrUnmarshal")
 			} else {
-				if err = q.TextMessageService.ConsumeMessage(ctx, message.Topic, message); err != nil {
+				if err = q.MessageService.ConsumeMessage(ctx, message.Topic, message); err != nil {
 					helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrConsumeMessage")
 				}
 				if err = q.NotificationService.ConsumeMessage(ctx, message.Topic, message); err != nil {
