@@ -1187,6 +1187,59 @@ await step('push: registers the service worker and sends the FID', async () => {
   }
 });
 
+await step('account locking after too many failed sign-ins', async () => {
+  const { execFileSync: run } = await import('node:child_process');
+  const sql = (q) => run('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
+  const api = async (method, path, body, token) => {
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const r = await fetch('http://localhost:19000' + path, { method, headers, body: body && JSON.stringify(body) });
+    const text = await r.text();
+    let json = null; try { json = JSON.parse(text); } catch {}
+    return { status: r.status, message: json?.message ?? text.slice(0, 200), json };
+  };
+  const b64 = (s) => Buffer.from(s).toString('base64');
+  const owner = (await api('POST', '/v1/seller/users/sign_in', { login: LOGIN, password: b64(PASSWORD) })).json?.data?.id_token;
+  const out = {};
+  const staff = await api('POST', '/v1/seller/users', { name: 'Kunci Staf', username: 'kuncistaf', mobile_phone: '081299990077', user_level: 'staff', password: b64('benar12345') }, owner);
+  out.createStaff = staff.status;
+  const staffId = staff.json?.data?.id;
+  out.sellerAttempts = [];
+  for (let i = 1; i <= 6; i++) {
+    const r = await api('POST', '/v1/seller/users/sign_in', { login: 'kuncistaf', password: b64('salah-' + i) });
+    out.sellerAttempts.push(`${i}: ${r.status} ${r.message}`);
+  }
+  out.sellerRow = sql(`SELECT failed_attempts, locked_at IS NOT NULL, octet_length(unlock_token), unlock_token ~ '^[0-9a-f]{64}$' FROM users WHERE username = 'kuncistaf'`);
+  out.sellerUnlockSms = sql(`SELECT count(*) FROM text_messages WHERE user_id = '${staffId}' AND body LIKE '%unlock%'`);
+  const right = await api('POST', '/v1/seller/users/sign_in', { login: 'kuncistaf', password: b64('benar12345') });
+  out.sellerRightWhileLocked = `${right.status} ${right.message}`;
+  const activate = await api('PUT', `/v1/seller/users/${staffId}/activate`, null, owner);
+  out.ownerActivate = `${activate.status} ${activate.message}`;
+  const afterActivate = await api('POST', '/v1/seller/users/sign_in', { login: 'kuncistaf', password: b64('benar12345') });
+  out.sellerAfterActivate = `${afterActivate.status} ${afterActivate.message}`;
+
+  const signUp = await api('POST', '/v1/buyer/users', { name: 'Kunci Pembeli', username: 'kuncibeli', mobile_phone: '081299990078', password: b64('rahasia123') });
+  out.buyerSignUp = `${signUp.status} ${signUp.message}`;
+  out.buyerConfirmToken = sql(`SELECT octet_length(mobile_phone_confirmation_token) FROM users WHERE username = 'kuncibeli'`);
+  const buyerIn = await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('rahasia123') });
+  out.buyerSignIn = `${buyerIn.status} ${buyerIn.message}`;
+  const sellerViaBuyer = await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncistaf', password: b64('benar12345') });
+  out.sellerViaBuyerEndpoint = `${sellerViaBuyer.status} ${sellerViaBuyer.message}`;
+  const buyerToken = buyerIn.json?.data?.id_token;
+  if (buyerToken) {
+    const otp = sql(`SELECT substring(body from 'Use ([0-9]{6})') FROM text_messages WHERE mobile_phone LIKE '%81299990078' ORDER BY created_at LIMIT 1`);
+    const confirm = await api('POST', '/v1/buyer/users/mobile_phone/confirm', { token: b64(otp) }, buyerToken);
+    out.buyerConfirm = `${confirm.status} ${confirm.message}`;
+  }
+  out.buyerAttempts = [];
+  for (let i = 1; i <= 6; i++) {
+    const r = await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('salah-' + i) });
+    out.buyerAttempts.push(`${i}: ${r.status} ${r.message}`);
+  }
+  out.buyerRow = sql(`SELECT failed_attempts, locked_at IS NOT NULL, octet_length(unlock_token) FROM users WHERE username = 'kuncibeli'`);
+  for (const [k, v] of Object.entries(out)) console.log(`   ${k}: ${Array.isArray(v) ? '\n      ' + v.join('\n      ') : v}`);
+});
+
 await step('signs out', async () => {
   await page.getByRole('button', { name: 'Keluar' }).click();
   await page.waitForURL(/#\/login/);
