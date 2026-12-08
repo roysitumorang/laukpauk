@@ -116,8 +116,10 @@ func (q *userController) V1SellerSignIn(c fiber.Ctx) error {
 		user.FailedAttempts++
 		loginMaxFailedAttempts, _ := strconv.Atoi(os.Getenv("LOGIN_MAX_FAILED_ATTEMPTS"))
 		if user.FailedAttempts >= loginMaxFailedAttempts {
+			secretKey := os.Getenv("ENCRYPTION_SECRET_KEY")
+			unlockToken := helper.RandomNumber(6)
 			user.Status = models.UserStatusLocked
-			user.UnlockToken = new(helper.RandomNumber(6))
+			user.UnlockToken = new(helper.ComputeHMAC(unlockToken, secretKey))
 			user.LockedAt = new(models.NanoTime{Time: now})
 		}
 	} else {
@@ -393,14 +395,9 @@ func (q *userController) V1BuyerSignUp(c fiber.Ctx) error {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	secretKey := os.Getenv("ENCRYPTION_SECRET_KEY")
 	mobilePhoneConfirmationToken := helper.RandomNumber(6)
-	encryptedMobilePhoneConfirmationToken, err := helper.HashPassword(mobilePhoneConfirmationToken)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrHashPassword")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
+	encryptedMobilePhoneConfirmationToken := helper.ComputeHMAC(mobilePhoneConfirmationToken, secretKey)
 	setting, err := q.settingService.FindSetting(ctx)
 	if errors.Is(err, models.ErrSettingNotFound) {
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
