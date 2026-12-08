@@ -60,6 +60,11 @@ type UserRepository interface {
 		userID uuid.UUID,
 		lockedAt models.NanoTime,
 	) (*models.User, error)
+	LockUser(
+		ctx context.Context,
+		tx pgx.Tx,
+		userID uuid.UUID,
+	) (*models.User, error)
 }
 
 type userRepository struct {
@@ -1548,6 +1553,113 @@ func (q *userRepository) AddFailedAttempts(
 			, deactivation_reason`,
 		userID,
 		lockedAt,
+	).Scan(
+		&response.ID,
+		&response.Role,
+		&response.Status,
+		&response.Name,
+		&response.MobilePhoneConfirmationSentAt,
+		&response.MobilePhoneConfirmationToken,
+		&response.MobilePhoneConfirmedAt,
+		&response.MobilePhone,
+		&response.Username,
+		&response.EmailConfirmationSentAt,
+		&response.EmailConfirmationToken,
+		&response.EmailConfirmedAt,
+		&response.Email,
+		&response.EncryptedPassword,
+		&response.PasswordResetSentAt,
+		&response.PasswordResetToken,
+		&response.PasswordChangedAt,
+		&response.SignInCount,
+		&response.CurrentSignInAt,
+		&response.LastSignInAt,
+		&response.CurrentSignInIP,
+		&response.LastSignInIP,
+		&response.FailedAttempts,
+		&response.UnlockToken,
+		&response.LockedAt,
+		&response.OtpSecret,
+		&response.OtpExpiredAt,
+		&response.Photo,
+		&response.UserLevel,
+		&response.ReferralCode,
+		&response.ReferrerID,
+		&response.ReferralPoints,
+		&response.RewardPoints,
+		&response.Wallet,
+		&response.CreatedBy,
+		&response.CreatedAt,
+		&response.UpdatedBy,
+		&response.UpdatedAt,
+		&response.DeactivatedBy,
+		&response.DeactivatedAt,
+		&response.DeactivationReason,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, models.ErrUserNotFound
+	}
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		return nil, err
+	}
+	return &response, nil
+}
+
+func (q *userRepository) LockUser(
+	ctx context.Context,
+	tx pgx.Tx,
+	userID uuid.UUID,
+) (*models.User, error) {
+	ctxt := "UserRepository-LockUser"
+	var response models.User
+	err := tx.QueryRow(
+		ctx,
+		`SELECT id
+			, role
+			, status
+			, name
+			, mobile_phone_confirmation_sent_at
+			, mobile_phone_confirmation_token
+			, mobile_phone_confirmed_at
+			, mobile_phone
+			, username
+			, email_confirmation_sent_at
+			, email_confirmation_token
+			, email_confirmed_at
+			, email
+			, encrypted_password
+			, password_reset_sent_at
+			, password_reset_token
+			, password_changed_at
+			, sign_in_count
+			, current_sign_in_at
+			, last_sign_in_at
+			, current_sign_in_ip
+			, last_sign_in_ip
+			, failed_attempts
+			, unlock_token
+			, locked_at
+			, otp_secret
+			, otp_expired_at
+			, photo
+			, user_level
+			, referral_code
+			, referrer_id
+			, referral_points
+			, reward_points
+			, wallet
+			, created_by
+			, created_at
+			, updated_by
+			, updated_at
+			, deactivated_by
+			, deactivated_at
+			, deactivation_reason
+		FROM users
+		WHERE id = $1
+		FOR UPDATE`,
+		userID,
 	).Scan(
 		&response.ID,
 		&response.Role,
