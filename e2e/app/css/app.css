@@ -99,3 +99,9 @@ body {
   font-variant-numeric: tabular-nums;
   padding-inline: 0;
 }
+
+.was-validated .code-box:valid,
+.was-validated .code-box:invalid {
+  background-image: none;
+  padding-inline: 0;
+}
