@@ -31,9 +31,8 @@ var MapMessageTypes = map[MessageType]struct{}{
 }
 
 const (
-	TopicMessage                 Topic      = "message"
-	TopicMessageEventSend        TopicEvent = "send"
-	TopicMessageEventCheckReport TopicEvent = "check_report"
+	TopicMessage          Topic      = "message"
+	TopicMessageEventSend TopicEvent = "send"
 )
 
 type MessageType string
@@ -50,7 +49,7 @@ type Message struct {
 	MessageType       MessageType `json:"-"`
 	Body              string      `json:"-"`
 	DeliveryStatus    *string     `json:"-"`
-	ProviderMessageID *int64      `json:"-"`
+	ProviderMessageID *string     `json:"-"`
 	CreatedBy         *uuid.UUID  `json:"-"`
 	CreatedAt         NanoTime    `json:"-"`
 	UpdatedAt         NanoTime    `json:"-"`
@@ -76,7 +75,7 @@ type MessageFilter struct {
 	MessageTypes        []MessageType
 	DeliveryStatusBlank bool
 	DeliveryStatuses    []string
-	ProviderMessageIDs  []int64
+	ProviderMessageIDs  []string
 	Keyword,
 	PaginationURL string
 	Sortings    []Sorting
@@ -118,7 +117,7 @@ func (q *MessageFilter) WithDeliveryStatuses(deliveryStatuses ...string) *Messag
 	return q
 }
 
-func (q *MessageFilter) WithProviderMessageIDs(providerMessageIDs ...int64) *MessageFilter {
+func (q *MessageFilter) WithProviderMessageIDs(providerMessageIDs ...string) *MessageFilter {
 	q.ProviderMessageIDs = providerMessageIDs
 	return q
 }

@@ -31,7 +31,6 @@ import (
 	"github.com/robfig/cron/v3"
 	"github.com/roysitumorang/laukpauk/config"
 	"github.com/roysitumorang/laukpauk/helper"
-	"github.com/roysitumorang/laukpauk/models"
 	"github.com/roysitumorang/laukpauk/router"
 	"github.com/urfave/cli/v3"
 	"golang.org/x/sync/errgroup"
@@ -82,39 +81,11 @@ func main() {
 							cron.Recover(cron.DefaultLogger),
 							cron.SkipIfStillRunning(cron.DefaultLogger),
 						))
-						// run every minute
-						entryID, err := c.AddFunc("* * * * *", func() {
-							messages, _, err := service.MessageService.FindMessages(
-								ctx,
-								models.NewMessageFilter().
-									WithDeliveryStatusBlank(),
-							)
-							if err != nil {
-								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindMessages")
-								return
-							}
-							n := len(messages)
-							if n == 0 {
-								return
-							}
-							payloads := make([]models.TopicPayload, n)
-							for i, message := range messages {
-								payloads[i] = models.TopicPayload{
-									Topic: models.TopicMessage,
-									Event: models.TopicMessageEventCheckReport,
-									ID:    message.ID,
-								}
-							}
-							if err = service.KafkaClient.Publish(ctx, payloads...); err != nil {
-								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrPublish")
-								return
-							}
-						})
-						if err != nil {
-							helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrAddFunc")
-							return err
-						}
-						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("cron: entry added with ID %d", entryID), ctxt, "")
+						var (
+							entryID cron.EntryID
+							err     error
+						)
+						// every job runs every minute
 						if entryID, err = c.AddFunc("* * * * *", func() {
 							if err := service.TransactionService.AutoCompleteTransactions(ctx); err != nil {
 								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAutoCompleteTransactions")

@@ -23,7 +23,7 @@ func init() {
 					, message_type text NOT NULL
 					, body text NOT NULL
 					, delivery_status text
-					, provider_message_id bigint
+					, provider_message_id text
 					, created_by UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, created_at bigint NOT NULL
 					, updated_at bigint NOT NULL
