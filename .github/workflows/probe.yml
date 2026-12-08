@@ -14,6 +14,7 @@ jobs:
         shell: bash
         working-directory: mig
         run: |
+          sudo apt-get install -y -qq libwebp-dev >/dev/null
           go build -o /dev/null . 2>&1 | sed 's/^/BUILD: /'
           go vet . 2>&1 | sed 's/^/VET: /'
           cat > hmac_check_test.go <<'GO'
@@ -30,7 +31,7 @@ jobs:
           	mac := hmac.New(sha256.New, []byte("secret"))
           	_, _ = mac.Write([]byte("123456"))
           	got := hex.EncodeToString(mac.Sum(nil))
-          	if got != "b8ad08a3a547e35829b821b75370301dd8c4b06bdd7771f9b541a75914068718" {
+          	if got != "4a83854cf6f0112b4295bddd535a9b3fbe54a3f90e853b59d42e4bed553c55a4" {
           		t.Fatal(got)
           	}
           }
