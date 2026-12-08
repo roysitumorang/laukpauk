@@ -317,7 +317,7 @@ func ValidLongitude(longitude float64) bool {
 }
 
 func Encrypt(plaintext string) (string, error) {
-	key := String2ByteSlice(os.Getenv("ENCRYPTION_SECRET_KEY"))
+	key := GetEncryptionSecretKey()
 	block, err := aes.NewCipher(key)
 	if err != nil {
 		return "", err
@@ -339,7 +339,7 @@ func Decrypt(cryptoText string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	key := String2ByteSlice(os.Getenv("ENCRYPTION_SECRET_KEY"))
+	key := GetEncryptionSecretKey()
 	block, err := aes.NewCipher(key)
 	if err != nil {
 		return "", err
