@@ -566,7 +566,7 @@ func (q *userController) V1BuyerSignIn(c fiber.Ctx) error {
 	user, err := q.userService.FindUser(
 		ctx,
 		models.NewUserFilter().
-			WithRoles(models.RoleSeller).
+			WithRoles(models.RoleBuyer).
 			WithLogin(request.Login).
 			WithStatuses(models.UserStatusActive),
 	)
