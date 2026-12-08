@@ -44,6 +44,11 @@ type UserService interface {
 		userID uuid.UUID,
 		lockedAt models.NanoTime,
 	) (*models.User, error)
+	LockUser(
+		ctx context.Context,
+		tx pgx.Tx,
+		userID uuid.UUID,
+	) (*models.User, error)
 }
 
 type userService struct {
@@ -151,6 +156,19 @@ func (q *userService) AddFailedAttempts(
 	response, err := q.userRepository.AddFailedAttempts(ctx, tx, userID, lockedAt)
 	if err != nil && !errors.Is(err, models.ErrUserNotFound) {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddFailedAttempts")
+	}
+	return response, err
+}
+
+func (q *userService) LockUser(
+	ctx context.Context,
+	tx pgx.Tx,
+	userID uuid.UUID,
+) (*models.User, error) {
+	ctxt := "UserService-LockUser"
+	response, err := q.userRepository.LockUser(ctx, tx, userID)
+	if err != nil && !errors.Is(err, models.ErrUserNotFound) {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockUser")
 	}
 	return response, err
 }
