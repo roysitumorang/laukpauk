@@ -1275,6 +1275,19 @@ await step('account locking after too many failed sign-ins', async () => {
   out.lockedFilter = `${lockedList.status} ${(lockedList.json?.data?.rows ?? []).map((u) => u.username).join(',')}`;
   const smsCode = () => decryptCode(sql(`SELECT body FROM messages WHERE user_id = (SELECT id FROM users WHERE username = 'kuncibeli') AND message_type = 'unlock' ORDER BY created_at DESC LIMIT 1`));
   out.unlockMessageStored = sql(`SELECT message_type, body ~ '^[0-9]{6}$', length(body) > 6 FROM messages WHERE user_id = (SELECT id FROM users WHERE username = 'kuncibeli') AND message_type = 'unlock' ORDER BY created_at DESC LIMIT 1`);
+  // WhatsApp is unreachable here, so the consumer marks the message failed instead of retrying it
+  const unlockMessageId = sql(`SELECT id FROM messages WHERE user_id = (SELECT id FROM users WHERE username = 'kuncibeli') AND message_type = 'unlock' ORDER BY created_at DESC LIMIT 1`);
+  for (let i = 0; i < 30 && sql(`SELECT coalesce(delivery_status, '') FROM messages WHERE id = '${unlockMessageId}'`) === ''; i++) await new Promise((r) => setTimeout(r, 500));
+  out.sendFailedStatus = sql(`SELECT delivery_status, provider_message_id IS NULL, sent_at IS NULL FROM messages WHERE id = '${unlockMessageId}'`);
+  // webhook statuses only move forward: delivered then a late sent stays delivered, failed always applies
+  const { createHmac } = await import('node:crypto');
+  sql(`UPDATE messages SET delivery_status = 'accepted', provider_message_id = 'wamid.E2E' WHERE id = '${unlockMessageId}'`);
+  const hook = async (status, secret = 'x') => {
+    const body = JSON.stringify({ object: 'whatsapp_business_account', entry: [{ id: '1', changes: [{ field: 'messages', value: { messaging_product: 'whatsapp', statuses: [{ id: 'wamid.E2E', status, timestamp: '1', recipient_id: '6281' }] } }] }] });
+    const r = await fetch('http://localhost:19000/whatsapp/v1/webhook', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Hub-Signature-256': 'sha256=' + createHmac('sha256', secret).update(body).digest('hex') }, body });
+    return `${r.status}:` + sql(`SELECT delivery_status FROM messages WHERE id = '${unlockMessageId}'`);
+  };
+  out.webhookStatuses = [await hook('delivered'), await hook('sent'), await hook('read', 'wrong-secret'), await hook('read'), await hook('failed'), await hook('delivered')].join(' ');
   const code = smsCode();
   const wrongCode = await api('POST', '/v1/buyer/users/unlock', { login: 'kuncibeli', token: b64(code === '000000' ? '111111' : '000000') });
   out.unlockWrongCode = `${wrongCode.status} ${wrongCode.message}`;
