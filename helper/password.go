@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -144,7 +145,7 @@ func VerifyPassword(password, hash string) (bool, error) {
 func ComputeHMAC(message, key string) string {
 	mac := hmac.New(sha256.New, String2ByteSlice(key))
 	_, _ = mac.Write(String2ByteSlice(message))
-	return ByteSlice2String(mac.Sum(nil))
+	return hex.EncodeToString(mac.Sum(nil))
 }
 
 func VerifyHMAC(message, messageMAC, key string) bool {
