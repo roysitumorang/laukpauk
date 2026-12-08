@@ -1298,6 +1298,24 @@ await step('account locking after too many failed sign-ins', async () => {
   for (const [k, v] of Object.entries(out)) console.log(`   ${k}: ${Array.isArray(v) ? '\n      ' + v.join('\n      ') : v}`);
 });
 
+await step('users: shows a locked buyer and unlocks it', async () => {
+  for (let i = 1; i <= 5; i++) await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login: 'rina', password: Buffer.from('salah-ui-' + i).toString('base64') });
+  await closeToasts();
+  await page.goto(APP + '#/users?role=buyer&status=locked');
+  const row = page.locator('tr', { hasText: 'Rina Pembeli' });
+  await row.locator('.badge', { hasText: 'Terkunci' }).waitFor();
+  if (await page.locator('tbody tr').count() !== 1) throw new Error('the Terkunci filter lists more than the locked buyer');
+  await shot('20b-users-locked');
+  await row.getByRole('button', { name: 'Buka kunci Rina Pembeli' }).click();
+  await modal().getByRole('button', { name: 'Buka kunci' }).click();
+  await toast('Kunci akun dibuka.');
+  await page.goto(APP + '#/users?role=buyer');
+  await page.locator('tr', { hasText: 'Rina Pembeli' }).locator('.badge', { hasText: 'Aktif' }).waitFor();
+  if (await page.getByRole('button', { name: 'Buka kunci Rina Pembeli' }).count()) throw new Error('the unlock button is still shown');
+  const signIn = await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login: 'rina', password: Buffer.from('rahasia123').toString('base64') });
+  if (signIn.status >= 300) throw new Error(`an unlocked buyer can't sign in: ${signIn.status}`);
+});
+
 await step('signs out', async () => {
   await page.getByRole('button', { name: 'Keluar' }).click();
   await page.waitForURL(/#\/login/);

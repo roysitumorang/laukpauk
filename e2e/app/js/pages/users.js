@@ -18,6 +18,8 @@ const STATUS = {
 };
 
 const isOwner = () => getSession()?.user?.user_level === 'owner';
+// a locked account keeps status active, with locked_at set until it is unlocked
+const statusOf = (u) => (u.status === 'active' && u.locked_at ? 'locked' : u.status);
 
 export async function renderUsers(params, query, isCurrent) {
   loading();
@@ -75,12 +77,14 @@ export async function renderUsers(params, query, isCurrent) {
             ${sellers
               ? html`<td>${u.user_level === 'owner' ? 'Pemilik' : 'Staf'}</td>`
               : html`<td class="amount">${number(u.reward_points ?? 0)}</td><td class="amount">${number(u.wallet ?? 0)}</td>`}
-            <td><span class="badge ${STATUS[u.status]?.badge ?? 'text-bg-light'}">${STATUS[u.status]?.label ?? u.status}</span></td>
+            <td><span class="badge ${STATUS[statusOf(u)]?.badge ?? 'text-bg-light'}">${STATUS[statusOf(u)]?.label ?? u.status}</span></td>
             <td class="small text-secondary">${u.last_sign_in_at ? dateTime(u.last_sign_in_at) : '–'}</td>
             <td class="table-actions text-nowrap">
               ${sellers && owner ? html`
                 <button class="btn btn-sm btn-outline-secondary" data-action="edit" data-id="${u.id}" type="button" aria-label="Ubah ${u.name}"><i class="fa-solid fa-pen"></i></button>
                 <button class="btn btn-sm btn-outline-secondary" data-action="password" data-id="${u.id}" type="button" aria-label="Ganti kata sandi ${u.name}"><i class="fa-solid fa-key"></i></button>` : ''}
+              ${canManage(u) && statusOf(u) === 'locked'
+                ? html`<button class="btn btn-sm btn-outline-warning" data-action="unlock" data-id="${u.id}" type="button" aria-label="Buka kunci ${u.name}"><i class="fa-solid fa-lock-open"></i></button>` : ''}
               ${canManage(u) ? (u.status === 'active'
                 ? html`<button class="btn btn-sm btn-outline-danger" data-action="deactivate" data-id="${u.id}" type="button" aria-label="Nonaktifkan ${u.name}"><i class="fa-solid fa-user-slash"></i></button>`
                 : html`<button class="btn btn-sm btn-outline-success" data-action="activate" data-id="${u.id}" type="button" aria-label="Aktifkan ${u.name}"><i class="fa-solid fa-user-check"></i></button>`) : ''}
@@ -107,6 +111,11 @@ export async function renderUsers(params, query, isCurrent) {
       case 'activate':
         if (await confirmDialog({ title: 'Aktifkan pengguna?', body: html`<strong>${user.name}</strong> bisa masuk lagi.`, confirmText: 'Aktifkan', variant: 'success' })) {
           changed = (await runAction(button, () => api.put(`${PATH}/${user.id}/activate`), 'Pengguna diaktifkan.')) !== undefined;
+        }
+        break;
+      case 'unlock':
+        if (await confirmDialog({ title: 'Buka kunci akun?', body: html`<strong>${user.name}</strong> bisa masuk lagi tanpa menunggu kuncinya berakhir.`, confirmText: 'Buka kunci', variant: 'warning' })) {
+          changed = (await runAction(button, () => api.put(`${PATH}/${user.id}/activate`), 'Kunci akun dibuka.')) !== undefined;
         }
         break;
       default:
