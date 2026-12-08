@@ -44,6 +44,21 @@ func ValidateSignIn(ctx context.Context, c fiber.Ctx) (*models.SignInRequest, in
 	return &response, fiber.StatusOK, nil
 }
 
+func ValidateUnlock(ctx context.Context, c fiber.Ctx) (*models.UnlockRequest, int, error) {
+	ctxt := "UserSanitizer-ValidateUnlock"
+	var response models.UnlockRequest
+	err := c.Bind().Body(&response)
+	if fiberErr, ok := errors.AsType[*fiber.Error](err); ok {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBody")
+		return &response, fiberErr.Code, err
+	}
+	if err = (&response).Validate(); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
+		return &response, fiber.StatusBadRequest, err
+	}
+	return &response, fiber.StatusOK, nil
+}
+
 func ConfirmMobilePhone(ctx context.Context, c fiber.Ctx) (*models.MobilePhoneConfirmation, int, error) {
 	ctxt := "UserSanitizer-ConfirmMobilePhone"
 	var response models.MobilePhoneConfirmation
@@ -59,7 +74,7 @@ func ConfirmMobilePhone(ctx context.Context, c fiber.Ctx) (*models.MobilePhoneCo
 	return &response, fiber.StatusOK, nil
 }
 
-// FindUsers reads a seller's user list query: q, role (seller or buyer), status, sort_by, limit and page.
+// FindUsers reads a seller's user list query: q, role (seller or buyer), status (active, deactivated or locked), sort_by, limit and page.
 func FindUsers(ctx context.Context, c fiber.Ctx) (*models.UserFilter, error) {
 	ctxt := "UserSanitizer-FindUsers"
 	response := models.NewUserFilter()
@@ -82,11 +97,15 @@ func FindUsers(ctx context.Context, c fiber.Ctx) (*models.UserFilter, error) {
 		response.WithRoles(role)
 	}
 	if status := c.Query("status"); status != "" {
-		if status != models.UserStatusActive && status != models.UserStatusDeactivated {
+		switch status {
+		case models.UserStatusActive, models.UserStatusDeactivated:
+			response.WithStatuses(status)
+		case "locked":
+			response.WithStatuses(models.UserStatusActive).WithLocked()
+		default:
 			return response, errors.New("status: not found")
 		}
 		urlValues.Set("status", status)
-		response.WithStatuses(status)
 	}
 	var sortings []models.Sorting
 	for _, sorting := range urlValues["sort_by"] {

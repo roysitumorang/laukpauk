@@ -53,6 +53,7 @@ func (q *userController) Mount(r fiber.Router) {
 	sellerOwnerKeyAuth := middlewares.KeyAuthMiddleware(models.RoleSeller, q.userService, q.jsonWebTokenService, models.UserLevelSellerOwner)
 	r.Group("/v1/seller").
 		Post("/sign_in", q.V1SellerSignIn).
+		Post("/unlock", q.V1SellerUnlock).
 		Get("/me", sellerKeyAuth, q.V1SellerMe).
 		Put("/password", sellerKeyAuth, q.V1SellerChangePassword).
 		Delete("/sign_out", sellerKeyAuth, q.V1SellerSignOut).
@@ -67,6 +68,7 @@ func (q *userController) Mount(r fiber.Router) {
 	r.Group("/v1/buyer").
 		Post("", q.V1BuyerSignUp).
 		Post("/sign_in", q.V1BuyerSignIn).
+		Post("/unlock", q.V1BuyerUnlock).
 		Get("/me", buyerKeyAuth, q.V1BuyerMe).
 		Put("/password", buyerKeyAuth, q.V1BuyerChangePassword).
 		Delete("/sign_out", buyerKeyAuth, q.V1BuyerSignOut).
@@ -204,7 +206,7 @@ func (q *userController) signIn(c fiber.Ctx, role, ctxt string) error {
 					UserID:      response.ID,
 					MobilePhone: response.MobilePhone,
 					MessageType: models.TextMessageTypeOtp,
-					Body:        helper.Sprintf("Use %s to unlock your account. If you did not sign up, ignore this message.", unlockToken),
+					Body:        helper.Sprintf("Your account was locked after too many failed sign-in attempts. Use %s to unlock it.", unlockToken),
 					CreatedBy:   &response.ID,
 					CreatedAt:   models.NanoTime{Time: now},
 					UpdatedAt:   models.NanoTime{Time: now},
@@ -585,6 +587,101 @@ func (q *userController) V1BuyerSignIn(c fiber.Ctx) error {
 	return q.signIn(c, models.RoleBuyer, "UserController-V1BuyerSignIn")
 }
 
+func (q *userController) V1SellerUnlock(c fiber.Ctx) error {
+	return q.unlock(c, models.RoleSeller, "UserController-V1SellerUnlock")
+}
+
+func (q *userController) V1BuyerUnlock(c fiber.Ctx) error {
+	return q.unlock(c, models.RoleBuyer, "UserController-V1BuyerUnlock")
+}
+
+func (q *userController) unlock(c fiber.Ctx, role, ctxt string) error {
+	ctx := c.Context()
+	request, statusCode, err := sanitizers.ValidateUnlock(ctx, c)
+	if err != nil {
+		return helper.NewResponse(statusCode).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	user, err := q.userService.FindUser(
+		ctx,
+		models.NewUserFilter().
+			WithRoles(role).
+			WithLogin(request.Login).
+			WithStatuses(models.UserStatusActive),
+	)
+	if errors.Is(err, models.ErrUserNotFound) {
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(models.ErrUnlockFailed.Error()).
+			JSON(c)
+	}
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	tx, err := repositories.BeginTx(ctx)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	defer func(ctx context.Context) {
+		if err = tx.Rollback(ctx); errors.Is(err, pgx.ErrTxClosed) {
+			err = nil
+		}
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
+		}
+	}(ctx)
+	if user, err = q.userService.LockUser(ctx, tx, user.ID); err != nil {
+		if errors.Is(err, models.ErrUserNotFound) {
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(models.ErrUnlockFailed.Error()).
+				JSON(c)
+		}
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockUser")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if user.Status != models.UserStatusActive || user.UnlockToken == nil {
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(models.ErrUnlockFailed.Error()).
+			JSON(c)
+	}
+	matched := helper.VerifyHMAC(request.Token, *user.UnlockToken)
+	if matched {
+		user.FailedAttempts = 0
+		user.UnlockToken = nil
+		user.LockedAt = nil
+	} else if user.FailedAttempts++; user.FailedAttempts >= 2*helper.GetLoginMaxFailedAttempts() {
+		user.UnlockToken = nil
+	}
+	if _, err = q.userService.UpdateUser(ctx, tx, user); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err = tx.Commit(ctx); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if !matched {
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(models.ErrUnlockFailed.Error()).
+			JSON(c)
+	}
+	return helper.NewResponse(fiber.StatusOK).
+		SetMessage("account unlocked successfully").
+		JSON(c)
+}
+
 func (q *userController) V1BuyerMe(c fiber.Ctx) error {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	return helper.NewResponse(fiber.StatusOK).
@@ -732,12 +829,13 @@ func (q *userController) V1BuyerConfirmMobilePhone(c fiber.Ctx) error {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if currentUser.MobilePhoneConfirmationToken == nil {
+	if currentUser.MobilePhoneConfirmedAt != nil {
 		return helper.NewResponse(fiber.StatusOK).
 			SetMessage("mobile phone already confirmed").
 			JSON(c)
 	}
-	if !helper.VerifyHMAC(request.Token, *currentUser.MobilePhoneConfirmationToken) {
+	if currentUser.MobilePhoneConfirmationToken == nil ||
+		!helper.VerifyHMAC(request.Token, *currentUser.MobilePhoneConfirmationToken) {
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage("mobile phone confirmation failed").
 			JSON(c)
@@ -1407,7 +1505,7 @@ func (q *userController) V1SellerActivate(c fiber.Ctx) (err error) {
 			SetMessage(models.ErrAccessDenied.Error()).
 			JSON(c)
 	}
-	if user.Status == models.UserStatusActive {
+	if user.Status == models.UserStatusActive && user.LockedAt == nil {
 		return helper.NewResponse(fiber.StatusConflict).
 			SetMessage("user: already active").
 			JSON(c)
