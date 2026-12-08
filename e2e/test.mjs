@@ -1396,6 +1396,69 @@ await step('password reset with a WhatsApp code', async () => {
   for (const [k, v] of Object.entries(out)) console.log(`   ${k}: ${Array.isArray(v) ? '\n      ' + v.join('\n      ') : v}`);
 });
 
+await step('sign-in with a WhatsApp code when otp_required_for_login is on', async () => {
+  const { execFileSync: run } = await import('node:child_process');
+  const sql = (q) => { try { return run('psql', [process.env.DB_WRITE_URL, '-At', '-c', q], { stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim(); } catch (e) { return 'SQL ERROR ' + String(e.stderr ?? e.message).slice(0, 200); } };
+  const b64 = (s) => Buffer.from(s).toString('base64');
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const signIn = async (login, password, otp, role = 'buyer') => {
+    const body = { login, password: b64(password) };
+    if (otp !== undefined) body.otp = b64(otp);
+    const r = await fetch(`http://localhost:19000/v1/${role}/users/sign_in`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const json = await r.json().catch(() => null);
+    return `${r.status} ${json?.message ?? ''}${json?.data?.id_token ? ' +jwt' : ''}`.trim();
+  };
+  const user = (name) => `(SELECT id FROM users WHERE username = '${name}')`;
+  const codes = (name) => sql(`SELECT count(*) FROM messages WHERE user_id = ${user(name)} AND message_type = 'login'`);
+  const lastCode = (name) => decryptCode(sql(`SELECT body FROM messages WHERE user_id = ${user(name)} AND message_type = 'login' ORDER BY created_at DESC LIMIT 1`));
+  const other = (code) => code === '000000' ? '111111' : '000000';
+  const out = {};
+  out.settingOff = await signIn('kuncibeli', 'rahasia123');
+  sql(`UPDATE settings SET otp_required_for_login = true`);
+  try {
+    sql(`UPDATE users SET mobile_phone_confirmed_at = NULL WHERE username = 'kuncibeli'`);
+    out.passwordOnly = `${await signIn('kuncibeli', 'rahasia123')} -> ${codes('kuncibeli')} codes`;
+    out.stored = sql(`SELECT otp_secret ~ '^[0-9a-f]{64}$', round((otp_expired_at - extract(epoch from now()) * 1e9) / 60e9) FROM users WHERE username = 'kuncibeli'`);
+    out.againAtOnce = `${await signIn('kuncibeli', 'rahasia123')} -> ${codes('kuncibeli')} codes`;
+    const code = lastCode('kuncibeli');
+    out.wrongPasswordRightCode = await signIn('kuncibeli', 'salah-salah', code);
+    out.wrongCode = await signIn('kuncibeli', 'rahasia123', other(code));
+    out.failedAttempts = sql(`SELECT failed_attempts FROM users WHERE username = 'kuncibeli'`);
+    out.passwordAloneKeepsCount = `${await signIn('kuncibeli', 'rahasia123')} -> failed ${sql(`SELECT failed_attempts FROM users WHERE username = 'kuncibeli'`)}`;
+    out.rightCode = await signIn('kuncibeli', 'rahasia123', code);
+    out.afterRightCode = sql(`SELECT failed_attempts, otp_secret IS NULL, otp_expired_at IS NULL, mobile_phone_confirmed_at IS NOT NULL FROM users WHERE username = 'kuncibeli'`);
+    out.codeReused = await signIn('kuncibeli', 'rahasia123', code);
+    await sleep(2200);
+    out.newCode = `${await signIn('kuncibeli', 'rahasia123')} -> ${codes('kuncibeli')} codes`;
+    const expired = lastCode('kuncibeli');
+    sql(`UPDATE users SET otp_expired_at = otp_expired_at - 6 * 60 * 1000000000::bigint WHERE username = 'kuncibeli'`);
+    out.expiredCode = await signIn('kuncibeli', 'rahasia123', expired);
+    out.expiredAsksAgain = `${await signIn('kuncibeli', 'rahasia123')} -> ${codes('kuncibeli')} codes`;
+    // wrong codes lock the account like wrong passwords (failed_attempts is 2 here)
+    const pending = lastCode('kuncibeli');
+    out.guesses = [];
+    for (let i = 1; i <= 3; i++) out.guesses.push(await signIn('kuncibeli', 'rahasia123', String((Number(pending) + i) % 1000000).padStart(6, '0')));
+    out.locked = sql(`SELECT failed_attempts, locked_at IS NOT NULL, unlock_token IS NOT NULL, otp_secret IS NULL FROM users WHERE username = 'kuncibeli'`);
+    out.rightCodeWhileLocked = await signIn('kuncibeli', 'rahasia123', pending);
+    const unlockCode = decryptCode(sql(`SELECT body FROM messages WHERE user_id = ${user('kuncibeli')} AND message_type = 'unlock' ORDER BY created_at DESC LIMIT 1`));
+    const unlocked = await fetch('http://localhost:19000/v1/buyer/users/unlock', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login: 'kuncibeli', token: b64(unlockCode) }) });
+    out.unlock = unlocked.status;
+    await sleep(2200);
+    await signIn('kuncibeli', 'rahasia123');
+    out.afterUnlock = await signIn('kuncibeli', 'rahasia123', lastCode('kuncibeli'));
+    // sellers, the owner included
+    out.sellerStaff = await signIn('sari', 'baru12345', undefined, 'seller');
+    out.sellerStaffCode = await signIn('sari', 'baru12345', lastCode('sari'), 'seller');
+    out.sellerOwner = await signIn(LOGIN, PASSWORD, undefined, 'seller');
+    out.sellerOwnerCode = await signIn(LOGIN, PASSWORD, lastCode(LOGIN), 'seller');
+    out.buyerEndpointForSeller = await signIn('sari', 'baru12345', undefined, 'buyer');
+  } finally {
+    sql(`UPDATE settings SET otp_required_for_login = false`);
+  }
+  out.settingOffAgain = await signIn('kuncibeli', 'rahasia123', '999999');
+  for (const [k, v] of Object.entries(out)) console.log(`   ${k}: ${Array.isArray(v) ? v.join(' | ') : v}`);
+});
+
 await step('users: shows a locked buyer and unlocks it', async () => {
   for (let i = 1; i <= 5; i++) await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login: 'rina', password: Buffer.from('salah-ui-' + i).toString('base64') });
   await closeToasts();
