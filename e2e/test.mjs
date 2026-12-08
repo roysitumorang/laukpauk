@@ -1196,7 +1196,7 @@ await step('account locking after too many failed sign-ins', async () => {
     const r = await fetch('http://localhost:19000' + path, { method, headers, body: body && JSON.stringify(body) });
     const text = await r.text();
     let json = null; try { json = JSON.parse(text); } catch {}
-    return { status: r.status, message: json?.message ?? text.slice(0, 200), json };
+    return { status: r.status, message: json?.message ?? ('UNPARSED ' + text.length + ' ' + text.slice(-260)), json };
   };
   const b64 = (s) => Buffer.from(s).toString('base64');
   const ownerIn = await api('POST', '/v1/seller/users/sign_in', { login: LOGIN, password: b64(PASSWORD) });
