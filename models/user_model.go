@@ -170,6 +170,7 @@ type UserFilter struct {
 	MobilePhone,
 	PasswordResetToken,
 	PaginationURL string
+	Locked      bool
 	Sortings    []Sorting
 	MapSortings Map
 	Limit,
@@ -206,6 +207,11 @@ func (q *UserFilter) WithStatuses(statuses ...string) *UserFilter {
 
 func (q *UserFilter) WithReferralCodes(referralCodes ...string) *UserFilter {
 	q.ReferralCodes = referralCodes
+	return q
+}
+
+func (q *UserFilter) WithLocked() *UserFilter {
+	q.Locked = true
 	return q
 }
 

@@ -423,6 +423,9 @@ func (q *userRepository) buildCondition(request *models.UserFilter, sb *strings.
 		_, _ = sb.WriteString(")")
 		conds = append(conds, sb.String())
 	}
+	if request.Locked {
+		conds = append(conds, "locked_at IS NOT NULL")
+	}
 	if len(request.ReferralCodes) > 0 {
 		sb.Reset()
 		_, _ = sb.WriteString("referral_code IN (")
