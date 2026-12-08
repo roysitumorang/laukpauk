@@ -5,6 +5,17 @@ import { execFileSync } from 'node:child_process';
 import { writeFileSync, mkdirSync } from 'node:fs';
 
 const APP = 'http://localhost:8080/';
+
+// message codes are stored as helper.Encrypt(code): base64 of nonce | AES-GCM ciphertext | tag, keyed by ENCRYPTION_SECRET_KEY
+const { createDecipheriv } = await import('node:crypto');
+const decryptCode = (b64) => {
+  if (!b64) return '';
+  const raw = Buffer.from(b64, 'base64');
+  const d = createDecipheriv('aes-256-gcm', Buffer.from('0123456789abcdef0123456789abcdef'), raw.subarray(0, 12));
+  d.setAuthTag(raw.subarray(raw.length - 16));
+  return Buffer.concat([d.update(raw.subarray(12, raw.length - 16)), d.final()]).toString();
+};
+
 const LOGIN = 'bigben';
 const PASSWORD = 'secret-password';
 const PHOTO = process.env.PHOTO_FILE;
@@ -1211,7 +1222,7 @@ await step('account locking after too many failed sign-ins', async () => {
     out.sellerAttempts.push(`${i}: ${r.status} ${r.message}${r.json?.data?.id_token ? ' [GOT A JWT]' : ''}`);
   }
   out.sellerRow = sql(`SELECT failed_attempts, locked_at IS NOT NULL, octet_length(unlock_token), unlock_token ~ '^[0-9a-f]{64}$' FROM users WHERE username = 'sari'`);
-  out.sellerUnlockSms = sql(`SELECT count(*) FROM text_messages WHERE user_id = '${staffId}' AND body LIKE '%unlock%'`);
+  out.sellerUnlockSms = sql(`SELECT count(*) FROM messages WHERE user_id = '${staffId}' AND message_type = 'unlock'`);
   const right = await api('POST', '/v1/seller/users/sign_in', { login: 'sari', password: b64('baru12345') });
   out.sellerRightWhileLocked = `${right.status} ${right.message}`;
   const activate = await api('PUT', `/v1/seller/users/${staffId}/activate`, null, owner);
@@ -1228,7 +1239,7 @@ await step('account locking after too many failed sign-ins', async () => {
   out.sellerViaBuyerEndpoint = `${sellerViaBuyer.status} ${sellerViaBuyer.message}`;
   const buyerToken = buyerIn.json?.data?.id_token;
   if (buyerToken) {
-    const otp = sql(`SELECT substring(body from 'Use ([0-9]{6})') FROM text_messages WHERE user_id = (SELECT id FROM users WHERE username = 'kuncibeli') ORDER BY created_at LIMIT 1`);
+    const otp = decryptCode(sql(`SELECT body FROM messages WHERE user_id = (SELECT id FROM users WHERE username = 'kuncibeli') AND message_type = 'mobile_phone_confirmation' ORDER BY created_at LIMIT 1`));
     const confirm = await api('POST', '/v1/buyer/users/mobile_phone/confirm', { token: b64(otp) }, buyerToken);
     out.buyerConfirm = `${confirm.status} ${confirm.message}`;
   }
@@ -1238,7 +1249,7 @@ await step('account locking after too many failed sign-ins', async () => {
     out.buyerAttempts.push(`${i}: ${r.status} ${r.message}${r.json?.data?.id_token ? ' [GOT A JWT]' : ''}`);
   }
   out.buyerRow = sql(`SELECT failed_attempts, locked_at IS NOT NULL, unlock_token ~ '^[0-9a-f]{64}$' FROM users WHERE username = 'kuncibeli'`);
-  out.buyerUnlockSms = sql(`SELECT count(*) FROM text_messages WHERE user_id = (SELECT id FROM users WHERE username = 'kuncibeli') AND body LIKE '%unlock%'`);
+  out.buyerUnlockSms = sql(`SELECT count(*) FROM messages WHERE user_id = (SELECT id FROM users WHERE username = 'kuncibeli') AND message_type = 'unlock'`);
   const buyerRight = await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('rahasia123') });
   out.buyerRightWhileLocked = `${buyerRight.status} ${buyerRight.message}`;
   sql(`UPDATE users SET locked_at = 1 WHERE username = 'kuncibeli'`);
@@ -1248,7 +1259,7 @@ await step('account locking after too many failed sign-ins', async () => {
     out.expiredLockWrongPasswords.push(`${i}: ${r.status} ${r.message}${r.json?.data?.id_token ? ' [GOT A JWT]' : ''}`);
   }
   out.afterExpiredWrong = sql(`SELECT failed_attempts, locked_at > 1 FROM users WHERE username = 'kuncibeli'`);
-  out.unlockSmsAfterExpiry = sql(`SELECT count(*) FROM text_messages WHERE user_id = (SELECT id FROM users WHERE username = 'kuncibeli') AND body LIKE '%unlock%'`);
+  out.unlockSmsAfterExpiry = sql(`SELECT count(*) FROM messages WHERE user_id = (SELECT id FROM users WHERE username = 'kuncibeli') AND message_type = 'unlock'`);
   sql(`UPDATE users SET locked_at = 1 WHERE username = 'kuncibeli'`);
   const expiredRight = await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('rahasia123') });
   out.expiredLockRightPassword = `${expiredRight.status} ${expiredRight.message}${expiredRight.json?.data?.id_token ? ' [GOT A JWT]' : ''}`;
@@ -1262,8 +1273,8 @@ await step('account locking after too many failed sign-ins', async () => {
   out.afterBurst = sql(`SELECT failed_attempts, locked_at IS NOT NULL FROM users WHERE username = 'kuncibeli'`);
   const lockedList = await api('GET', '/v1/seller/users?status=locked&role=buyer', null, owner);
   out.lockedFilter = `${lockedList.status} ${(lockedList.json?.data?.rows ?? []).map((u) => u.username).join(',')}`;
-  const smsCode = () => sql(`SELECT substring(body from 'Use ([0-9]{6}) to unlock') FROM text_messages WHERE user_id = (SELECT id FROM users WHERE username = 'kuncibeli') AND body LIKE '%unlock%' ORDER BY created_at DESC LIMIT 1`);
-  out.unlockSmsBody = sql(`SELECT body FROM text_messages WHERE user_id = (SELECT id FROM users WHERE username = 'kuncibeli') AND body LIKE '%unlock%' ORDER BY created_at DESC LIMIT 1`).replace(/[0-9]{6}/, '######');
+  const smsCode = () => decryptCode(sql(`SELECT body FROM messages WHERE user_id = (SELECT id FROM users WHERE username = 'kuncibeli') AND message_type = 'unlock' ORDER BY created_at DESC LIMIT 1`));
+  out.unlockMessageStored = sql(`SELECT message_type, body ~ '^[0-9]{6}$', length(body) > 6 FROM messages WHERE user_id = (SELECT id FROM users WHERE username = 'kuncibeli') AND message_type = 'unlock' ORDER BY created_at DESC LIMIT 1`);
   const code = smsCode();
   const wrongCode = await api('POST', '/v1/buyer/users/unlock', { login: 'kuncibeli', token: b64(code === '000000' ? '111111' : '000000') });
   out.unlockWrongCode = `${wrongCode.status} ${wrongCode.message}`;
@@ -1348,7 +1359,7 @@ await step('login: a locked seller unlocks with the texted code', async () => {
     const boxes = p.locator('.code-box');
     await boxes.first().waitFor();
     if (await boxes.count() !== 6) throw new Error('expected 6 code boxes');
-    const code = sql(`SELECT substring(body from 'Use ([0-9]{6}) to unlock') FROM text_messages WHERE user_id = (SELECT id FROM users WHERE username = 'sari') ORDER BY created_at DESC LIMIT 1`);
+    const code = decryptCode(sql(`SELECT body FROM messages WHERE user_id = (SELECT id FROM users WHERE username = 'sari') AND message_type = 'unlock' ORDER BY created_at DESC LIMIT 1`));
     const wrong = code === '000000' ? '111111' : '000000';
     await p.getByRole('button', { name: 'Buka kunci' }).click();
     await p.locator('#codeFeedback', { hasText: 'Isi ke-6 digit kode.' }).waitFor({ state: 'visible' });
