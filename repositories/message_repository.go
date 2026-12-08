@@ -16,52 +16,52 @@ import (
 	"github.com/roysitumorang/laukpauk/pools"
 )
 
-type TextMessageRepository interface {
-	FindTextMessages(
+type MessageRepository interface {
+	FindMessages(
 		ctx context.Context,
-		request *models.TextMessageFilter,
-	) ([]*models.TextMessage, int64, int64, error)
-	FindTextMessage(
+		request *models.MessageFilter,
+	) ([]*models.Message, int64, int64, error)
+	FindMessage(
 		ctx context.Context,
-		request *models.TextMessageFilter,
-	) (*models.TextMessage, error)
-	CreateTextMessage(
-		ctx context.Context,
-		tx pgx.Tx,
-		request *models.TextMessage,
-	) (*models.TextMessage, error)
-	UpdateTextMessage(
+		request *models.MessageFilter,
+	) (*models.Message, error)
+	CreateMessage(
 		ctx context.Context,
 		tx pgx.Tx,
-		request *models.TextMessage,
-	) (*models.TextMessage, error)
-	DeleteTextMessage(
+		request *models.Message,
+	) (*models.Message, error)
+	UpdateMessage(
 		ctx context.Context,
 		tx pgx.Tx,
-		textMessageID uuid.UUID,
+		request *models.Message,
+	) (*models.Message, error)
+	DeleteMessage(
+		ctx context.Context,
+		tx pgx.Tx,
+		messageID uuid.UUID,
 	) (int64, error)
 }
 
-type textMessageRepository struct {
+type messageRepository struct {
 	dbRead,
 	dbWrite *pgxpool.Pool
 }
 
-func NewTextMessageRepository(
+func NewMessageRepository(
 	dbRead,
 	dbWrite *pgxpool.Pool,
-) TextMessageRepository {
-	return &textMessageRepository{
+) MessageRepository {
+	return &messageRepository{
 		dbRead:  dbRead,
 		dbWrite: dbWrite,
 	}
 }
 
-func (q *textMessageRepository) FindTextMessages(
+func (q *messageRepository) FindMessages(
 	ctx context.Context,
-	request *models.TextMessageFilter,
-) ([]*models.TextMessage, int64, int64, error) {
-	ctxt := "TextMessageRepository-FindTextMessages"
+	request *models.MessageFilter,
+) ([]*models.Message, int64, int64, error) {
+	ctxt := "MessageRepository-FindMessages"
 	sb := pools.BuilderPool.Get()
 	defer func() {
 		sb.Reset()
@@ -70,7 +70,7 @@ func (q *textMessageRepository) FindTextMessages(
 	sb.Reset()
 	condition, params := q.buildCondition(request, sb)
 	sb.Reset()
-	_, _ = fmt.Fprintf(sb, "SELECT COUNT(1) FROM text_messages %s", condition)
+	_, _ = fmt.Fprintf(sb, "SELECT COUNT(1) FROM messages %s", condition)
 	query := sb.String()
 	var total int64
 	err := q.dbRead.QueryRow(ctx, query, params...).Scan(&total)
@@ -90,7 +90,7 @@ func (q *textMessageRepository) FindTextMessages(
 		, message_type
 		, body
 		, delivery_status
-		, message_id
+		, provider_message_id
 		, created_by
 		, created_at
 		, updated_at
@@ -140,28 +140,28 @@ func (q *textMessageRepository) FindTextMessages(
 		return nil, 0, 0, err
 	}
 	defer rows.Close()
-	var response []*models.TextMessage
+	var response []*models.Message
 	for rows.Next() {
-		var textMessage models.TextMessage
+		var message models.Message
 		if err = rows.Scan(
-			&textMessage.ID,
-			&textMessage.UserID,
-			&textMessage.MobilePhone,
-			&textMessage.MessageType,
-			&textMessage.Body,
-			&textMessage.DeliveryStatus,
-			&textMessage.MessageID,
-			&textMessage.CreatedBy,
-			&textMessage.CreatedAt,
-			&textMessage.UpdatedAt,
-			&textMessage.SentAt,
+			&message.ID,
+			&message.UserID,
+			&message.MobilePhone,
+			&message.MessageType,
+			&message.Body,
+			&message.DeliveryStatus,
+			&message.ProviderMessageID,
+			&message.CreatedBy,
+			&message.CreatedAt,
+			&message.UpdatedAt,
+			&message.SentAt,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
 			return nil, 0, 0, err
 		}
 		offset++
-		textMessage.RowNo = offset
-		response = append(response, &textMessage)
+		message.RowNo = offset
+		response = append(response, &message)
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
@@ -170,11 +170,11 @@ func (q *textMessageRepository) FindTextMessages(
 	return response, total, pages, nil
 }
 
-func (q *textMessageRepository) FindTextMessage(
+func (q *messageRepository) FindMessage(
 	ctx context.Context,
-	request *models.TextMessageFilter,
-) (*models.TextMessage, error) {
-	ctxt := "TextMessageRepository-FindTextMessage"
+	request *models.MessageFilter,
+) (*models.Message, error) {
+	ctxt := "MessageRepository-FindMessage"
 	sb := pools.BuilderPool.Get()
 	defer func() {
 		sb.Reset()
@@ -192,15 +192,15 @@ func (q *textMessageRepository) FindTextMessage(
 			, message_type
 			, body
 			, delivery_status
-			, message_id
+			, provider_message_id
 			, created_by
 			, created_at
 			, updated_at
 			, sent_at
-		FROM text_messages %s`,
+		FROM messages %s`,
 		condition,
 	)
-	var response models.TextMessage
+	var response models.Message
 	err := q.dbRead.QueryRow(ctx, sb.String(), params...).Scan(
 		&response.ID,
 		&response.UserID,
@@ -208,14 +208,14 @@ func (q *textMessageRepository) FindTextMessage(
 		&response.MessageType,
 		&response.Body,
 		&response.DeliveryStatus,
-		&response.MessageID,
+		&response.ProviderMessageID,
 		&response.CreatedBy,
 		&response.CreatedAt,
 		&response.UpdatedAt,
 		&response.SentAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrTextMessageNotFound
+		return nil, models.ErrMessageNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
@@ -224,16 +224,16 @@ func (q *textMessageRepository) FindTextMessage(
 	return &response, nil
 }
 
-func (q *textMessageRepository) CreateTextMessage(
+func (q *messageRepository) CreateMessage(
 	ctx context.Context,
 	tx pgx.Tx,
-	request *models.TextMessage,
-) (*models.TextMessage, error) {
-	ctxt := "TextMessageRepository-CreateTextMessage"
-	var response models.TextMessage
+	request *models.Message,
+) (*models.Message, error) {
+	ctxt := "MessageRepository-CreateMessage"
+	var response models.Message
 	if err := tx.QueryRow(
 		ctx,
-		`INSERT INTO text_messages (
+		`INSERT INTO messages (
 			user_id
 			, mobile_phone
 			, message_type
@@ -248,7 +248,7 @@ func (q *textMessageRepository) CreateTextMessage(
 			, message_type
 			, body
 			, delivery_status
-			, message_id
+			, provider_message_id
 			, created_by
 			, created_at
 			, updated_at
@@ -267,7 +267,7 @@ func (q *textMessageRepository) CreateTextMessage(
 		&response.MessageType,
 		&response.Body,
 		&response.DeliveryStatus,
-		&response.MessageID,
+		&response.ProviderMessageID,
 		&response.CreatedBy,
 		&response.CreatedAt,
 		&response.UpdatedAt,
@@ -279,13 +279,13 @@ func (q *textMessageRepository) CreateTextMessage(
 	return &response, nil
 }
 
-func (q *textMessageRepository) UpdateTextMessage(
+func (q *messageRepository) UpdateMessage(
 	ctx context.Context,
 	tx pgx.Tx,
-	request *models.TextMessage,
-) (*models.TextMessage, error) {
-	ctxt := "TextMessageRepository-UpdateTextMessage"
-	var response models.TextMessage
+	request *models.Message,
+) (*models.Message, error) {
+	ctxt := "MessageRepository-UpdateMessage"
+	var response models.Message
 	err := tx.QueryRow(
 		ctx,
 		`SELECT
@@ -295,12 +295,12 @@ func (q *textMessageRepository) UpdateTextMessage(
 			, message_type
 			, body
 			, delivery_status
-			, message_id
+			, provider_message_id
 			, created_by
 			, created_at
 			, updated_at
 			, sent_at
-		FROM text_messages
+		FROM messages
 		WHERE id = $1
 		FOR NO KEY UPDATE`,
 		request.ID,
@@ -311,14 +311,14 @@ func (q *textMessageRepository) UpdateTextMessage(
 		&response.MessageType,
 		&response.Body,
 		&response.DeliveryStatus,
-		&response.MessageID,
+		&response.ProviderMessageID,
 		&response.CreatedBy,
 		&response.CreatedAt,
 		&response.UpdatedAt,
 		&response.SentAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrTextMessageNotFound
+		return nil, models.ErrMessageNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
@@ -332,7 +332,7 @@ func (q *textMessageRepository) UpdateTextMessage(
 		pools.BuilderPool.Put(sb)
 	}()
 	sb.Reset()
-	_, _ = sb.WriteString("UPDATE text_messages SET")
+	_, _ = sb.WriteString("UPDATE messages SET")
 	if (response.DeliveryStatus == nil && request.DeliveryStatus != nil) ||
 		(response.DeliveryStatus != nil && request.DeliveryStatus == nil) ||
 		(response.DeliveryStatus != nil && request.DeliveryStatus != nil &&
@@ -343,15 +343,15 @@ func (q *textMessageRepository) UpdateTextMessage(
 		}
 		_, _ = fmt.Fprintf(sb, " delivery_status = $%d", n)
 	}
-	if (response.MessageID == nil && request.MessageID != nil) ||
-		(response.MessageID != nil && request.MessageID == nil) ||
-		(response.MessageID != nil && request.MessageID != nil &&
-			*response.MessageID != *request.MessageID) {
-		params = append(params, request.MessageID)
+	if (response.ProviderMessageID == nil && request.ProviderMessageID != nil) ||
+		(response.ProviderMessageID != nil && request.ProviderMessageID == nil) ||
+		(response.ProviderMessageID != nil && request.ProviderMessageID != nil &&
+			*response.ProviderMessageID != *request.ProviderMessageID) {
+		params = append(params, request.ProviderMessageID)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
 		}
-		_, _ = fmt.Fprintf(sb, " message_id = $%d", n)
+		_, _ = fmt.Fprintf(sb, " provider_message_id = $%d", n)
 	}
 	if !response.UpdatedAt.Equal(request.UpdatedAt.Time) {
 		params = append(params, request.UpdatedAt)
@@ -383,7 +383,7 @@ func (q *textMessageRepository) UpdateTextMessage(
 			, message_type
 			, body
 			, delivery_status
-			, message_id
+			, provider_message_id
 			, created_by
 			, created_at
 			, updated_at
@@ -397,7 +397,7 @@ func (q *textMessageRepository) UpdateTextMessage(
 		&response.MessageType,
 		&response.Body,
 		&response.DeliveryStatus,
-		&response.MessageID,
+		&response.ProviderMessageID,
 		&response.CreatedBy,
 		&response.CreatedAt,
 		&response.UpdatedAt,
@@ -409,16 +409,16 @@ func (q *textMessageRepository) UpdateTextMessage(
 	return &response, nil
 }
 
-func (q *textMessageRepository) DeleteTextMessage(
+func (q *messageRepository) DeleteMessage(
 	ctx context.Context,
 	tx pgx.Tx,
-	textMessageID uuid.UUID,
+	messageID uuid.UUID,
 ) (int64, error) {
-	ctxt := "TextMessageRepository-DeleteTextMessage"
+	ctxt := "MessageRepository-DeleteMessage"
 	result, err := tx.Exec(
 		ctx,
-		`DELETE FROM text_messages WHERE id = $1`,
-		textMessageID,
+		`DELETE FROM messages WHERE id = $1`,
+		messageID,
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
@@ -426,13 +426,13 @@ func (q *textMessageRepository) DeleteTextMessage(
 	return result.RowsAffected(), nil
 }
 
-func (q *textMessageRepository) buildCondition(request *models.TextMessageFilter, sb *strings.Builder) (condition string, params []any) {
+func (q *messageRepository) buildCondition(request *models.MessageFilter, sb *strings.Builder) (condition string, params []any) {
 	var conds []string
-	if len(request.TextMessageIDs) > 0 {
+	if len(request.MessageIDs) > 0 {
 		sb.Reset()
 		_, _ = sb.WriteString("id IN (")
-		for i, textMessageID := range request.TextMessageIDs {
-			params = append(params, textMessageID)
+		for i, messageID := range request.MessageIDs {
+			params = append(params, messageID)
 			if i > 0 {
 				_, _ = sb.WriteString(",")
 			}
@@ -483,11 +483,11 @@ func (q *textMessageRepository) buildCondition(request *models.TextMessageFilter
 		_, _ = sb.WriteString(")")
 		conds = append(conds, sb.String())
 	}
-	if len(request.MessageIDs) > 0 {
+	if len(request.ProviderMessageIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("message_id IN (")
-		for i, messageID := range request.MessageIDs {
-			params = append(params, messageID)
+		_, _ = sb.WriteString("provider_message_id IN (")
+		for i, providerMessageID := range request.ProviderMessageIDs {
+			params = append(params, providerMessageID)
 			if i > 0 {
 				_, _ = sb.WriteString(",")
 			}
@@ -507,7 +507,7 @@ func (q *textMessageRepository) buildCondition(request *models.TextMessageFilter
 			`EXISTS(
 				SELECT 1
 				FROM users
-				WHERE users.id = text_messages.user_id
+				WHERE users.id = messages.user_id
 					AND (
 						users.name LIKE $%d
 						OR users.username LIKE $%d

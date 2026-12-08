@@ -51,7 +51,7 @@ func (s *KafkaClient) Ping(ctx context.Context) (err error) {
 	return
 }
 
-func (s *KafkaClient) Publish(ctx context.Context, request ...models.TopicMessage) (err error) {
+func (s *KafkaClient) Publish(ctx context.Context, request ...models.TopicPayload) (err error) {
 	ctxt := "KafkaClient-Publish"
 	if len(request) == 0 {
 		return
