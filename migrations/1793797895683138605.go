@@ -20,7 +20,7 @@ func init() {
 				id UUID NOT NULL PRIMARY KEY DEFAULT uuidv7()
 				, user_id UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 				, mobile_phone text NOT NULL
-				, message_type smallint NOT NULL
+				, message_type text NOT NULL
 				, body text NOT NULL
 				, delivery_status text
 				, provider_message_id bigint

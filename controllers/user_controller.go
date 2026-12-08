@@ -205,7 +205,7 @@ func (q *userController) signIn(c fiber.Ctx, role, ctxt string) error {
 				&models.Message{
 					UserID:      response.ID,
 					MobilePhone: response.MobilePhone,
-					MessageType: models.MessageTypeOtp,
+					MessageType: models.MessageTypeUnlock,
 					Body:        helper.Sprintf("Your account was locked after too many failed sign-in attempts. Use %s to unlock it.", unlockToken),
 					CreatedBy:   &response.ID,
 					CreatedAt:   models.NanoTime{Time: now},
@@ -547,7 +547,7 @@ func (q *userController) V1BuyerSignUp(c fiber.Ctx) error {
 		&models.Message{
 			UserID:      response.ID,
 			MobilePhone: response.MobilePhone,
-			MessageType: models.MessageTypeOtp,
+			MessageType: models.MessageTypeMobilePhoneConfirmation,
 			Body:        helper.Sprintf("Use %s to confirm your mobile number. If you did not sign up, ignore this message.", mobilePhoneConfirmationToken),
 			CreatedBy:   &response.ID,
 			CreatedAt:   models.NanoTime{Time: now},
