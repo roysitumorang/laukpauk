@@ -75,8 +75,11 @@ func (q *userController) Mount(r fiber.Router) {
 }
 
 func (q *userController) V1SellerSignIn(c fiber.Ctx) error {
+	return q.signIn(c, models.RoleSeller, "UserController-V1SellerSignIn")
+}
+
+func (q *userController) signIn(c fiber.Ctx, role, ctxt string) error {
 	ctx := c.Context()
-	ctxt := "UserController-V1SellerSignIn"
 	request, statusCode, err := sanitizers.ValidateSignIn(ctx, c)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateSignIn")
@@ -87,7 +90,7 @@ func (q *userController) V1SellerSignIn(c fiber.Ctx) error {
 	user, err := q.userService.FindUser(
 		ctx,
 		models.NewUserFilter().
-			WithRoles(models.RoleSeller).
+			WithRoles(role).
 			WithLogin(request.Login).
 			WithStatuses(models.UserStatusActive),
 	)
@@ -128,7 +131,7 @@ func (q *userController) V1SellerSignIn(c fiber.Ctx) error {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if user.Role != models.RoleSeller || user.Status != models.UserStatusActive || user.EncryptedPassword == nil {
+	if user.Role != role || user.Status != models.UserStatusActive || user.EncryptedPassword == nil {
 		return helper.NewResponse(fiber.StatusBadRequest).
 			SetMessage(models.ErrLoginFailed.Error()).
 			JSON(c)
@@ -579,208 +582,7 @@ func (q *userController) V1BuyerSignUp(c fiber.Ctx) error {
 }
 
 func (q *userController) V1BuyerSignIn(c fiber.Ctx) error {
-	ctx := c.Context()
-	ctxt := "UserController-V1BuyerSignIn"
-	request, statusCode, err := sanitizers.ValidateSignIn(ctx, c)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateSignIn")
-		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	user, err := q.userService.FindUser(
-		ctx,
-		models.NewUserFilter().
-			WithRoles(models.RoleBuyer).
-			WithLogin(request.Login).
-			WithStatuses(models.UserStatusActive),
-	)
-	if errors.Is(err, models.ErrUserNotFound) {
-		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(models.ErrLoginFailed.Error()).
-			JSON(c)
-	}
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
-		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	tx, err := repositories.BeginTx(ctx)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	defer func(ctx context.Context) {
-		if err = tx.Rollback(ctx); errors.Is(err, pgx.ErrTxClosed) {
-			err = nil
-		}
-		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
-		}
-	}(ctx)
-	if user, err = q.userService.LockUser(ctx, tx, user.ID); err != nil {
-		if errors.Is(err, models.ErrUserNotFound) {
-			return helper.NewResponse(fiber.StatusBadRequest).
-				SetMessage(models.ErrLoginFailed.Error()).
-				JSON(c)
-		}
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockUser")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	if user.Role != models.RoleBuyer || user.Status != models.UserStatusActive || user.EncryptedPassword == nil {
-		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(models.ErrLoginFailed.Error()).
-			JSON(c)
-	}
-	loginLockoutDuration := helper.GetLoginLockoutDuration()
-	now := time.Now().In(time.Local)
-	if user.LockedAt != nil && user.LockedAt.Add(loginLockoutDuration).After(now) {
-		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(models.ErrUserLocked.Error()).
-			JSON(c)
-	}
-	matched, err := helper.VerifyPassword(request.Password, *user.EncryptedPassword)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrVerifyPassword")
-		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	loginMaxFailedAttempts := helper.GetLoginMaxFailedAttempts()
-	var unlockToken string
-	if !matched {
-		if user, err = q.userService.AddFailedAttempts(
-			ctx,
-			tx,
-			user.ID,
-			models.NanoTime{Time: now.Add(-loginLockoutDuration)},
-		); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddFailedAttempts")
-			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
-				JSON(c)
-		}
-		if user.FailedAttempts >= loginMaxFailedAttempts && user.UnlockToken == nil {
-			unlockToken = helper.RandomNumber(6)
-			user.UnlockToken = new(helper.ComputeHMAC(unlockToken))
-			user.LockedAt = new(models.NanoTime{Time: now})
-		}
-	} else {
-		user.SignInCount++
-		if user.CurrentSignInAt != nil {
-			user.LastSignInAt = new(*user.CurrentSignInAt)
-		}
-		if user.CurrentSignInIP != nil {
-			user.LastSignInIP = new(*user.CurrentSignInIP)
-		}
-		user.CurrentSignInAt = new(models.NanoTime{Time: now})
-		user.CurrentSignInIP = new(c.IP())
-		user.FailedAttempts = 0
-		user.UnlockToken = nil
-		user.LockedAt = nil
-	}
-	response, err := q.userService.UpdateUser(
-		ctx,
-		tx,
-		user,
-	)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
-		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	if !matched {
-		var textMessage *models.TextMessage
-		if unlockToken != "" {
-			if textMessage, err = q.textMessageService.CreateTextMessage(
-				ctx,
-				tx,
-				&models.TextMessage{
-					UserID:      response.ID,
-					MobilePhone: response.MobilePhone,
-					MessageType: models.TextMessageTypeOtp,
-					Body:        helper.Sprintf("Use %s to unlock your account. If you did not sign up, ignore this message.", unlockToken),
-					CreatedBy:   &response.ID,
-					CreatedAt:   models.NanoTime{Time: now},
-					UpdatedAt:   models.NanoTime{Time: now},
-				},
-			); err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateTextMessage")
-				return helper.NewResponse(fiber.StatusUnprocessableEntity).
-					SetMessage(err.Error()).
-					JSON(c)
-			}
-		}
-		if err = tx.Commit(ctx); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
-			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
-				JSON(c)
-		}
-		if textMessage != nil {
-			go func() {
-				if err := q.kafkaClient.Publish(
-					ctx,
-					models.TopicMessage{
-						Topic: models.TopicTextMessage,
-						Event: models.TopicTextMessageEventSend,
-						ID:    textMessage.ID,
-					},
-				); err != nil {
-					helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrPublish")
-				}
-			}()
-		}
-		err = models.ErrLoginFailed
-		if response.LockedAt != nil {
-			err = models.ErrUserLocked
-		} else if response.FailedAttempts == loginMaxFailedAttempts-1 {
-			err = models.ErrUserSignInLastAttempt
-		}
-		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	expiredAt := now.Add(helper.GetAccessTokenAge()).Add(time.Nanosecond)
-	jsonWebTokenRequest := &models.JsonWebToken{
-		UserID:    user.ID,
-		UserAgent: c.UserAgent(),
-		CreatedAt: models.NanoTime{Time: now},
-		ExpiredAt: models.NanoTime{Time: expiredAt},
-	}
-	jsonWebToken, err := q.jsonWebTokenService.CreateJsonWebToken(ctx, tx, jsonWebTokenRequest)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateJsonWebToken")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	tokenString, err := helper.GenerateAccessToken(user.ID.String(), jsonWebToken.ID.String(), user.MobilePhone, jsonWebToken.CreatedAt.Time, jsonWebToken.ExpiredAt.Time)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrGenerateAccessToken")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	return helper.NewResponse(fiber.StatusCreated).
-		SetData(models.SignInResponse{
-			IDToken:   tokenString,
-			ExpiredAt: jsonWebToken.ExpiredAt,
-			User:      response,
-		}).
-		JSON(c)
+	return q.signIn(c, models.RoleBuyer, "UserController-V1BuyerSignIn")
 }
 
 func (q *userController) V1BuyerMe(c fiber.Ctx) error {
