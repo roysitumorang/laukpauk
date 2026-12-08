@@ -1,6 +1,6 @@
 # Old endpoints used by laukpauk_mobile
 
-Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://github.com/roysitumorang/laukpauk_mobile), branch `dev`) makes, taken from its Retrofit interfaces in `android/app/src/main/java/id/laukpauk/data/remote/`. The list reflects the app after its seller and market code was removed (all products belong to a single seller) and after every call moved to JSON bodies, JWT auth and the `X-Version-Code` / `X-Request-Id` headers ([laukpauk_mobile#12](https://github.com/roysitumorang/laukpauk_mobile/pull/12)). Sign-in is `POST buyer/users/sign_in` and buyer registration is `POST buyer/users` ([laukpauk_mobile#13](https://github.com/roysitumorang/laukpauk_mobile/pull/13), [#14](https://github.com/roysitumorang/laukpauk_mobile/pull/14), [#26](https://github.com/roysitumorang/laukpauk_mobile/pull/26)), the home banners come from `GET buyer/banners` ([laukpauk_mobile#21](https://github.com/roysitumorang/laukpauk_mobile/pull/21)), the product lists and product search use `GET buyer/products` ([laukpauk_mobile#22](https://github.com/roysitumorang/laukpauk_mobile/pull/22)), the product detail screen uses `GET buyer/products/{id}` ([laukpauk_mobile#23](https://github.com/roysitumorang/laukpauk_mobile/pull/23)) and the cart uses `GET` / `POST buyer/cart` ([laukpauk_mobile#25](https://github.com/roysitumorang/laukpauk_mobile/pull/25), [#27](https://github.com/roysitumorang/laukpauk_mobile/pull/27)), checkout's delivery address comes from `buyer/delivery_addresses` ([laukpauk_mobile#28](https://github.com/roysitumorang/laukpauk_mobile/pull/28), [#38](https://github.com/roysitumorang/laukpauk_mobile/pull/38)) and its delivery schedule options from `GET buyer/delivery_plans/now` ([laukpauk_mobile#29](https://github.com/roysitumorang/laukpauk_mobile/pull/29)), and its delivery cost is the address's `distance_km` times `delivery_cost_per_km` of `GET buyer/setting` ([laukpauk_mobile#39](https://github.com/roysitumorang/laukpauk_mobile/pull/39)), and push notifications register the app's Firebase Installation ID with `POST buyer/notification_targets` and remove it on sign-out with `DELETE buyer/notification_targets/{fid}`, after which `DELETE buyer/users/sign_out` deletes the JWT ([laukpauk-mobile#64](https://github.com/roysitumorang/laukpauk-mobile/pull/64), [#65](https://github.com/roysitumorang/laukpauk-mobile/pull/65), [#67](https://github.com/roysitumorang/laukpauk-mobile/pull/67)), and the profile screen changes the password with `PUT buyer/users/password` ([laukpauk-mobile#68](https://github.com/roysitumorang/laukpauk-mobile/pull/68)). These are the endpoints the app calls, not the endpoints this repository serves; use this list to map the app onto the current API.
+Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://github.com/roysitumorang/laukpauk_mobile), branch `dev`) makes, taken from its Retrofit interfaces in `android/app/src/main/java/id/laukpauk/data/remote/`. The list reflects the app after its seller and market code was removed (all products belong to a single seller) and after every call moved to JSON bodies, JWT auth and the `X-Version-Code` / `X-Request-Id` headers ([laukpauk_mobile#12](https://github.com/roysitumorang/laukpauk_mobile/pull/12)). Sign-in is `POST buyer/users/sign_in` and buyer registration is `POST buyer/users` ([laukpauk_mobile#13](https://github.com/roysitumorang/laukpauk_mobile/pull/13), [#14](https://github.com/roysitumorang/laukpauk_mobile/pull/14), [#26](https://github.com/roysitumorang/laukpauk_mobile/pull/26)), the home banners come from `GET buyer/banners` ([laukpauk_mobile#21](https://github.com/roysitumorang/laukpauk_mobile/pull/21)), the product lists and product search use `GET buyer/products` ([laukpauk_mobile#22](https://github.com/roysitumorang/laukpauk_mobile/pull/22)), the product detail screen uses `GET buyer/products/{id}` ([laukpauk_mobile#23](https://github.com/roysitumorang/laukpauk_mobile/pull/23)) and the cart uses `GET` / `POST buyer/cart` ([laukpauk_mobile#25](https://github.com/roysitumorang/laukpauk_mobile/pull/25), [#27](https://github.com/roysitumorang/laukpauk_mobile/pull/27)), checkout's delivery address comes from `buyer/delivery_addresses` ([laukpauk_mobile#28](https://github.com/roysitumorang/laukpauk_mobile/pull/28), [#38](https://github.com/roysitumorang/laukpauk_mobile/pull/38)) and its delivery schedule options from `GET buyer/delivery_plans/now` ([laukpauk_mobile#29](https://github.com/roysitumorang/laukpauk_mobile/pull/29)), and its delivery cost is the address's `distance_km` times `delivery_cost_per_km` of `GET buyer/setting` ([laukpauk_mobile#39](https://github.com/roysitumorang/laukpauk_mobile/pull/39)), and push notifications register the app's Firebase Installation ID with `POST buyer/notification_targets` and remove it on sign-out with `DELETE buyer/notification_targets/{fid}`, after which `DELETE buyer/users/sign_out` deletes the JWT ([laukpauk-mobile#64](https://github.com/roysitumorang/laukpauk-mobile/pull/64), [#65](https://github.com/roysitumorang/laukpauk-mobile/pull/65), [#67](https://github.com/roysitumorang/laukpauk-mobile/pull/67)), the profile screen changes the password with `PUT buyer/users/password` ([laukpauk-mobile#68](https://github.com/roysitumorang/laukpauk-mobile/pull/68)), and a locked account is unlocked with the texted code through `POST buyer/users/unlock` ([laukpauk-mobile#70](https://github.com/roysitumorang/laukpauk-mobile/pull/70)). These are the endpoints the app calls, not the endpoints this repository serves; use this list to map the app onto the current API.
 
 ## Conventions
 
@@ -20,7 +20,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 
 - [AccountApi](#accountapi) (6)
 - [AddressApi](#addressapi) (4)
-- [AuthApi](#authapi) (5)
+- [AuthApi](#authapi) (6)
 - [CartApi](#cartapi) (4)
 - [CheckoutApi](#checkoutapi) (2)
 - [DeliveryApi](#deliveryapi) (4)
@@ -57,6 +57,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 | POST | `buyer/users/sign_in` | no | `AuthApi.signIn` |
 | POST | `buyer/users` | no | `AuthApi.signUp` |
 | POST | `buyer/users/mobile_phone/confirm` | yes | `AuthApi.confirmMobilePhone` |
+| POST | `buyer/users/unlock` | no | `AuthApi.unlock` |
 | POST | `Auth/resendOTP` | yes | `AuthApi.resendOTP` |
 | POST | `Auth/lupaPassword` | no | `AuthApi.forgotPassword` |
 | GET | `buyer/cart` | yes | `CartApi.buyerCart` |
@@ -370,7 +371,7 @@ App method: `AddressApi.update`.
 
 App method: `AuthApi.signIn`.
 
-Sign-in. Body: `login` (string) and `password` (string, base64 of the UTF-8 password). The backend matches `login` exactly against `username`, `email` and `mobile_phone` (stored in E.164), so the app sends a phone number typed as `0812…`, `62812…` or `812…` as `+62812…`, and a username or email lower-cased. Answers `201` with `id_token` (the JWT), `expired_at` (RFC 3339 date-time) and `user` (the signed-in user) inside the backend's `data` envelope. Wrong credentials answer `400 login failed`. After `LOGIN_MAX_FAILED_ATTEMPTS` wrong passwords in a row the account locks for `LOGIN_LOCKOUT_DURATION`: the attempt before that answers `400 you have one more attempt before your account is locked`, shown as "Kombinasi nomor telepon dan password tidak sesuai !" plus "Satu kali lagi gagal, akun anda akan terkunci. …", and a locked account answers `400 your account has been locked due to too many failed attempts`, shown as "Akun anda terkunci karena terlalu banyak percobaan masuk yang gagal." ([laukpauk-mobile#69](https://github.com/roysitumorang/laukpauk-mobile/pull/69)). The app matches these messages exactly. The backend also texts a code for `POST buyer/users/unlock`, which the app does not call yet.
+Sign-in. Body: `login` (string) and `password` (string, base64 of the UTF-8 password). The backend matches `login` exactly against `username`, `email` and `mobile_phone` (stored in E.164), so the app sends a phone number typed as `0812…`, `62812…` or `812…` as `+62812…`, and a username or email lower-cased. Answers `201` with `id_token` (the JWT), `expired_at` (RFC 3339 date-time) and `user` (the signed-in user) inside the backend's `data` envelope. Wrong credentials answer `400 login failed`. After `LOGIN_MAX_FAILED_ATTEMPTS` wrong passwords in a row the account locks for `LOGIN_LOCKOUT_DURATION`: the attempt before that answers `400 you have one more attempt before your account is locked`, shown as "Kombinasi nomor telepon dan password tidak sesuai !" plus "Satu kali lagi gagal, akun anda akan terkunci. …", and a locked account answers `400 your account has been locked due to too many failed attempts`, shown as "Akun anda terkunci karena terlalu banyak percobaan masuk yang gagal." ([laukpauk-mobile#69](https://github.com/roysitumorang/laukpauk-mobile/pull/69)). The app matches these messages exactly. When the account locks the backend texts a 6-digit code, and the locked alert offers "Masukkan Kode", which opens the unlock screen (`POST buyer/users/unlock`).
 
 Request:
 
@@ -457,7 +458,7 @@ The app reads the user from `data` (the backend's response envelope) when it is 
 
 App method: `AuthApi.confirmMobilePhone`.
 
-Confirms the signed-in buyer's mobile phone with the 6-digit code SMSed at sign-up. Body: `token`, the standard base64 of the code (like passwords). The OTP screen opens after registering (the new buyer is signed in first) and after a sign-in while `user.mobile_phone_confirmed_at` is null; checkout's "verify your number" step uses the same call. Answers `200` with the updated user in `data` (the app stores it), or `200 mobile phone already confirmed` without `data` when there is nothing to confirm. A wrong code answers `422 mobile phone confirmation failed`.
+Confirms the signed-in buyer's mobile phone with the 6-digit code SMSed at sign-up. Body: `token`, the standard base64 of the code (like passwords). The OTP screen opens after registering (the new buyer is signed in first) and after a sign-in while `user.mobile_phone_confirmed_at` is null; checkout's "verify your number" step uses the same call. Answers `200` with the updated user in `data` (the app stores it), or `200 mobile phone already confirmed` without `data` when `mobile_phone_confirmed_at` is already set. A wrong code, or a buyer with no pending code, answers `422 mobile phone confirmation failed`.
 
 Request:
 
@@ -487,6 +488,34 @@ Response:
     "mobile_phone": "+6281234567890",
     "mobile_phone_confirmed_at": "2026-11-21T16:30:00+07:00"
   }
+}
+```
+
+### `POST buyer/users/unlock`
+
+App method: `AuthApi.unlock`.
+
+Unlocks an account that sign-in locked after too many failed attempts, without a JWT. Opened from the login screen's locked alert ("Masukkan Kode") with the login typed there. Body: `login` (normalized like sign-in's) and `token`, the standard base64 of the 6-digit code the backend texted when the account locked. The screen takes the code in six boxes: typing moves forward, Backspace goes back, and a pasted or autofilled code spreads over the boxes. Answers `200 account unlocked successfully` (no `data`); the app shows "Akun anda sudah dibuka. Silahkan login kembali." and returns to the login screen. A wrong or already used code, a code discarded after too many wrong ones, and an unknown login all answer `422 unlock failed`, shown as "Kode salah, sudah dipakai, atau kedaluwarsa. …"; a wrong code also counts as a failed attempt.
+
+Request:
+
+```http
+POST buyer/users/unlock
+Content-Type: application/json
+
+{
+  "login": "+6281234567890",
+  "token": "MTIzNDU2"
+}
+```
+
+Response:
+
+```json
+{
+  "status_code": 200,
+  "status": "OK",
+  "message": "account unlocked successfully"
 }
 ```
 
