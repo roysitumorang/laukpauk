@@ -617,6 +617,7 @@ func (q *userController) unlock(c fiber.Ctx, role, ctxt string) error {
 	ctx := c.Context()
 	request, statusCode, err := sanitizers.ValidateUnlock(ctx, c)
 	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateUnlock")
 		return helper.NewResponse(statusCode).
 			SetMessage(err.Error()).
 			JSON(c)
@@ -715,6 +716,7 @@ func (q *userController) requestPasswordReset(c fiber.Ctx, role, ctxt string) er
 	ctx := c.Context()
 	request, statusCode, err := sanitizers.ValidatePasswordResetRequest(ctx, c)
 	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidatePasswordResetRequest")
 		return helper.NewResponse(statusCode).
 			SetMessage(err.Error()).
 			JSON(c)
@@ -844,6 +846,7 @@ func (q *userController) resetPassword(c fiber.Ctx, role, ctxt string) error {
 	ctx := c.Context()
 	request, statusCode, err := sanitizers.ValidatePasswordReset(ctx, c)
 	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidatePasswordReset")
 		return helper.NewResponse(statusCode).
 			SetMessage(err.Error()).
 			JSON(c)
