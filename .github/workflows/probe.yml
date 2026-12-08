@@ -8,7 +8,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: e2720e6b2deaa5dd38acd9141c53b07161da9fd6
+          ref: 85e325464bade327f35ae60b6230fee9e0faf8bc
       - run: sudo apt-get update >/dev/null && sudo apt-get install -y libwebp-dev >/dev/null
       - uses: actions/setup-go@v5
         with:
@@ -29,5 +29,5 @@ jobs:
         if: always()
         shell: bash
         run: |
-          go test -count=1 -v ./helper/ && go test -count=1 ./... 2>&1 | sed 's/^/TEST: /'
+          go test -count=1 ./... 2>&1 | sed 's/^/TEST: /'
           exit ${PIPESTATUS[0]}
