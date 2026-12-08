@@ -1322,6 +1322,80 @@ await step('account locking after too many failed sign-ins', async () => {
   for (const [k, v] of Object.entries(out)) console.log(`   ${k}: ${Array.isArray(v) ? '\n      ' + v.join('\n      ') : v}`);
 });
 
+await step('password reset with a WhatsApp code', async () => {
+  const { execFileSync: run } = await import('node:child_process');
+  const sql = (q) => { try { return run('psql', [process.env.DB_WRITE_URL, '-At', '-c', q], { stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim(); } catch (e) { return 'SQL ERROR ' + String(e.stderr ?? e.message).slice(0, 200); } };
+  const api = async (method, path, body, token) => {
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const r = await fetch('http://localhost:19000' + path, { method, headers, body: body && JSON.stringify(body) });
+    const text = await r.text();
+    let json = null; try { json = JSON.parse(text); } catch {}
+    return { status: r.status, message: json?.message ?? ('UNPARSED ' + text.length + ' ' + text.slice(-260)), json };
+  };
+  const b64 = (s) => Buffer.from(s).toString('base64');
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const out = {};
+  const who = `(SELECT id FROM users WHERE username = 'kuncibeli')`;
+  const codes = () => sql(`SELECT count(*) FROM messages WHERE user_id = ${who} AND message_type = 'password_reset'`);
+  const lastCode = () => decryptCode(sql(`SELECT body FROM messages WHERE user_id = ${who} AND message_type = 'password_reset' ORDER BY created_at DESC LIMIT 1`));
+  const ask = async (login, role = 'buyer') => { const r = await api('POST', `/v1/${role}/users/password_reset`, { login }); return `${r.status} ${r.message}`; };
+  const reset = async (login, token, password, role = 'buyer') => { const r = await api('POST', `/v1/${role}/users/password_reset/confirm`, { login, token: b64(token), password: b64(password) }); return `${r.status} ${r.message}`; };
+
+  out.unknownLogin = await ask('nobody-here');
+  out.noBody = (await api('POST', '/v1/buyer/users/password_reset', {})).status;
+  out.request = await ask('kuncibeli');
+  out.stored = sql(`SELECT password_reset_token ~ '^[0-9a-f]{64}$', password_reset_sent_at IS NOT NULL FROM users WHERE username = 'kuncibeli'`);
+  out.messagesAfterRequest = codes();
+  out.messageStored = sql(`SELECT body ~ '^[0-9]{6}$', length(body) > 6 FROM messages WHERE user_id = ${who} AND message_type = 'password_reset' ORDER BY created_at DESC LIMIT 1`);
+  out.requestAgainAtOnce = `${await ask('kuncibeli')} -> ${codes()} messages`;
+  await sleep(2200);
+  out.requestAfterInterval = `${await ask('kuncibeli')} -> ${codes()} messages`;
+  const code = lastCode();
+  const tokenBefore = (await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('rahasia123') })).json?.data?.id_token;
+  out.wrongCode = await reset('kuncibeli', code === '000000' ? '111111' : '000000', 'lupa-lagi-123');
+  out.failedAfterWrong = sql(`SELECT failed_attempts FROM users WHERE username = 'kuncibeli'`);
+  out.shortPassword = await reset('kuncibeli', code, 'pendek');
+  out.viaSellerEndpoint = await reset('kuncibeli', code, 'lupa-lagi-123', 'seller');
+  out.rightCode = await reset('kuncibeli', code, 'lupa-lagi-123');
+  out.afterReset = sql(`SELECT failed_attempts, password_reset_token IS NULL, password_changed_at IS NOT NULL, (SELECT count(*) FROM json_web_tokens WHERE user_id = users.id) FROM users WHERE username = 'kuncibeli'`);
+  out.oldJwt = (await api('GET', '/v1/buyer/users/me', null, tokenBefore)).status;
+  out.oldPassword = (await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('rahasia123') })).status;
+  out.newPassword = (await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('lupa-lagi-123') })).status;
+  out.codeReused = await reset('kuncibeli', code, 'lagi-lagi-123');
+
+  // an expired code fails, even the right one
+  await sleep(2200);
+  await ask('kuncibeli');
+  const code2 = lastCode();
+  sql(`UPDATE users SET password_reset_sent_at = password_reset_sent_at - 16 * 60 * 1000000000::bigint WHERE username = 'kuncibeli'`);
+  out.expiredCode = await reset('kuncibeli', code2, 'kedaluwarsa-1');
+
+  // a locked account: the reset unlocks it; wrong codes past 2 x max discard the code
+  for (let i = 1; i <= 5; i++) await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('kunci-' + i) });
+  out.lockedBefore = sql(`SELECT failed_attempts, locked_at IS NOT NULL FROM users WHERE username = 'kuncibeli'`);
+  await sleep(2200);
+  out.requestWhileLocked = await ask('kuncibeli');
+  const code3 = lastCode();
+  out.burn = [];
+  for (let i = 1; i <= 5; i++) out.burn.push(await reset('kuncibeli', String((Number(code3) + i) % 1000000).padStart(6, '0'), 'buka-kunci-123'));
+  out.afterBurn = sql(`SELECT failed_attempts, password_reset_token IS NULL FROM users WHERE username = 'kuncibeli'`);
+  out.rightAfterBurn = await reset('kuncibeli', code3, 'buka-kunci-123');
+  await sleep(2200);
+  await ask('kuncibeli');
+  out.resetUnlocks = await reset('kuncibeli', lastCode(), 'rahasia123');
+  out.afterUnlockReset = sql(`SELECT failed_attempts, locked_at IS NULL, unlock_token IS NULL FROM users WHERE username = 'kuncibeli'`);
+  out.signInAfter = (await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('rahasia123') })).status;
+
+  // sellers: same flow on their own endpoint; a buyer endpoint doesn't reach a seller
+  out.sellerViaBuyer = `${await ask('sari')} -> ${sql(`SELECT count(*) FROM messages WHERE user_id = (SELECT id FROM users WHERE username = 'sari') AND message_type = 'password_reset'`)} messages`;
+  out.sellerRequest = await ask('sari', 'seller');
+  const sellerCode = decryptCode(sql(`SELECT body FROM messages WHERE user_id = (SELECT id FROM users WHERE username = 'sari') AND message_type = 'password_reset' ORDER BY created_at DESC LIMIT 1`));
+  out.sellerReset = await reset('sari', sellerCode, 'baru12345', 'seller');
+  out.sellerSignIn = (await api('POST', '/v1/seller/users/sign_in', { login: 'sari', password: b64('baru12345') })).status;
+  for (const [k, v] of Object.entries(out)) console.log(`   ${k}: ${Array.isArray(v) ? '\n      ' + v.join('\n      ') : v}`);
+});
+
 await step('users: shows a locked buyer and unlocks it', async () => {
   for (let i = 1; i <= 5; i++) await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login: 'rina', password: Buffer.from('salah-ui-' + i).toString('base64') });
   await closeToasts();
