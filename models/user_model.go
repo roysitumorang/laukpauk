@@ -315,6 +315,9 @@ type SignInRequest struct {
 	Login          string `json:"login"`
 	Base64Password string `json:"password"`
 	Password       string `json:"-"`
+	// Base64Otp is the code sent over WhatsApp when setting otp_required_for_login is on; empty asks for one
+	Base64Otp string `json:"otp"`
+	Otp       string `json:"-"`
 }
 
 func (q *SignInRequest) Validate() error {
@@ -329,6 +332,11 @@ func (q *SignInRequest) Validate() error {
 		return fmt.Errorf("password: %s", err.Error())
 	}
 	q.Password = password
+	if q.Base64Otp = strings.TrimSpace(q.Base64Otp); q.Base64Otp != "" {
+		if q.Otp, err = helper.Base64Decode(q.Base64Otp); err != nil {
+			return fmt.Errorf("otp: %s", err.Error())
+		}
+	}
 	return nil
 }
 

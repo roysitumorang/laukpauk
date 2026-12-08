@@ -156,8 +156,31 @@ func (q *userController) signIn(c fiber.Ctx, role, ctxt string) error {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	// with otp_required_for_login on, a right password alone answers 202 and sends a code over WhatsApp; the
+	// sign-in that also carries the code gets the JWT, and a wrong code fails like a wrong password
+	var otpRequired, otpFailed bool
+	if matched {
+		setting, err := q.settingService.FindSetting(ctx)
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+		if otpRequired = setting.OtpRequiredForLogin; otpRequired && request.Otp != "" &&
+			(user.OtpSecret == nil ||
+				user.OtpExpiredAt == nil ||
+				!user.OtpExpiredAt.After(now) ||
+				!helper.VerifyHMAC(request.Otp, *user.OtpSecret)) {
+			matched = false
+			otpFailed = true
+		}
+	}
+	otpStep := matched && otpRequired && request.Otp == ""
 	loginMaxFailedAttempts := helper.GetLoginMaxFailedAttempts()
-	var unlockToken string
+	// the code a message sends: an unlock code when the account locks, or a sign-in code
+	var code string
+	var messageType models.MessageType
 	if !matched {
 		if user, err = q.userService.AddFailedAttempts(
 			ctx,
@@ -171,9 +194,24 @@ func (q *userController) signIn(c fiber.Ctx, role, ctxt string) error {
 				JSON(c)
 		}
 		if user.FailedAttempts >= loginMaxFailedAttempts && user.UnlockToken == nil {
-			unlockToken = helper.RandomNumber(6)
-			user.UnlockToken = new(helper.ComputeHMAC(unlockToken))
+			code = helper.RandomNumber(6)
+			messageType = models.MessageTypeUnlock
+			user.UnlockToken = new(helper.ComputeHMAC(code))
 			user.LockedAt = new(models.NanoTime{Time: now})
+			user.OtpSecret = nil
+			user.OtpExpiredAt = nil
+		}
+	} else if otpStep {
+		// failed_attempts stays: a right password must not reset the count of wrong codes. A pending code younger
+		// than LOGIN_OTP_RESEND_INTERVAL is kept instead of sending another.
+		loginOtpTokenAge := helper.GetLoginOtpTokenAge()
+		if user.OtpSecret == nil ||
+			user.OtpExpiredAt == nil ||
+			!user.OtpExpiredAt.Add(helper.GetLoginOtpResendInterval()-loginOtpTokenAge).After(now) {
+			code = helper.RandomNumber(6)
+			messageType = models.MessageTypeLogin
+			user.OtpSecret = new(helper.ComputeHMAC(code))
+			user.OtpExpiredAt = new(models.NanoTime{Time: now.Add(loginOtpTokenAge)})
 		}
 	} else {
 		user.SignInCount++
@@ -188,6 +226,13 @@ func (q *userController) signIn(c fiber.Ctx, role, ctxt string) error {
 		user.FailedAttempts = 0
 		user.UnlockToken = nil
 		user.LockedAt = nil
+		user.OtpSecret = nil
+		user.OtpExpiredAt = nil
+		// the code reached the buyer's WhatsApp, which confirms the mobile phone
+		if otpRequired && role == models.RoleBuyer && user.MobilePhoneConfirmedAt == nil {
+			user.MobilePhoneConfirmedAt = new(models.NanoTime{Time: now})
+			user.MobilePhoneConfirmationToken = nil
+		}
 	}
 	response, err := q.userService.UpdateUser(
 		ctx,
@@ -200,11 +245,11 @@ func (q *userController) signIn(c fiber.Ctx, role, ctxt string) error {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if !matched {
+	if !matched || otpStep {
 		var message *models.Message
-		if unlockToken != "" {
-			var encryptedUnlockToken string
-			if encryptedUnlockToken, err = helper.Encrypt(unlockToken); err != nil {
+		if code != "" {
+			var encryptedCode string
+			if encryptedCode, err = helper.Encrypt(code); err != nil {
 				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrEncrypt")
 				return helper.NewResponse(fiber.StatusUnprocessableEntity).
 					SetMessage(err.Error()).
@@ -216,8 +261,8 @@ func (q *userController) signIn(c fiber.Ctx, role, ctxt string) error {
 				&models.Message{
 					UserID:      response.ID,
 					MobilePhone: response.MobilePhone,
-					MessageType: models.MessageTypeUnlock,
-					Body:        encryptedUnlockToken,
+					MessageType: messageType,
+					Body:        encryptedCode,
 					CreatedBy:   &response.ID,
 					CreatedAt:   models.NanoTime{Time: now},
 					UpdatedAt:   models.NanoTime{Time: now},
@@ -249,11 +294,18 @@ func (q *userController) signIn(c fiber.Ctx, role, ctxt string) error {
 				}
 			}()
 		}
+		if otpStep {
+			return helper.NewResponse(fiber.StatusAccepted).
+				SetMessage(models.MessageLoginOtpRequired).
+				JSON(c)
+		}
 		err = models.ErrLoginFailed
 		if response.LockedAt != nil {
 			err = models.ErrUserLocked
 		} else if response.FailedAttempts == loginMaxFailedAttempts-1 {
 			err = models.ErrUserSignInLastAttempt
+		} else if otpFailed {
+			err = models.ErrLoginOtpFailed
 		}
 		return helper.NewResponse(fiber.StatusBadRequest).
 			SetMessage(err.Error()).
