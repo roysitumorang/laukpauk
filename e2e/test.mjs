@@ -1203,21 +1203,20 @@ await step('account locking after too many failed sign-ins', async () => {
   console.log(`   ownerSignIn: ${ownerIn.status} ${ownerIn.message}`);
   const owner = ownerIn.json?.data?.id_token;
   const out = {};
-  const staff = await api('POST', '/v1/seller/users', { name: 'Kunci Staf', username: 'kuncistaf', mobile_phone: '081299990077', user_level: 'staff', password: b64('benar12345') }, owner);
-  out.createStaff = `${staff.status} ${staff.message}`;
-  const staffId = staff.json?.data?.id;
+  const staffId = sql(`SELECT id FROM users WHERE username = 'sari'`);
+  out.reactivateSari = (await api('PUT', `/v1/seller/users/${staffId}/activate`, null, owner)).status;
   out.sellerAttempts = [];
   for (let i = 1; i <= 6; i++) {
-    const r = await api('POST', '/v1/seller/users/sign_in', { login: 'kuncistaf', password: b64('salah-' + i) });
+    const r = await api('POST', '/v1/seller/users/sign_in', { login: 'sari', password: b64('salah-' + i) });
     out.sellerAttempts.push(`${i}: ${r.status} ${r.message}`);
   }
-  out.sellerRow = sql(`SELECT failed_attempts, locked_at IS NOT NULL, octet_length(unlock_token), unlock_token ~ '^[0-9a-f]{64}$' FROM users WHERE username = 'kuncistaf'`);
+  out.sellerRow = sql(`SELECT failed_attempts, locked_at IS NOT NULL, octet_length(unlock_token), unlock_token ~ '^[0-9a-f]{64}$' FROM users WHERE username = 'sari'`);
   out.sellerUnlockSms = sql(`SELECT count(*) FROM text_messages WHERE user_id = '${staffId}' AND body LIKE '%unlock%'`);
-  const right = await api('POST', '/v1/seller/users/sign_in', { login: 'kuncistaf', password: b64('benar12345') });
+  const right = await api('POST', '/v1/seller/users/sign_in', { login: 'sari', password: b64('baru12345') });
   out.sellerRightWhileLocked = `${right.status} ${right.message}`;
   const activate = await api('PUT', `/v1/seller/users/${staffId}/activate`, null, owner);
   out.ownerActivate = `${activate.status} ${activate.message}`;
-  const afterActivate = await api('POST', '/v1/seller/users/sign_in', { login: 'kuncistaf', password: b64('benar12345') });
+  const afterActivate = await api('POST', '/v1/seller/users/sign_in', { login: 'sari', password: b64('baru12345') });
   out.sellerAfterActivate = `${afterActivate.status} ${afterActivate.message}`;
 
   const signUp = await api('POST', '/v1/buyer/users', { name: 'Kunci Pembeli', username: 'kuncibeli', mobile_phone: '081299990078', password: b64('rahasia123') });
@@ -1225,7 +1224,7 @@ await step('account locking after too many failed sign-ins', async () => {
   out.buyerConfirmToken = sql(`SELECT octet_length(mobile_phone_confirmation_token) FROM users WHERE username = 'kuncibeli'`);
   const buyerIn = await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('rahasia123') });
   out.buyerSignIn = `${buyerIn.status} ${buyerIn.message}`;
-  const sellerViaBuyer = await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncistaf', password: b64('benar12345') });
+  const sellerViaBuyer = await api('POST', '/v1/buyer/users/sign_in', { login: 'sari', password: b64('baru12345') });
   out.sellerViaBuyerEndpoint = `${sellerViaBuyer.status} ${sellerViaBuyer.message}`;
   const buyerToken = buyerIn.json?.data?.id_token;
   if (buyerToken) {
