@@ -43,6 +43,11 @@ type MessageService interface {
 		topic models.Topic,
 		payload models.TopicPayload,
 	) error
+	UpdateDeliveryStatus(
+		ctx context.Context,
+		providerMessageID,
+		deliveryStatus string,
+	) error
 }
 
 type messageService struct {
@@ -217,6 +222,44 @@ func (q *messageService) ConsumeMessage(
 	}(ctx)
 	if _, err = q.messageRepository.UpdateMessage(ctx, tx, message); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateMessage")
+		return err
+	}
+	if err = tx.Commit(ctx); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		return err
+	}
+	return nil
+}
+
+// UpdateDeliveryStatus stores a WhatsApp delivery status on the message sent as providerMessageID. Statuses only
+// move forward (see MessageRepository.UpdateDeliveryStatus); a status for a message that isn't ours changes nothing.
+func (q *messageService) UpdateDeliveryStatus(
+	ctx context.Context,
+	providerMessageID,
+	deliveryStatus string,
+) error {
+	ctxt := "MessageService-UpdateDeliveryStatus"
+	tx, err := repositories.BeginTx(ctx)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		return err
+	}
+	defer func(ctx context.Context) {
+		if err = tx.Rollback(ctx); errors.Is(err, pgx.ErrTxClosed) {
+			err = nil
+		}
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
+		}
+	}(ctx)
+	if _, err = q.messageRepository.UpdateDeliveryStatus(
+		ctx,
+		tx,
+		providerMessageID,
+		deliveryStatus,
+		models.NanoTime{Time: time.Now()},
+	); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateDeliveryStatus")
 		return err
 	}
 	if err = tx.Commit(ctx); err != nil {

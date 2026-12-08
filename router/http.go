@@ -387,6 +387,7 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 	).Mount(app.Group("/promotions"))
 	controllers.NewWhatsappController(
 		q.WhatsappClient,
+		q.MessageService,
 	).Mount(app.Group("/whatsapp"))
 	controllers.NewPhotoController(
 		q.PhotoService,
