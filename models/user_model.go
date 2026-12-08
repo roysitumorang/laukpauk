@@ -20,6 +20,7 @@ var ErrUniqueUserEmailViolation = errors.New("email: already exists")
 var ErrUserSelfDeletingProhibited = errors.New("self deleting prohibited")
 var ErrUserLocked = errors.New("your account has been locked due to too many failed attempts")
 var ErrUserSignInLastAttempt = errors.New("you have one more attempt before your account is locked")
+var ErrUnlockFailed = errors.New("unlock failed")
 
 const CurrentUser = "current_user"
 const UserID = "user_id"
@@ -321,6 +322,27 @@ func (q *SignInRequest) Validate() error {
 		return fmt.Errorf("password: %s", err.Error())
 	}
 	q.Password = password
+	return nil
+}
+
+type UnlockRequest struct {
+	Login       string `json:"login"`
+	Base64Token string `json:"token"`
+	Token       string `json:"-"`
+}
+
+func (q *UnlockRequest) Validate() error {
+	if q.Login = strings.TrimSpace(q.Login); q.Login == "" {
+		return errors.New("login: is required")
+	}
+	if q.Base64Token = strings.TrimSpace(q.Base64Token); q.Base64Token == "" {
+		return errors.New("token: is required")
+	}
+	token, err := helper.Base64Decode(q.Base64Token)
+	if err != nil {
+		return fmt.Errorf("token: %s", err.Error())
+	}
+	q.Token = token
 	return nil
 }
 
