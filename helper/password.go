@@ -142,13 +142,13 @@ func VerifyPassword(password, hash string) (bool, error) {
 		subtle.ConstantTimeCompare(key, otherKey) == 1, nil
 }
 
-func ComputeHMAC(message, key string) string {
-	mac := hmac.New(sha256.New, String2ByteSlice(key))
+func ComputeHMAC(message string) string {
+	mac := hmac.New(sha256.New, GetEncryptionSecretKey())
 	_, _ = mac.Write(String2ByteSlice(message))
 	return hex.EncodeToString(mac.Sum(nil))
 }
 
-func VerifyHMAC(message, messageMAC, key string) bool {
-	expectedMAC := ComputeHMAC(message, key)
+func VerifyHMAC(message, messageMAC string) bool {
+	expectedMAC := ComputeHMAC(message)
 	return hmac.Equal(String2ByteSlice(messageMAC), String2ByteSlice(expectedMAC))
 }
