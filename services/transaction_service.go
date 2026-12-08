@@ -670,6 +670,7 @@ func (q *transactionService) AutoCancelOverdueTransactions(ctx context.Context) 
 			transaction.PaymentDueDate != nil &&
 			transaction.PaymentDueDate.After(now) {
 			if _, err = q.xenditClient.CancelPaymentRequest(ctx, *transaction.PaymentRequestID); err != nil {
+				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCancelPaymentRequest")
 				return err
 			}
 		}
