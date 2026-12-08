@@ -28,7 +28,6 @@ type Service struct {
 	Migrator                  *migrations.Migrator
 	KafkaClient               *externals.KafkaClient
 	FcmClient                 *externals.FcmClient
-	ZenzivaClient             *externals.ZenzivaClient
 	WhatsappClient            *externals.WhatsappClient
 	RoutesApiClient           *externals.RoutesApiClient
 	XenditClient              *externals.XenditClient
@@ -110,18 +109,6 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		return nil, err
 	}
 	fcmClient := externals.NewFcmClient(os.Getenv("FIREBASE_PROJECT_ID"), externalApiCallTimeoutDuration)
-	zenzivaMessageMaxLength, err := strconv.Atoi(os.Getenv("ZENZIVA_MESSAGE_MAX_LENGTH"))
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAtoi")
-		return nil, err
-	}
-	zenzivaClient := externals.NewZenzivaClient(
-		os.Getenv("ZENZIVA_BASE_URL"),
-		os.Getenv("ZENZIVA_USER_KEY"),
-		os.Getenv("ZENZIVA_API_KEY"),
-		zenzivaMessageMaxLength,
-		externalApiCallTimeoutDuration,
-	)
 	whatsappClient := externals.NewWhatsappClient(
 		os.Getenv("WHATSAPP_BASE_URL"),
 		os.Getenv("WHATSAPP_API_VERSION"),
@@ -233,7 +220,6 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		Migrator:                  migrator,
 		KafkaClient:               kafkaClient,
 		FcmClient:                 fcmClient,
-		ZenzivaClient:             zenzivaClient,
 		WhatsappClient:            whatsappClient,
 		RoutesApiClient:           routesApiClient,
 		XenditClient:              xenditClient,
