@@ -14,9 +14,9 @@ import (
 	"github.com/roysitumorang/laukpauk/models"
 )
 
-func FindTextMessages(ctx context.Context, c fiber.Ctx) (*models.TextMessageFilter, error) {
-	ctxt := "TextMessageSanitizer-FindTextMessages"
-	response := models.NewTextMessageFilter()
+func FindMessages(ctx context.Context, c fiber.Ctx) (*models.MessageFilter, error) {
+	ctxt := "MessageSanitizer-FindMessages"
+	response := models.NewMessageFilter()
 	originalURL, err := url.ParseRequestURI(c.OriginalURL())
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParseRequestURI")
@@ -33,7 +33,7 @@ func FindTextMessages(ctx context.Context, c fiber.Ctx) (*models.TextMessageFilt
 		var sortings []models.Sorting
 		for _, sorting := range sortBy {
 			if !strings.Contains(sorting, ":") {
-				if _, ok := models.MapTextMessageSortings[sorting]; ok {
+				if _, ok := models.MapMessageSortings[sorting]; ok {
 					sortings = append(sortings, models.Sorting{
 						Field:     sorting,
 						Direction: models.SortingDirectionAsc,
@@ -41,7 +41,7 @@ func FindTextMessages(ctx context.Context, c fiber.Ctx) (*models.TextMessageFilt
 				}
 			} else if items := strings.Split(sorting, ":"); len(items) == 2 {
 				field, order := items[0], items[1]
-				if _, ok := models.MapTextMessageSortings[field]; ok &&
+				if _, ok := models.MapMessageSortings[field]; ok &&
 					(models.SortingDirectionAsc.Equal(order) ||
 						models.SortingDirectionDesc.Equal(order)) {
 					sortings = append(sortings, models.Sorting{
@@ -68,13 +68,13 @@ func FindTextMessages(ctx context.Context, c fiber.Ctx) (*models.TextMessageFilt
 	return response, nil
 }
 
-func ValidateTextMessage(ctx context.Context, c fiber.Ctx) (
-	*models.TextMessage,
+func ValidateMessage(ctx context.Context, c fiber.Ctx) (
+	*models.Message,
 	int,
 	error,
 ) {
-	ctxt := "TextMessageSanitizer-ValidateTextMessage"
-	var response models.TextMessage
+	ctxt := "MessageSanitizer-ValidateMessage"
+	var response models.Message
 	err := c.Bind().Body(&response)
 	if fiberErr, ok := errors.AsType[*fiber.Error](err); ok {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBody")

@@ -84,28 +84,28 @@ func main() {
 						))
 						// run every minute
 						entryID, err := c.AddFunc("* * * * *", func() {
-							textMessages, _, err := service.TextMessageService.FindTextMessages(
+							messages, _, err := service.MessageService.FindMessages(
 								ctx,
-								models.NewTextMessageFilter().
+								models.NewMessageFilter().
 									WithDeliveryStatusBlank(),
 							)
 							if err != nil {
-								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindTextMessages")
+								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindMessages")
 								return
 							}
-							n := len(textMessages)
+							n := len(messages)
 							if n == 0 {
 								return
 							}
-							messages := make([]models.TopicMessage, n)
-							for i, textMessage := range textMessages {
-								messages[i] = models.TopicMessage{
-									Topic: models.TopicTextMessage,
-									Event: models.TopicTextMessageEventCheckReport,
-									ID:    textMessage.ID,
+							payloads := make([]models.TopicPayload, n)
+							for i, message := range messages {
+								payloads[i] = models.TopicPayload{
+									Topic: models.TopicMessage,
+									Event: models.TopicMessageEventCheckReport,
+									ID:    message.ID,
 								}
 							}
-							if err = service.KafkaClient.Publish(ctx, messages...); err != nil {
+							if err = service.KafkaClient.Publish(ctx, payloads...); err != nil {
 								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrPublish")
 								return
 							}

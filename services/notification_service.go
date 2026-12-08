@@ -41,7 +41,7 @@ type NotificationService interface {
 	ConsumeMessage(
 		ctx context.Context,
 		topic models.Topic,
-		message models.TopicMessage,
+		message models.TopicPayload,
 	) error
 }
 
@@ -152,7 +152,7 @@ func (q *notificationService) DeleteNotification(
 func (q *notificationService) ConsumeMessage(
 	ctx context.Context,
 	topic models.Topic,
-	message models.TopicMessage,
+	message models.TopicPayload,
 ) error {
 	ctxt := "NotificationService-ConsumeMessage"
 	if topic != models.TopicNotification {
