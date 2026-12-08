@@ -131,7 +131,7 @@ func (q *userController) signIn(c fiber.Ctx, role, ctxt string) error {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if user.Role != role || user.Status != models.UserStatusActive || user.EncryptedPassword == nil {
+	if user.Status != models.UserStatusActive || user.EncryptedPassword == nil {
 		return helper.NewResponse(fiber.StatusBadRequest).
 			SetMessage(models.ErrLoginFailed.Error()).
 			JSON(c)
