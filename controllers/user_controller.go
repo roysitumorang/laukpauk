@@ -91,27 +91,13 @@ func (q *userController) V1SellerSignIn(c fiber.Ctx) error {
 			WithLogin(request.Login).
 			WithStatuses(models.UserStatusActive),
 	)
-	if errors.Is(err, models.ErrUserNotFound) || user.EncryptedPassword == nil {
+	if errors.Is(err, models.ErrUserNotFound) {
 		return helper.NewResponse(fiber.StatusBadRequest).
 			SetMessage(models.ErrLoginFailed.Error()).
 			JSON(c)
 	}
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
-		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	loginLockoutDuration := helper.GetLoginLockoutDuration()
-	now := time.Now().In(time.Local)
-	if user.LockedAt != nil && user.LockedAt.Add(loginLockoutDuration).After(now) {
-		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(models.ErrUserLocked.Error()).
-			JSON(c)
-	}
-	matched, err := helper.VerifyPassword(request.Password, *user.EncryptedPassword)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrVerifyPassword")
 		return helper.NewResponse(fiber.StatusBadRequest).
 			SetMessage(err.Error()).
 			JSON(c)
@@ -131,6 +117,36 @@ func (q *userController) V1SellerSignIn(c fiber.Ctx) error {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
 		}
 	}(ctx)
+	if user, err = q.userService.LockUser(ctx, tx, user.ID); err != nil {
+		if errors.Is(err, models.ErrUserNotFound) {
+			return helper.NewResponse(fiber.StatusBadRequest).
+				SetMessage(models.ErrLoginFailed.Error()).
+				JSON(c)
+		}
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockUser")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if user.Role != models.RoleSeller || user.Status != models.UserStatusActive || user.EncryptedPassword == nil {
+		return helper.NewResponse(fiber.StatusBadRequest).
+			SetMessage(models.ErrLoginFailed.Error()).
+			JSON(c)
+	}
+	loginLockoutDuration := helper.GetLoginLockoutDuration()
+	now := time.Now().In(time.Local)
+	if user.LockedAt != nil && user.LockedAt.Add(loginLockoutDuration).After(now) {
+		return helper.NewResponse(fiber.StatusBadRequest).
+			SetMessage(models.ErrUserLocked.Error()).
+			JSON(c)
+	}
+	matched, err := helper.VerifyPassword(request.Password, *user.EncryptedPassword)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrVerifyPassword")
+		return helper.NewResponse(fiber.StatusBadRequest).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
 	loginMaxFailedAttempts := helper.GetLoginMaxFailedAttempts()
 	var unlockToken string
 	if !matched {
@@ -579,27 +595,13 @@ func (q *userController) V1BuyerSignIn(c fiber.Ctx) error {
 			WithLogin(request.Login).
 			WithStatuses(models.UserStatusActive),
 	)
-	if errors.Is(err, models.ErrUserNotFound) || user.EncryptedPassword == nil {
+	if errors.Is(err, models.ErrUserNotFound) {
 		return helper.NewResponse(fiber.StatusBadRequest).
 			SetMessage(models.ErrLoginFailed.Error()).
 			JSON(c)
 	}
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
-		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	loginLockoutDuration := helper.GetLoginLockoutDuration()
-	now := time.Now().In(time.Local)
-	if user.LockedAt != nil && user.LockedAt.Add(loginLockoutDuration).After(now) {
-		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(models.ErrUserLocked.Error()).
-			JSON(c)
-	}
-	matched, err := helper.VerifyPassword(request.Password, *user.EncryptedPassword)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrVerifyPassword")
 		return helper.NewResponse(fiber.StatusBadRequest).
 			SetMessage(err.Error()).
 			JSON(c)
@@ -619,6 +621,36 @@ func (q *userController) V1BuyerSignIn(c fiber.Ctx) error {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
 		}
 	}(ctx)
+	if user, err = q.userService.LockUser(ctx, tx, user.ID); err != nil {
+		if errors.Is(err, models.ErrUserNotFound) {
+			return helper.NewResponse(fiber.StatusBadRequest).
+				SetMessage(models.ErrLoginFailed.Error()).
+				JSON(c)
+		}
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockUser")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if user.Role != models.RoleBuyer || user.Status != models.UserStatusActive || user.EncryptedPassword == nil {
+		return helper.NewResponse(fiber.StatusBadRequest).
+			SetMessage(models.ErrLoginFailed.Error()).
+			JSON(c)
+	}
+	loginLockoutDuration := helper.GetLoginLockoutDuration()
+	now := time.Now().In(time.Local)
+	if user.LockedAt != nil && user.LockedAt.Add(loginLockoutDuration).After(now) {
+		return helper.NewResponse(fiber.StatusBadRequest).
+			SetMessage(models.ErrUserLocked.Error()).
+			JSON(c)
+	}
+	matched, err := helper.VerifyPassword(request.Password, *user.EncryptedPassword)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrVerifyPassword")
+		return helper.NewResponse(fiber.StatusBadRequest).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
 	loginMaxFailedAttempts := helper.GetLoginMaxFailedAttempts()
 	var unlockToken string
 	if !matched {
