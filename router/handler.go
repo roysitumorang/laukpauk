@@ -175,7 +175,13 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 	productCategoryService := services.NewProductCategoryService(productCategoryRepository)
 	productService := services.NewProductService(productRepository)
 	productVariantService := services.NewProductVariantService(productVariantRepository, productRepository)
-	messageService := services.NewMessageService(messageRepository, kafkaClient, zenzivaClient)
+	messageService := services.NewMessageService(
+		messageRepository,
+		kafkaClient,
+		whatsappClient,
+		os.Getenv("WHATSAPP_OTP_TEMPLATE_NAME"),
+		os.Getenv("WHATSAPP_OTP_TEMPLATE_LANGUAGE"),
+	)
 	settingService := services.NewSettingService(settingRepository)
 	deliveryPlanService := services.NewDeliveryPlanService(deliveryPlanRepository)
 	pointService := services.NewPointService(
