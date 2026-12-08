@@ -34,7 +34,6 @@ type Service struct {
 	XenditClient              *externals.XenditClient
 	Storage                   fiber.Storage
 	UserService               services.UserService
-	MessageService            services.MessageService
 	ProductCategoryService    services.ProductCategoryService
 	ProductService            services.ProductService
 	ProductVariantService     services.ProductVariantService
@@ -147,7 +146,6 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 	})
 	repositories.SetDbWrite(dbWrite)
 	userRepository := repositories.NewUserRepository(dbRead, dbWrite)
-	messageRepository := repositories.NewMessageRepository(dbRead, dbWrite)
 	productCategoryRepository := repositories.NewProductCategoryRepository(dbRead, dbWrite)
 	productRepository := repositories.NewProductRepository(dbRead, dbWrite)
 	productVariantRepository := repositories.NewProductVariantRepository(dbRead, dbWrite)
@@ -174,7 +172,6 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 	promotionRepository := repositories.NewPromotionRepository(dbRead, dbWrite)
 	photoRepository := repositories.NewPhotoRepository(dbRead, dbWrite)
 	userService := services.NewUserService(userRepository)
-	messageService := services.NewMessageService(messageRepository)
 	productCategoryService := services.NewProductCategoryService(productCategoryRepository)
 	productService := services.NewProductService(productRepository)
 	productVariantService := services.NewProductVariantService(productVariantRepository, productRepository)
@@ -236,7 +233,6 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		XenditClient:              xenditClient,
 		Storage:                   storage,
 		UserService:               userService,
-		MessageService:            messageService,
 		ProductCategoryService:    productCategoryService,
 		ProductService:            productService,
 		ProductVariantService:     productVariantService,
