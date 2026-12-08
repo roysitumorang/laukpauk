@@ -829,12 +829,13 @@ func (q *userController) V1BuyerConfirmMobilePhone(c fiber.Ctx) error {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if currentUser.MobilePhoneConfirmationToken == nil {
+	if currentUser.MobilePhoneConfirmedAt != nil {
 		return helper.NewResponse(fiber.StatusOK).
 			SetMessage("mobile phone already confirmed").
 			JSON(c)
 	}
-	if !helper.VerifyHMAC(request.Token, *currentUser.MobilePhoneConfirmationToken) {
+	if currentUser.MobilePhoneConfirmationToken == nil ||
+		!helper.VerifyHMAC(request.Token, *currentUser.MobilePhoneConfirmationToken) {
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage("mobile phone confirmation failed").
 			JSON(c)
