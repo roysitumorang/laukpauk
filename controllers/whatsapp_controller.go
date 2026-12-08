@@ -8,17 +8,21 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/roysitumorang/laukpauk/externals"
 	"github.com/roysitumorang/laukpauk/helper"
+	"github.com/roysitumorang/laukpauk/services"
 )
 
 type whatsappController struct {
 	whatsappClient *externals.WhatsappClient
+	messageService services.MessageService
 }
 
 func NewWhatsappController(
 	whatsappClient *externals.WhatsappClient,
+	messageService services.MessageService,
 ) *whatsappController {
 	return &whatsappController{
 		whatsappClient: whatsappClient,
+		messageService: messageService,
 	}
 }
 
@@ -44,8 +48,9 @@ func (q *whatsappController) V1WebhookVerify(c fiber.Ctx) error {
 		SendString(c, c.Query("hub.challenge"))
 }
 
-// V1WebhookReceive accepts notifications signed with the app secret. Meta retries anything other than a
-// 200, so a valid notification is acknowledged even when nothing acts on it.
+// V1WebhookReceive accepts notifications signed with the app secret and stores the delivery status of the
+// messages we sent. Meta retries anything other than a 200, so a valid notification is acknowledged even when
+// nothing acts on it, and a status that couldn't be stored answers 500 to be sent again.
 func (q *whatsappController) V1WebhookReceive(c fiber.Ctx) error {
 	ctx := c.Context()
 	ctxt := "WhatsappController-V1WebhookReceive"
@@ -78,9 +83,15 @@ func (q *whatsappController) V1WebhookReceive(c fiber.Ctx) error {
 						for _, e := range status.Errors {
 							helper.Log(ctx, slog.LevelWarn, helper.Sprintf("whatsapp: message %s to %s failed: %d %s %s", status.ID, status.RecipientID, e.Code, e.Title, whatsappErrorDetails(e)), ctxt, "")
 						}
-						continue
+					} else {
+						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("whatsapp: message %s to %s %s", status.ID, status.RecipientID, status.Status), ctxt, "")
 					}
-					helper.Log(ctx, slog.LevelInfo, helper.Sprintf("whatsapp: message %s to %s %s", status.ID, status.RecipientID, status.Status), ctxt, "")
+					if err := q.messageService.UpdateDeliveryStatus(ctx, status.ID, status.Status); err != nil {
+						helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateDeliveryStatus")
+						return helper.NewResponse(fiber.StatusInternalServerError).
+							SetMessage(err.Error()).
+							JSON(c)
+					}
 				}
 				// message contents aren't logged: they're the customer's
 				for _, message := range value.Messages {

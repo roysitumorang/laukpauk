@@ -43,23 +43,34 @@ type MessageService interface {
 		topic models.Topic,
 		payload models.TopicPayload,
 	) error
+	UpdateDeliveryStatus(
+		ctx context.Context,
+		providerMessageID,
+		deliveryStatus string,
+	) error
 }
 
 type messageService struct {
 	messageRepository repositories.MessageRepository
 	kafkaClient       *externals.KafkaClient
-	zenzivaClient     *externals.ZenzivaClient
+	whatsappClient    *externals.WhatsappClient
+	otpTemplateName,
+	otpTemplateLanguage string
 }
 
 func NewMessageService(
 	messageRepository repositories.MessageRepository,
 	kafkaClient *externals.KafkaClient,
-	zenzivaClient *externals.ZenzivaClient,
+	whatsappClient *externals.WhatsappClient,
+	otpTemplateName,
+	otpTemplateLanguage string,
 ) MessageService {
 	return &messageService{
-		messageRepository: messageRepository,
-		kafkaClient:       kafkaClient,
-		zenzivaClient:     zenzivaClient,
+		messageRepository:   messageRepository,
+		kafkaClient:         kafkaClient,
+		whatsappClient:      whatsappClient,
+		otpTemplateName:     otpTemplateName,
+		otpTemplateLanguage: otpTemplateLanguage,
 	}
 }
 
@@ -152,120 +163,108 @@ func (q *messageService) ConsumeMessage(
 	payload models.TopicPayload,
 ) error {
 	ctxt := "MessageService-ConsumeMessage"
-	if topic != models.TopicMessage {
+	if topic != models.TopicMessage || payload.Event != models.TopicMessageEventSend {
 		return nil
 	}
-	switch payload.Event {
-	case models.TopicMessageEventSend:
-		message, err := q.messageRepository.FindMessage(
+	message, err := q.messageRepository.FindMessage(
+		ctx,
+		models.NewMessageFilter().
+			WithMessageIDs(payload.ID).
+			WithDeliveryStatusBlank(),
+	)
+	if errors.Is(err, models.ErrMessageNotFound) {
+		return nil
+	}
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindMessage")
+		return err
+	}
+	var response *externals.WhatsappResponse
+	if message.MessageType == models.MessageTypeText {
+		response, err = q.whatsappClient.SendText(ctx, message.MobilePhone, message.Body, false)
+	} else {
+		var code string
+		if code, err = helper.Decrypt(message.Body); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDecrypt")
+			return err
+		}
+		response, err = q.whatsappClient.SendAuthenticationCode(
 			ctx,
-			models.NewMessageFilter().
-				WithMessageIDs(payload.ID).
-				WithDeliveryStatusBlank(),
+			message.MobilePhone,
+			q.otpTemplateName,
+			q.otpTemplateLanguage,
+			code,
 		)
-		if err != nil && errors.Is(err, models.ErrMessageNotFound) {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindMessage")
-			return err
+	}
+	now := models.NanoTime{Time: time.Now()}
+	if err != nil {
+		// not resent: a number without WhatsApp, a rejected template or a missing setting fails the same way
+		helper.Log(ctx, slog.LevelError, helper.Sprintf("message %s to %s: %s", message.ID, message.MobilePhone, err.Error()), ctxt, "ErrSend")
+		message.DeliveryStatus = new(externals.WhatsappStatusFailed)
+	} else {
+		message.ProviderMessageID = new(response.MessageID())
+		message.DeliveryStatus = new(externals.WhatsappStatusAccepted)
+		message.SentAt = &now
+	}
+	message.UpdatedAt = now
+	tx, err := repositories.BeginTx(ctx)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		return err
+	}
+	defer func(ctx context.Context) {
+		if err = tx.Rollback(ctx); errors.Is(err, pgx.ErrTxClosed) {
+			err = nil
 		}
-		if message == nil {
-			return nil
-		}
-		var providerMessageID *int64
-		if message.MessageType != models.MessageTypeText {
-			code, err := helper.Decrypt(message.Body)
-			if err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDecrypt")
-				return err
-			}
-			var otpMessage string
-			switch message.MessageType {
-			case models.MessageTypeMobilePhoneConfirmation:
-				otpMessage = helper.Sprintf("Use %s to confirm your mobile number. If you did not sign up, ignore this message.", code)
-			case models.MessageTypeUnlock:
-				otpMessage = helper.Sprintf("Your account was locked after too many failed sign-in attempts. Use %s to unlock it.", code)
-			case models.MessageTypePasswordReset:
-				otpMessage = helper.Sprintf("Use %s to reset your password. If you did not ask for it, ignore this message.", code)
-			}
-			if providerMessageID, err = q.zenzivaClient.SendOTP(ctx, message.MobilePhone, otpMessage); err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSendOTP")
-				return err
-			}
-		} else if providerMessageID, err = q.zenzivaClient.SendSMS(ctx, message.MobilePhone, message.Body); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSendSMS")
-			return err
-		}
-		if providerMessageID == nil {
-			return nil
-		}
-		message.ProviderMessageID = providerMessageID
-		message.SentAt = new(models.NanoTime{Time: time.Now()})
-		tx, err := repositories.BeginTx(ctx)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
-			return err
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
 		}
-		defer func(ctx context.Context) {
-			if err = tx.Rollback(ctx); errors.Is(err, pgx.ErrTxClosed) {
-				err = nil
-			}
-			if err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
-			}
-		}(ctx)
-		if _, err = q.messageRepository.UpdateMessage(ctx, tx, message); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateMessage")
-			return err
+	}(ctx)
+	if _, err = q.messageRepository.UpdateMessage(ctx, tx, message); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateMessage")
+		return err
+	}
+	if err = tx.Commit(ctx); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		return err
+	}
+	return nil
+}
+
+// UpdateDeliveryStatus stores a WhatsApp delivery status on the message sent as providerMessageID. Statuses only
+// move forward (see MessageRepository.UpdateDeliveryStatus); a status for a message that isn't ours changes nothing.
+func (q *messageService) UpdateDeliveryStatus(
+	ctx context.Context,
+	providerMessageID,
+	deliveryStatus string,
+) error {
+	ctxt := "MessageService-UpdateDeliveryStatus"
+	tx, err := repositories.BeginTx(ctx)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		return err
+	}
+	defer func(ctx context.Context) {
+		if err = tx.Rollback(ctx); errors.Is(err, pgx.ErrTxClosed) {
+			err = nil
 		}
-		if err = tx.Commit(ctx); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
-			return err
-		}
-	case models.TopicMessageEventCheckReport:
-		message, err := q.messageRepository.FindMessage(
-			ctx,
-			models.NewMessageFilter().
-				WithMessageIDs(payload.ID).
-				WithDeliveryStatusBlank(),
-		)
-		if err != nil && errors.Is(err, models.ErrMessageNotFound) {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindMessage")
-			return err
-		}
-		if message == nil ||
-			message.ProviderMessageID == nil {
-			return nil
-		}
-		deliveryStatus, err := q.zenzivaClient.CheckReport(ctx, *message.ProviderMessageID)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCheckReport")
-			return err
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
 		}
-		if deliveryStatus == nil {
-			return nil
-		}
-		message.DeliveryStatus = deliveryStatus
-		message.UpdatedAt = models.NanoTime{Time: time.Now()}
-		tx, err := repositories.BeginTx(ctx)
-		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
-			return err
-		}
-		defer func(ctx context.Context) {
-			if err = tx.Rollback(ctx); errors.Is(err, pgx.ErrTxClosed) {
-				err = nil
-			}
-			if err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
-			}
-		}(ctx)
-		if _, err = q.messageRepository.UpdateMessage(ctx, tx, message); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateMessage")
-			return err
-		}
-		if err = tx.Commit(ctx); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
-			return err
-		}
+	}(ctx)
+	if _, err = q.messageRepository.UpdateDeliveryStatus(
+		ctx,
+		tx,
+		providerMessageID,
+		deliveryStatus,
+		models.NanoTime{Time: time.Now()},
+	); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateDeliveryStatus")
+		return err
+	}
+	if err = tx.Commit(ctx); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		return err
 	}
 	return nil
 }

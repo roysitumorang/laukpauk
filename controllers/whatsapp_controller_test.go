@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
@@ -15,6 +16,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/roysitumorang/laukpauk/externals"
 	"github.com/roysitumorang/laukpauk/helper"
+	"github.com/roysitumorang/laukpauk/services"
 )
 
 func TestMain(m *testing.M) {
@@ -22,10 +24,23 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-func whatsappApp(appSecret, verifyToken string) *fiber.App {
+// deliveryStatuses records UpdateDeliveryStatus calls; the other MessageService methods aren't used.
+type deliveryStatuses struct {
+	services.MessageService
+	updates []string
+	err     error
+}
+
+func (q *deliveryStatuses) UpdateDeliveryStatus(_ context.Context, providerMessageID, deliveryStatus string) error {
+	q.updates = append(q.updates, providerMessageID+" "+deliveryStatus)
+	return q.err
+}
+
+func whatsappApp(appSecret, verifyToken string, messageService services.MessageService) *fiber.App {
 	app := fiber.New(fiber.Config{StrictRouting: true})
 	NewWhatsappController(
 		externals.NewWhatsappClient("", "", "", "", appSecret, verifyToken, time.Second),
+		messageService,
 	).Mount(app.Group("/whatsapp"))
 	return app
 }
@@ -42,7 +57,7 @@ func whatsappDo(t *testing.T, app *fiber.App, req *http.Request) (int, string) {
 }
 
 func TestWhatsappWebhookVerify(t *testing.T) {
-	app := whatsappApp("secret", "verify-me")
+	app := whatsappApp("secret", "verify-me", &deliveryStatuses{})
 	for name, c := range map[string]struct {
 		query      string
 		wantStatus int
@@ -81,7 +96,8 @@ func TestWhatsappWebhookReceive(t *testing.T) {
 		status, _ := whatsappDo(t, app, req)
 		return status
 	}
-	app := whatsappApp("secret", "verify-me")
+	statuses := &deliveryStatuses{}
+	app := whatsappApp("secret", "verify-me", statuses)
 	for name, c := range map[string]struct {
 		body, signature string
 		want            int
@@ -96,5 +112,15 @@ func TestWhatsappWebhookReceive(t *testing.T) {
 		if got := post(app, c.body, c.signature); got != c.want {
 			t.Errorf("%s: got %d, want %d", name, got, c.want)
 		}
+	}
+	// only the one valid notification reached the service
+	if len(statuses.updates) != 1 || statuses.updates[0] != "wamid.OUT failed" {
+		t.Fatalf("updates = %v", statuses.updates)
+	}
+
+	// a status that couldn't be stored is refused, so Meta sends it again
+	broken := &deliveryStatuses{err: context.DeadlineExceeded}
+	if got := post(whatsappApp("secret", "verify-me", broken), payload, sign("secret", payload)); got != fiber.StatusInternalServerError {
+		t.Fatalf("store error: got %d", got)
 	}
 }
