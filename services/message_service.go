@@ -171,7 +171,7 @@ func (q *messageService) ConsumeMessage(
 			return nil
 		}
 		var providerMessageID *int64
-		if message.MessageType == models.MessageTypeOtp {
+		if message.MessageType != models.MessageTypeText {
 			otpMessage, err := helper.Decrypt(message.Body)
 			if err != nil {
 				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDecrypt")

@@ -14,10 +14,21 @@ var MapMessageSortings = map[string]struct{}{
 	SortingFieldID: {},
 }
 
+// MessageType says what a message is for. Every type but MessageTypeText carries a code, kept encrypted in
+// the body and sent with the authentication template.
 const (
-	MessageTypeSms MessageType = iota
-	MessageTypeOtp
+	MessageTypeMobilePhoneConfirmation MessageType = "mobile_phone_confirmation"
+	MessageTypeUnlock                  MessageType = "unlock"
+	MessageTypePasswordReset           MessageType = "password_reset"
+	MessageTypeText                    MessageType = "text"
 )
+
+var MapMessageTypes = map[MessageType]struct{}{
+	MessageTypeMobilePhoneConfirmation: {},
+	MessageTypeUnlock:                  {},
+	MessageTypePasswordReset:           {},
+	MessageTypeText:                    {},
+}
 
 const (
 	TopicMessage                 Topic      = "message"
@@ -25,17 +36,10 @@ const (
 	TopicMessageEventCheckReport TopicEvent = "check_report"
 )
 
-type MessageType uint8
-
-func (q MessageType) Int() uint8 {
-	return uint8(q)
-}
+type MessageType string
 
 func (q MessageType) String() string {
-	if q == MessageTypeOtp {
-		return "otp"
-	}
-	return "sms"
+	return string(q)
 }
 
 type Message struct {
@@ -56,6 +60,9 @@ type Message struct {
 func (q *Message) Validate() error {
 	if q.UserID.Compare(uuid.Nil()) == 0 {
 		return errors.New("user_id: is required")
+	}
+	if _, ok := MapMessageTypes[q.MessageType]; !ok {
+		return errors.New("message_type: not found")
 	}
 	if q.Body = strings.TrimSpace(q.Body); q.Body == "" {
 		return errors.New("body: is required")
