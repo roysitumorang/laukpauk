@@ -1414,7 +1414,7 @@ await step('sign-in with a WhatsApp code when otp_required_for_login is on', asy
   const other = (code) => code === '000000' ? '111111' : '000000';
   const out = {};
   out.settingOff = await signIn('kuncibeli', 'rahasia123');
-  sql(`UPDATE settings SET otp_required_for_login = true`);
+  out.settingOn = sql(`UPDATE setting SET otp_required_for_login = true`);
   try {
     sql(`UPDATE users SET mobile_phone_confirmed_at = NULL WHERE username = 'kuncibeli'`);
     out.passwordOnly = `${await signIn('kuncibeli', 'rahasia123')} -> ${codes('kuncibeli')} codes`;
@@ -1453,7 +1453,7 @@ await step('sign-in with a WhatsApp code when otp_required_for_login is on', asy
     out.sellerOwnerCode = await signIn(LOGIN, PASSWORD, lastCode(LOGIN), 'seller');
     out.buyerEndpointForSeller = await signIn('sari', 'baru12345', undefined, 'buyer');
   } finally {
-    sql(`UPDATE settings SET otp_required_for_login = false`);
+    sql(`UPDATE setting SET otp_required_for_login = false`);
   }
   out.settingOffAgain = await signIn('kuncibeli', 'rahasia123', '999999');
   for (const [k, v] of Object.entries(out)) console.log(`   ${k}: ${Array.isArray(v) ? v.join(' | ') : v}`);
