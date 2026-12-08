@@ -58,6 +58,7 @@ type UserRepository interface {
 		ctx context.Context,
 		tx pgx.Tx,
 		userID uuid.UUID,
+		lockedAt models.NanoTime,
 	) (*models.User, error)
 }
 
@@ -1493,28 +1494,16 @@ func (q *userRepository) AddFailedAttempts(
 	ctx context.Context,
 	tx pgx.Tx,
 	userID uuid.UUID,
+	lockedAt models.NanoTime,
 ) (*models.User, error) {
 	ctxt := "UserRepository-AddFailedAttempts"
 	var response models.User
-	result, err := tx.Exec(
-		ctx,
-		`SELECT 1
-		FROM users
-		WHERE id = $1
-		FOR NO KEY UPDATE`,
-		userID,
-	)
-	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
-	}
-	if result.RowsAffected() == 0 {
-		return nil, models.ErrUserNotFound
-	}
-	if err = tx.QueryRow(
+	err := tx.QueryRow(
 		ctx,
 		`UPDATE users SET
-			failed_attempts = failed_attempts + 1
+			failed_attempts = CASE WHEN locked_at IS NOT NULL AND locked_at <= $2 THEN 1 ELSE failed_attempts + 1 END
+			, unlock_token = CASE WHEN locked_at IS NOT NULL AND locked_at <= $2 THEN NULL ELSE unlock_token END
+			, locked_at = CASE WHEN locked_at IS NOT NULL AND locked_at <= $2 THEN NULL ELSE locked_at END
 		WHERE id = $1
 		RETURNING id
 			, role
@@ -1558,6 +1547,7 @@ func (q *userRepository) AddFailedAttempts(
 			, deactivated_at
 			, deactivation_reason`,
 		userID,
+		lockedAt,
 	).Scan(
 		&response.ID,
 		&response.Role,
@@ -1600,7 +1590,11 @@ func (q *userRepository) AddFailedAttempts(
 		&response.DeactivatedBy,
 		&response.DeactivatedAt,
 		&response.DeactivationReason,
-	); err != nil {
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, models.ErrUserNotFound
+	}
+	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
 		return nil, err
 	}

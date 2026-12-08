@@ -138,6 +138,7 @@ func (q *userController) V1SellerSignIn(c fiber.Ctx) error {
 			ctx,
 			tx,
 			user.ID,
+			models.NanoTime{Time: now.Add(-loginLockoutDuration)},
 		); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddFailedAttempts")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
@@ -625,6 +626,7 @@ func (q *userController) V1BuyerSignIn(c fiber.Ctx) error {
 			ctx,
 			tx,
 			user.ID,
+			models.NanoTime{Time: now.Add(-loginLockoutDuration)},
 		); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddFailedAttempts")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).

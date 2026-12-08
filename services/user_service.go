@@ -42,6 +42,7 @@ type UserService interface {
 		ctx context.Context,
 		tx pgx.Tx,
 		userID uuid.UUID,
+		lockedAt models.NanoTime,
 	) (*models.User, error)
 }
 
@@ -144,13 +145,11 @@ func (q *userService) AddFailedAttempts(
 	ctx context.Context,
 	tx pgx.Tx,
 	userID uuid.UUID,
+	lockedAt models.NanoTime,
 ) (*models.User, error) {
 	ctxt := "UserService-AddFailedAttempts"
-	response, err := q.userRepository.AddFailedAttempts(ctx, tx, userID)
-	if errors.Is(err, models.ErrUserNotFound) {
-		return response, err
-	}
-	if err != nil {
+	response, err := q.userRepository.AddFailedAttempts(ctx, tx, userID, lockedAt)
+	if err != nil && !errors.Is(err, models.ErrUserNotFound) {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddFailedAttempts")
 	}
 	return response, err
