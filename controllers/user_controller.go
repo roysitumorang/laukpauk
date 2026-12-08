@@ -5,7 +5,6 @@ import (
 	"errors"
 	"log/slog"
 	"os"
-	"strconv"
 	"time"
 	"uuid"
 
@@ -117,7 +116,7 @@ func (q *userController) V1SellerSignIn(c fiber.Ctx) error {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	loginMaxFailedAttempts, _ := strconv.Atoi(os.Getenv("LOGIN_MAX_FAILED_ATTEMPTS"))
+	loginMaxFailedAttempts := helper.GetLoginMaxFailedAttempts()
 	var locked bool
 	var unlockToken string
 	if !matched {
@@ -594,7 +593,7 @@ func (q *userController) V1BuyerSignIn(c fiber.Ctx) error {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	loginMaxFailedAttempts, _ := strconv.Atoi(os.Getenv("LOGIN_MAX_FAILED_ATTEMPTS"))
+	loginMaxFailedAttempts := helper.GetLoginMaxFailedAttempts()
 	var locked bool
 	var unlockToken string
 	if !matched {
