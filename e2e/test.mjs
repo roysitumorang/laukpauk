@@ -1242,9 +1242,13 @@ await step('account locking after too many failed sign-ins', async () => {
   const buyerRight = await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('rahasia123') });
   out.buyerRightWhileLocked = `${buyerRight.status} ${buyerRight.message}`;
   sql(`UPDATE users SET locked_at = 1 WHERE username = 'kuncibeli'`);
-  const expiredWrong = await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('salah-7') });
-  out.expiredLockWrongPassword = `${expiredWrong.status} ${expiredWrong.message}${expiredWrong.json?.data?.id_token ? ' [GOT A JWT]' : ''}`;
+  out.expiredLockWrongPasswords = [];
+  for (let i = 7; i <= 14; i++) {
+    const r = await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('salah-' + i) });
+    out.expiredLockWrongPasswords.push(`${i}: ${r.status} ${r.message}${r.json?.data?.id_token ? ' [GOT A JWT]' : ''}`);
+  }
   out.afterExpiredWrong = sql(`SELECT failed_attempts, locked_at > 1 FROM users WHERE username = 'kuncibeli'`);
+  out.unlockSmsAfterExpiry = sql(`SELECT count(*) FROM text_messages WHERE user_id = (SELECT id FROM users WHERE username = 'kuncibeli') AND body LIKE '%unlock%'`);
   sql(`UPDATE users SET locked_at = 1 WHERE username = 'kuncibeli'`);
   const expiredRight = await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('rahasia123') });
   out.expiredLockRightPassword = `${expiredRight.status} ${expiredRight.message}${expiredRight.json?.data?.id_token ? ' [GOT A JWT]' : ''}`;
