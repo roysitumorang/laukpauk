@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"os"
 	"time"
 	"uuid"
 
@@ -121,9 +120,8 @@ func (q *userController) V1SellerSignIn(c fiber.Ctx) error {
 	var unlockToken string
 	if !matched {
 		if user.FailedAttempts++; user.FailedAttempts >= loginMaxFailedAttempts {
-			secretKey := os.Getenv("ENCRYPTION_SECRET_KEY")
 			unlockToken = helper.RandomNumber(6)
-			user.UnlockToken = new(helper.ComputeHMAC(unlockToken, secretKey))
+			user.UnlockToken = new(helper.ComputeHMAC(unlockToken))
 			user.LockedAt = new(models.NanoTime{Time: now})
 		}
 	} else {
@@ -166,25 +164,27 @@ func (q *userController) V1SellerSignIn(c fiber.Ctx) error {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if unlockToken != "" {
-		textMessage, err := q.textMessageService.CreateTextMessage(
-			ctx,
-			tx,
-			&models.TextMessage{
-				UserID:      response.ID,
-				MobilePhone: response.MobilePhone,
-				MessageType: models.TextMessageTypeOtp,
-				Body:        helper.Sprintf("Use %s to unlock your account. If you did not sign up, ignore this message.", unlockToken),
-				CreatedBy:   &response.ID,
-				CreatedAt:   models.NanoTime{Time: now},
-				UpdatedAt:   models.NanoTime{Time: now},
-			},
-		)
-		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateTextMessage")
-			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
-				JSON(c)
+	if !matched {
+		var textMessage *models.TextMessage
+		if unlockToken != "" {
+			if textMessage, err = q.textMessageService.CreateTextMessage(
+				ctx,
+				tx,
+				&models.TextMessage{
+					UserID:      response.ID,
+					MobilePhone: response.MobilePhone,
+					MessageType: models.TextMessageTypeOtp,
+					Body:        helper.Sprintf("Use %s to unlock your account. If you did not sign up, ignore this message.", unlockToken),
+					CreatedBy:   &response.ID,
+					CreatedAt:   models.NanoTime{Time: now},
+					UpdatedAt:   models.NanoTime{Time: now},
+				},
+			); err != nil {
+				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateTextMessage")
+				return helper.NewResponse(fiber.StatusUnprocessableEntity).
+					SetMessage(err.Error()).
+					JSON(c)
+			}
 		}
 		if err = tx.Commit(ctx); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
@@ -192,18 +192,20 @@ func (q *userController) V1SellerSignIn(c fiber.Ctx) error {
 				SetMessage(err.Error()).
 				JSON(c)
 		}
-		go func() {
-			if err = q.kafkaClient.Publish(
-				ctx,
-				models.TopicMessage{
-					Topic: models.TopicTextMessage,
-					Event: models.TopicTextMessageEventSend,
-					ID:    textMessage.ID,
-				},
-			); err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrPublish")
-			}
-		}()
+		if textMessage != nil {
+			go func() {
+				if err := q.kafkaClient.Publish(
+					ctx,
+					models.TopicMessage{
+						Topic: models.TopicTextMessage,
+						Event: models.TopicTextMessageEventSend,
+						ID:    textMessage.ID,
+					},
+				); err != nil {
+					helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrPublish")
+				}
+			}()
+		}
 		err = models.ErrLoginFailed
 		if response.LockedAt != nil {
 			err = models.ErrUserLocked
@@ -435,9 +437,8 @@ func (q *userController) V1BuyerSignUp(c fiber.Ctx) error {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	secretKey := os.Getenv("ENCRYPTION_SECRET_KEY")
 	mobilePhoneConfirmationToken := helper.RandomNumber(6)
-	encryptedMobilePhoneConfirmationToken := helper.ComputeHMAC(mobilePhoneConfirmationToken, secretKey)
+	encryptedMobilePhoneConfirmationToken := helper.ComputeHMAC(mobilePhoneConfirmationToken)
 	setting, err := q.settingService.FindSetting(ctx)
 	if errors.Is(err, models.ErrSettingNotFound) {
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
@@ -596,9 +597,8 @@ func (q *userController) V1BuyerSignIn(c fiber.Ctx) error {
 	var unlockToken string
 	if !matched {
 		if user.FailedAttempts++; user.FailedAttempts >= loginMaxFailedAttempts {
-			secretKey := os.Getenv("ENCRYPTION_SECRET_KEY")
 			unlockToken = helper.RandomNumber(6)
-			user.UnlockToken = new(helper.ComputeHMAC(unlockToken, secretKey))
+			user.UnlockToken = new(helper.ComputeHMAC(unlockToken))
 			user.LockedAt = new(models.NanoTime{Time: now})
 		}
 	} else {
@@ -641,25 +641,27 @@ func (q *userController) V1BuyerSignIn(c fiber.Ctx) error {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if unlockToken != "" {
-		textMessage, err := q.textMessageService.CreateTextMessage(
-			ctx,
-			tx,
-			&models.TextMessage{
-				UserID:      response.ID,
-				MobilePhone: response.MobilePhone,
-				MessageType: models.TextMessageTypeOtp,
-				Body:        helper.Sprintf("Use %s to unlock your account. If you did not sign up, ignore this message.", unlockToken),
-				CreatedBy:   &response.ID,
-				CreatedAt:   models.NanoTime{Time: now},
-				UpdatedAt:   models.NanoTime{Time: now},
-			},
-		)
-		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateTextMessage")
-			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
-				JSON(c)
+	if !matched {
+		var textMessage *models.TextMessage
+		if unlockToken != "" {
+			if textMessage, err = q.textMessageService.CreateTextMessage(
+				ctx,
+				tx,
+				&models.TextMessage{
+					UserID:      response.ID,
+					MobilePhone: response.MobilePhone,
+					MessageType: models.TextMessageTypeOtp,
+					Body:        helper.Sprintf("Use %s to unlock your account. If you did not sign up, ignore this message.", unlockToken),
+					CreatedBy:   &response.ID,
+					CreatedAt:   models.NanoTime{Time: now},
+					UpdatedAt:   models.NanoTime{Time: now},
+				},
+			); err != nil {
+				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateTextMessage")
+				return helper.NewResponse(fiber.StatusUnprocessableEntity).
+					SetMessage(err.Error()).
+					JSON(c)
+			}
 		}
 		if err = tx.Commit(ctx); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
@@ -667,18 +669,20 @@ func (q *userController) V1BuyerSignIn(c fiber.Ctx) error {
 				SetMessage(err.Error()).
 				JSON(c)
 		}
-		go func() {
-			if err = q.kafkaClient.Publish(
-				ctx,
-				models.TopicMessage{
-					Topic: models.TopicTextMessage,
-					Event: models.TopicTextMessageEventSend,
-					ID:    textMessage.ID,
-				},
-			); err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrPublish")
-			}
-		}()
+		if textMessage != nil {
+			go func() {
+				if err := q.kafkaClient.Publish(
+					ctx,
+					models.TopicMessage{
+						Topic: models.TopicTextMessage,
+						Event: models.TopicTextMessageEventSend,
+						ID:    textMessage.ID,
+					},
+				); err != nil {
+					helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrPublish")
+				}
+			}()
+		}
 		err = models.ErrLoginFailed
 		if response.LockedAt != nil {
 			err = models.ErrUserLocked
@@ -872,13 +876,12 @@ func (q *userController) V1BuyerConfirmMobilePhone(c fiber.Ctx) error {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if currentUser.MobilePhoneConfirmedAt != nil {
+	if currentUser.MobilePhoneConfirmationToken == nil {
 		return helper.NewResponse(fiber.StatusOK).
 			SetMessage("mobile phone already confirmed").
 			JSON(c)
 	}
-	secretKey := os.Getenv("ENCRYPTION_SECRET_KEY")
-	if !helper.VerifyHMAC(request.Token, *currentUser.MobilePhoneConfirmationToken, secretKey) {
+	if !helper.VerifyHMAC(request.Token, *currentUser.MobilePhoneConfirmationToken) {
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage("mobile phone confirmation failed").
 			JSON(c)

@@ -42,9 +42,10 @@ var (
 	loginMaxFailedAttempts int
 	loginLockoutDuration,
 	accessTokenAge time.Duration
-	shortUniqueIDs *sqids.Sqids
-	privateKey     *rsa.PrivateKey
-	InitHelper     = sync.OnceValue(func() (err error) {
+	shortUniqueIDs      *sqids.Sqids
+	privateKey          *rsa.PrivateKey
+	encryptionSecretKey []byte
+	InitHelper          = sync.OnceValue(func() (err error) {
 		if err = godotenv.Load(".env"); err != nil {
 			return err
 		}
@@ -106,7 +107,14 @@ var (
 		if accessTokenAge, err = time.ParseDuration(envAccesTokenAge); err != nil {
 			return
 		}
-		privateKey, err = keys.InitPrivateKey()
+		if privateKey, err = keys.InitPrivateKey(); err != nil {
+			return
+		}
+		envEncryptionSecretKey, ok := os.LookupEnv("ENCRYPTION_SECRET_KEY")
+		if !ok || envEncryptionSecretKey == "" {
+			return errors.New("env ENCRYPTION_SECRET_KEY is required")
+		}
+		encryptionSecretKey = String2ByteSlice(envEncryptionSecretKey)
 		return
 	})
 )
@@ -350,4 +358,8 @@ func Decrypt(cryptoText string) (string, error) {
 		return "", err
 	}
 	return ByteSlice2String(plaintext), nil
+}
+
+func GetEncryptionSecretKey() []byte {
+	return encryptionSecretKey
 }
