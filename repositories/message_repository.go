@@ -40,6 +40,13 @@ type MessageRepository interface {
 		tx pgx.Tx,
 		messageID uuid.UUID,
 	) (int64, error)
+	UpdateDeliveryStatus(
+		ctx context.Context,
+		tx pgx.Tx,
+		providerMessageID,
+		deliveryStatus string,
+		updatedAt models.NanoTime,
+	) (int64, error)
 }
 
 type messageRepository struct {
@@ -422,6 +429,36 @@ func (q *messageRepository) DeleteMessage(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+	}
+	return result.RowsAffected(), nil
+}
+
+// UpdateDeliveryStatus sets the delivery status of the message sent as providerMessageID, but only forward:
+// accepted, sent, delivered, read, then failed, which always applies. Webhooks can arrive out of order, and the
+// single UPDATE keeps two of them from undoing each other. It answers how many messages changed.
+func (q *messageRepository) UpdateDeliveryStatus(
+	ctx context.Context,
+	tx pgx.Tx,
+	providerMessageID,
+	deliveryStatus string,
+	updatedAt models.NanoTime,
+) (int64, error) {
+	ctxt := "MessageRepository-UpdateDeliveryStatus"
+	result, err := tx.Exec(
+		ctx,
+		`UPDATE messages SET
+			delivery_status = $2
+			, updated_at = $3
+		WHERE provider_message_id = $1
+			AND array_position(ARRAY['accepted', 'sent', 'delivered', 'read', 'failed'], $2::text)
+				> COALESCE(array_position(ARRAY['accepted', 'sent', 'delivered', 'read', 'failed'], delivery_status), 0)`,
+		providerMessageID,
+		deliveryStatus,
+		updatedAt,
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+		return 0, err
 	}
 	return result.RowsAffected(), nil
 }
