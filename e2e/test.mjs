@@ -1260,6 +1260,41 @@ await step('account locking after too many failed sign-ins', async () => {
   for (const r of burst) { const k = `${r.status} ${r.message}${r.json?.data?.id_token ? ' [GOT A JWT]' : ''}`; tally[k] = (tally[k] ?? 0) + 1; }
   out.burstResults = Object.entries(tally).map(([k, n]) => `${n}x ${k}`);
   out.afterBurst = sql(`SELECT failed_attempts, locked_at IS NOT NULL FROM users WHERE username = 'kuncibeli'`);
+  const lockedList = await api('GET', '/v1/seller/users?status=locked&role=buyer', null, owner);
+  out.lockedFilter = `${lockedList.status} ${(lockedList.json?.data?.rows ?? []).map((u) => u.username).join(',')}`;
+  const smsCode = () => sql(`SELECT substring(body from 'Use ([0-9]{6}) to unlock') FROM text_messages WHERE user_id = (SELECT id FROM users WHERE username = 'kuncibeli') AND body LIKE '%unlock%' ORDER BY created_at DESC LIMIT 1`);
+  out.unlockSmsBody = sql(`SELECT body FROM text_messages WHERE user_id = (SELECT id FROM users WHERE username = 'kuncibeli') AND body LIKE '%unlock%' ORDER BY created_at DESC LIMIT 1`).replace(/[0-9]{6}/, '######');
+  const code = smsCode();
+  const wrongCode = await api('POST', '/v1/buyer/users/unlock', { login: 'kuncibeli', token: b64(code === '000000' ? '111111' : '000000') });
+  out.unlockWrongCode = `${wrongCode.status} ${wrongCode.message}`;
+  const rightCode = await api('POST', '/v1/buyer/users/unlock', { login: 'kuncibeli', token: b64(code) });
+  out.unlockRightCode = `${rightCode.status} ${rightCode.message}`;
+  out.afterUnlock = sql(`SELECT failed_attempts, locked_at IS NULL, unlock_token IS NULL FROM users WHERE username = 'kuncibeli'`);
+  const afterUnlockIn = await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('rahasia123') });
+  out.signInAfterUnlock = `${afterUnlockIn.status} ${afterUnlockIn.message}${afterUnlockIn.json?.data?.id_token ? ' [GOT A JWT]' : ''}`;
+  const reused = await api('POST', '/v1/buyer/users/unlock', { login: 'kuncibeli', token: b64(code) });
+  out.unlockCodeReused = `${reused.status} ${reused.message}`;
+  for (let i = 1; i <= 5; i++) await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('again-' + i) });
+  const code2 = smsCode();
+  out.burnAttempts = [];
+  for (let i = 1; i <= 5; i++) {
+    const r = await api('POST', '/v1/buyer/users/unlock', { login: 'kuncibeli', token: b64(String((Number(code2) + i) % 1000000).padStart(6, '0')) });
+    out.burnAttempts.push(`${i}: ${r.status} ${r.message}`);
+  }
+  out.afterBurn = sql(`SELECT failed_attempts, locked_at IS NOT NULL, unlock_token IS NULL FROM users WHERE username = 'kuncibeli'`);
+  const burnedRight = await api('POST', '/v1/buyer/users/unlock', { login: 'kuncibeli', token: b64(code2) });
+  out.rightCodeAfterBurn = `${burnedRight.status} ${burnedRight.message}`;
+  const unknownLogin = await api('POST', '/v1/buyer/users/unlock', { login: 'nobody-here', token: b64('123456') });
+  out.unlockUnknownLogin = `${unknownLogin.status} ${unknownLogin.message}`;
+  const buyerId = sql(`SELECT id FROM users WHERE username = 'kuncibeli'`);
+  const ownerUnlocksBuyer = await api('PUT', `/v1/seller/users/${buyerId}/activate`, null, owner);
+  out.ownerActivatesLockedBuyer = `${ownerUnlocksBuyer.status} ${ownerUnlocksBuyer.message}`;
+  const activateAgain = await api('PUT', `/v1/seller/users/${buyerId}/activate`, null, owner);
+  out.activateUnlockedBuyer = `${activateAgain.status} ${activateAgain.message}`;
+  const buyerToken2 = (await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('rahasia123') })).json?.data?.id_token;
+  sql(`UPDATE users SET mobile_phone_confirmation_token = NULL, mobile_phone_confirmed_at = NULL WHERE username = 'kuncibeli'`);
+  const noToken = await api('POST', '/v1/buyer/users/mobile_phone/confirm', { token: b64('123456') }, buyerToken2);
+  out.confirmWithoutToken = `${noToken.status} ${noToken.message}`;
   for (const [k, v] of Object.entries(out)) console.log(`   ${k}: ${Array.isArray(v) ? '\n      ' + v.join('\n      ') : v}`);
 });
 
