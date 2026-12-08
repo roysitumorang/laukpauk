@@ -20,18 +20,18 @@ func (q Topic) String() string {
 
 type TopicEvent string
 
-type TopicMessage struct {
+type TopicPayload struct {
 	Topic Topic      `json:"topic"`
 	Event TopicEvent `json:"event"`
 	ID    uuid.UUID  `json:"id"`
 }
 
 var SliceTopics = []string{
-	TopicTextMessage.String(),
+	TopicMessage.String(),
 	TopicNotification.String(),
 }
 var MapTopics = map[Topic]struct{}{
-	TopicTextMessage:  {},
+	TopicMessage:      {},
 	TopicNotification: {},
 }
 
