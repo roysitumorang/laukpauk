@@ -12,7 +12,7 @@ export async function renderUnlock(_params, query) {
           <div class="text-center mb-4">
             <div class="display-6 text-warning"><i class="fa-solid fa-lock"></i></div>
             <h1 class="h4 mt-2 mb-0">Buka kunci akun</h1>
-            <p class="text-secondary small mb-0">Masukkan kode ${DIGITS} digit yang dikirim lewat SMS ke nomor HP akun Anda.</p>
+            <p class="text-secondary small mb-0">Masukkan kode ${DIGITS} digit yang dikirim lewat WhatsApp ke nomor HP akun Anda.</p>
           </div>
           <div id="unlockError"></div>
           <form id="unlockForm" novalidate>
@@ -40,7 +40,7 @@ export async function renderUnlock(_params, query) {
   const form = $('#unlockForm');
   const boxes = $$('.code-box', form);
   const code = () => boxes.map((box) => box.value).join('');
-  // puts digits into the boxes from the given one on, for typing, pasting or an SMS code filled into one box
+  // puts digits into the boxes from the given one on, for typing, pasting or a code autofilled into one box
   const fill = (start, text) => {
     const digits = text.replace(/\D/g, '').slice(0, DIGITS - start);
     digits.split('').forEach((digit, i) => { boxes[start + i].value = digit; });
@@ -96,7 +96,7 @@ export async function renderUnlock(_params, query) {
     } catch (error) {
       const message = errorMessage(error);
       $('#unlockError').innerHTML = String(alertBox(message === 'unlock failed'
-        ? 'Kode salah, sudah dipakai, atau kedaluwarsa. Periksa SMS terakhir dari kami, atau minta pemilik toko membuka kunci akun Anda.'
+        ? 'Kode salah, sudah dipakai, atau kedaluwarsa. Periksa pesan WhatsApp terakhir dari kami, atau minta pemilik toko membuka kunci akun Anda.'
         : message));
       for (const box of boxes) box.value = '';
       boxes[0].focus();

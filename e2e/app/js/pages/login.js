@@ -67,7 +67,7 @@ export async function renderLogin(_params, query) {
       const unlockUrl = `#/unlock?login=${encodeURIComponent(form.login.value.trim())}`;
       $('#loginError').innerHTML = String(message === 'your account has been locked due to too many failed attempts'
         ? alertBox(html`Akun Anda terkunci karena terlalu banyak percobaan masuk yang gagal.
-            <a class="alert-link" href="${unlockUrl}">Masukkan kode dari SMS</a> untuk membukanya.`, 'warning')
+            <a class="alert-link" href="${unlockUrl}">Masukkan kode dari WhatsApp</a> untuk membukanya.`, 'warning')
         : alertBox(message === 'you have one more attempt before your account is locked'
           ? 'Username atau password salah. Satu kali lagi gagal, akun Anda akan terkunci.'
           : message));

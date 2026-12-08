@@ -1366,7 +1366,7 @@ await step('login: a locked seller unlocks with the texted code', async () => {
     await attempt('salah-ui-5');
     await p.locator('#loginError', { hasText: 'Akun Anda terkunci' }).waitFor();
     await p.screenshot({ path: 'shots/22a-login-locked.png' });
-    await p.getByRole('link', { name: 'Masukkan kode dari SMS' }).click();
+    await p.getByRole('link', { name: 'Masukkan kode dari WhatsApp' }).click();
     await p.waitForURL(/#\/unlock\?login=sari/);
     if (await p.locator('#login').inputValue() !== 'sari') throw new Error('the login is not carried over');
     const boxes = p.locator('.code-box');
