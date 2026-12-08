@@ -702,103 +702,8 @@ func (q *userRepository) UpdateUser(
 	request *models.User,
 ) (*models.User, error) {
 	ctxt := "UserRepository-UpdateUser"
-	var response models.User
-	err := tx.QueryRow(
-		ctx,
-		`SELECT
-			id
-			, role
-			, status
-			, name
-			, mobile_phone_confirmation_sent_at
-			, mobile_phone_confirmation_token
-			, mobile_phone_confirmed_at
-			, mobile_phone
-			, username
-			, email_confirmation_sent_at
-			, email_confirmation_token
-			, email_confirmed_at
-			, email
-			, encrypted_password
-			, password_reset_sent_at
-			, password_reset_token
-			, password_changed_at
-			, sign_in_count
-			, current_sign_in_at
-			, last_sign_in_at
-			, current_sign_in_ip
-			, last_sign_in_ip
-			, failed_attempts
-			, unlock_token
-			, locked_at
-			, otp_secret
-			, otp_expired_at
-			, photo
-			, user_level
-			, referral_code
-			, referrer_id
-			, referral_points
-			, reward_points
-			, wallet
-			, created_by
-			, created_at
-			, updated_by
-			, updated_at
-			, deactivated_by
-			, deactivated_at
-			, deactivation_reason
-		FROM users
-		WHERE id = $1
-		FOR UPDATE`,
-		request.ID,
-	).Scan(
-		&response.ID,
-		&response.Role,
-		&response.Status,
-		&response.Name,
-		&response.MobilePhoneConfirmationSentAt,
-		&response.MobilePhoneConfirmationToken,
-		&response.MobilePhoneConfirmedAt,
-		&response.MobilePhone,
-		&response.Username,
-		&response.EmailConfirmationSentAt,
-		&response.EmailConfirmationToken,
-		&response.EmailConfirmedAt,
-		&response.Email,
-		&response.EncryptedPassword,
-		&response.PasswordResetSentAt,
-		&response.PasswordResetToken,
-		&response.PasswordChangedAt,
-		&response.SignInCount,
-		&response.CurrentSignInAt,
-		&response.LastSignInAt,
-		&response.CurrentSignInIP,
-		&response.LastSignInIP,
-		&response.FailedAttempts,
-		&response.UnlockToken,
-		&response.LockedAt,
-		&response.OtpSecret,
-		&response.OtpExpiredAt,
-		&response.Photo,
-		&response.UserLevel,
-		&response.ReferralCode,
-		&response.ReferrerID,
-		&response.ReferralPoints,
-		&response.RewardPoints,
-		&response.Wallet,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
-		&response.DeactivatedBy,
-		&response.DeactivatedAt,
-		&response.DeactivationReason,
-	)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrUserNotFound
-	}
+	response, err := q.LockUser(ctx, tx, request.ID)
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
 		return nil, err
 	}
 	var params []any
@@ -1064,7 +969,7 @@ func (q *userRepository) UpdateUser(
 		_, _ = fmt.Fprintf(sb, " referrer_id = $%d", n)
 	}
 	if len(params) == 0 {
-		return &response, nil
+		return response, nil
 	}
 	if (response.UpdatedBy != nil && request.UpdatedBy == nil) ||
 		(response.UpdatedBy == nil && request.UpdatedBy != nil) ||
@@ -1219,7 +1124,7 @@ func (q *userRepository) UpdateUser(
 		}
 		return nil, err
 	}
-	return &response, nil
+	return response, nil
 }
 
 // AddUserBalances adds the given amounts (which may be negative) to a user's
@@ -1234,103 +1139,8 @@ func (q *userRepository) AddUserBalances(
 	now time.Time,
 ) (*models.User, error) {
 	ctxt := "UserRepository-AddUserBalances"
-	var response models.User
-	err := tx.QueryRow(
-		ctx,
-		`SELECT
-			id
-			, role
-			, status
-			, name
-			, mobile_phone_confirmation_sent_at
-			, mobile_phone_confirmation_token
-			, mobile_phone_confirmed_at
-			, mobile_phone
-			, username
-			, email_confirmation_sent_at
-			, email_confirmation_token
-			, email_confirmed_at
-			, email
-			, encrypted_password
-			, password_reset_sent_at
-			, password_reset_token
-			, password_changed_at
-			, sign_in_count
-			, current_sign_in_at
-			, last_sign_in_at
-			, current_sign_in_ip
-			, last_sign_in_ip
-			, failed_attempts
-			, unlock_token
-			, locked_at
-			, otp_secret
-			, otp_expired_at
-			, photo
-			, user_level
-			, referral_code
-			, referrer_id
-			, referral_points
-			, reward_points
-			, wallet
-			, created_by
-			, created_at
-			, updated_by
-			, updated_at
-			, deactivated_by
-			, deactivated_at
-			, deactivation_reason
-		FROM users
-		WHERE id = $1
-		FOR NO KEY UPDATE`,
-		userID,
-	).Scan(
-		&response.ID,
-		&response.Role,
-		&response.Status,
-		&response.Name,
-		&response.MobilePhoneConfirmationSentAt,
-		&response.MobilePhoneConfirmationToken,
-		&response.MobilePhoneConfirmedAt,
-		&response.MobilePhone,
-		&response.Username,
-		&response.EmailConfirmationSentAt,
-		&response.EmailConfirmationToken,
-		&response.EmailConfirmedAt,
-		&response.Email,
-		&response.EncryptedPassword,
-		&response.PasswordResetSentAt,
-		&response.PasswordResetToken,
-		&response.PasswordChangedAt,
-		&response.SignInCount,
-		&response.CurrentSignInAt,
-		&response.LastSignInAt,
-		&response.CurrentSignInIP,
-		&response.LastSignInIP,
-		&response.FailedAttempts,
-		&response.UnlockToken,
-		&response.LockedAt,
-		&response.OtpSecret,
-		&response.OtpExpiredAt,
-		&response.Photo,
-		&response.UserLevel,
-		&response.ReferralCode,
-		&response.ReferrerID,
-		&response.ReferralPoints,
-		&response.RewardPoints,
-		&response.Wallet,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
-		&response.DeactivatedBy,
-		&response.DeactivatedAt,
-		&response.DeactivationReason,
-	)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrUserNotFound
-	}
+	response, err := q.LockUser(ctx, tx, userID)
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
 		return nil, err
 	}
 	var params []any
@@ -1364,7 +1174,7 @@ func (q *userRepository) AddUserBalances(
 		_, _ = fmt.Fprintf(sb, " wallet = COALESCE(wallet, 0) + $%d", n)
 	}
 	if len(params) == 0 {
-		return &response, nil
+		return response, nil
 	}
 	params = append(params, models.NanoTime{Time: now})
 	if n = len(params); n > 1 {
@@ -1465,7 +1275,7 @@ func (q *userRepository) AddUserBalances(
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
 		return nil, err
 	}
-	return &response, nil
+	return response, nil
 }
 
 func (q *userRepository) ReplacePhoto(
@@ -1658,7 +1468,7 @@ func (q *userRepository) LockUser(
 			, deactivation_reason
 		FROM users
 		WHERE id = $1
-		FOR UPDATE`,
+		FOR NO KEY UPDATE`,
 		userID,
 	).Scan(
 		&response.ID,
