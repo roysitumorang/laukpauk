@@ -82,7 +82,7 @@ func FindUsers(ctx context.Context, c fiber.Ctx) (*models.UserFilter, error) {
 		response.WithRoles(role)
 	}
 	if status := c.Query("status"); status != "" {
-		if status != models.UserStatusActive && status != models.UserStatusLocked && status != models.UserStatusDeactivated {
+		if status != models.UserStatusActive && status != models.UserStatusDeactivated {
 			return response, errors.New("status: not found")
 		}
 		urlValues.Set("status", status)

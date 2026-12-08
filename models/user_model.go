@@ -18,7 +18,8 @@ var ErrUniqueUserUsernameViolation = errors.New("username: already exists")
 var ErrUniqueUserMobilePhoneViolation = errors.New("mobile_phone: already exists")
 var ErrUniqueUserEmailViolation = errors.New("email: already exists")
 var ErrUserSelfDeletingProhibited = errors.New("self deleting prohibited")
-var ErrUserLocked = errors.New("user locked")
+var ErrUserLocked = errors.New("your account has been locked due to too many failed attempts")
+var ErrUserSignInLastAttempt = errors.New("you have one more attempt before your account is locked")
 
 const CurrentUser = "current_user"
 const UserID = "user_id"
@@ -30,7 +31,6 @@ var Roles = []string{RoleSeller, RoleBuyer}
 var MapRoles = map[string]struct{}{RoleSeller: {}, RoleBuyer: {}}
 
 const UserStatusActive = "active"
-const UserStatusLocked = "locked"
 const UserStatusDeactivated = "deactivated"
 
 const UserLevelSellerOwner = "owner"
