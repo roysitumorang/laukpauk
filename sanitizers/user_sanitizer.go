@@ -74,7 +74,7 @@ func ConfirmMobilePhone(ctx context.Context, c fiber.Ctx) (*models.MobilePhoneCo
 	return &response, fiber.StatusOK, nil
 }
 
-// FindUsers reads a seller's user list query: q, role (seller or buyer), status, sort_by, limit and page.
+// FindUsers reads a seller's user list query: q, role (seller or buyer), status (active, deactivated or locked), sort_by, limit and page.
 func FindUsers(ctx context.Context, c fiber.Ctx) (*models.UserFilter, error) {
 	ctxt := "UserSanitizer-FindUsers"
 	response := models.NewUserFilter()
@@ -97,11 +97,15 @@ func FindUsers(ctx context.Context, c fiber.Ctx) (*models.UserFilter, error) {
 		response.WithRoles(role)
 	}
 	if status := c.Query("status"); status != "" {
-		if status != models.UserStatusActive && status != models.UserStatusDeactivated {
+		switch status {
+		case models.UserStatusActive, models.UserStatusDeactivated:
+			response.WithStatuses(status)
+		case "locked":
+			response.WithStatuses(models.UserStatusActive).WithLocked()
+		default:
 			return response, errors.New("status: not found")
 		}
 		urlValues.Set("status", status)
-		response.WithStatuses(status)
 	}
 	var sortings []models.Sorting
 	for _, sorting := range urlValues["sort_by"] {
