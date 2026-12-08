@@ -18,7 +18,7 @@ export async function renderLogin(_params, query) {
           <form id="loginForm" novalidate>
             <div class="mb-3">
               <label class="form-label" for="login">Username, email, atau nomor HP</label>
-              <input class="form-control" id="login" name="login" autocomplete="username" required>
+              <input class="form-control" id="login" name="login" autocomplete="username" value="${query.get('login') ?? ''}" required>
               <div class="invalid-feedback">Wajib diisi.</div>
             </div>
             <div class="mb-3">
@@ -44,7 +44,7 @@ export async function renderLogin(_params, query) {
     event.currentTarget.innerHTML = show ? '<i class="fa-solid fa-eye-slash"></i>' : '<i class="fa-solid fa-eye"></i>';
     event.currentTarget.setAttribute('aria-label', show ? 'Sembunyikan password' : 'Tampilkan password');
   });
-  $('#login').focus();
+  (form.login.value ? password : form.login).focus();
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -63,7 +63,14 @@ export async function renderLogin(_params, query) {
       saveSession(data);
       navigate(next && next.startsWith('/') ? next : '/transactions', { replace: true });
     } catch (error) {
-      $('#loginError').innerHTML = String(alertBox(errorMessage(error)));
+      const message = errorMessage(error);
+      const unlockUrl = `#/unlock?login=${encodeURIComponent(form.login.value.trim())}`;
+      $('#loginError').innerHTML = String(message === 'your account has been locked due to too many failed attempts'
+        ? alertBox(html`Akun Anda terkunci karena terlalu banyak percobaan masuk yang gagal.
+            <a class="alert-link" href="${unlockUrl}">Masukkan kode dari SMS</a> untuk membukanya.`, 'warning')
+        : alertBox(message === 'you have one more attempt before your account is locked'
+          ? 'Username atau password salah. Satu kali lagi gagal, akun Anda akan terkunci.'
+          : message));
       password.select();
     } finally {
       setBusy(button, false);

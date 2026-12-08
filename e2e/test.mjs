@@ -1324,6 +1324,61 @@ await step('users: shows a locked buyer and unlocks it', async () => {
   if (signIn.status >= 300) throw new Error(`an unlocked buyer can't sign in: ${signIn.status}`);
 });
 
+await step('login: a locked seller unlocks with the texted code', async () => {
+  const { execFileSync: run } = await import('node:child_process');
+  const sql = (q) => run('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const p = await ctx.newPage();
+  try {
+    await p.goto(APP + '#/login');
+    const attempt = async (password) => {
+      await p.locator('#login').fill('sari');
+      await p.locator('#password').fill(password);
+      await p.getByRole('button', { name: /Masuk/ }).click();
+    };
+    for (let i = 1; i <= 3; i++) { await attempt('salah-ui-' + i); await p.locator('#loginError .alert').waitFor(); }
+    await attempt('salah-ui-4');
+    await p.locator('#loginError', { hasText: 'Satu kali lagi gagal, akun Anda akan terkunci.' }).waitFor();
+    await attempt('salah-ui-5');
+    await p.locator('#loginError', { hasText: 'Akun Anda terkunci' }).waitFor();
+    await p.screenshot({ path: 'shots/22a-login-locked.png' });
+    await p.getByRole('link', { name: 'Masukkan kode dari SMS' }).click();
+    await p.waitForURL(/#\/unlock\?login=sari/);
+    if (await p.locator('#login').inputValue() !== 'sari') throw new Error('the login is not carried over');
+    const boxes = p.locator('.code-box');
+    if (await boxes.count() !== 6) throw new Error('expected 6 code boxes');
+    const code = sql(`SELECT substring(body from 'Use ([0-9]{6}) to unlock') FROM text_messages WHERE user_id = (SELECT id FROM users WHERE username = 'sari') ORDER BY created_at DESC LIMIT 1`);
+    const wrong = code === '000000' ? '111111' : '000000';
+    await boxes.first().focus();
+    await p.keyboard.type(wrong);
+    const typed = await boxes.evaluateAll((els) => els.map((el) => el.value).join(''));
+    if (typed !== wrong) throw new Error(`typing did not move through the boxes: ${typed}`);
+    await p.keyboard.press('Backspace');
+    await p.keyboard.press('Backspace');
+    const afterBack = await boxes.evaluateAll((els) => els.map((el) => el.value).join(''));
+    if (afterBack !== wrong.slice(0, 4)) throw new Error(`backspace did not go back: ${afterBack}`);
+    await p.keyboard.type(wrong.slice(4));
+    await p.getByRole('button', { name: 'Buka kunci' }).click();
+    await p.locator('#unlockError', { hasText: 'Kode salah' }).waitFor();
+    await boxes.nth(2).fill(code);
+    const pasted = await boxes.evaluateAll((els) => els.map((el) => el.value).join(''));
+    console.log(`   six digits filled from box 3: ${JSON.stringify(pasted)}`);
+    await boxes.first().fill(code);
+    const filled = await boxes.evaluateAll((els) => els.map((el) => el.value).join(''));
+    if (filled !== code) throw new Error(`a whole code in the first box did not spread: ${filled}`);
+    await p.screenshot({ path: 'shots/22b-unlock.png' });
+    await p.getByRole('button', { name: 'Buka kunci' }).click();
+    await p.waitForURL(/#\/login\?login=sari/);
+    await p.locator('.toast', { hasText: 'Kunci akun dibuka. Silakan masuk.' }).waitFor();
+    if (await p.locator('#login').inputValue() !== 'sari') throw new Error('the login is not filled in after unlocking');
+    await p.locator('#password').fill('baru12345');
+    await p.getByRole('button', { name: /Masuk/ }).click();
+    await p.locator('#topbar').waitFor({ state: 'visible' });
+  } finally {
+    await ctx.close();
+  }
+});
+
 await step('signs out', async () => {
   await page.getByRole('button', { name: 'Keluar' }).click();
   await page.waitForURL(/#\/login/);
