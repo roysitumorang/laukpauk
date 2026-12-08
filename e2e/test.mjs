@@ -1346,6 +1346,7 @@ await step('login: a locked seller unlocks with the texted code', async () => {
     await p.waitForURL(/#\/unlock\?login=sari/);
     if (await p.locator('#login').inputValue() !== 'sari') throw new Error('the login is not carried over');
     const boxes = p.locator('.code-box');
+    await boxes.first().waitFor();
     if (await boxes.count() !== 6) throw new Error('expected 6 code boxes');
     const code = sql(`SELECT substring(body from 'Use ([0-9]{6}) to unlock') FROM text_messages WHERE user_id = (SELECT id FROM users WHERE username = 'sari') ORDER BY created_at DESC LIMIT 1`);
     const wrong = code === '000000' ? '111111' : '000000';
@@ -1370,6 +1371,7 @@ await step('login: a locked seller unlocks with the texted code', async () => {
     await p.getByRole('button', { name: 'Buka kunci' }).click();
     await p.waitForURL(/#\/login\?login=sari/);
     await p.locator('.toast', { hasText: 'Kunci akun dibuka. Silakan masuk.' }).waitFor();
+    await p.locator('#loginForm').waitFor();
     if (await p.locator('#login').inputValue() !== 'sari') throw new Error('the login is not filled in after unlocking');
     await p.locator('#password').fill('baru12345');
     await p.getByRole('button', { name: /Masuk/ }).click();
