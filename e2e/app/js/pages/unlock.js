@@ -28,7 +28,7 @@ export async function renderUnlock(_params, query) {
                   pattern="[0-9]" maxlength="${DIGITS}" autocomplete="${i === 0 ? 'one-time-code' : 'off'}"
                   aria-label="Digit ${i + 1} dari ${DIGITS}" required>`)}
               </div>
-              <div class="invalid-feedback d-block" id="codeFeedback" hidden>Isi ke-${DIGITS} digit kode.</div>
+              <div class="text-danger small mt-1 d-none" id="codeFeedback">Isi ke-${DIGITS} digit kode.</div>
             </fieldset>
             <button class="btn btn-success w-100" type="submit"><i class="fa-solid fa-lock-open me-1"></i>Buka kunci</button>
           </form>
@@ -45,7 +45,7 @@ export async function renderUnlock(_params, query) {
     const digits = text.replace(/\D/g, '').slice(0, DIGITS - start);
     digits.split('').forEach((digit, i) => { boxes[start + i].value = digit; });
     boxes[Math.min(start + digits.length, DIGITS - 1)].focus();
-    $('#codeFeedback').hidden = true;
+    $('#codeFeedback').classList.add('d-none');
   };
   boxes.forEach((box, i) => {
     box.addEventListener('input', () => {
@@ -77,7 +77,7 @@ export async function renderUnlock(_params, query) {
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const complete = code().length === DIGITS;
-    $('#codeFeedback').hidden = complete;
+    $('#codeFeedback').classList.toggle('d-none', complete);
     if (!form.login.checkValidity() || !complete) {
       form.classList.add('was-validated');
       if (!complete) boxes.find((box) => !box.value).focus();

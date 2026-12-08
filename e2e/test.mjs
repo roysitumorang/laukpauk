@@ -1350,6 +1350,8 @@ await step('login: a locked seller unlocks with the texted code', async () => {
     if (await boxes.count() !== 6) throw new Error('expected 6 code boxes');
     const code = sql(`SELECT substring(body from 'Use ([0-9]{6}) to unlock') FROM text_messages WHERE user_id = (SELECT id FROM users WHERE username = 'sari') ORDER BY created_at DESC LIMIT 1`);
     const wrong = code === '000000' ? '111111' : '000000';
+    await p.getByRole('button', { name: 'Buka kunci' }).click();
+    await p.locator('#codeFeedback', { hasText: 'Isi ke-6 digit kode.' }).waitFor({ state: 'visible' });
     await boxes.first().focus();
     await p.keyboard.type(wrong);
     const typed = await boxes.evaluateAll((els) => els.map((el) => el.value).join(''));
@@ -1367,6 +1369,7 @@ await step('login: a locked seller unlocks with the texted code', async () => {
     await boxes.first().fill(code);
     const filled = await boxes.evaluateAll((els) => els.map((el) => el.value).join(''));
     if (filled !== code) throw new Error(`a whole code in the first box did not spread: ${filled}`);
+    if (await p.locator('#codeFeedback').isVisible()) throw new Error('the missing-digits note is still shown');
     await p.screenshot({ path: 'shots/22b-unlock.png' });
     await p.getByRole('button', { name: 'Buka kunci' }).click();
     await p.waitForURL(/#\/login\?login=sari/);
