@@ -41,6 +41,8 @@ var (
 	kafkaBrokers           []string
 	loginMaxFailedAttempts int
 	loginLockoutDuration,
+	passwordResetTokenAge,
+	passwordResetResendInterval,
 	accessTokenAge time.Duration
 	shortUniqueIDs      *sqids.Sqids
 	privateKey          *rsa.PrivateKey
@@ -85,6 +87,20 @@ var (
 		}
 		if loginLockoutDuration, err = time.ParseDuration(envLoginLockoutDuration); err != nil {
 			return
+		}
+		envPasswordResetTokenAge, ok := os.LookupEnv("PASSWORD_RESET_TOKEN_AGE")
+		if !ok || envPasswordResetTokenAge == "" {
+			return errors.New("env PASSWORD_RESET_TOKEN_AGE is required")
+		}
+		if passwordResetTokenAge, err = time.ParseDuration(envPasswordResetTokenAge); err != nil || passwordResetTokenAge <= 0 {
+			return errors.New("env PASSWORD_RESET_TOKEN_AGE requires a positive duration")
+		}
+		envPasswordResetResendInterval, ok := os.LookupEnv("PASSWORD_RESET_RESEND_INTERVAL")
+		if !ok || envPasswordResetResendInterval == "" {
+			return errors.New("env PASSWORD_RESET_RESEND_INTERVAL is required")
+		}
+		if passwordResetResendInterval, err = time.ParseDuration(envPasswordResetResendInterval); err != nil || passwordResetResendInterval < 0 {
+			return errors.New("env PASSWORD_RESET_RESEND_INTERVAL requires a duration, min. 0")
 		}
 		envSqidsMinLength, ok := os.LookupEnv("SQIDS_MIN_LENGTH")
 		if !ok || envSqidsMinLength == "" {
@@ -255,6 +271,14 @@ func GetLoginMaxFailedAttempts() int {
 
 func GetLoginLockoutDuration() time.Duration {
 	return loginLockoutDuration
+}
+
+func GetPasswordResetTokenAge() time.Duration {
+	return passwordResetTokenAge
+}
+
+func GetPasswordResetResendInterval() time.Duration {
+	return passwordResetResendInterval
 }
 
 func GetAccessTokenAge() time.Duration {

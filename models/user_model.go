@@ -21,6 +21,7 @@ var ErrUserSelfDeletingProhibited = errors.New("self deleting prohibited")
 var ErrUserLocked = errors.New("your account has been locked due to too many failed attempts")
 var ErrUserSignInLastAttempt = errors.New("you have one more attempt before your account is locked")
 var ErrUnlockFailed = errors.New("unlock failed")
+var ErrPasswordResetFailed = errors.New("password reset failed")
 
 const CurrentUser = "current_user"
 const UserID = "user_id"
@@ -349,6 +350,49 @@ func (q *UnlockRequest) Validate() error {
 		return fmt.Errorf("token: %s", err.Error())
 	}
 	q.Token = token
+	return nil
+}
+
+// PasswordResetRequest asks for a password reset code for login.
+type PasswordResetRequest struct {
+	Login string `json:"login"`
+}
+
+func (q *PasswordResetRequest) Validate() error {
+	if q.Login = strings.TrimSpace(q.Login); q.Login == "" {
+		return errors.New("login: is required")
+	}
+	return nil
+}
+
+// PasswordReset sets a new password with the reset code; token and password are base64 like sign-in's.
+type PasswordReset struct {
+	Login          string `json:"login"`
+	Base64Token    string `json:"token"`
+	Token          string `json:"-"`
+	Base64Password string `json:"password"`
+	Password       string `json:"-"`
+}
+
+func (q *PasswordReset) Validate() (err error) {
+	if q.Login = strings.TrimSpace(q.Login); q.Login == "" {
+		return errors.New("login: is required")
+	}
+	if q.Base64Token = strings.TrimSpace(q.Base64Token); q.Base64Token == "" {
+		return errors.New("token: is required")
+	}
+	if q.Token, err = helper.Base64Decode(q.Base64Token); err != nil {
+		return fmt.Errorf("token: %s", err.Error())
+	}
+	if q.Base64Password = strings.TrimSpace(q.Base64Password); q.Base64Password == "" {
+		return errors.New("password: is required")
+	}
+	if q.Password, err = helper.Base64Decode(q.Base64Password); err != nil {
+		return fmt.Errorf("password: %s", err.Error())
+	}
+	if utf8.RuneCountInString(q.Password) < MinPasswordLength {
+		return fmt.Errorf("password: requires at least %d characters", MinPasswordLength)
+	}
 	return nil
 }
 
