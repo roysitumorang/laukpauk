@@ -1825,7 +1825,8 @@ await step('points: shopping points accumulate once a period is over (CLI)', asy
   // the referee's completed transaction, moved back so that its period is over
   const buyer = sql(`SELECT id FROM users WHERE username = 'tamuref'`);
   const completedAt = BigInt(Date.now() - (days + 2) * 86400000) * 1000000n;
-  sql(`UPDATE transactions SET completed_at = ${completedAt} WHERE user_id = '${buyer}' AND status = 7`);
+  // and big enough to earn shopping points under the seeded caps
+  sql(`UPDATE transactions SET completed_at = ${completedAt}, revised_shopping_cost = 250000 WHERE user_id = '${buyer}' AND status = 7`);
   const cost = Number(sql(`SELECT SUM(revised_shopping_cost) FROM transactions WHERE user_id = '${buyer}' AND status = 7`));
   const want = Number(sql(`SELECT COALESCE(MAX(earned_points), 0) FROM point_earning_caps WHERE record_status = 0 AND shopping_cost @> ${cost}::bigint`));
   const before = Number(sql(`SELECT COALESCE(points, 0) FROM users WHERE id = '${buyer}'`));
@@ -1836,7 +1837,7 @@ await step('points: shopping points accumulate once a period is over (CLI)', asy
   const after = Number(sql(`SELECT COALESCE(points, 0) FROM users WHERE id = '${buyer}'`));
   const rewardRows = sql(`SELECT count(*), COALESCE(SUM(amount), 0) FROM points WHERE user_id = '${buyer}' AND point_type = 1`);
   console.log(`   shopping cost ${cost} -> ${want} points; point_earnings count|sum|days ${earnings}; points ${before} -> ${after}; reward rows ${rewardRows}`);
-  if (!earnings.startsWith(`1|${want}|${days}`) || after - before !== want || rewardRows !== (want > 0 ? `1|${want}` : '0|0')) throw new Error('shopping points were not accumulated once');
+  if (want < 1 || !earnings.startsWith(`1|${want}|${days}`) || after - before !== want || rewardRows !== (want > 0 ? `1|${want}` : '0|0')) throw new Error('shopping points were not accumulated once');
 });
 
 await step('signs out', async () => {
