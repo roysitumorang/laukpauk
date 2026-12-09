@@ -33,11 +33,11 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 - [RepeatOrderApi](#repeatorderapi) (2)
 - [RecipeApi](#recipeapi) (3)
 - [SettingApi](#settingapi) (1)
-- [TransactionApi](#transactionapi) (6)
+- [TransactionApi](#transactionapi) (5)
 - [UserApi](#userapi) (6)
 - [VoucherApi](#voucherapi) (2)
 
-61 endpoint definitions in total.
+60 endpoint definitions in total.
 
 ## Index
 
@@ -97,7 +97,6 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 | GET | `buyer/transactions` | yes | `TransactionApi.buyerTransactions` |
 | GET | `data.links.next` of `buyer/transactions` | yes | `TransactionApi.buyerTransactionsPage` |
 | GET | `buyer/transactions/{id}` | yes | `TransactionApi.buyerTransaction` |
-| GET | `Transaksi/getTransaksi/{id}` | yes | `TransactionApi.getTransaction` |
 | POST | `Transaksi/pesananDiterima/{id}` | yes | `TransactionApi.orderReceived` |
 | POST | `Transaksi/belanjaUlang/{id}` | no | `TransactionApi.reorder` |
 | GET | `buyer/users/me` | yes | `UserApi.me` |
@@ -1942,7 +1941,7 @@ The next page, requested as is when the list is scrolled to the end. Same respon
 
 App method: `TransactionApi.buyerTransaction`.
 
-"Detail Transaksi" and its "Daftar Belanjaan" (also opened from the order success screen). It shows the status, `reference_number`, `payment_channel_name`, `buyer_note`, `delivery_street_address` (+ `delivery_street_address_note`), the delivery day and time, and the breakdown: items total (`shopping_cost`), the voucher on the shopping or delivery cost (`voucher_type`), points, wallet, delivery cost, `payment_amount`, and when different the revised total and `refund_amount`; while unpaid also `payment_virtual_account_number` and `payment_due_date`. Cancelled or withdrawn orders show `withdrawal_reason`. Each item shows its name, quantity and unit, `revised_subtotal` (struck through when `out_of_stock`), the revised quantity when it changed, and the buyer's and seller's notes. `404` shows "not found".
+"Detail Transaksi" and its "Daftar Belanjaan" (also opened from the order success screen), and Repeat Order ("Belanja Lagi"), which shows only its `reference_number` ([laukpauk-mobile#85](https://github.com/roysitumorang/laukpauk-mobile/pull/85)). Detail Transaksi shows the status, `reference_number`, `payment_channel_name`, `buyer_note`, `delivery_street_address` (+ `delivery_street_address_note`), the delivery day and time, and the breakdown: items total (`shopping_cost`), the voucher on the shopping or delivery cost (`voucher_type`), points, wallet, delivery cost, `payment_amount`, and when different the revised total and `refund_amount`; while unpaid also `payment_virtual_account_number` and `payment_due_date`. Cancelled or withdrawn orders show `withdrawal_reason`. Each item shows its name, quantity and unit, `revised_subtotal` (struck through when `out_of_stock`), the revised quantity when it changed, and the buyer's and seller's notes. `404` shows "not found".
 
 Request:
 
@@ -1952,52 +1951,6 @@ Authorization: Bearer <JWT>
 ```
 
 Response (`BuyerTransactionResponses.One`): one transaction, the same attributes as a row of `GET buyer/transactions`, in `data`.
-
-### `GET Transaksi/getTransaksi/{id}`
-
-App method: `TransactionApi.getTransaction`.
-
-Still used by "Belanja Lagi" (repeat order) for the transaction number and delivery date.
-
-Request:
-
-```http
-GET Transaksi/getTransaksi/{id}?entitasTransaksi=<entitasTransaksi>
-Authorization: Bearer <JWT>
-```
-
-Response (`TransaksiResponses.Detail`):
-
-```json
-{
-  "transaksi": {
-    "id": "string",
-    "cartCode": "string",
-    "nomorTransaksi": "string",
-    "status": "string",
-    "statusReason": "string",
-    "catatan": "string",
-    "dayDelivery": "string",
-    "jadwalDelivery": "string",
-    "formattedTanggalDelivery": "string",
-    "waktuCheckout": "string",
-    "alamatDelivery": "string",
-    "alamatDetailLengkap": "string",
-    "metodePembayaran": "string",
-    "namaMetodePembayaran": "string",
-    "jenisVoucher": "string",
-    "totalBelanja": 0,
-    "ongkir": 0,
-    "potonganWallet": 0,
-    "nilaiVoucher": 0,
-    "pointOut": 0,
-    "diskonPromo": 0,
-    "moreDataMetodePembayaran": 0,
-    "refundedOngkir": 0,
-    "refundedUangBelanja": 0
-  }
-}
-```
 
 ### `POST Transaksi/pesananDiterima/{id}`
 
