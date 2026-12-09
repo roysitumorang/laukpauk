@@ -41,6 +41,7 @@ func whatsappApp(appSecret, verifyToken string, messageService services.MessageS
 	NewWhatsappController(
 		externals.NewWhatsappClient("", "", "", "", appSecret, verifyToken, time.Second),
 		messageService,
+		nil,
 	).Mount(app.Group("/whatsapp"))
 	return app
 }
