@@ -20,6 +20,8 @@ const (
 	PointTypeReward
 	// spent on a transaction (points_discount), so the amount is negative
 	PointTypeDiscount
+	// given back when the transaction they were spent on is cancelled
+	PointTypeRefund
 )
 
 func (q PointType) Int() uint8 {
@@ -32,6 +34,8 @@ func (q PointType) String() string {
 		return "reward"
 	case PointTypeDiscount:
 		return "discount"
+	case PointTypeRefund:
+		return "refund"
 	}
 	return "referral"
 }
@@ -44,11 +48,13 @@ var PointTypes = []PointType{
 	PointTypeReferral,
 	PointTypeReward,
 	PointTypeDiscount,
+	PointTypeRefund,
 }
 var MapPointTypes = map[PointType]struct{}{
 	PointTypeReferral: {},
 	PointTypeReward:   {},
 	PointTypeDiscount: {},
+	PointTypeRefund:   {},
 }
 
 var MapRewardPointSortings = map[string]struct{}{
