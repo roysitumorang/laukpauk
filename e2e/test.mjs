@@ -1410,6 +1410,64 @@ await step('codes sent from the account\'s WhatsApp', async () => {
   for (const [k, v] of Object.entries(out)) console.log(`   ${k}: ${Array.isArray(v) ? '\n      ' + v.join('\n      ') : v}`);
 });
 
+await step('mobile phone change confirmed from the new number', async () => {
+  const { execFileSync: run } = await import('node:child_process');
+  const sql = (q) => { try { return run('psql', [process.env.DB_WRITE_URL, '-At', '-c', q], { stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim(); } catch (e) { return 'SQL ERROR ' + String(e.stderr ?? e.message).slice(0, 200); } };
+  const api = async (method, path, body, token) => {
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const r = await fetch('http://localhost:19000' + path, { method, headers, body: body && JSON.stringify(body) });
+    const text = await r.text();
+    let json = null; try { json = JSON.parse(text); } catch {}
+    return { status: r.status, message: json?.message ?? ('UNPARSED ' + text.slice(-200)), data: json?.data };
+  };
+  const b64 = (s) => Buffer.from(s).toString('base64');
+  const said = (r) => `${r.status} ${r.message}${r.data?.mobile_phone ? ' ' + r.data.mobile_phone : ''}`;
+  const row = (name) => sql(`SELECT mobile_phone, coalesce(otp_purpose, '-'), coalesce(otp_mobile_phone, '-'), mobile_phone_confirmed_at IS NOT NULL FROM users WHERE username = '${name}'`);
+  const out = {};
+  const buyer = (await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('rahasia123') })).data?.id_token;
+  const oldPhone = sql(`SELECT mobile_phone FROM users WHERE username = 'kuncibeli'`);
+  const sariPhone = sql(`SELECT mobile_phone FROM users WHERE username = 'sari'`);
+  const change = (phone, password, token = buyer, role = 'buyer') => api('POST', `/v1/${role}/users/mobile_phone/change`, { mobile_phone: phone, current_password: b64(password) }, token);
+  out.noJwt = (await api('POST', '/v1/buyer/users/mobile_phone/change', { mobile_phone: '081299990099', current_password: b64('rahasia123') })).status;
+  out.wrongPassword = said(await change('081299990099', 'salah-salah'));
+  out.badNumber = said(await change('12', 'rahasia123'));
+  out.currentNumber = said(await change(oldPhone, 'rahasia123'));
+  out.takenNumber = said(await change(sariPhone, 'rahasia123'));
+  const started = await change('0812 9999 0099', 'rahasia123');
+  const c = started.data;
+  out.started = `${said(started)} | ${row('kuncibeli')}`;
+  out.pollBefore = said(await api('POST', '/v1/buyer/users/mobile_phone/change/confirm', { challenge: c.challenge }, buyer));
+  out.codeFromOldNumber = `${await whatsappSays(oldPhone, whatsappText(c.whatsapp))} -> ${row('kuncibeli')} | ${said(await api('POST', '/v1/buyer/users/mobile_phone/change/confirm', { challenge: c.challenge }, buyer))}`;
+  out.codeFromNewNumber = `${await whatsappSays('+6281299990099', whatsappText(c.whatsapp))}`;
+  out.confirmed = `${said(await api('POST', '/v1/buyer/users/mobile_phone/change/confirm', { challenge: c.challenge }, buyer))} | ${row('kuncibeli')}`;
+  out.sameJwtStillWorks = (await api('GET', '/v1/buyer/users/me', null, buyer)).status;
+  out.signInOldNumber = (await api('POST', '/v1/buyer/users/sign_in', { login: oldPhone, password: b64('rahasia123') })).status;
+  out.signInNewNumber = (await api('POST', '/v1/buyer/users/sign_in', { login: '081299990099', password: b64('rahasia123') })).status;
+  out.confirmAgain = said(await api('POST', '/v1/buyer/users/mobile_phone/change/confirm', { challenge: c.challenge }, buyer));
+  // two accounts asking for the same number: the first to confirm gets it
+  const rina = (await api('POST', '/v1/buyer/users/sign_in', { login: 'rina', password: b64('rahasia123') })).data?.id_token;
+  const mine = (await change('081299990100', 'rahasia123')).data;
+  const theirs = (await change('081299990100', 'rahasia123', rina)).data;
+  await whatsappSays('+6281299990100', whatsappText(theirs?.whatsapp ?? 'https://x/?text=0'));
+  out.raceWinner = said(await api('POST', '/v1/buyer/users/mobile_phone/change/confirm', { challenge: theirs?.challenge ?? '-' }, rina));
+  await whatsappSays('+6281299990100', whatsappText(mine.whatsapp));
+  out.raceLoser = `${said(await api('POST', '/v1/buyer/users/mobile_phone/change/confirm', { challenge: mine.challenge }, buyer))} | ${row('kuncibeli')}`;
+  // sellers change theirs too, then back
+  const staff = (await api('POST', '/v1/seller/users/sign_in', { login: 'sari', password: b64('baru12345') })).data?.id_token;
+  const s1 = (await change('081299990101', 'baru12345', staff, 'seller')).data;
+  await whatsappSays('+6281299990101', whatsappText(s1.whatsapp));
+  out.seller = said(await api('POST', '/v1/seller/users/mobile_phone/change/confirm', { challenge: s1.challenge }, staff));
+  const s2 = (await change(sariPhone, 'baru12345', staff, 'seller')).data;
+  await whatsappSays(sariPhone, whatsappText(s2.whatsapp));
+  out.sellerBack = said(await api('POST', '/v1/seller/users/mobile_phone/change/confirm', { challenge: s2.challenge }, staff));
+  // back to the old numbers
+  const b1 = (await change(oldPhone, 'rahasia123')).data;
+  await whatsappSays(oldPhone, whatsappText(b1.whatsapp));
+  out.buyerBack = said(await api('POST', '/v1/buyer/users/mobile_phone/change/confirm', { challenge: b1.challenge }, buyer));
+  for (const [k, v] of Object.entries(out)) console.log(`   ${k}: ${v}`);
+});
+
 await step('users: shows a locked buyer and unlocks it', async () => {
   for (let i = 1; i <= 5; i++) await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login: 'rina', password: Buffer.from('salah-ui-' + i).toString('base64') });
   await closeToasts();
