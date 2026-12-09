@@ -20,6 +20,7 @@ const (
 	MessageTypeMobilePhoneConfirmation MessageType = "mobile_phone_confirmation"
 	MessageTypeUnlock                  MessageType = "unlock"
 	MessageTypePasswordReset           MessageType = "password_reset"
+	MessageTypeLogin                   MessageType = "login"
 	MessageTypeText                    MessageType = "text"
 )
 
@@ -27,6 +28,7 @@ var MapMessageTypes = map[MessageType]struct{}{
 	MessageTypeMobilePhoneConfirmation: {},
 	MessageTypeUnlock:                  {},
 	MessageTypePasswordReset:           {},
+	MessageTypeLogin:                   {},
 	MessageTypeText:                    {},
 }
 

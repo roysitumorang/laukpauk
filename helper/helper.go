@@ -43,6 +43,8 @@ var (
 	loginLockoutDuration,
 	passwordResetTokenAge,
 	passwordResetResendInterval,
+	loginOtpTokenAge,
+	loginOtpResendInterval,
 	accessTokenAge time.Duration
 	shortUniqueIDs      *sqids.Sqids
 	privateKey          *rsa.PrivateKey
@@ -101,6 +103,20 @@ var (
 		}
 		if passwordResetResendInterval, err = time.ParseDuration(envPasswordResetResendInterval); err != nil || passwordResetResendInterval < 0 {
 			return errors.New("env PASSWORD_RESET_RESEND_INTERVAL requires a duration, min. 0")
+		}
+		envLoginOtpTokenAge, ok := os.LookupEnv("LOGIN_OTP_TOKEN_AGE")
+		if !ok || envLoginOtpTokenAge == "" {
+			return errors.New("env LOGIN_OTP_TOKEN_AGE is required")
+		}
+		if loginOtpTokenAge, err = time.ParseDuration(envLoginOtpTokenAge); err != nil || loginOtpTokenAge <= 0 {
+			return errors.New("env LOGIN_OTP_TOKEN_AGE requires a positive duration")
+		}
+		envLoginOtpResendInterval, ok := os.LookupEnv("LOGIN_OTP_RESEND_INTERVAL")
+		if !ok || envLoginOtpResendInterval == "" {
+			return errors.New("env LOGIN_OTP_RESEND_INTERVAL is required")
+		}
+		if loginOtpResendInterval, err = time.ParseDuration(envLoginOtpResendInterval); err != nil || loginOtpResendInterval < 0 {
+			return errors.New("env LOGIN_OTP_RESEND_INTERVAL requires a duration, min. 0")
 		}
 		envSqidsMinLength, ok := os.LookupEnv("SQIDS_MIN_LENGTH")
 		if !ok || envSqidsMinLength == "" {
@@ -279,6 +295,14 @@ func GetPasswordResetTokenAge() time.Duration {
 
 func GetPasswordResetResendInterval() time.Duration {
 	return passwordResetResendInterval
+}
+
+func GetLoginOtpTokenAge() time.Duration {
+	return loginOtpTokenAge
+}
+
+func GetLoginOtpResendInterval() time.Duration {
+	return loginOtpResendInterval
 }
 
 func GetAccessTokenAge() time.Duration {
