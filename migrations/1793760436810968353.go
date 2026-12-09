@@ -24,8 +24,6 @@ func init() {
 					, role text NOT NULL
 					, status text NOT NULL
 					, name text NOT NULL COLLATE "case_insensitive"
-					, mobile_phone_confirmation_sent_at bigint
-					, mobile_phone_confirmation_token text
 					, mobile_phone_confirmed_at bigint
 					, mobile_phone text NOT NULL COLLATE "case_insensitive" CONSTRAINT users_unique_mobile_phone UNIQUE
 					, username text CONSTRAINT users_unique_username UNIQUE COLLATE "case_insensitive"
@@ -34,8 +32,6 @@ func init() {
 					, email_confirmed_at bigint
 					, email text CONSTRAINT users_unique_email UNIQUE COLLATE "case_insensitive"
 					, encrypted_password text
-					, password_reset_sent_at bigint
-					, password_reset_token text
 					, password_changed_at bigint
 					, sign_in_count integer NOT NULL DEFAULT 0
 					, current_sign_in_at bigint
@@ -43,10 +39,12 @@ func init() {
 					, current_sign_in_ip text
 					, last_sign_in_ip text
 					, failed_attempts integer NOT NULL DEFAULT 0
-					, unlock_token text
 					, locked_at bigint
 					, otp_secret text
 					, otp_expired_at bigint
+					, otp_purpose text
+					, otp_challenge text
+					, otp_confirmed_at bigint
 					, photo text NOT NULL
 					, user_level text NOT NULL
 					, referral_code text COLLATE "case_insensitive" CONSTRAINT users_unique_referral_code UNIQUE

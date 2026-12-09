@@ -44,9 +44,9 @@ func ValidateSignIn(ctx context.Context, c fiber.Ctx) (*models.SignInRequest, in
 	return &response, fiber.StatusOK, nil
 }
 
-func ValidateUnlock(ctx context.Context, c fiber.Ctx) (*models.UnlockRequest, int, error) {
-	ctxt := "UserSanitizer-ValidateUnlock"
-	var response models.UnlockRequest
+func ValidateWhatsappCodePoll(ctx context.Context, c fiber.Ctx) (*models.WhatsappCodePoll, int, error) {
+	ctxt := "UserSanitizer-ValidateWhatsappCodePoll"
+	var response models.WhatsappCodePoll
 	err := c.Bind().Body(&response)
 	if fiberErr, ok := errors.AsType[*fiber.Error](err); ok {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBody")
@@ -59,9 +59,9 @@ func ValidateUnlock(ctx context.Context, c fiber.Ctx) (*models.UnlockRequest, in
 	return &response, fiber.StatusOK, nil
 }
 
-func ValidatePasswordResetRequest(ctx context.Context, c fiber.Ctx) (*models.PasswordResetRequest, int, error) {
-	ctxt := "UserSanitizer-ValidatePasswordResetRequest"
-	var response models.PasswordResetRequest
+func ValidateWhatsappCodeRequest(ctx context.Context, c fiber.Ctx) (*models.WhatsappCodeRequest, int, error) {
+	ctxt := "UserSanitizer-ValidateWhatsappCodeRequest"
+	var response models.WhatsappCodeRequest
 	err := c.Bind().Body(&response)
 	if fiberErr, ok := errors.AsType[*fiber.Error](err); ok {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBody")
