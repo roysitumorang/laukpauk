@@ -36,6 +36,43 @@ func (q *pointController) Mount(r fiber.Router) {
 	r.Group("/v1/seller", sellerKeyAuth).
 		Get("", q.V1SellerIndex).
 		Get("/:id", q.V1SellerShow)
+	buyerKeyAuth := middlewares.KeyAuthMiddleware(models.RoleBuyer, q.userService, q.jsonWebTokenService)
+	r.Group("/v1/buyer", buyerKeyAuth).
+		Get("", q.V1BuyerIndex)
+}
+
+// V1BuyerIndex lists the signed-in buyer's points history, newest first; point_type filters it (0 referral,
+// 1 shopping, 2 spent on a transaction).
+func (q *pointController) V1BuyerIndex(c fiber.Ctx) (err error) {
+	ctx := c.Context()
+	ctxt := "PointController-V1BuyerIndex"
+	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
+	request, err := sanitizers.FindPoints(ctx, c)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPoints")
+		return helper.NewResponse(fiber.StatusBadRequest).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	rows, pagination, err := q.pointService.FindPoints(
+		ctx,
+		request.
+			WithRecordStatuses(models.RecordStatusActive).
+			WithUserIDs(currentUser.ID),
+	)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPoints")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	pagination.Rows = make([]any, len(rows))
+	for i := range rows {
+		pagination.Rows[i] = rows[i]
+	}
+	return helper.NewResponse(fiber.StatusOK).
+		SetData(pagination).
+		JSON(c)
 }
 
 func (q *pointController) V1SellerIndex(c fiber.Ctx) (err error) {

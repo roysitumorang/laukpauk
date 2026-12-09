@@ -874,6 +874,42 @@ func (q *transactionService) CompleteTransaction(
 			return nil, err
 		}
 	}
+	// the transaction's points go to the points history: the referral points it gave and the points it spent
+	var points []*models.Point
+	if response.ReferrerID != nil && response.ReferrerPoints > 0 {
+		points = append(points, &models.Point{
+			PointType:   models.PointTypeReferral,
+			UserID:      *response.ReferrerID,
+			Amount:      response.ReferrerPoints,
+			Description: helper.Sprintf("Poin referal dari transaksi %s", response.ReferenceNumber),
+		})
+	}
+	if response.RefereePoints > 0 {
+		points = append(points, &models.Point{
+			PointType:   models.PointTypeReferral,
+			UserID:      response.UserID,
+			Amount:      response.RefereePoints,
+			Description: helper.Sprintf("Poin referal transaksi %s", response.ReferenceNumber),
+		})
+	}
+	if response.PointsDiscount > 0 {
+		points = append(points, &models.Point{
+			PointType:   models.PointTypeDiscount,
+			UserID:      response.UserID,
+			Amount:      -response.PointsDiscount,
+			Description: helper.Sprintf("Potongan poin transaksi %s", response.ReferenceNumber),
+		})
+	}
+	for _, point := range points {
+		point.RecordStatus = models.RecordStatusActive
+		point.TransactionID = &response.ID
+		point.CreatedAt = models.NanoTime{Time: now}
+		point.UpdatedAt = point.CreatedAt
+		if _, err = q.pointRepository.CreatePoint(ctx, tx, point); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreatePoint")
+			return nil, err
+		}
+	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return nil, err
@@ -979,6 +1015,42 @@ func (q *transactionService) AutoCompleteTransactions(ctx context.Context) error
 		if response.RefereePoints > 0 {
 			if _, err = q.userRepository.AddUserBalances(ctx, tx, response.UserID, response.RefereePoints, 0, now); err != nil {
 				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
+				return err
+			}
+		}
+		// the transaction's points go to the points history: the referral points it gave and the points it spent
+		var points []*models.Point
+		if response.ReferrerID != nil && response.ReferrerPoints > 0 {
+			points = append(points, &models.Point{
+				PointType:   models.PointTypeReferral,
+				UserID:      *response.ReferrerID,
+				Amount:      response.ReferrerPoints,
+				Description: helper.Sprintf("Poin referal dari transaksi %s", response.ReferenceNumber),
+			})
+		}
+		if response.RefereePoints > 0 {
+			points = append(points, &models.Point{
+				PointType:   models.PointTypeReferral,
+				UserID:      response.UserID,
+				Amount:      response.RefereePoints,
+				Description: helper.Sprintf("Poin referal transaksi %s", response.ReferenceNumber),
+			})
+		}
+		if response.PointsDiscount > 0 {
+			points = append(points, &models.Point{
+				PointType:   models.PointTypeDiscount,
+				UserID:      response.UserID,
+				Amount:      -response.PointsDiscount,
+				Description: helper.Sprintf("Potongan poin transaksi %s", response.ReferenceNumber),
+			})
+		}
+		for _, point := range points {
+			point.RecordStatus = models.RecordStatusActive
+			point.TransactionID = &response.ID
+			point.CreatedAt = models.NanoTime{Time: now}
+			point.UpdatedAt = point.CreatedAt
+			if _, err = q.pointRepository.CreatePoint(ctx, tx, point); err != nil {
+				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreatePoint")
 				return err
 			}
 		}
