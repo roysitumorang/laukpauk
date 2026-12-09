@@ -21,13 +21,13 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 - [AccountApi](#accountapi) (5)
 - [AddressApi](#addressapi) (4)
 - [AuthApi](#authapi) (9)
-- [CartApi](#cartapi) (4)
+- [CartApi](#cartapi) (3)
 - [CheckoutApi](#checkoutapi) (2)
 - [DeliveryApi](#deliveryapi) (4)
-- [HomeApi](#homeapi) (6)
+- [HomeApi](#homeapi) (5)
 - [NotificationApi](#notificationapi) (7)
 - [PaymentApi](#paymentapi) (2)
-- [ProductApi](#productapi) (9)
+- [ProductApi](#productapi) (4)
 - [PromoApi](#promoapi) (2)
 - [PushApi](#pushapi) (2)
 - [RepeatOrderApi](#repeatorderapi) (2)
@@ -37,7 +37,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 - [UserApi](#userapi) (5)
 - [VoucherApi](#voucherapi) (2)
 
-73 endpoint definitions in total.
+66 endpoint definitions in total.
 
 ## Index
 
@@ -64,7 +64,6 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 | GET | `buyer/cart` | yes | `CartApi.buyerCart` |
 | POST | `buyer/cart` | yes | `CartApi.saveBuyerCart` |
 | GET | `Keranjang/bersihkanKeranjang` | no | `CartApi.clearCart` |
-| POST | `Keranjang/saveCart` | no | `CartApi.saveCart` |
 | POST | `JadwalDelivery/isJadwalDeliveryOpened` | no | `CheckoutApi.isDeliveryScheduleOpened` |
 | GET | `buyer/promotions/{promo_code}` | yes | `CheckoutApi.buyerPromotion` |
 | GET | `buyer/delivery_plans/now` | yes | `DeliveryApi.deliveryPlanNow` |
@@ -76,7 +75,6 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 | GET | `Konten/getKontenItemFromThisKonten/{idKonten}` | no | `HomeApi.getContentItem` |
 | GET | `buyer/product_categories` | no | `HomeApi.getProductCategories` |
 | GET | `data.links.next` of `buyer/product_categories` | no | `HomeApi.getProductCategoriesPage` |
-| GET | `Produk/getLowestPriceOfThisProduct/{idProduk}` | no | `HomeApi.getLowestPrice` |
 | GET | `User/getNotifikasi` | yes | `NotificationApi.getNotification` |
 | GET | `User/getNotifikasiKhusus` | yes | `NotificationApi.getSpecialNotification` |
 | GET | `User/getNotifikasiKhusus/{idUser}` | yes | `NotificationApi.getSpecialNotification` |
@@ -90,11 +88,6 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 | GET | `buyer/products?product_category_id={id}` | no | `ProductApi.buyerProductsInCategory` |
 | GET | `data.next` of `buyer/products` | no | `ProductApi.buyerProductsPage` |
 | GET | `buyer/products/{id}` | no | `ProductApi.buyerProduct` |
-| GET | `Produk/detailProduk` | no | `ProductApi.productDetail` |
-| GET | `Produk/getLowestPriceOfThisProduct/{idProduk}` | no | `ProductApi.getLowestPrice` |
-| GET | `Produk/getHargaProduk` | no | `ProductApi.getProductPrice` |
-| GET | `Produk/getProdukLainnya` | no | `ProductApi.getOtherProducts` |
-| GET | `Produk/isThisProductInCA` | no | `ProductApi.isThisProductInCA` |
 | GET | `Promo/getPromoAroundOfThisLatLong` | yes | `PromoApi.getPromoAroundOfThisLatLong` |
 | GET | `Promo/getPromoItem/{idPromoItem}` | no | `PromoApi.getPromoItem` |
 | POST | `buyer/notification_targets` | yes | `PushApi.saveNotificationTarget` |
@@ -808,40 +801,6 @@ Response (`CartResponses.Clear`):
 }
 ```
 
-### `POST Keranjang/saveCart`
-
-App method: `CartApi.saveCart`.
-
-Request:
-
-```http
-POST Keranjang/saveCart
-Content-Type: application/json
-
-{
-  "cartCode": "<cartCode>",
-  "idProduk": "<idProduk>",
-  "jenisProduk": "nonpaket",
-  "idSatuan": "<idSatuan>",
-  "quantity": "1",
-  "jadwalDeliveryCode": "<jadwalDeliveryCode>",
-  "dayDelivery": "Hari Pengantaran",
-  "idPromo": "<idPromo>",
-  "idUser": "<idUser>"
-}
-```
-
-Conditional fields: `idPromo` (optional); `idUser` (when logged in).
-
-Response (`AddToCartResult`):
-
-```json
-{
-  "statusAddCart": true,
-  "message": "string"
-}
-```
-
 ## CheckoutApi
 
 ### `POST JadwalDelivery/isJadwalDeliveryOpened`
@@ -1187,28 +1146,6 @@ Request:
 
 ```http
 GET https://sadia.id/v1/buyer/product_categories?limit=100&page=2
-```
-
-### `GET Produk/getLowestPriceOfThisProduct/{idProduk}`
-
-App method: `HomeApi.getLowestPrice`.
-
-Request:
-
-```http
-GET Produk/getLowestPriceOfThisProduct/{idProduk}
-```
-
-Response (`HomeResponses.LowestPriceResponse`):
-
-```json
-{
-  "lowestPrice": {
-    "diskon": 0,
-    "harga": 0,
-    "hargaBersih": 0
-  }
-}
 ```
 
 ## NotificationApi
@@ -1563,7 +1500,7 @@ GET https://sadia.id/v1/buyer/products?limit=10&next_row_no=11
 
 App method: `ProductApi.buyerProduct`.
 
-The product detail screen, for every `product_type` (paket included: packs are products, [laukpauk-mobile#78](https://github.com/roysitumorang/laukpauk-mobile/pull/78)). The product is in the backend's `data` envelope, with its active `variants`. The app shows `photo` (full URL), `name`, `category_name`, `description`, `ready_stock` (false hides "Beli") and per variant `stock_unit`, `sale_price`, `selling_price` (struck through when discounted), `discount_type` (0 = fixed amount "cash", 1 = percentage "persentase"), `discount_rate`, `discount_amount`, `discount_minimum_quantity` and `description`. A missing or inactive product answers 404. The other fields are ignored.
+The product detail screen, for every `product_type` (paket included: packs are products, [laukpauk-mobile#78](https://github.com/roysitumorang/laukpauk-mobile/pull/78)). The same answer backs the "Pilihan Satuan" sheet of every "Beli" button (its `variants` are the units and prices; the chosen one is added with `POST buyer/cart`), the price of a tile that no list priced (`lowest_selling_price`), and "Produk Lainnya" (`other_products`: up to 10 other ready-stock products of the same category, missing when there are none) ([laukpauk-mobile#79](https://github.com/roysitumorang/laukpauk-mobile/pull/79)). The product is in the backend's `data` envelope, with its active `variants`. The app shows `photo` (full URL), `name`, `category_name`, `description`, `ready_stock` (false hides "Beli") and per variant `stock_unit`, `sale_price`, `selling_price` (struck through when discounted), `discount_type` (0 = fixed amount "cash", 1 = percentage "persentase"), `discount_rate`, `discount_amount`, `discount_minimum_quantity` and `description`. A missing or inactive product answers 404. The other fields are ignored.
 
 Request:
 
@@ -1612,139 +1549,25 @@ Response (`ProductResponses.BuyerProductDetail`):
         "sale_price": 37000,
         "description": "string"
       }
+    ],
+    "other_products": [
+      {
+        "id": "01a1f1aa-c6a0-7c2e-9d11-5b0e3f1c2a7d",
+        "record_status": 0,
+        "category_id": "01a1f1a9-ec59-7f0c-ab72-6be87c24cc24",
+        "category_name": "Paket",
+        "product_type": 1,
+        "product_type_name": "paket",
+        "name": "string",
+        "photo": "https://sadia.id/images/bundle-default.png",
+        "description": "string",
+        "ready_stock": true,
+        "lowest_selling_price": 45000,
+        "variants": null
+      }
     ]
   },
   "app": "laukpauk"
-}
-```
-
-### `GET Produk/detailProduk`
-
-App method: `ProductApi.productDetail`.
-
-Now only used by the "Beli" unit sheet (`ProductRepository.loadUnitSheetData`); the detail screen uses `GET buyer/products/{id}`.
-
-Request:
-
-```http
-GET Produk/detailProduk?idProduk=<idProduk>
-```
-
-Response (`ProdukResponses.Detail`):
-
-```json
-{
-  "detailProduk": {
-    "id": "string",
-    "nama": "string",
-    "foto": "string",
-    "namaKategoriProduk": "string",
-    "keterangan": "string",
-    "keteranganSingkat": "string",
-    "stokAvailable": true,
-    "promo": [
-      "<any JSON>"
-    ]
-  }
-}
-```
-
-### `GET Produk/getLowestPriceOfThisProduct/{idProduk}`
-
-App method: `ProductApi.getLowestPrice`.
-
-Request:
-
-```http
-GET Produk/getLowestPriceOfThisProduct/{idProduk}
-```
-
-Response (`ProdukResponses.LowestPriceResponse`):
-
-```json
-{
-  "lowestPrice": {
-    "harga": 0,
-    "diskon": 0,
-    "hargaBersih": 0
-  }
-}
-```
-
-### `GET Produk/getHargaProduk`
-
-App method: `ProductApi.getProductPrice`.
-
-Request:
-
-```http
-GET Produk/getHargaProduk?idProduk=<idProduk>
-```
-
-Response (`ProdukResponses.HargaList`):
-
-```json
-{
-  "hargaProduk": [
-    {
-      "id": "string",
-      "nama": "string",
-      "harga": 0,
-      "diskon": 0,
-      "jenisHarga": "string",
-      "isPromo": "<any JSON>",
-      "idSatuanProduk": "string",
-      "namaPromo": "string",
-      "namaSatuan": "string",
-      "maxOrder": "string",
-      "hargaSatuan": 0,
-      "diskonSatuan": 0,
-      "diskonPromo": 0,
-      "idPromo": "string"
-    }
-  ]
-}
-```
-
-### `GET Produk/getProdukLainnya`
-
-App method: `ProductApi.getOtherProducts`.
-
-Request:
-
-```http
-GET Produk/getProdukLainnya?idProduk=<idProduk>
-```
-
-Response (`ProdukResponses.LainnyaList`):
-
-```json
-{
-  "produkLainnya": [
-    {
-      "id": "string",
-      "nama": "string",
-      "foto": "string"
-    }
-  ]
-}
-```
-
-### `GET Produk/isThisProductInCA`
-
-App method: `ProductApi.isThisProductInCA`.
-
-Request:
-
-```http
-GET Produk/isThisProductInCA?idProduk=<idProduk>&latitude=<latitude>&longitude=<longitude>
-```
-
-Response (`ProdukResponses.InCa`):
-
-```json
-{
-  "isThisProductInCA": true
 }
 ```
 
