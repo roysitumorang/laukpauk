@@ -126,6 +126,10 @@ func ValidateTransactionCancellation(ctx context.Context, c fiber.Ctx) (*models.
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBody")
 		return &response, fiberErr.Code, err
 	}
+	if err = (&response).Validate(); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
+		return &response, fiber.StatusBadRequest, err
+	}
 	return &response, fiber.StatusOK, nil
 }
 

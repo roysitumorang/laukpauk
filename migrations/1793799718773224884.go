@@ -22,6 +22,7 @@ func init() {
 					, wallet_transfer_type smallint NOT NULL
 					, transaction_id UUID REFERENCES transactions (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, amount bigint NOT NULL
+					, description text NOT NULL
 					, created_at bigint NOT NULL
 				);`,
 			); err != nil {
