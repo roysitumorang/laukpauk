@@ -195,6 +195,20 @@ func ValidateSellerAccount(ctx context.Context, c fiber.Ctx, creating bool) (*mo
 	return &response, fiber.StatusOK, nil
 }
 
+func ValidateUserProfile(ctx context.Context, c fiber.Ctx) (*models.UserProfile, int, error) {
+	ctxt := "UserSanitizer-ValidateUserProfile"
+	var response models.UserProfile
+	if err := c.Bind().JSON(&response); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrJSON")
+		return nil, fiber.StatusBadRequest, err
+	}
+	if err := (&response).Validate(); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
+		return nil, fiber.StatusBadRequest, err
+	}
+	return &response, fiber.StatusOK, nil
+}
+
 func ValidatePasswordChange(ctx context.Context, c fiber.Ctx, includeCurrentPassword bool) (*models.PasswordChange, int, error) {
 	ctxt := "UserSanitizer-ValidatePasswordChange"
 	var response models.PasswordChange
