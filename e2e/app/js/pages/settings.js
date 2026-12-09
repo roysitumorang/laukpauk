@@ -71,6 +71,22 @@ export async function renderSettings(_params, _query, isCurrent) {
             <input class="form-control" id="whatsapp_phone_number" name="whatsapp_phone_number" type="tel" required value="${s.whatsapp_phone_number}" placeholder="+62812…">
             <div class="invalid-feedback">Wajib diisi.</div>
           </div>
+          <div class="col-md-6">
+            <label class="form-label" for="privacy_policy_url">URL kebijakan privasi</label>
+            <input class="form-control" id="privacy_policy_url" name="privacy_policy_url" type="url" required value="${s.privacy_policy_url ?? ''}" placeholder="https://…">
+            <div class="invalid-feedback">Wajib diisi dengan URL http(s).</div>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="bank_account_number">Nomor rekening</label>
+            <input class="form-control" id="bank_account_number" name="bank_account_number" required value="${s.bank_account_number ?? ''}">
+            <div class="form-text">Untuk pembeli yang membayar lewat transfer bank.</div>
+            <div class="invalid-feedback">Wajib diisi.</div>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="bank_account_holder">Atas nama rekening</label>
+            <input class="form-control" id="bank_account_holder" name="bank_account_holder" required value="${s.bank_account_holder ?? ''}">
+            <div class="invalid-feedback">Wajib diisi.</div>
+          </div>
           <div class="col-12">
             ${toggle('vacation_mode', 'Mode libur', s.vacation_mode, 'Toko tidak menerima pesanan sampai tanggal berakhirnya.')}
             <div class="row g-3" data-when="vacation_mode">
@@ -223,6 +239,9 @@ function collect(form, current) {
   return {
     ...current,
     whatsapp_phone_number: f.whatsapp_phone_number.value.trim(),
+    bank_account_number: f.bank_account_number.value.trim(),
+    bank_account_holder: f.bank_account_holder.value.trim(),
+    privacy_policy_url: f.privacy_policy_url.value.trim(),
     vacation_mode: vacation,
     vacation_end_date: vacation ? fromDatetimeLocal(f.vacation_end_date.value) : null,
     otp_required_for_login: f.otp_required_for_login.checked,
