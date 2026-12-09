@@ -1443,7 +1443,7 @@ await step('mobile phone change confirmed from the new number', async () => {
   out.confirmed = `${said(await api('POST', '/v1/buyer/users/mobile_phone/change/confirm', { challenge: c.challenge }, buyer))} | ${row('kuncibeli')}`;
   out.sameJwtStillWorks = (await api('GET', '/v1/buyer/users/me', null, buyer)).status;
   out.signInOldNumber = (await api('POST', '/v1/buyer/users/sign_in', { login: oldPhone, password: b64('rahasia123') })).status;
-  out.signInNewNumber = (await api('POST', '/v1/buyer/users/sign_in', { login: '081299990099', password: b64('rahasia123') })).status;
+  out.signInNewNumber = (await api('POST', '/v1/buyer/users/sign_in', { login: '+6281299990099', password: b64('rahasia123') })).status;
   out.confirmAgain = said(await api('POST', '/v1/buyer/users/mobile_phone/change/confirm', { challenge: c.challenge }, buyer));
   // two accounts asking for the same number: the first to confirm gets it
   const rina = (await api('POST', '/v1/buyer/users/sign_in', { login: 'rina', password: b64('rahasia123') })).data?.id_token;
