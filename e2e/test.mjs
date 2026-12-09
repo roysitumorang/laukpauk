@@ -86,7 +86,7 @@ await step('redirects to login when signed out', async () => {
 });
 
 await step('rejects a wrong password', async () => {
-  await page.getByLabel('Username, email, atau nomor HP').fill(LOGIN);
+  await page.getByLabel('Username atau nomor HP').fill(LOGIN);
   await page.getByLabel('Password', { exact: true }).fill('wrong');
   await page.getByRole('button', { name: 'Masuk' }).click();
   await page.locator('#loginError .alert').waitFor();
@@ -901,7 +901,6 @@ await step('users: an owner adds, edits and deactivates a staff seller', async (
   await closeToasts();
   await page.getByRole('button', { name: 'Ubah Sari Staf' }).click();
   await modal().getByLabel('Nama').fill('Sari Kasir');
-  await modal().getByLabel('Email').fill('sari@example.com');
   await modal().getByRole('button', { name: 'Simpan' }).click();
   await toast('Penjual diperbarui.');
   await page.locator('tr', { hasText: 'Sari Kasir' }).waitFor();
