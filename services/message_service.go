@@ -54,23 +54,17 @@ type messageService struct {
 	messageRepository repositories.MessageRepository
 	kafkaClient       *externals.KafkaClient
 	whatsappClient    *externals.WhatsappClient
-	otpTemplateName,
-	otpTemplateLanguage string
 }
 
 func NewMessageService(
 	messageRepository repositories.MessageRepository,
 	kafkaClient *externals.KafkaClient,
 	whatsappClient *externals.WhatsappClient,
-	otpTemplateName,
-	otpTemplateLanguage string,
 ) MessageService {
 	return &messageService{
-		messageRepository:   messageRepository,
-		kafkaClient:         kafkaClient,
-		whatsappClient:      whatsappClient,
-		otpTemplateName:     otpTemplateName,
-		otpTemplateLanguage: otpTemplateLanguage,
+		messageRepository: messageRepository,
+		kafkaClient:       kafkaClient,
+		whatsappClient:    whatsappClient,
 	}
 }
 
@@ -179,27 +173,31 @@ func (q *messageService) ConsumeMessage(
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindMessage")
 		return err
 	}
-	var response *externals.WhatsappResponse
-	switch message.MessageType {
-	case models.MessageTypeText:
-		response, err = q.whatsappClient.SendText(ctx, message.MobilePhone, message.Body, false)
-	default:
-		var code string
-		if code, err = helper.Decrypt(message.Body); err != nil {
+	// every message goes out as WhatsApp text; a code message words its decrypted code by type
+	text := message.Body
+	if message.MessageType != models.MessageTypeText {
+		code, err := helper.Decrypt(message.Body)
+		if err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDecrypt")
 			return err
 		}
-		response, err = q.whatsappClient.SendAuthenticationCode(
-			ctx,
-			message.MobilePhone,
-			q.otpTemplateName,
-			q.otpTemplateLanguage,
-			code,
-		)
+		purpose := "verifikasi"
+		switch message.MessageType {
+		case models.MessageTypeMobilePhoneConfirmation:
+			purpose = "konfirmasi nomor HP"
+		case models.MessageTypeUnlock:
+			purpose = "buka kunci akun"
+		case models.MessageTypePasswordReset:
+			purpose = "reset password"
+		case models.MessageTypeLogin:
+			purpose = "masuk"
+		}
+		text = helper.Sprintf("Kode %s Laukpauk Anda: %s. Jangan berikan kode ini kepada siapa pun.", purpose, code)
 	}
+	response, err := q.whatsappClient.SendText(ctx, message.MobilePhone, text, false)
 	now := models.NanoTime{Time: time.Now()}
 	if err != nil {
-		// not resent: a number without WhatsApp, a rejected template or a missing setting fails the same way
+		// not resent: a number without WhatsApp, a refused message or a missing setting fails the same way
 		helper.Log(ctx, slog.LevelError, helper.Sprintf("message %s to %s: %s", message.ID, message.MobilePhone, err.Error()), ctxt, "ErrSend")
 		message.DeliveryStatus = new(externals.WhatsappStatusFailed)
 	} else {
