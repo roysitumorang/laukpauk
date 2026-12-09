@@ -33,10 +33,10 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 - [RecipeApi](#recipeapi) (3)
 - [SettingApi](#settingapi) (1)
 - [TransactionApi](#transactionapi) (5)
-- [UserApi](#userapi) (7)
+- [UserApi](#userapi) (9)
 - [VoucherApi](#voucherapi) (2)
 
-59 endpoint definitions in total.
+61 endpoint definitions in total.
 
 ## Index
 
@@ -99,6 +99,8 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 | GET | `buyer/users/me` | yes | `UserApi.me` |
 | GET | `buyer/wallets` | yes | `UserApi.wallets` |
 | GET | `data.links.next` of `buyer/wallets` | yes | `UserApi.walletsPage` |
+| POST | `buyer/payouts` | yes | `UserApi.requestPayout` |
+| GET | `buyer/payouts` | yes | `UserApi.payouts` |
 | GET | `buyer/points` | yes | `UserApi.points` |
 | GET | `data.links.next` of `buyer/points` | yes | `UserApi.pointsPage` |
 | POST | `buyer/photos/users` | yes | `UserApi.uploadPhoto` |
@@ -1779,6 +1781,7 @@ Response (`SettingResponses.Buyer`):
     "bank_account_number": "1234567890",
     "bank_account_holder": "PT Laukpauk",
     "privacy_policy_url": "https://laukpauk.id/kebijakan-privasi",
+    "minimum_payout_amount": 50000,
     "payment_terms": "1h0m0s",
     "maximum_delivery_time": "3h0m0s",
     "transaction_auto_cancellation_window_min": null,
@@ -2057,6 +2060,77 @@ Response (`BuyerWallet.Envelope`):
 App method: `UserApi.walletsPage`.
 
 The next page, requested as is while `data.links.next` isn't empty. Same response as `GET buyer/wallets`.
+
+### `POST buyer/payouts`
+
+App method: `UserApi.requestPayout`.
+
+"Tarik Dana" on Histori Dompet: moves wallet money to the buyer's bank account. The form asks for the amount (with "Minimal Rp …" from `minimum_payout_amount` of `GET buyer/setting`), `bank_name`, `bank_account_number` (digits; spaces are removed), `bank_account_holder` and an optional `note`, typed in for each payout. The amount leaves the wallet at once: it shows in `GET buyer/wallets` as `wallet_transfer_type` 3 (Penarikan). The seller transfers it and approves it with the bank's reference, or rejects it, which gives the amount back (`wallet_transfer_type` 4) ([laukpauk-mobile#90](https://github.com/roysitumorang/laukpauk-mobile/pull/90)).
+
+| Answer | When | App |
+|---|---|---|
+| `201 payout requested successfully` with the payout in `data` | accepted | "Permintaan penarikan terkirim. Penjual akan mentransfer ke rekening Anda." |
+| `422 amount: is less than the minimum of <minimum_payout_amount>` | too little | shown on the amount field |
+| `422 amount: exceeds the wallet` | more than the wallet | "Melebihi saldo dompet" on the amount field |
+| `422 payout: a pending one exists` | another payout waits for the seller (the button is also disabled then) | "Masih ada penarikan yang sedang diproses." |
+| `400` | a missing field or a non-digit account number | (the app checks these first) |
+
+Request:
+
+```http
+POST buyer/payouts
+Authorization: Bearer <JWT>
+Content-Type: application/json
+
+{
+  "amount": 60000,
+  "bank_name": "BCA",
+  "bank_account_number": "1234567890",
+  "bank_account_holder": "Budi Santoso",
+  "note": ""
+}
+```
+
+Response (`BuyerPayout.One`):
+
+```json
+{
+  "status_code": 201,
+  "status": "Created",
+  "message": "payout requested successfully",
+  "data": {
+    "id": "string",
+    "user_id": "string",
+    "buyer_name": "Budi Santoso",
+    "buyer_mobile_phone": "+6281234567890",
+    "status": 0,
+    "amount": 60000,
+    "bank_name": "BCA",
+    "bank_account_number": "1234567890",
+    "bank_account_holder": "Budi Santoso",
+    "note": null,
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "transfer_reference": null,
+    "rejection_reason": null,
+    "created_at": "2026-12-10T09:00:00+07:00",
+    "updated_at": "2026-12-10T09:00:00+07:00"
+  }
+}
+```
+
+### `GET buyer/payouts`
+
+App method: `UserApi.payouts`.
+
+The card above Histori Dompet's history shows the latest payout (`limit=1`, newest first). It reads `status` (0 waiting for the seller, 1 transferred with `transfer_reference`, 2 rejected with `rejection_reason`), `amount`, `bank_name` and `bank_account_number`. `status` filters the list when given. The page is in the backend's `data` envelope, like `GET buyer/wallets`, with the payouts as in `POST buyer/payouts`.
+
+Request:
+
+```http
+GET buyer/payouts?limit=1
+Authorization: Bearer <JWT>
+```
 
 ### `GET buyer/points`
 
