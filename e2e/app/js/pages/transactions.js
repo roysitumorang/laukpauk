@@ -14,11 +14,11 @@ const VOUCHER_DELIVERY = 0;
 export const STATUS = {
   PENDING: 0,
   PAID: 1,
-  WITHDRAWAL_PENDING: 2,
-  WITHDRAWN: 3,
-  PROCESSED: 4,
-  SHIPPED: 5,
-  COMPLAINED: 6,
+  CANCELLATION_REQUESTED: 2, // sub status only
+  PROCESSED: 3,
+  SHIPPED: 4,
+  RECEIVED: 5, // sub status only
+  COMPLAINED: 6, // sub status only
   COMPLETED: 7,
   CANCELLED: 8,
 };
@@ -26,10 +26,10 @@ export const STATUS = {
 const STATUS_LABELS = {
   [STATUS.PENDING]: ['Menunggu pembayaran', 'warning'],
   [STATUS.PAID]: ['Dibayar', 'primary'],
-  [STATUS.WITHDRAWAL_PENDING]: ['Pembatalan diajukan', 'danger'],
-  [STATUS.WITHDRAWN]: ['Dibatalkan pembeli', 'secondary'],
+  [STATUS.CANCELLATION_REQUESTED]: ['Pembatalan diajukan', 'danger'],
   [STATUS.PROCESSED]: ['Diproses', 'info'],
   [STATUS.SHIPPED]: ['Dikirim', 'info'],
+  [STATUS.RECEIVED]: ['Diterima pembeli', 'success'],
   [STATUS.COMPLAINED]: ['Dikomplain', 'danger'],
   [STATUS.COMPLETED]: ['Selesai', 'success'],
   [STATUS.CANCELLED]: ['Dibatalkan', 'secondary'],
@@ -50,9 +50,9 @@ function statusBadge(status) {
   return html`<span class="badge text-bg-${raw(variant)}">${label}</span>`;
 }
 
-// The status, plus the sub status when it says more (a withdrawal request, a complaint, a withdrawal).
+// The status, plus the sub status when it says more (a cancellation request, a receipt, a complaint).
 export function statusBadges(t) {
-  const extra = t.sub_status !== t.status && [STATUS.WITHDRAWAL_PENDING, STATUS.WITHDRAWN, STATUS.COMPLAINED].includes(t.sub_status);
+  const extra = t.sub_status !== t.status && [STATUS.CANCELLATION_REQUESTED, STATUS.RECEIVED, STATUS.COMPLAINED].includes(t.sub_status);
   return html`${statusBadge(t.status)}${extra ? html` ${statusBadge(t.sub_status)}` : ''}`;
 }
 
@@ -157,12 +157,11 @@ function timeline(t) {
   const events = [
     ['Dibuat', t.created_at],
     ['Dibayar', t.paid_at],
-    ['Pembatalan diajukan', t.withdrawal_requested_at],
-    ['Dibatalkan', t.withdrawn_at || t.cancelled_at],
+    ['Pembatalan diajukan', t.cancellation_requested_at],
+    ['Dibatalkan', t.cancelled_at],
     ['Diproses', t.processed_at],
     ['Dikirim', t.shipped_at],
     ['Selesai', t.completed_at],
-    ['Dana dikembalikan', t.refunded_at],
   ].filter(([, at]) => at);
   return html`<ul class="list-unstyled small mb-0">${events.map(([label, at]) => html`<li class="d-flex justify-content-between gap-3 mb-1">
     <span class="text-secondary">${label}</span><span>${dateTime(at)}</span></li>`)}</ul>`;
@@ -183,8 +182,8 @@ export async function renderTransaction({ id }, _query, isCurrent) {
   const reload = () => renderTransaction({ id }, _query, isCurrent);
 
   const actions = [];
-  if (t.sub_status === STATUS.WITHDRAWAL_PENDING) {
-    actions.push(html`<button class="btn btn-danger" data-action="withdraw" type="button"><i class="fa-solid fa-ban me-1"></i>Setujui pembatalan</button>`);
+  if (t.sub_status === STATUS.CANCELLATION_REQUESTED) {
+    actions.push(html`<button class="btn btn-danger" data-action="cancel" type="button"><i class="fa-solid fa-ban me-1"></i>Setujui pembatalan</button>`);
   } else if (t.status === STATUS.PAID) {
     actions.push(html`<button class="btn btn-success" data-action="process" type="button"><i class="fa-solid fa-box-open me-1"></i>Proses pesanan</button>`);
   } else if (t.status === STATUS.PROCESSED) {
@@ -204,8 +203,8 @@ export async function renderTransaction({ id }, _query, isCurrent) {
       </div>
       <div class="d-flex gap-2">${actions}</div>
     </div>
-    ${t.sub_status === STATUS.WITHDRAWAL_PENDING || t.withdrawal_reason
-      ? html`<div class="alert alert-warning"><strong>Alasan pembatalan:</strong> ${t.withdrawal_reason || '–'}</div>` : ''}
+    ${t.sub_status === STATUS.CANCELLATION_REQUESTED || t.cancellation_reason
+      ? html`<div class="alert alert-warning"><strong>Alasan pembatalan:</strong> ${t.cancellation_reason || '–'}</div>` : ''}
     <div class="row g-4">
       <div class="col-lg-8">
         <div class="card shadow-sm mb-4">
@@ -275,13 +274,13 @@ export async function renderTransaction({ id }, _query, isCurrent) {
 }
 
 const ACTIONS = {
-  async withdraw(t, button) {
+  async cancel(t, button) {
     const ok = await confirmDialog({
       title: 'Setujui pembatalan?',
       body: html`Transaksi <strong>${t.reference_number}</strong> dibatalkan dan pembayaran pembeli dikembalikan.`,
       confirmText: 'Setujui pembatalan',
     });
-    return ok && (await runAction(button, () => api.put(`${PATH}/${t.id}/withdraw`), 'Pembatalan disetujui.')) !== undefined;
+    return ok && (await runAction(button, () => api.put(`${PATH}/${t.id}/cancel`), 'Pembatalan disetujui.')) !== undefined;
   },
 
   async process(t) {

@@ -121,16 +121,16 @@ export async function renderSettings(_params, _query, isCurrent) {
         <div class="row g-3">
           ${numberField('payment_terms', 'Batas waktu pembayaran', durationToMinutes(s.payment_terms), { min: 1, suffix: 'menit' })}
           <div class="col-12">
-            ${toggle('transaction_auto_withdrawal_enabled', 'Batalkan otomatis pesanan yang dibuat dalam rentang waktu ini', s.transaction_auto_withdrawal_enabled)}
-            <div class="row g-3" data-when="transaction_auto_withdrawal_enabled">
+            ${toggle('transaction_auto_cancellation_enabled', 'Batalkan otomatis pesanan yang dibuat dalam rentang waktu ini', s.transaction_auto_cancellation_enabled)}
+            <div class="row g-3" data-when="transaction_auto_cancellation_enabled">
               <div class="col-md-6">
-                <label class="form-label" for="transaction_auto_withdrawal_window_min">Mulai</label>
-                <input class="form-control" id="transaction_auto_withdrawal_window_min" name="transaction_auto_withdrawal_window_min" type="datetime-local" value="${toDatetimeLocal(s.transaction_auto_withdrawal_window_min)}">
+                <label class="form-label" for="transaction_auto_cancellation_window_min">Mulai</label>
+                <input class="form-control" id="transaction_auto_cancellation_window_min" name="transaction_auto_cancellation_window_min" type="datetime-local" value="${toDatetimeLocal(s.transaction_auto_cancellation_window_min)}">
                 <div class="invalid-feedback">Wajib diisi.</div>
               </div>
               <div class="col-md-6">
-                <label class="form-label" for="transaction_auto_withdrawal_window_max">Sampai</label>
-                <input class="form-control" id="transaction_auto_withdrawal_window_max" name="transaction_auto_withdrawal_window_max" type="datetime-local" value="${toDatetimeLocal(s.transaction_auto_withdrawal_window_max)}">
+                <label class="form-label" for="transaction_auto_cancellation_window_max">Sampai</label>
+                <input class="form-control" id="transaction_auto_cancellation_window_max" name="transaction_auto_cancellation_window_max" type="datetime-local" value="${toDatetimeLocal(s.transaction_auto_cancellation_window_max)}">
                 <div class="invalid-feedback">Wajib diisi, dan setelah waktu mulai.</div>
               </div>
             </div>
@@ -173,11 +173,11 @@ export async function renderSettings(_params, _query, isCurrent) {
       for (const input of block.querySelectorAll('input')) input.disabled = !on;
     }
     form.vacation_end_date.required = form.vacation_mode.checked;
-    form.transaction_auto_withdrawal_window_min.required = form.transaction_auto_withdrawal_enabled.checked;
-    form.transaction_auto_withdrawal_window_max.required = form.transaction_auto_withdrawal_enabled.checked;
-    const min = form.transaction_auto_withdrawal_window_min.value;
-    const max = form.transaction_auto_withdrawal_window_max.value;
-    form.transaction_auto_withdrawal_window_max.setCustomValidity(min && max && max <= min ? 'setelah mulai' : '');
+    form.transaction_auto_cancellation_window_min.required = form.transaction_auto_cancellation_enabled.checked;
+    form.transaction_auto_cancellation_window_max.required = form.transaction_auto_cancellation_enabled.checked;
+    const min = form.transaction_auto_cancellation_window_min.value;
+    const max = form.transaction_auto_cancellation_window_max.value;
+    form.transaction_auto_cancellation_window_max.setCustomValidity(min && max && max <= min ? 'setelah mulai' : '');
     const slots = parseSlots(form.referrer_points_slots.value);
     let slotsError = '';
     if (form.referral_points_enabled.checked) {
@@ -235,7 +235,7 @@ function parseSlots(value) {
 function collect(form, current) {
   const f = form.elements;
   const vacation = f.vacation_mode.checked;
-  const autoWithdrawal = f.transaction_auto_withdrawal_enabled.checked;
+  const autoCancellation = f.transaction_auto_cancellation_enabled.checked;
   const referral = f.referral_points_enabled.checked;
   return {
     ...current,
@@ -252,9 +252,9 @@ function collect(form, current) {
     delivery_max_distance_km: Number(f.delivery_max_distance_km.value),
     maximum_delivery_time: minutesToDuration(f.maximum_delivery_time.value),
     payment_terms: minutesToDuration(f.payment_terms.value),
-    transaction_auto_withdrawal_enabled: autoWithdrawal,
-    transaction_auto_withdrawal_window_min: autoWithdrawal ? fromDatetimeLocal(f.transaction_auto_withdrawal_window_min.value) : current.transaction_auto_withdrawal_window_min,
-    transaction_auto_withdrawal_window_max: autoWithdrawal ? fromDatetimeLocal(f.transaction_auto_withdrawal_window_max.value) : current.transaction_auto_withdrawal_window_max,
+    transaction_auto_cancellation_enabled: autoCancellation,
+    transaction_auto_cancellation_window_min: autoCancellation ? fromDatetimeLocal(f.transaction_auto_cancellation_window_min.value) : current.transaction_auto_cancellation_window_min,
+    transaction_auto_cancellation_window_max: autoCancellation ? fromDatetimeLocal(f.transaction_auto_cancellation_window_max.value) : current.transaction_auto_cancellation_window_max,
     voucher_enabled: f.voucher_enabled.checked,
     points_accumulation_window_in_days: Number(f.points_accumulation_window_in_days.value),
     referral_points_enabled: referral,
