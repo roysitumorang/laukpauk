@@ -21,9 +21,9 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 - [AccountApi](#accountapi) (5)
 - [AddressApi](#addressapi) (4)
 - [AuthApi](#authapi) (9)
-- [CartApi](#cartapi) (3)
+- [CartApi](#cartapi) (2)
 - [CheckoutApi](#checkoutapi) (2)
-- [DeliveryApi](#deliveryapi) (4)
+- [DeliveryApi](#deliveryapi) (3)
 - [HomeApi](#homeapi) (5)
 - [NotificationApi](#notificationapi) (7)
 - [PaymentApi](#paymentapi) (2)
@@ -37,7 +37,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 - [UserApi](#userapi) (5)
 - [VoucherApi](#voucherapi) (2)
 
-66 endpoint definitions in total.
+64 endpoint definitions in total.
 
 ## Index
 
@@ -63,11 +63,9 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 | POST | `buyer/users/password_reset/confirm` | no | `AuthApi.resetPassword` |
 | GET | `buyer/cart` | yes | `CartApi.buyerCart` |
 | POST | `buyer/cart` | yes | `CartApi.saveBuyerCart` |
-| GET | `Keranjang/bersihkanKeranjang` | no | `CartApi.clearCart` |
 | POST | `JadwalDelivery/isJadwalDeliveryOpened` | no | `CheckoutApi.isDeliveryScheduleOpened` |
 | GET | `buyer/promotions/{promo_code}` | yes | `CheckoutApi.buyerPromotion` |
 | GET | `buyer/delivery_plans/now` | yes | `DeliveryApi.deliveryPlanNow` |
-| GET | `Keranjang/bersihkanKeranjang` | no | `DeliveryApi.clearCart` |
 | GET | `https://maps.googleapis.com/maps/api/geocode/json` | no | `DeliveryApi.reverseGeocode` |
 | GET | `https://maps.googleapis.com/maps/api/place/textsearch/json` | no | `DeliveryApi.searchPlaces` |
 | GET | `buyer/banners` | no | `HomeApi.getBanner` |
@@ -781,25 +779,7 @@ Authorization: Bearer <JWT>
 }
 ```
 
-Response (`CartResponses.BuyerCartEnvelope`): same as `GET buyer/cart`.
-
-### `GET Keranjang/bersihkanKeranjang`
-
-App method: `CartApi.clearCart`.
-
-Request:
-
-```http
-GET Keranjang/bersihkanKeranjang?cartCode=<cartCode>
-```
-
-Response (`CartResponses.Clear`):
-
-```json
-{
-  "statusBersihkanKeranjang": true
-}
-```
+Response (`CartResponses.BuyerCartEnvelope`): same as `GET buyer/cart`. "Kosongkan keranjang" sends `items` as an empty array; a created transaction empties the cart on the backend, so the app has no other way to clear it ([laukpauk-mobile#80](https://github.com/roysitumorang/laukpauk-mobile/pull/80)).
 
 ## CheckoutApi
 
@@ -920,26 +900,6 @@ Response (`DeliveryResponses.PlanNow`):
     ]
   },
   "app": "laukpauk"
-}
-```
-
-### `GET Keranjang/bersihkanKeranjang`
-
-App method: `DeliveryApi.clearCart`.
-
-Legacy CheckoutModel.bersihkanKeranjang (the response is ignored).
-
-Request:
-
-```http
-GET Keranjang/bersihkanKeranjang?cartCode=<cartCode>
-```
-
-Response (`Map<String, Object>`):
-
-```json
-{
-  "<key>": "<value>"
 }
 ```
 
