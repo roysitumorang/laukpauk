@@ -15,7 +15,7 @@ var MapMessageSortings = map[string]struct{}{
 }
 
 // MessageType says what a message is for. Every type but MessageTypeText carries a code, kept encrypted in
-// the body and sent with the authentication template.
+// the body and worded per type when sent; every message goes out as WhatsApp text.
 const (
 	MessageTypeMobilePhoneConfirmation MessageType = "mobile_phone_confirmation"
 	MessageTypeUnlock                  MessageType = "unlock"
