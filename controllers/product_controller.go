@@ -866,6 +866,26 @@ func (q *productController) V1BuyerShow(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	// not cached with the product: stock changes more often than the product
+	otherProducts, _, err := q.productService.FindProducts(
+		ctx,
+		models.NewProductFilter().
+			WithRecordStatuses(models.RecordStatusActive).
+			WithReadyStock(new(true)).
+			WithProductCategoryIDs(response.ProductCategoryID).
+			WithExcludedProductIDs(response.ID).
+			WithLimit(10),
+	)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProducts")
+		return helper.NewResponse(fiber.StatusBadRequest).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	for _, otherProduct := range otherProducts {
+		otherProduct.Photo = otherProduct.PhotoPath(c.BaseURL())
+	}
+	response.OtherProducts = otherProducts
 	return helper.NewResponse(fiber.StatusOK).
 		SetData(response.HideBasePrices()).
 		JSON(c)
