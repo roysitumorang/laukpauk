@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="id" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self' data:; img-src 'self' https: http: data: blob:; connect-src 'self' https: http:; base-uri 'self'; form-action 'self'; object-src 'none'">
+  <title>Laukpauk Seller</title>
+  <link rel="stylesheet" href="vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <nav class="navbar navbar-expand-lg navbar-dark bg-success d-none" id="topbar">
+    <div class="container-fluid">
+      <a class="navbar-brand fw-semibold" href="#/transactions"><i class="fa-solid fa-store me-2"></i>Laukpauk Seller</a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
+              aria-controls="mainNav" aria-expanded="false" aria-label="Menu">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="mainNav">
+        <ul class="navbar-nav me-auto">
+          <li class="nav-item"><a class="nav-link" data-nav="transactions" href="#/transactions"><i class="fa-solid fa-receipt me-1"></i>Transaksi</a></li>
+          <li class="nav-item dropdown">
+            <button class="nav-link dropdown-toggle" data-nav="products categories recipes" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="fa-solid fa-carrot me-1"></i>Katalog</button>
+            <ul class="dropdown-menu">
+              <li><a class="dropdown-item" data-nav="products" href="#/products"><i class="fa-solid fa-carrot fa-fw me-1"></i>Produk</a></li>
+              <li><a class="dropdown-item" data-nav="categories" href="#/categories"><i class="fa-solid fa-layer-group fa-fw me-1"></i>Kategori</a></li>
+              <li><a class="dropdown-item" data-nav="recipes" href="#/recipes"><i class="fa-solid fa-book-open fa-fw me-1"></i>Resep</a></li>
+            </ul>
+          </li>
+          <li class="nav-item dropdown">
+            <button class="nav-link dropdown-toggle" data-nav="banners vouchers promotions point-earning-caps point-spending-caps notifications buyer-points" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="fa-solid fa-bullhorn me-1"></i>Promosi</button>
+            <ul class="dropdown-menu">
+              <li><a class="dropdown-item" data-nav="banners" href="#/banners"><i class="fa-regular fa-image fa-fw me-1"></i>Banner</a></li>
+              <li><a class="dropdown-item" data-nav="vouchers" href="#/vouchers"><i class="fa-solid fa-ticket fa-fw me-1"></i>Voucher</a></li>
+              <li><a class="dropdown-item" data-nav="promotions" href="#/promotions"><i class="fa-solid fa-tags fa-fw me-1"></i>Promo</a></li>
+              <li><hr class="dropdown-divider"></li>
+              <li><a class="dropdown-item" data-nav="point-earning-caps" href="#/point-earning-caps"><i class="fa-solid fa-coins fa-fw me-1"></i>Poin didapat</a></li>
+              <li><a class="dropdown-item" data-nav="point-spending-caps" href="#/point-spending-caps"><i class="fa-solid fa-hand-holding-dollar fa-fw me-1"></i>Poin dipakai</a></li>
+              <li><a class="dropdown-item" data-nav="buyer-points" href="#/buyer-points"><i class="fa-solid fa-clock-rotate-left fa-fw me-1"></i>Riwayat poin</a></li>
+              <li><hr class="dropdown-divider"></li>
+              <li><a class="dropdown-item" data-nav="notifications" href="#/notifications"><i class="fa-solid fa-bell fa-fw me-1"></i>Notifikasi</a></li>
+            </ul>
+          </li>
+          <li class="nav-item"><a class="nav-link" data-nav="delivery-plans" href="#/delivery-plans"><i class="fa-solid fa-truck fa-fw me-1"></i>Jadwal Kirim</a></li>
+          <li class="nav-item"><a class="nav-link" data-nav="users" href="#/users"><i class="fa-solid fa-users fa-fw me-1"></i>Pengguna</a></li>
+          <li class="nav-item"><a class="nav-link" data-nav="settings" href="#/settings"><i class="fa-solid fa-gear me-1"></i>Pengaturan</a></li>
+        </ul>
+        <div class="d-flex align-items-center gap-3 text-white">
+          <span id="currentUser" class="small"><i class="fa-solid fa-circle-user me-1"></i><span></span></span>
+          <button class="btn btn-outline-light btn-sm" id="editProfile" type="button"><i class="fa-solid fa-user-pen me-1"></i>Profil</button>
+          <a class="btn btn-outline-light btn-sm" href="#/mobile_phone"><i class="fa-solid fa-mobile-screen me-1"></i>Nomor HP</a>
+          <button class="btn btn-outline-light btn-sm" id="changePassword" type="button"><i class="fa-solid fa-key me-1"></i>Kata sandi</button>
+          <button class="btn btn-outline-light btn-sm" id="signOut" type="button"><i class="fa-solid fa-right-from-bracket me-1"></i>Keluar</button>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <main id="app" class="container-xxl py-4" tabindex="-1">
+    <div class="text-center text-secondary py-5"><span class="spinner-border" role="status"></span></div>
+  </main>
+
+  <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toasts"></div>
+  <div id="modals"></div>
+
+  <script src="vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="config.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
