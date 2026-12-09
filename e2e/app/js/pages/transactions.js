@@ -161,6 +161,7 @@ function timeline(t) {
     ['Dibatalkan', t.cancelled_at],
     ['Diproses', t.processed_at],
     ['Dikirim', t.shipped_at],
+    [t.sub_status === STATUS.COMPLAINED ? 'Dikomplain' : 'Diterima pembeli', t.received_at],
     ['Selesai', t.completed_at],
   ].filter(([, at]) => at);
   return html`<ul class="list-unstyled small mb-0">${events.map(([label, at]) => html`<li class="d-flex justify-content-between gap-3 mb-1">
@@ -189,6 +190,10 @@ export async function renderTransaction({ id }, _query, isCurrent) {
   } else if (t.status === STATUS.PROCESSED) {
     actions.push(html`<button class="btn btn-success" data-action="ship" type="button"><i class="fa-solid fa-truck me-1"></i>Kirim pesanan</button>`);
   } else if (t.status === STATUS.SHIPPED) {
+    // a complaint is settled by phone; then the seller completes or cancels the order
+    if (t.sub_status === STATUS.COMPLAINED) {
+      actions.push(html`<button class="btn btn-outline-danger" data-action="cancel" type="button"><i class="fa-solid fa-ban me-1"></i>Batalkan pesanan</button>`);
+    }
     actions.push(html`<button class="btn btn-success" data-action="complete" type="button"><i class="fa-solid fa-circle-check me-1"></i>Tandai selesai</button>`);
   }
 
@@ -205,6 +210,8 @@ export async function renderTransaction({ id }, _query, isCurrent) {
     </div>
     ${t.sub_status === STATUS.CANCELLATION_REQUESTED || t.cancellation_reason
       ? html`<div class="alert alert-warning"><strong>Alasan pembatalan:</strong> ${t.cancellation_reason || '–'}</div>` : ''}
+    ${t.complaint ? html`<div class="alert alert-danger"><strong>Komplain pembeli:</strong> ${t.complaint}
+      ${t.sub_status === STATUS.COMPLAINED ? html`<div class="small mt-1">Hubungi pembeli di ${t.recipient_mobile_phone || 'nomornya'}, lalu tandai selesai atau batalkan pesanan.</div>` : ''}</div>` : ''}
     <div class="row g-4">
       <div class="col-lg-8">
         <div class="card shadow-sm mb-4">
@@ -275,12 +282,14 @@ export async function renderTransaction({ id }, _query, isCurrent) {
 
 const ACTIONS = {
   async cancel(t, button) {
+    // a buyer's cancellation request, or a complained order the seller cancels after talking to the buyer
+    const complained = t.sub_status === STATUS.COMPLAINED;
     const ok = await confirmDialog({
-      title: 'Setujui pembatalan?',
+      title: complained ? 'Batalkan pesanan?' : 'Setujui pembatalan?',
       body: html`Transaksi <strong>${t.reference_number}</strong> dibatalkan dan pembayaran pembeli dikembalikan.`,
-      confirmText: 'Setujui pembatalan',
+      confirmText: complained ? 'Batalkan pesanan' : 'Setujui pembatalan',
     });
-    return ok && (await runAction(button, () => api.put(`${PATH}/${t.id}/cancel`), 'Pembatalan disetujui.')) !== undefined;
+    return ok && (await runAction(button, () => api.put(`${PATH}/${t.id}/cancel`), complained ? 'Pesanan dibatalkan.' : 'Pembatalan disetujui.')) !== undefined;
   },
 
   async process(t) {
