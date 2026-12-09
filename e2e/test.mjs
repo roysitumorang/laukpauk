@@ -1423,7 +1423,7 @@ await step('mobile phone change confirmed from the new number', async () => {
   };
   const b64 = (s) => Buffer.from(s).toString('base64');
   const said = (r) => `${r.status} ${r.message}${r.data?.mobile_phone ? ' ' + r.data.mobile_phone : ''}`;
-  const row = (name) => sql(`SELECT mobile_phone, coalesce(otp_purpose, '-'), coalesce(otp_mobile_phone, '-'), mobile_phone_confirmed_at IS NOT NULL FROM users WHERE username = '${name}'`);
+  const row = (name) => sql(`SELECT mobile_phone, coalesce(otp_purpose, '-'), coalesce(unconfirmed_mobile_phone, '-'), mobile_phone_confirmed_at IS NOT NULL FROM users WHERE username = '${name}'`);
   const out = {};
   const buyer = (await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('rahasia123') })).data?.id_token;
   const oldPhone = sql(`SELECT mobile_phone FROM users WHERE username = 'kuncibeli'`);
