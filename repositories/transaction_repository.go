@@ -105,7 +105,7 @@ func (q *transactionRepository) FindTransactions(
 		, shopping_cost
 		, referrer_id
 		, referral_code
-		, referral_points
+		, referrer_points
 		, referee_points
 		, voucher_id
 		, voucher_type
@@ -113,8 +113,8 @@ func (q *transactionRepository) FindTransactions(
 		, promotion_id
 		, promotion_code
 		, promotion_discount
-		, reward_points_discounted
-		, reward_points_discount
+		, points_discounted
+		, points_discount
 		, wallet_discounted
 		, wallet_amount
 		, wallet_discount
@@ -254,7 +254,7 @@ func (q *transactionRepository) FindTransactions(
 			&transaction.ShoppingCost,
 			&transaction.ReferrerID,
 			&transaction.ReferralCode,
-			&transaction.ReferralPoints,
+			&transaction.ReferrerPoints,
 			&transaction.RefereePoints,
 			&transaction.VoucherID,
 			&transaction.VoucherType,
@@ -262,8 +262,8 @@ func (q *transactionRepository) FindTransactions(
 			&transaction.PromotionID,
 			&transaction.PromotionCode,
 			&transaction.PromotionDiscount,
-			&transaction.RewardPointsDiscounted,
-			&transaction.RewardPointsDiscount,
+			&transaction.PointsDiscounted,
+			&transaction.PointsDiscount,
 			&transaction.WalletDiscounted,
 			&transaction.WalletAmount,
 			&transaction.WalletDiscount,
@@ -409,7 +409,7 @@ func (q *transactionRepository) FindTransaction(
 			, shopping_cost
 			, referrer_id
 			, referral_code
-			, referral_points
+			, referrer_points
 			, referee_points
 			, voucher_id
 			, voucher_type
@@ -417,8 +417,8 @@ func (q *transactionRepository) FindTransaction(
 			, promotion_id
 			, promotion_code
 			, promotion_discount
-			, reward_points_discounted
-			, reward_points_discount
+			, points_discounted
+			, points_discount
 			, wallet_discounted
 			, wallet_amount
 			, wallet_discount
@@ -486,7 +486,7 @@ func (q *transactionRepository) FindTransaction(
 		&response.ShoppingCost,
 		&response.ReferrerID,
 		&response.ReferralCode,
-		&response.ReferralPoints,
+		&response.ReferrerPoints,
 		&response.RefereePoints,
 		&response.VoucherID,
 		&response.VoucherType,
@@ -494,8 +494,8 @@ func (q *transactionRepository) FindTransaction(
 		&response.PromotionID,
 		&response.PromotionCode,
 		&response.PromotionDiscount,
-		&response.RewardPointsDiscounted,
-		&response.RewardPointsDiscount,
+		&response.PointsDiscounted,
+		&response.PointsDiscount,
 		&response.WalletDiscounted,
 		&response.WalletAmount,
 		&response.WalletDiscount,
@@ -643,7 +643,7 @@ func (q *transactionRepository) CreateTransaction(
 			, shopping_cost
 			, referrer_id
 			, referral_code
-			, referral_points
+			, referrer_points
 			, referee_points
 			, voucher_id
 			, voucher_type
@@ -651,8 +651,8 @@ func (q *transactionRepository) CreateTransaction(
 			, promotion_id
 			, promotion_code
 			, promotion_discount
-			, reward_points_discounted
-			, reward_points_discount
+			, points_discounted
+			, points_discount
 			, wallet_discounted
 			, wallet_amount
 			, wallet_discount
@@ -697,7 +697,7 @@ func (q *transactionRepository) CreateTransaction(
 			, shopping_cost
 			, referrer_id
 			, referral_code
-			, referral_points
+			, referrer_points
 			, referee_points
 			, voucher_id
 			, voucher_type
@@ -705,8 +705,8 @@ func (q *transactionRepository) CreateTransaction(
 			, promotion_id
 			, promotion_code
 			, promotion_discount
-			, reward_points_discounted
-			, reward_points_discount
+			, points_discounted
+			, points_discount
 			, wallet_discounted
 			, wallet_amount
 			, wallet_discount
@@ -767,7 +767,7 @@ func (q *transactionRepository) CreateTransaction(
 		request.ShoppingCost,
 		request.ReferrerID,
 		request.ReferralCode,
-		request.ReferralPoints,
+		request.ReferrerPoints,
 		request.RefereePoints,
 		request.VoucherID,
 		request.VoucherType,
@@ -775,8 +775,8 @@ func (q *transactionRepository) CreateTransaction(
 		request.PromotionID,
 		request.PromotionCode,
 		request.PromotionDiscount,
-		request.RewardPointsDiscounted,
-		request.RewardPointsDiscount,
+		request.PointsDiscounted,
+		request.PointsDiscount,
 		request.WalletDiscounted,
 		request.WalletAmount,
 		request.WalletDiscount,
@@ -815,7 +815,7 @@ func (q *transactionRepository) CreateTransaction(
 		&response.ShoppingCost,
 		&response.ReferrerID,
 		&response.ReferralCode,
-		&response.ReferralPoints,
+		&response.ReferrerPoints,
 		&response.RefereePoints,
 		&response.VoucherID,
 		&response.VoucherType,
@@ -823,8 +823,8 @@ func (q *transactionRepository) CreateTransaction(
 		&response.PromotionID,
 		&response.PromotionCode,
 		&response.PromotionDiscount,
-		&response.RewardPointsDiscounted,
-		&response.RewardPointsDiscount,
+		&response.PointsDiscounted,
+		&response.PointsDiscount,
 		&response.WalletDiscounted,
 		&response.WalletAmount,
 		&response.WalletDiscount,
@@ -1044,7 +1044,7 @@ func (q *transactionRepository) UpdateTransaction(
 			, shopping_cost
 			, referrer_id
 			, referral_code
-			, referral_points
+			, referrer_points
 			, referee_points
 			, voucher_id
 			, voucher_type
@@ -1052,8 +1052,8 @@ func (q *transactionRepository) UpdateTransaction(
 			, promotion_id
 			, promotion_code
 			, promotion_discount
-			, reward_points_discounted
-			, reward_points_discount
+			, points_discounted
+			, points_discount
 			, wallet_discounted
 			, wallet_amount
 			, wallet_discount
@@ -1120,7 +1120,7 @@ func (q *transactionRepository) UpdateTransaction(
 		&response.ShoppingCost,
 		&response.ReferrerID,
 		&response.ReferralCode,
-		&response.ReferralPoints,
+		&response.ReferrerPoints,
 		&response.RefereePoints,
 		&response.VoucherID,
 		&response.VoucherType,
@@ -1128,8 +1128,8 @@ func (q *transactionRepository) UpdateTransaction(
 		&response.PromotionID,
 		&response.PromotionCode,
 		&response.PromotionDiscount,
-		&response.RewardPointsDiscounted,
-		&response.RewardPointsDiscount,
+		&response.PointsDiscounted,
+		&response.PointsDiscount,
 		&response.WalletDiscounted,
 		&response.WalletAmount,
 		&response.WalletDiscount,
@@ -1436,7 +1436,7 @@ func (q *transactionRepository) UpdateTransaction(
 				, shopping_cost
 				, referrer_id
 				, referral_code
-				, referral_points
+				, referrer_points
 				, referee_points
 				, voucher_id
 				, voucher_type
@@ -1444,8 +1444,8 @@ func (q *transactionRepository) UpdateTransaction(
 				, promotion_id
 				, promotion_code
 				, promotion_discount
-				, reward_points_discounted
-				, reward_points_discount
+				, points_discounted
+				, points_discount
 				, wallet_discounted
 				, wallet_amount
 				, wallet_discount
@@ -1508,7 +1508,7 @@ func (q *transactionRepository) UpdateTransaction(
 			&response.ShoppingCost,
 			&response.ReferrerID,
 			&response.ReferralCode,
-			&response.ReferralPoints,
+			&response.ReferrerPoints,
 			&response.RefereePoints,
 			&response.VoucherID,
 			&response.VoucherType,
@@ -1516,8 +1516,8 @@ func (q *transactionRepository) UpdateTransaction(
 			&response.PromotionID,
 			&response.PromotionCode,
 			&response.PromotionDiscount,
-			&response.RewardPointsDiscounted,
-			&response.RewardPointsDiscount,
+			&response.PointsDiscounted,
+			&response.PointsDiscount,
 			&response.WalletDiscounted,
 			&response.WalletAmount,
 			&response.WalletDiscount,
