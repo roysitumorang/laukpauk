@@ -1,6 +1,6 @@
 # Old endpoints used by laukpauk_mobile
 
-Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://github.com/roysitumorang/laukpauk_mobile), branch `dev`) makes, taken from its Retrofit interfaces in `android/app/src/main/java/id/laukpauk/data/remote/`. The list reflects the app after its seller and market code was removed (all products belong to a single seller) and after every call moved to JSON bodies, JWT auth and the `X-Version-Code` / `X-Request-Id` headers ([laukpauk_mobile#12](https://github.com/roysitumorang/laukpauk_mobile/pull/12)). Sign-in is `POST buyer/users/sign_in` and buyer registration is `POST buyer/users` ([laukpauk_mobile#13](https://github.com/roysitumorang/laukpauk_mobile/pull/13), [#14](https://github.com/roysitumorang/laukpauk_mobile/pull/14), [#26](https://github.com/roysitumorang/laukpauk_mobile/pull/26)), the home banners come from `GET buyer/banners` ([laukpauk_mobile#21](https://github.com/roysitumorang/laukpauk_mobile/pull/21)), the product lists and product search use `GET buyer/products` ([laukpauk_mobile#22](https://github.com/roysitumorang/laukpauk_mobile/pull/22)), the product detail screen uses `GET buyer/products/{id}` ([laukpauk_mobile#23](https://github.com/roysitumorang/laukpauk_mobile/pull/23)) and the cart uses `GET` / `POST buyer/cart` ([laukpauk_mobile#25](https://github.com/roysitumorang/laukpauk_mobile/pull/25), [#27](https://github.com/roysitumorang/laukpauk_mobile/pull/27)), checkout's delivery address comes from `buyer/delivery_addresses` ([laukpauk_mobile#28](https://github.com/roysitumorang/laukpauk_mobile/pull/28), [#38](https://github.com/roysitumorang/laukpauk_mobile/pull/38)) and its delivery schedule options from `GET buyer/delivery_plans/now` ([laukpauk_mobile#29](https://github.com/roysitumorang/laukpauk_mobile/pull/29)), and its delivery cost is the address's `distance_km` times `delivery_cost_per_km` of `GET buyer/setting` ([laukpauk_mobile#39](https://github.com/roysitumorang/laukpauk_mobile/pull/39)), and push notifications register the app's Firebase Installation ID with `POST buyer/notification_targets` and remove it on sign-out with `DELETE buyer/notification_targets/{fid}`, after which `DELETE buyer/users/sign_out` deletes the JWT ([laukpauk-mobile#64](https://github.com/roysitumorang/laukpauk-mobile/pull/64), [#65](https://github.com/roysitumorang/laukpauk-mobile/pull/65), [#67](https://github.com/roysitumorang/laukpauk-mobile/pull/67)), the profile screen changes the password with `PUT buyer/users/password` ([laukpauk-mobile#68](https://github.com/roysitumorang/laukpauk-mobile/pull/68)), and codes are sent by the buyer from the account's WhatsApp, then polled for, to confirm the mobile phone (`POST buyer/users/mobile_phone/confirmation`, `POST buyer/users/mobile_phone/confirm`), unlock a locked account (`POST buyer/users/unlock/request`, `POST buyer/users/unlock`), reset a forgotten password (`POST buyer/users/password_reset`, `POST buyer/users/password_reset/confirm`) and sign in when setting `otp_required_for_login` is on (`POST buyer/users/sign_in/whatsapp`) ([laukpauk-mobile#70](https://github.com/roysitumorang/laukpauk-mobile/pull/70), [#72](https://github.com/roysitumorang/laukpauk-mobile/pull/72), [#73](https://github.com/roysitumorang/laukpauk-mobile/pull/73), [#74](https://github.com/roysitumorang/laukpauk-mobile/pull/74)). These are the endpoints the app calls, not the endpoints this repository serves; use this list to map the app onto the current API.
+Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://github.com/roysitumorang/laukpauk_mobile), branch `dev`) makes, taken from its Retrofit interfaces in `android/app/src/main/java/id/laukpauk/data/remote/`. The list reflects the app after its seller and market code was removed (all products belong to a single seller) and after every call moved to JSON bodies, JWT auth and the `X-Version-Code` / `X-Request-Id` headers ([laukpauk_mobile#12](https://github.com/roysitumorang/laukpauk_mobile/pull/12)). Sign-in is `POST buyer/users/sign_in` and buyer registration is `POST buyer/users` ([laukpauk_mobile#13](https://github.com/roysitumorang/laukpauk_mobile/pull/13), [#14](https://github.com/roysitumorang/laukpauk_mobile/pull/14), [#26](https://github.com/roysitumorang/laukpauk_mobile/pull/26)), the home banners come from `GET buyer/banners` ([laukpauk_mobile#21](https://github.com/roysitumorang/laukpauk_mobile/pull/21)), the product lists and product search use `GET buyer/products` ([laukpauk_mobile#22](https://github.com/roysitumorang/laukpauk_mobile/pull/22)), the product detail screen uses `GET buyer/products/{id}` ([laukpauk_mobile#23](https://github.com/roysitumorang/laukpauk_mobile/pull/23)) and the cart uses `GET` / `POST buyer/cart` ([laukpauk_mobile#25](https://github.com/roysitumorang/laukpauk_mobile/pull/25), [#27](https://github.com/roysitumorang/laukpauk_mobile/pull/27)), checkout's delivery address comes from `buyer/delivery_addresses` ([laukpauk_mobile#28](https://github.com/roysitumorang/laukpauk_mobile/pull/28), [#38](https://github.com/roysitumorang/laukpauk_mobile/pull/38)) and its delivery schedule options from `GET buyer/delivery_plans/now` ([laukpauk_mobile#29](https://github.com/roysitumorang/laukpauk_mobile/pull/29)), and its delivery cost is the address's `distance_km` times `delivery_cost_per_km` of `GET buyer/setting` ([laukpauk_mobile#39](https://github.com/roysitumorang/laukpauk_mobile/pull/39)), and push notifications register the app's Firebase Installation ID with `POST buyer/notification_targets` and remove it on sign-out with `DELETE buyer/notification_targets/{fid}`, after which `DELETE buyer/users/sign_out` deletes the JWT ([laukpauk-mobile#64](https://github.com/roysitumorang/laukpauk-mobile/pull/64), [#65](https://github.com/roysitumorang/laukpauk-mobile/pull/65), [#67](https://github.com/roysitumorang/laukpauk-mobile/pull/67)), the profile screen changes the password with `PUT buyer/users/password` ([laukpauk-mobile#68](https://github.com/roysitumorang/laukpauk-mobile/pull/68)) and the mobile phone with `POST buyer/users/mobile_phone/change`, then `POST buyer/users/mobile_phone/change/confirm` polled while the buyer sends the code from the new number's WhatsApp ([laukpauk-mobile#75](https://github.com/roysitumorang/laukpauk-mobile/pull/75)), and codes are sent by the buyer from the account's WhatsApp, then polled for, to confirm the mobile phone (`POST buyer/users/mobile_phone/confirmation`, `POST buyer/users/mobile_phone/confirm`), unlock a locked account (`POST buyer/users/unlock/request`, `POST buyer/users/unlock`), reset a forgotten password (`POST buyer/users/password_reset`, `POST buyer/users/password_reset/confirm`) and sign in when setting `otp_required_for_login` is on (`POST buyer/users/sign_in/whatsapp`) ([laukpauk-mobile#70](https://github.com/roysitumorang/laukpauk-mobile/pull/70), [#72](https://github.com/roysitumorang/laukpauk-mobile/pull/72), [#73](https://github.com/roysitumorang/laukpauk-mobile/pull/73), [#74](https://github.com/roysitumorang/laukpauk-mobile/pull/74)). These are the endpoints the app calls, not the endpoints this repository serves; use this list to map the app onto the current API.
 
 ## Conventions
 
@@ -18,7 +18,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 
 ## Contents
 
-- [AccountApi](#accountapi) (6)
+- [AccountApi](#accountapi) (5)
 - [AddressApi](#addressapi) (4)
 - [AuthApi](#authapi) (9)
 - [CartApi](#cartapi) (4)
@@ -38,7 +38,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 - [UserApi](#userapi) (5)
 - [VoucherApi](#voucherapi) (2)
 
-76 endpoint definitions in total.
+75 endpoint definitions in total.
 
 ## Index
 
@@ -46,9 +46,8 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 |---|---|---|---|
 | DELETE | `buyer/users/sign_out` | yes | `AccountApi.signOut` |
 | PUT | `buyer/users/password` | yes | `AccountApi.changePassword` |
-| POST | `Auth/gantiNomor` | yes | `AccountApi.changeNumber` |
-| POST | `Auth/verifikasiNomor` | yes | `AccountApi.numberVerification` |
-| GET | `Auth/jumlahGantiNomorHPForToday` | yes | `AccountApi.phoneNumberChangeCountForToday` |
+| POST | `buyer/users/mobile_phone/change` | yes | `AccountApi.changeMobilePhone` |
+| POST | `buyer/users/mobile_phone/change/confirm` | yes | `AccountApi.confirmMobilePhoneChange` |
 | GET | `Pengaturan/getReferralConfiguration` | yes | `AccountApi.getReferralConfiguration` |
 | GET | `buyer/delivery_addresses` | yes | `AddressApi.list` |
 | GET | `data.links.next` of `buyer/delivery_addresses` | yes | `AddressApi.page` |
@@ -163,72 +162,90 @@ Content-Type: application/json
 
 Response: `204 No Content`.
 
-### `POST Auth/gantiNomor`
+### `POST buyer/users/mobile_phone/change`
 
-App method: `AccountApi.changeNumber`.
+App method: `AccountApi.changeMobilePhone`.
+
+Asks to change the signed-in buyer's mobile phone, from the profile screen. Body: `mobile_phone` (the new number, e.g. `0812...`; the backend stores it in E.164) and `current_password` (base64 of the UTF-8 password).
+
+| Answer | When |
+|---|---|
+| `200` with the code in `data` | the buyer sends it from the **new** number's WhatsApp; the screen polls `POST buyer/users/mobile_phone/change/confirm` |
+| `422 current_password: invalid` | a wrong password |
+| `422 mobile_phone: is the current one` | the number is the buyer's own |
+| `422 mobile_phone: already exists` | another account has the number |
+| `400 mobile_phone: is invalid` | not a valid phone number |
 
 Request:
 
 ```http
-POST Auth/gantiNomor
+POST buyer/users/mobile_phone/change
 Authorization: Bearer <JWT>
 Content-Type: application/json
 
 {
-  "nomorBaru": "<nomorBaru>"
+  "mobile_phone": "081298765432",
+  "current_password": "cmFoYXNpYTEyMw=="
 }
 ```
 
-Response (`AccountResponses.GantiNomor`):
+Response:
 
 ```json
 {
-  "statusSimpanNomorBaru": true,
-  "idPenggantianNomor": 0
+  "status_code": 200,
+  "status": "OK",
+  "message": "send the code from the account's whatsapp",
+  "data": {
+    "code": "691886",
+    "challenge": "<43 random characters>",
+    "whatsapp": "https://wa.me/628116099887?text=Halo+Laukpauk%2C+ini+kode+saya%3A+691886",
+    "expired_at": "2026-12-09T10:42:00+07:00"
+  }
 }
 ```
 
-### `POST Auth/verifikasiNomor`
+### `POST buyer/users/mobile_phone/change/confirm`
 
-App method: `AccountApi.numberVerification`.
+App method: `AccountApi.confirmMobilePhoneChange`.
+
+Polled every 2 seconds after `POST buyer/users/mobile_phone/change`. Body: `challenge`.
+
+| Answer | When |
+|---|---|
+| `202 waiting for the code from whatsapp` | the message hasn't come from the new number yet |
+| `200` with the updated user in `data` | the message came; the new number is the account's, confirmed (the app stores the user) |
+| `410 code expired`, or `422 mobile phone change failed` for a stale challenge | the code can't be used: ask again |
+| `422 mobile_phone: already exists` | another account took the number meanwhile |
 
 Request:
 
 ```http
-POST Auth/verifikasiNomor
+POST buyer/users/mobile_phone/change/confirm
 Authorization: Bearer <JWT>
 Content-Type: application/json
 
 {
-  "idPenggantianNomor": "<idPenggantianNomor>",
-  "kodeVerifikasi": "<kodeVerifikasi>"
+  "challenge": "<challenge>"
 }
 ```
 
-Response (`AccountResponses.VerifikasiNomor`):
+Response:
 
 ```json
 {
-  "statusVerifikasiNomor": true
-}
-```
-
-### `GET Auth/jumlahGantiNomorHPForToday`
-
-App method: `AccountApi.phoneNumberChangeCountForToday`.
-
-Request:
-
-```http
-GET Auth/jumlahGantiNomorHPForToday
-Authorization: Bearer <JWT>
-```
-
-Response (`AccountResponses.JumlahGantiNomor`):
-
-```json
-{
-  "jumlahGantiNomorHPForToday": 0
+  "status_code": 200,
+  "status": "OK",
+  "message": "",
+  "data": {
+    "id": "string",
+    "role": 2,
+    "status": 1,
+    "name": "string",
+    "username": "string",
+    "mobile_phone": "+6281298765432",
+    "mobile_phone_confirmed_at": "2026-12-09T10:35:00+07:00"
+  }
 }
 ```
 
