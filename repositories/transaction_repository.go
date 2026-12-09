@@ -157,6 +157,8 @@ func (q *transactionRepository) FindTransactions(
 		, shipped_by
 		, shipped_at
 		, delivery_actual_cost
+		, received_at
+		, complaint
 		, completed_by
 		, completed_at`,
 	)
@@ -303,6 +305,8 @@ func (q *transactionRepository) FindTransactions(
 			&transaction.ShippedBy,
 			&transaction.ShippedAt,
 			&transaction.DeliveryActualCost,
+			&transaction.ReceivedAt,
+			&transaction.Complaint,
 			&transaction.CompletedBy,
 			&transaction.CompletedAt,
 		); err != nil {
@@ -455,6 +459,8 @@ func (q *transactionRepository) FindTransaction(
 			, shipped_by
 			, shipped_at
 			, delivery_actual_cost
+			, received_at
+			, complaint
 			, completed_by
 			, completed_at
 		FROM transactions %s`,
@@ -529,6 +535,8 @@ func (q *transactionRepository) FindTransaction(
 		&response.ShippedBy,
 		&response.ShippedAt,
 		&response.DeliveryActualCost,
+		&response.ReceivedAt,
+		&response.Complaint,
 		&response.CompletedBy,
 		&response.CompletedAt,
 	)
@@ -737,6 +745,8 @@ func (q *transactionRepository) CreateTransaction(
 			, shipped_by
 			, shipped_at
 			, delivery_actual_cost
+			, received_at
+			, complaint
 			, completed_by
 			, completed_at`,
 		request.ParentID,
@@ -852,6 +862,8 @@ func (q *transactionRepository) CreateTransaction(
 		&response.ShippedBy,
 		&response.ShippedAt,
 		&response.DeliveryActualCost,
+		&response.ReceivedAt,
+		&response.Complaint,
 		&response.CompletedBy,
 		&response.CompletedAt,
 	)
@@ -1078,6 +1090,8 @@ func (q *transactionRepository) UpdateTransaction(
 			, shipped_by
 			, shipped_at
 			, delivery_actual_cost
+			, received_at
+			, complaint
 			, completed_by
 			, completed_at
 		FROM transactions
@@ -1151,6 +1165,8 @@ func (q *transactionRepository) UpdateTransaction(
 		&response.ShippedBy,
 		&response.ShippedAt,
 		&response.DeliveryActualCost,
+		&response.ReceivedAt,
+		&response.Complaint,
 		&response.CompletedBy,
 		&response.CompletedAt,
 	)
@@ -1356,6 +1372,20 @@ func (q *transactionRepository) UpdateTransaction(
 		}
 		_, _ = fmt.Fprintf(sb, " delivery_actual_cost = $%d", n)
 	}
+	if response.ReceivedAt == nil && request.ReceivedAt != nil {
+		params = append(params, request.ReceivedAt)
+		if n = len(params); n > 1 {
+			_, _ = sb.WriteString(",")
+		}
+		_, _ = fmt.Fprintf(sb, " received_at = $%d", n)
+	}
+	if response.Complaint == nil && request.Complaint != nil {
+		params = append(params, request.Complaint)
+		if n = len(params); n > 1 {
+			_, _ = sb.WriteString(",")
+		}
+		_, _ = fmt.Fprintf(sb, " complaint = $%d", n)
+	}
 	if response.CompletedBy == nil && request.CompletedBy != nil {
 		params = append(params, request.CompletedBy)
 		if n = len(params); n > 1 {
@@ -1441,6 +1471,8 @@ func (q *transactionRepository) UpdateTransaction(
 				, shipped_by
 				, shipped_at
 				, delivery_actual_cost
+				, received_at
+				, complaint
 				, completed_by
 				, completed_at`,
 			n-1, n,
@@ -1510,6 +1542,8 @@ func (q *transactionRepository) UpdateTransaction(
 			&response.ShippedBy,
 			&response.ShippedAt,
 			&response.DeliveryActualCost,
+			&response.ReceivedAt,
+			&response.Complaint,
 			&response.CompletedBy,
 			&response.CompletedAt,
 		); err != nil {

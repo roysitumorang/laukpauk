@@ -46,7 +46,8 @@ func (q *transactionController) Mount(r fiber.Router) {
 		Post("", buyerKeyAuth, q.V1BuyerCreate).
 		Get("/:id", buyerKeyAuth, q.V1BuyerShow).
 		Post("/pay", q.V1Pay).
-		Put("/:id/cancel", buyerKeyAuth, q.V1BuyerCancel)
+		Put("/:id/cancel", buyerKeyAuth, q.V1BuyerCancel).
+		Put("/:id/receive", buyerKeyAuth, q.V1BuyerReceive)
 	sellerKeyAuth := middlewares.KeyAuthMiddleware(models.RoleSeller, q.userService, q.jsonWebTokenService)
 	r.Group("/v1/seller", sellerKeyAuth).
 		Get("", q.V1SellerIndex).
@@ -281,6 +282,89 @@ func (q *transactionController) V1BuyerCancel(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
+// V1BuyerReceive confirms a shipped transaction arrived, once: plainly (sub status received) or with a complaint
+// (sub status complained), which keeps it from being completed automatically.
+func (q *transactionController) V1BuyerReceive(c fiber.Ctx) (err error) {
+	ctx := c.Context()
+	ctxt := "TransactionController-V1BuyerReceive"
+	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
+	transactionID, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+		return helper.NewResponse(fiber.StatusNotFound).
+			SetMessage(models.ErrTransactionNotFound.Error()).
+			JSON(c)
+	}
+	transaction, err := q.transactionService.FindTransaction(
+		ctx,
+		models.NewTransactionFilter().
+			WithUserIDs(currentUser.ID).
+			WithTransactionIDs(transactionID).
+			WithTransactionStatuses(models.TransactionStatusShipped).
+			WithTransactionSubStatuses(models.TransactionStatusShipped),
+	)
+	if errors.Is(err, models.ErrTransactionNotFound) {
+		return helper.NewResponse(fiber.StatusNotFound).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindTransaction")
+		return helper.NewResponse(fiber.StatusBadRequest).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	request, statusCode, err := sanitizers.ValidateTransactionReceipt(ctx, c)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateTransactionReceipt")
+		return helper.NewResponse(statusCode).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	now := time.Now()
+	message := "transaction received successfully"
+	transaction.SubStatus = models.TransactionSubStatusReceived
+	if request.Complaint != "" {
+		message = "complaint sent successfully"
+		transaction.SubStatus = models.TransactionSubStatusComplained
+		transaction.Complaint = &request.Complaint
+	}
+	transaction.ReceivedAt = new(models.NanoTime{Time: now})
+	transaction.UpdatedAt = models.NanoTime{Time: now}
+	tx, err := repositories.BeginTx(ctx)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	defer func(ctx context.Context) {
+		if err = tx.Rollback(ctx); errors.Is(err, pgx.ErrTxClosed) {
+			err = nil
+		}
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
+		}
+	}(ctx)
+	response, err := q.transactionService.UpdateTransaction(ctx, tx, transaction)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateTransaction")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err = tx.Commit(ctx); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	return helper.NewResponse(fiber.StatusOK).
+		SetMessage(message).
+		SetData(response).
+		JSON(c)
+}
+
 func (q *transactionController) V1SellerIndex(c fiber.Ctx) (err error) {
 	ctxt := "TransactionController-V1SellerIndex"
 	ctx := c.Context()
@@ -356,7 +440,10 @@ func (q *transactionController) V1SellerCancel(c fiber.Ctx) (err error) {
 		ctx,
 		models.NewTransactionFilter().
 			WithTransactionIDs(transactionID).
-			WithTransactionSubStatuses(models.TransactionSubStatusCancellationRequested),
+			WithTransactionSubStatuses(
+				models.TransactionSubStatusCancellationRequested,
+				models.TransactionSubStatusComplained,
+			),
 	)
 	if errors.Is(err, models.ErrTransactionNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
