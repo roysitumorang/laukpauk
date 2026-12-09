@@ -18,6 +18,12 @@ export function setUnauthorizedHandler(handler) {
   onUnauthorized = handler;
 }
 
+// the backend refuses a seller with an unconfirmed mobile phone anything but confirming it
+let onUnconfirmed = () => {};
+export function setUnconfirmedHandler(handler) {
+  onUnconfirmed = handler;
+}
+
 function buildUrl(path, query) {
   const url = new URL(BASE_URL + path, window.location.href);
   if (query) {
@@ -67,6 +73,9 @@ export async function request(method, path, { query, json, file, auth = true, wi
     if (response.status === 401 && auth) {
       clearSession();
       onUnauthorized();
+    }
+    if (response.status === 403 && envelope?.message === 'mobile phone not confirmed') {
+      onUnconfirmed();
     }
     throw new ApiError(response.status, envelope?.message || response.statusText);
   }

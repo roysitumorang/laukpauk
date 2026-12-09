@@ -73,7 +73,7 @@ export async function renderUsers(params, query, isCurrent) {
             <td class="col-thumb">${photo(u.photo, u.name)}</td>
             <td><div class="fw-medium">${u.name}${u.id === me ? html` <span class="badge text-bg-light border">Anda</span>` : ''}</div>
               <div class="text-secondary small">${u.username ? `@${u.username}` : ''}</div></td>
-            <td><div>${u.mobile_phone}</div><div class="text-secondary small">${u.email ?? ''}</div></td>
+            <td><div>${u.mobile_phone}${u.mobile_phone_confirmed_at ? '' : html` <span class="badge text-bg-warning">Belum dikonfirmasi</span>`}</div><div class="text-secondary small">${u.email ?? ''}</div></td>
             ${sellers
               ? html`<td>${u.user_level === 'owner' ? 'Pemilik' : 'Staf'}</td>`
               : html`<td class="amount">${number(u.reward_points ?? 0)}</td><td class="amount">${number(u.wallet ?? 0)}</td>`}

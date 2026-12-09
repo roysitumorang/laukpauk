@@ -1,5 +1,5 @@
-import { api, setUnauthorizedHandler } from './api.js';
-import { clearSession, getSession, isSignedIn } from './auth.js';
+import { api, setUnauthorizedHandler, setUnconfirmedHandler } from './api.js';
+import { clearSession, getSession, isSignedIn, updateUser } from './auth.js';
 import { currentPath, fallback, guard, navigate, route, start } from './router.js';
 import { $, $$, html, mount, toast } from './ui.js';
 import { renderLogin } from './pages/login.js';
@@ -18,6 +18,7 @@ import { renderNotifications } from './pages/notifications.js';
 import { renderBuyerPoints } from './pages/buyer-points.js';
 import { ownPasswordForm, renderUsers } from './pages/users.js';
 import { renderPasswordReset } from './pages/password-reset.js';
+import { renderMobilePhone } from './pages/mobile-phone.js';
 import { renderUnlock } from './pages/unlock.js';
 import { startPush, stopPush } from './push.js';
 
@@ -58,6 +59,11 @@ guard((path) => {
     navigate('/transactions', { replace: true });
     return false;
   }
+  // a new account, or a number the owner changed, is confirmed before anything else
+  if (signedIn && path !== '/mobile_phone' && !getSession()?.user?.mobile_phone_confirmed_at) {
+    navigate(`/mobile_phone?next=${encodeURIComponent(path)}`, { replace: true });
+    return false;
+  }
   showChrome(signedIn);
   if (signedIn && !pushStarted) {
     pushStarted = true;
@@ -87,10 +93,18 @@ route('/recipes/:id', renderRecipeDetail);
 route('/notifications', renderNotifications);
 route('/buyer-points', renderBuyerPoints);
 route('/users', renderUsers);
+route('/mobile_phone', renderMobilePhone);
 fallback(() => mount(html`<div class="text-center py-5"><h1 class="h4">Halaman tidak ditemukan</h1>
   <a class="btn btn-success mt-2" href="#/transactions">Ke daftar transaksi</a></div>`));
 
 setUnauthorizedHandler(redirectToLogin);
+// the session's user may predate the owner changing the number: refresh it, and the guard takes over
+setUnconfirmedHandler(async () => {
+  const me = await api.get('/v1/seller/users/me').catch(() => null);
+  if (me) updateUser(me);
+  const from = currentPath();
+  if (from !== '/mobile_phone') navigate(`/mobile_phone?next=${encodeURIComponent(from)}`, { replace: true });
+});
 
 $('#changePassword').addEventListener('click', async () => {
   if (!(await ownPasswordForm())) return;

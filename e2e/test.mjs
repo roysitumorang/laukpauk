@@ -16,6 +16,17 @@ const decryptCode = (b64) => {
   return Buffer.concat([d.update(raw.subarray(12, raw.length - 16)), d.final()]).toString();
 };
 
+// what the backend sees when a phone sends a WhatsApp text to the business number: a webhook signed with the app
+// secret (x here), from the number without +
+const whatsappSays = async (mobilePhone, text, secret = 'x') => {
+  const { createHmac } = await import('node:crypto');
+  const body = JSON.stringify({ object: 'whatsapp_business_account', entry: [{ id: '1', changes: [{ field: 'messages', value: { messaging_product: 'whatsapp', messages: [{ from: mobilePhone.replace(/^\+/, ''), id: 'wamid.IN' + Date.now() + Math.random(), timestamp: '1', type: 'text', text: { body: text } }] } }] }] });
+  const r = await fetch('http://localhost:19000/whatsapp/v1/webhook', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Hub-Signature-256': 'sha256=' + createHmac('sha256', secret).update(body).digest('hex') }, body });
+  return r.status;
+};
+// the prefilled message of a wa.me link
+const whatsappText = (link) => new URL(link).searchParams.get('text');
+
 const LOGIN = 'bigben';
 const PASSWORD = 'secret-password';
 const PHOTO = process.env.PHOTO_FILE;
@@ -869,9 +880,18 @@ await step('users: an owner adds, edits and deactivates a staff seller', async (
   const signIn = await apiAs(null, 'POST', '/v1/seller/users/sign_in', { login: 'sari', password: Buffer.from('rahasia123').toString('base64') });
   if (signIn.status >= 300) throw new Error(`new seller can't sign in: ${signIn.status}`);
   const staffToken = signIn.json.data.id_token;
+  // a new staff member confirms their mobile phone before anything else
+  const unconfirmed = await apiAs(staffToken, 'GET', '/v1/seller/products');
+  const meUnconfirmed = await apiAs(staffToken, 'GET', '/v1/seller/users/me');
+  console.log(`   unconfirmed staff: products ${unconfirmed.status} ${unconfirmed.json?.message}, me ${meUnconfirmed.status}`);
+  if (unconfirmed.status !== 403 || unconfirmed.json?.message !== 'mobile phone not confirmed' || meUnconfirmed.status !== 200) throw new Error('an unconfirmed staff member is not held to confirming');
+  const confirmation = (await apiAs(staffToken, 'POST', '/v1/seller/users/mobile_phone/confirmation')).json.data;
+  await whatsappSays('+6281299990002', whatsappText(confirmation.whatsapp));
+  const confirmed = await apiAs(staffToken, 'POST', '/v1/seller/users/mobile_phone/confirm', { challenge: confirmation.challenge });
+  if (confirmed.status !== 200 || !confirmed.json.data?.mobile_phone_confirmed_at) throw new Error(`staff confirmation: ${confirmed.status} ${confirmed.json?.message}`);
   const staffAdds = await apiAs(staffToken, 'POST', '/v1/seller/users', { name: 'X', username: 'x', mobile_phone: '081299990003', user_level: 'staff', password: Buffer.from('rahasia123').toString('base64') });
-  console.log(`   staff adding a seller: ${staffAdds.status}`);
-  if (staffAdds.status !== 403) throw new Error(`staff could add a seller: ${staffAdds.status}`);
+  console.log(`   staff adding a seller: ${staffAdds.status} ${staffAdds.json?.message}`);
+  if (staffAdds.status !== 403 || staffAdds.json?.message !== 'access denied') throw new Error(`staff could add a seller: ${staffAdds.status}`);
   await closeToasts();
   await page.getByRole('button', { name: 'Ubah Sari Staf' }).click();
   await modal().getByLabel('Nama').fill('Sari Kasir');
@@ -1198,16 +1218,6 @@ await step('push: registers the service worker and sends the FID', async () => {
   }
 });
 
-// what the backend sees when a phone sends a WhatsApp text to the business number: a webhook signed with the app
-// secret (x here), from the number without +
-const whatsappSays = async (mobilePhone, text, secret = 'x') => {
-  const { createHmac } = await import('node:crypto');
-  const body = JSON.stringify({ object: 'whatsapp_business_account', entry: [{ id: '1', changes: [{ field: 'messages', value: { messaging_product: 'whatsapp', messages: [{ from: mobilePhone.replace(/^\+/, ''), id: 'wamid.IN' + Date.now() + Math.random(), timestamp: '1', type: 'text', text: { body: text } }] } }] }] });
-  const r = await fetch('http://localhost:19000/whatsapp/v1/webhook', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Hub-Signature-256': 'sha256=' + createHmac('sha256', secret).update(body).digest('hex') }, body });
-  return r.status;
-};
-// the prefilled message of a wa.me link
-const whatsappText = (link) => new URL(link).searchParams.get('text');
 
 await step('account locking after too many failed sign-ins', async () => {
   const { execFileSync: run } = await import('node:child_process');
@@ -1614,6 +1624,59 @@ await step('login: a WhatsApp code is asked when the setting is on', async () =>
   } finally {
     await ctx.close();
     sql(`UPDATE setting SET otp_required_for_login = false`);
+  }
+});
+
+await step('login: a staff member confirms a number the owner changed, then changes it', async () => {
+  const { execFileSync: run } = await import('node:child_process');
+  const sql = (q) => run('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
+  const sariPhone = sql(`SELECT mobile_phone FROM users WHERE username = 'sari'`);
+  // the owner changes Sari's number in the users page
+  await closeToasts();
+  await page.goto(APP + '#/users');
+  await page.getByRole('link', { name: 'Penjual', exact: true }).click();
+  await page.getByRole('button', { name: 'Ubah Sari Kasir' }).click();
+  await modal().getByLabel('Nomor HP').fill('081299990202');
+  await modal().getByRole('button', { name: 'Simpan' }).click();
+  await toast('Penjual diperbarui.');
+  await page.locator('tr', { hasText: 'Sari Kasir' }).locator('.badge', { hasText: 'Belum dikonfirmasi' }).waitFor();
+  if (sql(`SELECT mobile_phone, mobile_phone_confirmed_at IS NULL FROM users WHERE username = 'sari'`) !== '+6281299990202|t') throw new Error('the changed number is not unconfirmed');
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const p = await ctx.newPage();
+  try {
+    await p.goto(APP + '#/login');
+    await p.locator('#login').fill('sari');
+    await p.locator('#password').fill('baru12345');
+    await p.getByRole('button', { name: /Masuk/ }).click();
+    await p.waitForURL(/#\/mobile_phone\?next=/);
+    await p.locator('.badge', { hasText: 'Belum dikonfirmasi' }).waitFor();
+    // other pages lead back here until it's confirmed
+    await p.goto(APP + '#/products');
+    await p.waitForURL(/#\/mobile_phone\?next=%2Fproducts/);
+    await p.getByRole('button', { name: 'Konfirmasi nomor HP' }).click();
+    const link = p.locator('#confirmCode').getByRole('link', { name: 'Kirim lewat WhatsApp' });
+    await link.waitFor();
+    await p.screenshot({ path: 'shots/25a-confirm-number.png' });
+    await whatsappSays('+6281299990202', whatsappText(await link.getAttribute('href')));
+    await p.waitForURL(/#\/products/, { timeout: 10000 });
+    await p.locator('.toast', { hasText: 'Nomor HP dikonfirmasi.' }).waitFor();
+    // then changes it herself, back to her old number
+    await p.getByRole('link', { name: 'Nomor HP' }).click();
+    await p.locator('#newPhone').fill(sariPhone);
+    await p.locator('#currentPassword').fill('salah-salah');
+    await p.getByRole('button', { name: 'Minta kode' }).click();
+    await p.locator('#phoneError', { hasText: 'Kata sandi saat ini salah.' }).waitFor();
+    await p.locator('#currentPassword').fill('baru12345');
+    await p.getByRole('button', { name: 'Minta kode' }).click();
+    const changeLink = p.locator('#changeCode').getByRole('link', { name: 'Kirim lewat WhatsApp' });
+    await changeLink.waitFor();
+    await p.screenshot({ path: 'shots/25b-change-number.png' });
+    await whatsappSays(sariPhone, whatsappText(await changeLink.getAttribute('href')));
+    await p.locator('.toast', { hasText: 'Nomor HP diganti dan dikonfirmasi.' }).waitFor({ timeout: 10000 });
+    await p.locator('.badge', { hasText: 'Terkonfirmasi' }).waitFor();
+    if (sql(`SELECT mobile_phone, mobile_phone_confirmed_at IS NOT NULL FROM users WHERE username = 'sari'`) !== `${sariPhone}|t`) throw new Error('the number was not changed');
+  } finally {
+    await ctx.close();
   }
 });
 
