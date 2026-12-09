@@ -32,6 +32,7 @@ func init() {
 					, referrer_id UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, referral_code text
 					, referral_points bigint NOT NULL
+					, referee_points bigint NOT NULL
 					, voucher_id UUID REFERENCES vouchers (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, voucher_type smallint
 					, voucher_discount bigint NOT NULL
