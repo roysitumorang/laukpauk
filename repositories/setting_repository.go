@@ -54,9 +54,9 @@ func (q *settingRepository) FindSetting(
 			, voucher_enabled
 			, referral_points_enabled
 			, referral_points_minimum_shopping_cost
-			, referral_points_amount
-			, referral_points_slots
-			, referral_points_expense
+			, referrer_points_amount
+			, referrer_points_slots
+			, referee_points
 			, reward_points_accumulation_window_in_days
 			, delivery_origin_longitude
 			, delivery_origin_latitude
@@ -91,9 +91,9 @@ func (q *settingRepository) FindSetting(
 		&response.VoucherEnabled,
 		&response.ReferralPointsEnabled,
 		&response.ReferralPointsMinimumShoppingCost,
-		&response.ReferralPointsAmount,
-		&response.ReferralPointsSlots,
-		&response.ReferralPointsExpense,
+		&response.ReferrerPointsAmount,
+		&response.ReferrerPointsSlots,
+		&response.RefereePoints,
 		&response.RewardPointsAccumulationWindowInDays,
 		&response.DeliveryOriginLongitude,
 		&response.DeliveryOriginLatitude,
@@ -147,9 +147,9 @@ func (q *settingRepository) UpdateSetting(
 			, voucher_enabled
 			, referral_points_enabled
 			, referral_points_minimum_shopping_cost
-			, referral_points_amount
-			, referral_points_slots
-			, referral_points_expense
+			, referrer_points_amount
+			, referrer_points_slots
+			, referee_points
 			, reward_points_accumulation_window_in_days
 			, delivery_origin_longitude
 			, delivery_origin_latitude
@@ -185,9 +185,9 @@ func (q *settingRepository) UpdateSetting(
 		&response.VoucherEnabled,
 		&response.ReferralPointsEnabled,
 		&response.ReferralPointsMinimumShoppingCost,
-		&response.ReferralPointsAmount,
-		&response.ReferralPointsSlots,
-		&response.ReferralPointsExpense,
+		&response.ReferrerPointsAmount,
+		&response.ReferrerPointsSlots,
+		&response.RefereePoints,
 		&response.RewardPointsAccumulationWindowInDays,
 		&response.DeliveryOriginLongitude,
 		&response.DeliveryOriginLatitude,
@@ -269,22 +269,29 @@ func (q *settingRepository) UpdateSetting(
 		}
 		_, _ = fmt.Fprintf(sb, " referral_points_minimum_shopping_cost = $%d", n)
 	}
-	if response.ReferralPointsAmount != request.ReferralPointsAmount {
-		params = append(params, request.ReferralPointsAmount)
+	if response.ReferrerPointsAmount != request.ReferrerPointsAmount {
+		params = append(params, request.ReferrerPointsAmount)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
 		}
-		_, _ = fmt.Fprintf(sb, " referral_points_amount = $%d", n)
+		_, _ = fmt.Fprintf(sb, " referrer_points_amount = $%d", n)
 	}
-	if slices.Compare(response.ReferralPointsSlots, request.ReferralPointsSlots) != 0 {
-		if request.ReferralPointsSlots == nil {
-			request.ReferralPointsSlots = []int64{}
+	if slices.Compare(response.ReferrerPointsSlots, request.ReferrerPointsSlots) != 0 {
+		if request.ReferrerPointsSlots == nil {
+			request.ReferrerPointsSlots = []int64{}
 		}
-		params = append(params, request.ReferralPointsSlots)
+		params = append(params, request.ReferrerPointsSlots)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
 		}
-		_, _ = fmt.Fprintf(sb, " referral_points_slots = $%d", n)
+		_, _ = fmt.Fprintf(sb, " referrer_points_slots = $%d", n)
+	}
+	if response.RefereePoints != request.RefereePoints {
+		params = append(params, request.RefereePoints)
+		if n = len(params); n > 1 {
+			_, _ = sb.WriteString(",")
+		}
+		_, _ = fmt.Fprintf(sb, " referee_points = $%d", n)
 	}
 	if response.RewardPointsAccumulationWindowInDays != request.RewardPointsAccumulationWindowInDays {
 		params = append(params, request.RewardPointsAccumulationWindowInDays)
@@ -470,9 +477,9 @@ func (q *settingRepository) UpdateSetting(
 			, voucher_enabled
 			, referral_points_enabled
 			, referral_points_minimum_shopping_cost
-			, referral_points_amount
-			, referral_points_slots
-			, referral_points_expense
+			, referrer_points_amount
+			, referrer_points_slots
+			, referee_points
 			, reward_points_accumulation_window_in_days
 			, delivery_origin_longitude
 			, delivery_origin_latitude
@@ -508,9 +515,9 @@ func (q *settingRepository) UpdateSetting(
 		&response.VoucherEnabled,
 		&response.ReferralPointsEnabled,
 		&response.ReferralPointsMinimumShoppingCost,
-		&response.ReferralPointsAmount,
-		&response.ReferralPointsSlots,
-		&response.ReferralPointsExpense,
+		&response.ReferrerPointsAmount,
+		&response.ReferrerPointsSlots,
+		&response.RefereePoints,
 		&response.RewardPointsAccumulationWindowInDays,
 		&response.DeliveryOriginLongitude,
 		&response.DeliveryOriginLatitude,

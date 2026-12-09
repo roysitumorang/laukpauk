@@ -23,7 +23,7 @@ func init() {
 					id UUID NOT NULL PRIMARY KEY DEFAULT uuidv7()
 					, record_status smallint NOT NULL
 					, shopping_cost int8range NOT NULL
-					, disposable_points bigint NOT NULL
+					, max_spendable_points bigint NOT NULL
 					, created_by UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, created_at bigint NOT NULL
 					, updated_by UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
@@ -131,7 +131,7 @@ func init() {
 					`INSERT INTO point_spending_caps (
 						record_status
 						, shopping_cost
-						, disposable_points
+						, max_spendable_points
 						, created_by
 						, created_at
 						, updated_by
