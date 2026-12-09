@@ -110,9 +110,15 @@ func (q *cartController) V1BuyerSave(c fiber.Ctx) (err error) {
 		mapProductVariantIDs[productVariant.ID] = productVariant
 	}
 	now := time.Now().In(time.Local)
+	cartItems := make([]*models.CartItem, 0, len(request.Items))
+	var skippedProductVariantIDs []uuid.UUID
 	for i, cartItem := range request.Items {
 		productVariant, ok := mapProductVariantIDs[cartItem.ProductVariantID]
 		if !ok || !productVariant.ProductReadyStock {
+			if request.SkipUnavailable {
+				skippedProductVariantIDs = append(skippedProductVariantIDs, cartItem.ProductVariantID)
+				continue
+			}
 			return helper.NewResponse(fiber.StatusBadRequest).
 				SetMessage(helper.Sprintf("items[%d].product_variant_id: not found or out of stock", i)).
 				JSON(c)
@@ -134,8 +140,9 @@ func (q *cartController) V1BuyerSave(c fiber.Ctx) (err error) {
 		cartItem.Description = productVariant.Description
 		cartItem.CreatedAt = models.NanoTime{Time: now}
 		cartItem.UpdatedAt = models.NanoTime{Time: now}
-		request.Items[i] = cartItem
+		cartItems = append(cartItems, cartItem)
 	}
+	request.Items = cartItems
 	request.UserID = &currentUser.ID
 	request.CreatedAt = models.NanoTime{Time: now}
 	request.UpdatedAt = models.NanoTime{Time: now}
@@ -170,6 +177,7 @@ func (q *cartController) V1BuyerSave(c fiber.Ctx) (err error) {
 	for i := range response.Items {
 		response.Items[i].ProductPhoto = response.Items[i].ProductPhotoPath(c.BaseURL())
 	}
+	response.SkippedProductVariantIDs = skippedProductVariantIDs
 	return helper.NewResponse(fiber.StatusOK).
 		SetData(response).
 		JSON(c)

@@ -21,6 +21,10 @@ type Cart struct {
 	CreatedAt     NanoTime    `json:"-"`
 	UpdatedAt     NanoTime    `json:"-"`
 	Items         []*CartItem `json:"items"`
+	// SkipUnavailable (request only): leave out the items whose variant is gone or out of stock instead of
+	// answering 400; they are listed in SkippedProductVariantIDs.
+	SkipUnavailable          bool        `json:"skip_unavailable,omitempty"`
+	SkippedProductVariantIDs []uuid.UUID `json:"skipped_product_variant_ids,omitempty"`
 }
 
 func (q *Cart) Validate() error {
