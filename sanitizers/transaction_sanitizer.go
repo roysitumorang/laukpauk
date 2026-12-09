@@ -118,9 +118,9 @@ func ValidateTransactionPayment(ctx context.Context, c fiber.Ctx) (*models.Trans
 	return &response, fiber.StatusOK, nil
 }
 
-func ValidateTransactionWithdrawal(ctx context.Context, c fiber.Ctx) (*models.TransactionWithdrawal, int, error) {
-	ctxt := "TransactionSanitizer-ValidateTransactionWithdrawal"
-	var response models.TransactionWithdrawal
+func ValidateTransactionCancellation(ctx context.Context, c fiber.Ctx) (*models.TransactionCancellation, int, error) {
+	ctxt := "TransactionSanitizer-ValidateTransactionCancellation"
+	var response models.TransactionCancellation
 	err := c.Bind().Body(&response)
 	if fiberErr, ok := errors.AsType[*fiber.Error](err); ok {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBody")

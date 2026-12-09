@@ -71,18 +71,15 @@ func init() {
 					, payment_captured_at bigint
 					, payment_id text COLLATE "case_insensitive" CONSTRAINT transactions_unique_payment_id UNIQUE
 					, paid_at bigint
-					, withdrawal_requested_at bigint
-					, withdrawal_reason text
-					, withdrawn_by UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
-					, withdrawn_at bigint
+					, cancellation_requested_at bigint
+					, cancellation_reason text
+					, cancelled_by UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, processed_by UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, processed_at bigint
 					, revised_shopping_cost bigint NOT NULL
 					, revised_discounted_shopping_cost bigint NOT NULL
 					, revised_payment_amount bigint NOT NULL
 					, refund_amount bigint NOT NULL
-					, refunded_at bigint
-					, refund_id text COLLATE "case_insensitive" CONSTRAINT transactions_unique_refund_id UNIQUE
 					, shipped_by UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, shipped_at bigint
 					, delivery_actual_cost bigint NOT NULL
@@ -202,7 +199,7 @@ func init() {
 			}
 			if _, err = tx.Exec(
 				ctx,
-				`CREATE INDEX transactions_withdrawn_by_idx ON transactions (withdrawn_by);`,
+				`CREATE INDEX transactions_cancelled_by_idx ON transactions (cancelled_by);`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 				return
