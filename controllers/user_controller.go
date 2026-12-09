@@ -60,6 +60,7 @@ func (q *userController) Mount(r fiber.Router) {
 		Post("/password_reset", q.V1SellerRequestPasswordReset).
 		Post("/password_reset/confirm", q.V1SellerResetPassword).
 		Get("/me", sellerKeyAuth, q.V1SellerMe).
+		Put("/me", sellerKeyAuth, q.V1SellerUpdateMe).
 		Put("/password", sellerKeyAuth, q.V1SellerChangePassword).
 		Post("/mobile_phone/confirmation", sellerKeyAuth, q.V1SellerRequestMobilePhoneConfirmation).
 		Post("/mobile_phone/confirm", sellerKeyAuth, q.V1SellerConfirmMobilePhone).
@@ -83,6 +84,7 @@ func (q *userController) Mount(r fiber.Router) {
 		Post("/password_reset", q.V1BuyerRequestPasswordReset).
 		Post("/password_reset/confirm", q.V1BuyerResetPassword).
 		Get("/me", buyerKeyAuth, q.V1BuyerMe).
+		Put("/me", buyerKeyAuth, q.V1BuyerUpdateMe).
 		Put("/password", buyerKeyAuth, q.V1BuyerChangePassword).
 		Post("/mobile_phone/change", buyerKeyAuth, q.V1BuyerChangeMobilePhone).
 		Post("/mobile_phone/change/confirm", buyerKeyAuth, q.V1BuyerConfirmMobilePhoneChange).
@@ -313,6 +315,175 @@ func (q *userController) signIn(c fiber.Ctx, role, ctxt string) error {
 			ExpiredAt: jsonWebToken.ExpiredAt,
 			User:      response,
 		}).
+		JSON(c)
+}
+
+func (q *userController) V1SellerUpdateMe(c fiber.Ctx) error {
+	return q.updateMe(c, models.RoleSeller, "UserController-V1SellerUpdateMe")
+}
+
+func (q *userController) V1BuyerUpdateMe(c fiber.Ctx) error {
+	return q.updateMe(c, models.RoleBuyer, "UserController-V1BuyerUpdateMe")
+}
+
+// updateMe saves the signed-in user's name, username and photo. Like the seller app, a new photo is first uploaded
+// (POST /v1/{role}/photos/users) and its filename sent here; the previous photo is then deleted, and the role's
+// default photo is never deleted. An empty photo keeps the current one.
+func (q *userController) updateMe(c fiber.Ctx, role, ctxt string) (err error) {
+	ctx := c.Context()
+	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
+	request, statusCode, err := sanitizers.ValidateUserProfile(ctx, c)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateUserProfile")
+		return helper.NewResponse(statusCode).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	user, err := q.userService.FindUser(ctx, models.NewUserFilter().WithUserIDs(currentUser.ID))
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if request.Photo == "" {
+		request.Photo = user.Photo
+	}
+	setting, err := q.settingService.FindSetting(ctx)
+	if errors.Is(err, models.ErrSettingNotFound) {
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	defaultPhoto := setting.SellerDefaultPhoto
+	if role == models.RoleBuyer {
+		defaultPhoto = setting.BuyerDefaultPhoto
+	}
+	var filenames []string
+	if user.Photo != defaultPhoto {
+		filenames = append(filenames, user.Photo)
+	}
+	if request.Photo != defaultPhoto &&
+		request.Photo != user.Photo {
+		filenames = append(filenames, request.Photo)
+	}
+	var photos []*models.Photo
+	if len(filenames) > 0 {
+		if photos, _, err = q.photoService.FindPhotos(
+			ctx,
+			models.NewPhotoFilter().
+				WithRecordStatuses(models.RecordStatusActive).
+				WithTableNames("users").
+				WithTableIDs(user.ID).
+				WithFilenames(filenames...),
+		); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPhotos")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+		if request.Photo != defaultPhoto && request.Photo != user.Photo {
+			// a new photo is one this user uploaded, or one already theirs
+			var found bool
+			for _, photo := range photos {
+				if found = photo.Filename == request.Photo &&
+					(photo.CreatedBy == user.ID || (photo.TableID != nil && *photo.TableID == user.ID)); found {
+					break
+				}
+			}
+			if !found {
+				return helper.NewResponse(fiber.StatusUnprocessableEntity).
+					SetMessage("photo: not found").
+					JSON(c)
+			}
+		}
+	}
+	_, err = q.userService.FindUser(
+		ctx,
+		models.NewUserFilter().
+			WithUsername(request.Username).
+			WithExcludedUserIDs(user.ID),
+	)
+	if err == nil {
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage("username: already exists").
+			JSON(c)
+	}
+	if !errors.Is(err, models.ErrUserNotFound) {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	currentPhoto := user.Photo
+	now := models.NanoTime{Time: time.Now()}
+	user.Name = request.Name
+	user.Username = &request.Username
+	user.Photo = request.Photo
+	user.UpdatedBy = &user.ID
+	user.UpdatedAt = now
+	if err = user.Validate(); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
+		return helper.NewResponse(fiber.StatusBadRequest).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	tx, err := repositories.BeginTx(ctx)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	defer func(ctx context.Context) {
+		if err = tx.Rollback(ctx); errors.Is(err, pgx.ErrTxClosed) {
+			err = nil
+		}
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
+		}
+	}(ctx)
+	response, err := q.userService.UpdateUser(ctx, tx, user)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if response.Photo != currentPhoto {
+		for _, photo := range photos {
+			if photo.Filename != response.Photo {
+				photo.RecordStatus = models.RecordStatusDeleted
+				photo.DeletedBy = &user.ID
+				photo.DeletedAt = &now
+			} else if photo.TableID == nil {
+				photo.TableID = &response.ID
+				photo.UpdatedBy = user.ID
+				photo.UpdatedAt = now
+			}
+			if _, err = q.photoService.UpdatePhoto(ctx, tx, photo); err != nil {
+				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePhoto")
+				return helper.NewResponse(fiber.StatusUnprocessableEntity).
+					SetMessage(err.Error()).
+					JSON(c)
+			}
+		}
+	}
+	if err = tx.Commit(ctx); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	return helper.NewResponse(fiber.StatusOK).
+		SetMessage("profile updated successfully").
+		SetData(response).
 		JSON(c)
 }
 
