@@ -1439,6 +1439,9 @@ await step('sign-in with a WhatsApp code when otp_required_for_login is on', asy
     out.guesses = [];
     for (let i = 1; i <= 3; i++) out.guesses.push(await signIn('kuncibeli', 'rahasia123', String((Number(pending) + i) % 1000000).padStart(6, '0')));
     out.locked = sql(`SELECT failed_attempts, locked_at IS NOT NULL, unlock_token IS NOT NULL, otp_secret IS NULL FROM users WHERE username = 'kuncibeli'`);
+    out.lockMessages = sql(`SELECT message_type, body FROM messages WHERE user_id = ${user('kuncibeli')} AND created_at >= (SELECT locked_at FROM users WHERE username = 'kuncibeli') ORDER BY message_type`).replace(/\n/g, ' ; ');
+    await sleep(1500);
+    out.warningStatus = sql(`SELECT delivery_status FROM messages WHERE user_id = ${user('kuncibeli')} AND message_type = 'account_locked' ORDER BY created_at DESC LIMIT 1`);
     out.rightCodeWhileLocked = await signIn('kuncibeli', 'rahasia123', pending);
     const unlockCode = decryptCode(sql(`SELECT body FROM messages WHERE user_id = ${user('kuncibeli')} AND message_type = 'unlock' ORDER BY created_at DESC LIMIT 1`));
     const unlocked = await fetch('http://localhost:19000/v1/buyer/users/unlock', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login: 'kuncibeli', token: b64(unlockCode) }) });
