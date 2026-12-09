@@ -311,11 +311,11 @@ func (q *transactionService) CreateTransaction(
 			}
 			if (buyer.ReferrerID != nil &&
 				buyer.ReferrerID.Compare(referrer.ID) != 0) ||
-				int(total) >= len(setting.ReferralPointsSlots) {
+				int(total) >= len(setting.ReferrerPointsSlots) {
 				return nil, nil, errors.New("referral_code: is invalid")
 			}
 			request.ReferrerID = &referrer.ID
-			request.ReferralPoints = setting.ReferralPointsSlots[total]
+			request.ReferralPoints = setting.ReferrerPointsSlots[total]
 		} else {
 			request.ReferrerID = nil
 			request.ReferralPoints = 0
@@ -372,7 +372,7 @@ func (q *transactionService) CreateTransaction(
 			return nil, nil, err
 		}
 		if pointSpendingCap != nil {
-			request.RewardPointsDiscount = pointSpendingCap.DisposablePoints
+			request.RewardPointsDiscount = pointSpendingCap.MaxSpendablePoints
 		}
 	} else if setting.VoucherEnabled {
 		if request.VoucherID != nil {

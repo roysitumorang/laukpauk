@@ -84,7 +84,7 @@ func (q *pointSpendingCapRepository) FindPointSpendingCaps(
 		, record_status
 		, LOWER(shopping_cost)
 		, UPPER(shopping_cost) - 1
-		, disposable_points
+		, max_spendable_points
 		, created_by
 		, created_at
 		, updated_by
@@ -145,7 +145,7 @@ func (q *pointSpendingCapRepository) FindPointSpendingCaps(
 			&pointSpendingCap.RecordStatus,
 			&pointSpendingCap.MinimumShoppingCost,
 			&pointSpendingCap.MaximumShoppingCost,
-			&pointSpendingCap.DisposablePoints,
+			&pointSpendingCap.MaxSpendablePoints,
 			&pointSpendingCap.CreatedBy,
 			&pointSpendingCap.CreatedAt,
 			&pointSpendingCap.UpdatedBy,
@@ -188,7 +188,7 @@ func (q *pointSpendingCapRepository) FindPointSpendingCap(
 			, record_status
 			, LOWER(shopping_cost)
 			, UPPER(shopping_cost) - 1
-			, disposable_points
+			, max_spendable_points
 			, created_by
 			, created_at
 			, updated_by
@@ -206,7 +206,7 @@ func (q *pointSpendingCapRepository) FindPointSpendingCap(
 		&response.RecordStatus,
 		&response.MinimumShoppingCost,
 		&response.MaximumShoppingCost,
-		&response.DisposablePoints,
+		&response.MaxSpendablePoints,
 		&response.CreatedBy,
 		&response.CreatedAt,
 		&response.UpdatedBy,
@@ -237,7 +237,7 @@ func (q *pointSpendingCapRepository) CreatePointSpendingCap(
 		`INSERT INTO point_spending_caps (
 			record_status
 			, shopping_cost
-			, disposable_points
+			, max_spendable_points
 			, created_by
 			, created_at
 			, updated_by
@@ -247,7 +247,7 @@ func (q *pointSpendingCapRepository) CreatePointSpendingCap(
 			, record_status
 			, LOWER(shopping_cost)
 			, UPPER(shopping_cost) - 1
-			, disposable_points
+			, max_spendable_points
 			, created_by
 			, created_at
 			, updated_by
@@ -258,7 +258,7 @@ func (q *pointSpendingCapRepository) CreatePointSpendingCap(
 		request.RecordStatus,
 		request.MinimumShoppingCost,
 		request.MaximumShoppingCost,
-		request.DisposablePoints,
+		request.MaxSpendablePoints,
 		request.CreatedBy,
 		request.CreatedAt,
 		request.UpdatedBy,
@@ -268,7 +268,7 @@ func (q *pointSpendingCapRepository) CreatePointSpendingCap(
 		&response.RecordStatus,
 		&response.MinimumShoppingCost,
 		&response.MaximumShoppingCost,
-		&response.DisposablePoints,
+		&response.MaxSpendablePoints,
 		&response.CreatedBy,
 		&response.CreatedAt,
 		&response.UpdatedBy,
@@ -304,7 +304,7 @@ func (q *pointSpendingCapRepository) UpdatePointSpendingCap(
 			, record_status
 			, LOWER(shopping_cost)
 			, UPPER(shopping_cost) - 1
-			, disposable_points
+			, max_spendable_points
 			, created_by
 			, created_at
 			, updated_by
@@ -321,7 +321,7 @@ func (q *pointSpendingCapRepository) UpdatePointSpendingCap(
 		&response.RecordStatus,
 		&response.MinimumShoppingCost,
 		&response.MaximumShoppingCost,
-		&response.DisposablePoints,
+		&response.MaxSpendablePoints,
 		&response.CreatedBy,
 		&response.CreatedAt,
 		&response.UpdatedBy,
@@ -361,12 +361,12 @@ func (q *pointSpendingCapRepository) UpdatePointSpendingCap(
 		}
 		_, _ = fmt.Fprintf(sb, " shopping_cost = int8range($%d, $%d, '[]')", n-1, n)
 	}
-	if response.DisposablePoints != request.DisposablePoints {
-		params = append(params, request.DisposablePoints)
+	if response.MaxSpendablePoints != request.MaxSpendablePoints {
+		params = append(params, request.MaxSpendablePoints)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
 		}
-		_, _ = fmt.Fprintf(sb, " disposable_points = $%d", n)
+		_, _ = fmt.Fprintf(sb, " max_spendable_points = $%d", n)
 	}
 	if len(params) == 0 {
 		return &response, nil
@@ -423,7 +423,7 @@ func (q *pointSpendingCapRepository) UpdatePointSpendingCap(
 			, record_status
 			, LOWER(shopping_cost)
 			, UPPER(shopping_cost) - 1
-			, disposable_points
+			, max_spendable_points
 			, created_by
 			, created_at
 			, updated_by
@@ -438,7 +438,7 @@ func (q *pointSpendingCapRepository) UpdatePointSpendingCap(
 		&response.RecordStatus,
 		&response.MinimumShoppingCost,
 		&response.MaximumShoppingCost,
-		&response.DisposablePoints,
+		&response.MaxSpendablePoints,
 		&response.CreatedBy,
 		&response.CreatedAt,
 		&response.UpdatedBy,
