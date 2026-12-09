@@ -30,14 +30,13 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 - [ProductApi](#productapi) (4)
 - [PromoApi](#promoapi) (2)
 - [PushApi](#pushapi) (2)
-- [RepeatOrderApi](#repeatorderapi) (2)
 - [RecipeApi](#recipeapi) (3)
 - [SettingApi](#settingapi) (1)
 - [TransactionApi](#transactionapi) (5)
 - [UserApi](#userapi) (6)
 - [VoucherApi](#voucherapi) (2)
 
-60 endpoint definitions in total.
+58 endpoint definitions in total.
 
 ## Index
 
@@ -88,8 +87,6 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 | GET | `Promo/getPromoItem/{idPromoItem}` | no | `PromoApi.getPromoItem` |
 | POST | `buyer/notification_targets` | yes | `PushApi.saveNotificationTarget` |
 | DELETE | `buyer/notification_targets/{fid}` | yes | `PushApi.deleteNotificationTarget` |
-| GET | `RO/getItemTransaksi` | yes | `RepeatOrderApi.getTransactionItem` |
-| POST | `RO/addToCart` | yes | `RepeatOrderApi.addToCart` |
 | GET | `buyer/recipes` | no | `RecipeApi.buyerRecipes` |
 | GET | `data.links.next` of `buyer/recipes` | no | `RecipeApi.buyerRecipesPage` |
 | GET | `buyer/recipes/{id}` | no | `RecipeApi.buyerRecipe` |
@@ -732,7 +729,7 @@ Response (`CartResponses.BuyerCartEnvelope`):
 
 App method: `CartApi.saveBuyerCart`.
 
-Saves the buyer's whole cart: every listed variant gets the given `quantity` and the cart's other items are deleted. The app always sends the items of `GET buyer/cart` with one change: "Beli" on the product detail (a signed-out buyer logs in first) increases the chosen variant by 1 or appends it with 1; the Keranjang quantity dialog sets a variant's quantity; delete leaves the variant out; "Bersihkan Keranjang" sends `"items": []`. `id` is the cart's id, left out while the cart has none. A variant that is missing or out of stock answers 400 with `items[<i>].product_variant_id: not found or out of stock`. Answers the saved cart, shaped like `GET buyer/cart`; the Keranjang screen shows it and the badge shows its `quantity`.
+Saves the buyer's whole cart: every listed variant gets the given `quantity` and the cart's other items are deleted. The app always sends the items of `GET buyer/cart` with one change: "Beli" on the product detail (a signed-out buyer logs in first) increases the chosen variant by 1 or appends it with 1; the Keranjang quantity dialog sets a variant's quantity; delete leaves the variant out; "Bersihkan Keranjang" sends `"items": []`; Repeat Order's "Masukkan ke keranjang" adds each item of the old transaction (`GET buyer/transactions/{id}`) with its `quantity`, and gives it its old `buyer_note` as `note` unless the cart item already has one. It sends `"skip_unavailable": true`, so the items that are gone or out of stock are left out instead of the 400 below, and the answer lists them in `skipped_product_variant_ids`. The snack names them ("Berhasil menambahkan ke keranjang! Yang sudah tidak tersedia: Bayam, Tahu."), or says "Semua belanjaan ini sudah tidak tersedia atau stoknya habis." when none was added ([laukpauk#146](https://github.com/roysitumorang/laukpauk/pull/146)). `id` is the cart's id, left out while the cart has none. A variant that is missing or out of stock answers 400 with `items[<i>].product_variant_id: not found or out of stock`. Answers the saved cart, shaped like `GET buyer/cart`; the Keranjang screen shows it and the badge shows its `quantity`.
 
 Request:
 
@@ -752,7 +749,7 @@ Authorization: Bearer <JWT>
 }
 ```
 
-Response (`CartResponses.BuyerCartEnvelope`): same as `GET buyer/cart`. "Kosongkan keranjang" sends `items` as an empty array; a created transaction empties the cart on the backend, so the app has no other way to clear it ([laukpauk-mobile#80](https://github.com/roysitumorang/laukpauk-mobile/pull/80)).
+Response (`CartResponses.BuyerCartEnvelope`): same as `GET buyer/cart`, plus `"skipped_product_variant_ids": ["string"]` when `skip_unavailable` left any out. "Kosongkan keranjang" sends `items` as an empty array; a created transaction empties the cart on the backend, so the app has no other way to clear it ([laukpauk-mobile#80](https://github.com/roysitumorang/laukpauk-mobile/pull/80)).
 
 ## CheckoutApi
 
@@ -1609,67 +1606,6 @@ Authorization: Bearer <JWT>
 
 Response: `204 No Content`.
 
-## RepeatOrderApi
-
-### `GET RO/getItemTransaksi`
-
-App method: `RepeatOrderApi.getTransactionItem`.
-
-Request:
-
-```http
-GET RO/getItemTransaksi?idTransaksi=<idTransaksi>&latDelivery=<latDelivery>&longDelivery=<longDelivery>&jadwalDeliveryCode=<jadwalDeliveryCode>
-Authorization: Bearer <JWT>
-```
-
-Response (`RepeatOrderResponses.Items`):
-
-```json
-{
-  "isAvailable": true,
-  "itemTransaksi": [
-    {
-      "id": "string",
-      "namaProduk": "string",
-      "namaSatuan": "string",
-      "jenisProduk": "string",
-      "catatan": "string",
-      "status": "string",
-      "quantity": 0,
-      "harga": 0,
-      "diskon": 0,
-      "diskonPromo": 0
-    }
-  ]
-}
-```
-
-### `POST RO/addToCart`
-
-App method: `RepeatOrderApi.addToCart`.
-
-Request:
-
-```http
-POST RO/addToCart
-Authorization: Bearer <JWT>
-Content-Type: application/json
-
-{
-  "idTransaksi": "<idTransaksi>",
-  "cartCode": "<cartCode>"
-}
-```
-
-Response (`RepeatOrderResponses.AddToCart`):
-
-```json
-{
-  "statusAddCart": true,
-  "message": "string"
-}
-```
-
 ## RecipeApi
 
 ### `GET buyer/recipes`
@@ -1941,7 +1877,7 @@ The next page, requested as is when the list is scrolled to the end. Same respon
 
 App method: `TransactionApi.buyerTransaction`.
 
-"Detail Transaksi" and its "Daftar Belanjaan" (also opened from the order success screen), and Repeat Order ("Belanja Lagi"), which shows only its `reference_number` ([laukpauk-mobile#85](https://github.com/roysitumorang/laukpauk-mobile/pull/85)). Detail Transaksi shows the status, `reference_number`, `payment_channel_name`, `buyer_note`, `delivery_street_address` (+ `delivery_street_address_note`), the delivery day and time, and the breakdown: items total (`shopping_cost`), the voucher on the shopping or delivery cost (`voucher_type`), points, wallet, delivery cost, `payment_amount`, and when different the revised total and `refund_amount`; while unpaid also `payment_virtual_account_number` and `payment_due_date`. Cancelled or withdrawn orders show `withdrawal_reason`. Each item shows its name, quantity and unit, `revised_subtotal` (struck through when `out_of_stock`), the revised quantity when it changed, and the buyer's and seller's notes. `404` shows "not found".
+"Detail Transaksi" and its "Daftar Belanjaan" (also opened from the order success screen), and Repeat Order ("Belanja Lagi"), which shows its `reference_number` and, for each item with a `product_variant_id`, the name, `quantity`, `stock_unit`, `subtotal` and `buyer_note`; "Masukkan ke keranjang" adds those items with `POST buyer/cart` ([laukpauk-mobile#85](https://github.com/roysitumorang/laukpauk-mobile/pull/85), [#86](https://github.com/roysitumorang/laukpauk-mobile/pull/86)). Detail Transaksi shows the status, `reference_number`, `payment_channel_name`, `buyer_note`, `delivery_street_address` (+ `delivery_street_address_note`), the delivery day and time, and the breakdown: items total (`shopping_cost`), the voucher on the shopping or delivery cost (`voucher_type`), points, wallet, delivery cost, `payment_amount`, and when different the revised total and `refund_amount`; while unpaid also `payment_virtual_account_number` and `payment_due_date`. Cancelled or withdrawn orders show `withdrawal_reason`. Each item shows its name, quantity and unit, `revised_subtotal` (struck through when `out_of_stock`), the revised quantity when it changed, and the buyer's and seller's notes. `404` shows "not found".
 
 Request:
 
