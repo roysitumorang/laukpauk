@@ -534,7 +534,9 @@ await step('approves a cancellation', async () => {
   await page.getByRole('button', { name: 'Setujui pembatalan' }).click();
   await modal().getByRole('button', { name: 'Setujui pembatalan' }).click();
   await toast('Pembatalan disetujui.');
-  await page.locator('.badge', { hasText: 'Dibatalkan pembeli' }).waitFor();
+  await page.locator('.badge', { hasText: 'Dibatalkan' }).waitFor();
+  const cancelled = execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', "SELECT status, sub_status, cancelled_by IS NOT NULL, cancelled_at IS NOT NULL FROM transactions WHERE reference_number = 'LP26334002E2E2'"]).toString().trim();
+  if (cancelled !== '8|8|t|t') throw new Error(`cancelled: ${cancelled}`);
 });
 
 await step('deletes a category', async () => {
