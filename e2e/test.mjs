@@ -913,6 +913,15 @@ await step('users: an owner adds, edits and deactivates a staff seller', async (
   const newPassword = await apiAs(null, 'POST', '/v1/seller/users/sign_in', { login: 'sari', password: Buffer.from('baru12345').toString('base64') });
   if (newPassword.status >= 300) throw new Error(`new password doesn't work: ${newPassword.status}`);
   const token2 = newPassword.json.data.id_token;
+  // the second password sign-in moved the first one to last_sign_in_* and counted both
+  {
+    const { execFileSync: run } = await import('node:child_process');
+    const info = run('psql', [process.env.DB_WRITE_URL, '-At', '-c', `SELECT sign_in_count, last_sign_in_at IS NOT NULL AND last_sign_in_at < current_sign_in_at, current_sign_in_ip IS NOT NULL AND last_sign_in_ip = current_sign_in_ip, failed_attempts, locked_at IS NULL FROM users WHERE username = 'sari'`]).toString().trim();
+    console.log(`   sari's sign-in info: ${info}`);
+    if (info !== '2|t|t|0|t') throw new Error(`sign-in info: ${info}`);
+    const user = newPassword.json.data.user;
+    if (user.sign_in_count !== 2 || !user.last_sign_in_at) throw new Error(`sign-in response user: ${user.sign_in_count} ${user.last_sign_in_at}`);
+  }
   await shot('21-users-sellers');
   await closeToasts();
   await page.getByRole('button', { name: 'Nonaktifkan Sari Kasir' }).click();
