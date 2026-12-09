@@ -1911,8 +1911,9 @@ await step('cart: skip_unavailable leaves out a variant that is gone or out of s
     throw new Error('the available item was not saved alone');
   }
   if (JSON.stringify(data.skipped_product_variant_ids) !== JSON.stringify([gone])) throw new Error('the unknown variant is not listed');
-  // an out-of-stock product's variant is left out too, and a plain save lists nothing
+  // an out-of-stock product's variant is left out too (its variants keep a copy of ready_stock), and a plain save lists nothing
   sql(`UPDATE products SET ready_stock = false WHERE id = '${productId}'`);
+  sql(`UPDATE product_variants SET product_ready_stock = false WHERE product_id = '${productId}'`);
   try {
     const outOfStock = await apiAs(token, 'POST', '/v1/buyer/cart', { id: data.id, items: [{ product_variant_id: ready, quantity: 1, note: '' }], skip_unavailable: true });
     console.log(`   out of stock: ${outOfStock.status}, items ${(outOfStock.json?.data?.items ?? []).length}, skipped ${outOfStock.json?.data?.skipped_product_variant_ids}`);
@@ -1922,6 +1923,7 @@ await step('cart: skip_unavailable leaves out a variant that is gone or out of s
     }
   } finally {
     sql(`UPDATE products SET ready_stock = true WHERE id = '${productId}'`);
+    sql(`UPDATE product_variants SET product_ready_stock = true WHERE product_id = '${productId}'`);
   }
   const plain = await apiAs(token, 'POST', '/v1/buyer/cart', { id: data.id, items: [] });
   if (plain.status !== 200 || 'skipped_product_variant_ids' in plain.json.data) throw new Error('a plain save lists skipped variants');
