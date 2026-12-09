@@ -3,7 +3,6 @@ package models
 import (
 	"errors"
 	"fmt"
-	"net/mail"
 	"net/url"
 	"strings"
 	"unicode/utf8"
@@ -16,7 +15,6 @@ import (
 var ErrUserNotFound = errors.New("user not found")
 var ErrUniqueUserUsernameViolation = errors.New("username: already exists")
 var ErrUniqueUserMobilePhoneViolation = errors.New("mobile_phone: already exists")
-var ErrUniqueUserEmailViolation = errors.New("email: already exists")
 var ErrUserSelfDeletingProhibited = errors.New("self deleting prohibited")
 var ErrUserLocked = errors.New("your account has been locked due to too many failed attempts")
 var ErrUserSignInLastAttempt = errors.New("you have one more attempt before your account is locked")
@@ -58,25 +56,21 @@ type User struct {
 	Name   string    `json:"name"`
 	// the new number of a waiting mobile phone change (otp_purpose mobile_phone_change), not confirmed yet: the code
 	// must come from it, and it becomes mobile_phone once it did
-	UnconfirmedMobilePhone  *string   `json:"-"`
-	MobilePhoneConfirmedAt  *NanoTime `json:"mobile_phone_confirmed_at"`
-	MobilePhone             string    `json:"mobile_phone"`
-	Username                *string   `json:"username"`
-	EmailConfirmationSentAt *NanoTime `json:"-"`
-	EmailConfirmationToken  *string   `json:"-"`
-	EmailConfirmedAt        *NanoTime `json:"email_confirmed_at"`
-	Email                   *string   `json:"email"`
-	EncryptedPassword       *string   `json:"-"`
-	PasswordChangedAt       *NanoTime `json:"password_changed_at"`
-	SignInCount             int       `json:"sign_in_count"`
-	CurrentSignInAt         *NanoTime `json:"current_sign_in_at"`
-	LastSignInAt            *NanoTime `json:"last_sign_in_at"`
-	CurrentSignInIP         *string   `json:"current_sign_in_ip"`
-	LastSignInIP            *string   `json:"last_sign_in_ip"`
-	FailedAttempts          int       `json:"failed_attempts"`
-	LockedAt                *NanoTime `json:"locked_at"`
-	OtpSecret               *string   `json:"-"`
-	OtpExpiredAt            *NanoTime `json:"-"`
+	UnconfirmedMobilePhone *string   `json:"-"`
+	MobilePhoneConfirmedAt *NanoTime `json:"mobile_phone_confirmed_at"`
+	MobilePhone            string    `json:"mobile_phone"`
+	Username               *string   `json:"username"`
+	EncryptedPassword      *string   `json:"-"`
+	PasswordChangedAt      *NanoTime `json:"password_changed_at"`
+	SignInCount            int       `json:"sign_in_count"`
+	CurrentSignInAt        *NanoTime `json:"current_sign_in_at"`
+	LastSignInAt           *NanoTime `json:"last_sign_in_at"`
+	CurrentSignInIP        *string   `json:"current_sign_in_ip"`
+	LastSignInIP           *string   `json:"last_sign_in_ip"`
+	FailedAttempts         int       `json:"failed_attempts"`
+	LockedAt               *NanoTime `json:"locked_at"`
+	OtpSecret              *string   `json:"-"`
+	OtpExpiredAt           *NanoTime `json:"-"`
 	// a code the user sends from the account's WhatsApp: what it is for, the HMAC of the challenge the app polls
 	// with, and when the webhook received it
 	OtpPurpose         *OtpPurpose `json:"-"`
@@ -120,12 +114,6 @@ func (q *User) Validate() error {
 		return errors.New("mobile_phone: is invalid")
 	}
 	q.MobilePhone = phonenumbers.Format(mobilePhone, phonenumbers.E164)
-	if q.Email != nil {
-		if _, err = mail.ParseAddress(*q.Email); err != nil {
-			return fmt.Errorf("email: %w", err)
-		}
-		*q.Email = strings.ToLower(*q.Email)
-	}
 	if q.Role == RoleBuyer {
 		q.UserLevel = UserLevelBuyer
 	} else if q.UserLevel = strings.TrimSpace(q.UserLevel); q.UserLevel == "" {
@@ -173,7 +161,6 @@ type UserFilter struct {
 	Login,
 	Keyword,
 	Username,
-	Email,
 	MobilePhone,
 	PaginationURL string
 	Locked      bool
@@ -233,11 +220,6 @@ func (q *UserFilter) WithKeyword(keyword string) *UserFilter {
 
 func (q *UserFilter) WithUsername(username string) *UserFilter {
 	q.Username = username
-	return q
-}
-
-func (q *UserFilter) WithEmail(email string) *UserFilter {
-	q.Email = email
 	return q
 }
 
@@ -435,7 +417,6 @@ type UserAccount struct {
 	Name           string     `json:"name"`
 	Username       string     `json:"username"`
 	MobilePhone    string     `json:"mobile_phone"`
-	Email          *string    `json:"email"`
 	Address        *string    `json:"address"`
 	ReferrerID     *uuid.UUID `json:"referrer_id"`
 	Base64Password string     `json:"password"`
@@ -461,13 +442,6 @@ func (q *UserAccount) Validate(passwordRequired, addressRequired bool) error {
 		return errors.New("mobile_phone: is invalid")
 	}
 	q.MobilePhone = phonenumbers.Format(mobilePhone, phonenumbers.E164)
-	if q.Email != nil {
-		if *q.Email = strings.ToLower(strings.TrimSpace(*q.Email)); *q.Email == "" {
-			q.Email = nil
-		} else if _, err = mail.ParseAddress(*q.Email); err != nil {
-			return fmt.Errorf("email: %w", err)
-		}
-	}
 	if q.Address != nil {
 		if *q.Address = strings.TrimSpace(*q.Address); *q.Address == "" {
 			q.Address = nil
@@ -545,14 +519,13 @@ const MinPasswordLength = 8
 
 // SellerAccount is a seller owner's request to create or edit a seller account.
 type SellerAccount struct {
-	Name           string  `json:"name"`
-	Username       string  `json:"username"`
-	MobilePhone    string  `json:"mobile_phone"`
-	Email          *string `json:"email"`
-	UserLevel      string  `json:"user_level"`
-	Photo          string  `json:"photo"`
-	Base64Password string  `json:"password"`
-	Password       string  `json:"-"`
+	Name           string `json:"name"`
+	Username       string `json:"username"`
+	MobilePhone    string `json:"mobile_phone"`
+	UserLevel      string `json:"user_level"`
+	Photo          string `json:"photo"`
+	Base64Password string `json:"password"`
+	Password       string `json:"-"`
 }
 
 // Validate checks the account; a password is required only when creating one.
@@ -577,13 +550,6 @@ func (q *SellerAccount) Validate(creating bool) error {
 		return errors.New("mobile_phone: is invalid")
 	}
 	q.MobilePhone = phonenumbers.Format(mobilePhone, phonenumbers.E164)
-	if q.Email != nil {
-		if *q.Email = strings.ToLower(strings.TrimSpace(*q.Email)); *q.Email == "" {
-			q.Email = nil
-		} else if _, err = mail.ParseAddress(*q.Email); err != nil {
-			return fmt.Errorf("email: %w", err)
-		}
-	}
 	if q.UserLevel = strings.TrimSpace(q.UserLevel); q.UserLevel != UserLevelSellerOwner && q.UserLevel != UserLevelSellerStaff {
 		return errors.New("user_level: must be owner or staff")
 	}

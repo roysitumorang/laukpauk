@@ -1662,12 +1662,6 @@ func (q *userController) V1SellerCreate(c fiber.Ctx) (err error) {
 		{"username", models.NewUserFilter().WithUsername(request.Username)},
 		{"mobile_phone", models.NewUserFilter().WithMobilePhone(request.MobilePhone)},
 	}
-	if request.Email != nil {
-		uniqueChecks = append(uniqueChecks, struct {
-			field  string
-			filter *models.UserFilter
-		}{"email", models.NewUserFilter().WithEmail(*request.Email)})
-	}
 	for _, check := range uniqueChecks {
 		if _, err = q.userService.FindUser(ctx, check.filter); err == nil {
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
@@ -1698,7 +1692,6 @@ func (q *userController) V1SellerCreate(c fiber.Ctx) (err error) {
 		Name:              request.Name,
 		MobilePhone:       request.MobilePhone,
 		Username:          &request.Username,
-		Email:             request.Email,
 		EncryptedPassword: &encryptedPassword,
 		PasswordChangedAt: &now,
 		Photo:             request.Photo,
@@ -1865,12 +1858,6 @@ func (q *userController) V1SellerUpdate(c fiber.Ctx) (err error) {
 		{"username", models.NewUserFilter().WithUsername(request.Username)},
 		{"mobile_phone", models.NewUserFilter().WithMobilePhone(request.MobilePhone)},
 	}
-	if request.Email != nil {
-		uniqueChecks = append(uniqueChecks, struct {
-			field  string
-			filter *models.UserFilter
-		}{"email", models.NewUserFilter().WithEmail(*request.Email)})
-	}
 	for _, check := range uniqueChecks {
 		check.filter.WithExcludedUserIDs(user.ID)
 		_, err = q.userService.FindUser(ctx, check.filter)
@@ -1892,10 +1879,6 @@ func (q *userController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	if user.MobilePhone != request.MobilePhone {
 		user.MobilePhone = request.MobilePhone
 		user.MobilePhoneConfirmedAt = nil
-	}
-	if (user.Email == nil) != (request.Email == nil) || (user.Email != nil && *user.Email != *request.Email) {
-		user.Email = request.Email
-		user.EmailConfirmedAt = nil
 	}
 	user.UserLevel = request.UserLevel
 	user.Photo = request.Photo
