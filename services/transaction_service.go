@@ -316,9 +316,15 @@ func (q *transactionService) CreateTransaction(
 			}
 			request.ReferrerID = &referrer.ID
 			request.ReferralPoints = setting.ReferrerPointsSlots[total]
+			// the referee's points come with their first referral transaction only
+			request.RefereePoints = 0
+			if total == 0 {
+				request.RefereePoints = max(0, setting.RefereePoints)
+			}
 		} else {
 			request.ReferrerID = nil
 			request.ReferralPoints = 0
+			request.RefereePoints = 0
 		}
 	}
 	if request.PromotionID != nil {
@@ -862,6 +868,13 @@ func (q *transactionService) CompleteTransaction(
 			}
 		}
 	}
+	// the referee's points, set when the transaction was created, go to their reward points once it completes
+	if response.RefereePoints > 0 {
+		if _, err = q.userRepository.AddUserBalances(ctx, tx, response.UserID, 0, response.RefereePoints, 0, now); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
+			return nil, err
+		}
+	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return nil, err
@@ -961,6 +974,13 @@ func (q *transactionService) AutoCompleteTransactions(ctx context.Context) error
 					helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
 					return err
 				}
+			}
+		}
+		// the referee's points, set when the transaction was created, go to their reward points once it completes
+		if response.RefereePoints > 0 {
+			if _, err = q.userRepository.AddUserBalances(ctx, tx, response.UserID, 0, response.RefereePoints, 0, now); err != nil {
+				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
+				return err
 			}
 		}
 	}

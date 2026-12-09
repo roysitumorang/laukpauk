@@ -84,6 +84,7 @@ type Transaction struct {
 	ReferrerID                      *uuid.UUID         `json:"referrer_id"`
 	ReferralCode                    *string            `json:"referral_code"`
 	ReferralPoints                  int64              `json:"referral_points"`
+	RefereePoints                   int64              `json:"referee_points"`
 	VoucherID                       *uuid.UUID         `json:"voucher_id"`
 	VoucherType                     *VoucherType       `json:"voucher_type"`
 	VoucherDiscount                 int64              `json:"voucher_discount"`
