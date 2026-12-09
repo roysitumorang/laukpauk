@@ -129,6 +129,23 @@ func ValidateTransactionCancellation(ctx context.Context, c fiber.Ctx) (*models.
 	return &response, fiber.StatusOK, nil
 }
 
+func ValidateTransactionReceipt(ctx context.Context, c fiber.Ctx) (*models.TransactionReceipt, int, error) {
+	ctxt := "TransactionSanitizer-ValidateTransactionReceipt"
+	var response models.TransactionReceipt
+	if len(c.Body()) > 0 {
+		err := c.Bind().Body(&response)
+		if fiberErr, ok := errors.AsType[*fiber.Error](err); ok {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBody")
+			return &response, fiberErr.Code, err
+		}
+	}
+	if err := (&response).Validate(); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
+		return &response, fiber.StatusBadRequest, err
+	}
+	return &response, fiber.StatusOK, nil
+}
+
 func ValidateTransactionRevision(ctx context.Context, c fiber.Ctx) (*models.TransactionRevision, int, error) {
 	ctxt := "TransactionSanitizer-ValidateTransactionRevision"
 	var response models.TransactionRevision

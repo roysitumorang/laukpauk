@@ -988,7 +988,9 @@ func (q *transactionService) AutoCompleteTransactions(ctx context.Context) error
 		}
 	}(ctx)
 	for _, transaction := range transactions {
-		if !transaction.ShippedAt.Before(now.Add(time.Duration(-setting.MaximumDeliveryTime))) {
+		// a complained transaction waits for the seller, who completes or cancels it after talking to the buyer
+		if transaction.SubStatus == models.TransactionSubStatusComplained ||
+			!transaction.ShippedAt.Before(now.Add(time.Duration(-setting.MaximumDeliveryTime))) {
 			continue
 		}
 		transaction.Status = models.TransactionStatusCompleted
