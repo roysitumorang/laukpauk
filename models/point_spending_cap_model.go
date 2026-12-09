@@ -21,7 +21,7 @@ type PointSpendingCap struct {
 	RecordStatus        RecordStatus `json:"record_status"`
 	MinimumShoppingCost int64        `json:"minimum_shopping_cost"`
 	MaximumShoppingCost int64        `json:"maximum_shopping_cost"`
-	DisposablePoints    int64        `json:"disposable_points"`
+	MaxSpendablePoints  int64        `json:"max_spendable_points"`
 	CreatedBy           uuid.UUID    `json:"created_by"`
 	CreatedAt           NanoTime     `json:"created_at"`
 	UpdatedBy           uuid.UUID    `json:"updated_by"`
@@ -41,8 +41,8 @@ func (q *PointSpendingCap) Validate() error {
 	if q.MinimumShoppingCost >= q.MaximumShoppingCost {
 		return errors.New("maximum_shopping_cost: should exceed minimum_shopping_cost")
 	}
-	if q.DisposablePoints < 1 {
-		return errors.New("disposable_points: requires a positive integer")
+	if q.MaxSpendablePoints < 1 {
+		return errors.New("max_spendable_points: requires a positive integer")
 	}
 	return nil
 }

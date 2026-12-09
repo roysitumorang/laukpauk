@@ -27,9 +27,9 @@ func init() {
 					, voucher_enabled BOOLEAN NOT NULL
 					, referral_points_enabled BOOLEAN NOT NULL
 					, referral_points_minimum_shopping_cost bigint NOT NULL
-					, referral_points_amount bigint NOT NULL
-					, referral_points_slots bigint[] NOT NULL
-					, referral_points_expense bigint NOT NULL
+					, referrer_points_amount bigint NOT NULL
+					, referrer_points_slots bigint[] NOT NULL
+					, referee_points bigint NOT NULL
 					, reward_points_accumulation_window_in_days smallint NOT NULL
 					, delivery_origin_longitude text NOT NULL
 					, delivery_origin_latitude text NOT NULL
@@ -113,8 +113,8 @@ func init() {
 				VoucherEnabled:                       true,
 				ReferralPointsEnabled:                true,
 				ReferralPointsMinimumShoppingCost:    60_000,
-				ReferralPointsAmount:                 25_000,
-				ReferralPointsSlots:                  []int64{10_000, 15_000},
+				ReferrerPointsAmount:                 25_000,
+				ReferrerPointsSlots:                  []int64{10_000, 15_000},
 				RewardPointsAccumulationWindowInDays: 30,
 				DeliveryOriginLongitude:              longitude,
 				DeliveryOriginLatitude:               latitude,
@@ -162,9 +162,9 @@ func init() {
 					, voucher_enabled
 					, referral_points_enabled
 					, referral_points_minimum_shopping_cost
-					, referral_points_amount
-					, referral_points_slots
-					, referral_points_expense
+					, referrer_points_amount
+					, referrer_points_slots
+					, referee_points
 					, reward_points_accumulation_window_in_days
 					, delivery_origin_longitude
 					, delivery_origin_latitude
@@ -201,9 +201,9 @@ func init() {
 				setting.VoucherEnabled,
 				setting.ReferralPointsEnabled,
 				setting.ReferralPointsMinimumShoppingCost,
-				setting.ReferralPointsAmount,
-				setting.ReferralPointsSlots,
-				setting.ReferralPointsExpense,
+				setting.ReferrerPointsAmount,
+				setting.ReferrerPointsSlots,
+				setting.RefereePoints,
 				setting.RewardPointsAccumulationWindowInDays,
 				setting.DeliveryOriginLongitude,
 				setting.DeliveryOriginLatitude,
