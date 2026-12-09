@@ -1840,6 +1840,54 @@ await step('points: shopping points accumulate once a period is over (CLI)', asy
   if (want < 1 || !earnings.startsWith(`1|${want}|${days}`) || after - before !== want || rewardRows !== (want > 0 ? `1|${want}` : '0|0')) throw new Error('shopping points were not accumulated once');
 });
 
+await step('profile: the seller edits their own profile and photo', async () => {
+  await closeToasts();
+  await page.getByRole('button', { name: 'Profil' }).click();
+  await modal().getByLabel('Nama').fill('Ben Pemilik');
+  await modal().locator('input[type=file]').setInputFiles(PHOTO);
+  await modal().getByRole('button', { name: 'Simpan' }).click();
+  await toast('Profil disimpan.');
+  await page.locator('#currentUser', { hasText: 'Ben Pemilik' }).waitFor();
+  const token = await page.evaluate(() => JSON.parse(localStorage.getItem('laukpauk.seller.session')).token);
+  const me = (await apiAs(token, 'GET', '/v1/seller/users/me')).json?.data;
+  console.log(`   seller profile: ${me?.name} @${me?.username} photo ${me?.photo}`);
+  if (me?.name !== 'Ben Pemilik' || me?.username !== 'bigben' || !me?.photo?.endsWith('.webp')) throw new Error('the seller profile was not saved');
+  // back to the old name, keeping the photo (an empty photo keeps it)
+  const back = await apiAs(token, 'PUT', '/v1/seller/users/me', { name: 'Ben', username: 'bigben', photo: '' });
+  if (back.status !== 200 || back.json?.data?.photo !== me.photo) throw new Error(`seller profile back: ${back.status} ${back.json?.message}`);
+});
+
+await step('profile: a buyer edits their own profile and photo (API)', async () => {
+  const { execFileSync: run } = await import('node:child_process');
+  const sql = (q) => run('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
+  const b64 = (t) => Buffer.from(t).toString('base64');
+  const token = (await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login: 'tamuref', password: b64('rahasia123') })).json.data.id_token;
+  const upload = (table) => page.evaluate(async ({ token, table, photo }) => {
+    const bytes = Uint8Array.from(atob(photo), (ch) => ch.charCodeAt(0));
+    const r = await fetch(`http://localhost:19000/v1/buyer/photos/${table}`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'image/png' }, body: bytes });
+    return { status: r.status, json: await r.json().catch(() => null) };
+  }, { token, table, photo: readPhoto(PHOTO).toString('base64') });
+  const first = await upload('users');
+  if (first.status !== 201) throw new Error(`buyer photo upload: ${first.status} ${first.json?.message}`);
+  const other = await upload('products');
+  if (other.status !== 422 || other.json?.message !== 'table_name: invalid') throw new Error(`buyer upload to products: ${other.status}`);
+  const saved = await apiAs(token, 'PUT', '/v1/buyer/users/me', { name: 'Tamu Baru', username: 'tamuref', photo: first.json.data.filename });
+  if (saved.status !== 200 || saved.json?.data?.name !== 'Tamu Baru' || saved.json?.data?.photo !== first.json.data.filename) throw new Error(`buyer profile: ${saved.status} ${saved.json?.message}`);
+  const second = await upload('users');
+  const replaced = await apiAs(token, 'PUT', '/v1/buyer/users/me', { name: 'Tamu Baru', username: 'tamuref', photo: second.json.data.filename });
+  const statuses = sql(`SELECT string_agg(record_status::text, ',' ORDER BY created_at) FROM photos WHERE filename IN ('${first.json.data.filename}', '${second.json.data.filename}')`);
+  console.log(`   buyer photos: ${replaced.status}, record_status of first,second ${statuses}`);
+  if (replaced.status !== 200 || statuses !== '1,0') throw new Error('the replaced buyer photo was not deleted');
+  // a photo the buyer didn't upload, a taken username, and a profile without a photo keeping it
+  const sellerPhoto = sql(`SELECT photo FROM users WHERE username = 'bigben'`);
+  const stolen = await apiAs(token, 'PUT', '/v1/buyer/users/me', { name: 'Tamu Baru', username: 'tamuref', photo: sellerPhoto });
+  const taken = await apiAs(token, 'PUT', '/v1/buyer/users/me', { name: 'Tamu Baru', username: 'rina' });
+  const kept = await apiAs(token, 'PUT', '/v1/buyer/users/me', { name: 'Tamu Referal', username: 'tamuref' });
+  console.log(`   buyer profile refusals: ${stolen.status} ${stolen.json?.message}; ${taken.status} ${taken.json?.message}; kept photo ${kept.json?.data?.photo === second.json.data.filename}`);
+  if (stolen.status !== 422 || stolen.json?.message !== 'photo: not found' || taken.status !== 422 || taken.json?.message !== 'username: already exists'
+    || kept.status !== 200 || kept.json?.data?.photo !== second.json.data.filename) throw new Error('buyer profile refusals');
+});
+
 await step('signs out', async () => {
   await page.getByRole('button', { name: 'Keluar' }).click();
   await page.waitForURL(/#\/login/);
