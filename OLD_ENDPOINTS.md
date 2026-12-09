@@ -33,10 +33,10 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 - [RecipeApi](#recipeapi) (3)
 - [SettingApi](#settingapi) (1)
 - [TransactionApi](#transactionapi) (5)
-- [UserApi](#userapi) (6)
+- [UserApi](#userapi) (7)
 - [VoucherApi](#voucherapi) (2)
 
-58 endpoint definitions in total.
+59 endpoint definitions in total.
 
 ## Index
 
@@ -97,7 +97,8 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 | PUT | `buyer/transactions/{id}/receive` | yes | `TransactionApi.receive` |
 | POST | `Transaksi/belanjaUlang/{id}` | no | `TransactionApi.reorder` |
 | GET | `buyer/users/me` | yes | `UserApi.me` |
-| GET | `User/getRiwayatDompet` | yes | `UserApi.getWalletRecords` |
+| GET | `buyer/wallets` | yes | `UserApi.wallets` |
+| GET | `data.links.next` of `buyer/wallets` | yes | `UserApi.walletsPage` |
 | GET | `buyer/points` | yes | `UserApi.points` |
 | GET | `data.links.next` of `buyer/points` | yes | `UserApi.pointsPage` |
 | POST | `buyer/photos/users` | yes | `UserApi.uploadPhoto` |
@@ -1991,39 +1992,77 @@ Response (`AccountResponses.Me`):
 }
 ```
 
-### `GET User/getRiwayatDompet`
+### `GET buyer/wallets`
 
-App method: `UserApi.getWalletRecords`.
+App method: `UserApi.wallets`.
 
-`jenisDompet`: "potongantransaksi" for the "Potongan Transaksi" tab, or null for "Semua". The Referral tab is gone: referral gives points, listed by `GET buyer/points` ([laukpauk-mobile#83](https://github.com/roysitumorang/laukpauk-mobile/pull/83)).
+Histori Dompet: the signed-in buyer's wallet history, newest first. Every change to the wallet writes a signed row, so the rows add up to the `wallet` of `GET buyer/users/me`. The tabs are "Semua" (no filter), "Potongan Transaksi" (`wallet_transfer_type=0`) and "Pengembalian" (`wallet_transfer_type=1&wallet_transfer_type=2&wallet_transfer_type=4`). `wallet_transfer_type` can be repeated:
+
+| Value | Type | Label in the app | Amount |
+|---|---|---|---|
+| 0 | payment: wallet spent on a transaction | Potongan Transaksi | negative |
+| 1 | cancellation refund: a cancelled transaction's `payment_amount` when it was paid, plus the wallet it spent | Pengembalian Dana | positive |
+| 2 | revision refund: a completed transaction's `refund_amount` | Pengembalian Revisi | positive |
+| 3 | payout to the buyer's bank | Penarikan | negative |
+| 4 | a rejected payout given back | Penarikan Ditolak | positive |
+
+Another value answers `400 wallet_transfer_type: not found`. Query: `limit` (the app sends 100). The page is in the backend's `data` envelope, like `GET buyer/points`. The app requests `data.links.next` until it is empty, and shows each row's type, `description`, `created_at` and `amount`. A `"jenisDompet": "potongantransaksi"` route argument opens the Potongan Transaksi tab ([laukpauk-mobile#89](https://github.com/roysitumorang/laukpauk-mobile/pull/89)).
 
 Request:
 
 ```http
-GET User/getRiwayatDompet?jenisDompet=<jenisDompet>
+GET buyer/wallets?limit=100&wallet_transfer_type=0
 Authorization: Bearer <JWT>
 ```
 
-Response (`AccountResponses.RiwayatDompetList`):
+Response (`BuyerWallet.Envelope`):
 
 ```json
 {
-  "riwayatDompet": [
-    {
-      "jenis": "string",
-      "keterangan": "string",
-      "createdAt": "string",
-      "nilai": 0
-    }
-  ]
+  "status_code": 200,
+  "status": "OK",
+  "message": "",
+  "data": {
+    "links": {
+      "first": "https://sadia.id/v1/buyer/wallets?limit=100&page=1",
+      "previous": "",
+      "current": "https://sadia.id/v1/buyer/wallets?limit=100&page=1",
+      "next": "",
+      "last": "https://sadia.id/v1/buyer/wallets?limit=100&page=1"
+    },
+    "info": {
+      "limit": 100,
+      "page": 1,
+      "pages": 1,
+      "total": 1
+    },
+    "rows": [
+      {
+        "id": "string",
+        "user_id": "string",
+        "wallet_transfer_type": 1,
+        "transaction_id": "string",
+        "transaction_reference_number": "LP26334201ABCD",
+        "amount": 50000,
+        "description": "Pengembalian dana transaksi LP26334201ABCD yang dibatalkan",
+        "created_at": "2026-12-10T09:00:00+07:00"
+      }
+    ]
+  }
 }
 ```
+
+### `GET` `data.links.next` of `buyer/wallets`
+
+App method: `UserApi.walletsPage`.
+
+The next page, requested as is while `data.links.next` isn't empty. Same response as `GET buyer/wallets`.
 
 ### `GET buyer/points`
 
 App method: `UserApi.points`.
 
-The Poin screen: the signed-in buyer's points history, newest first, in tabs "Semua" (no filter), "Referral" (`point_type=0`) and "Belanja" (`point_type=1`). Query: `limit` (the app sends 100) and `point_type`: 0 referral (a referral code's points, the owner's or the user's), 1 shopping (the points of a period), 2 spent on a transaction (a negative amount). Another `point_type` answers `400 point_type: not found`. The page is in the backend's `data` envelope: `links` (`next` is the full URL of the next page, empty on the last), `info` and `rows`. The app requests `data.links.next` until it is empty and shows each row's `description` and `amount` ([laukpauk-mobile#83](https://github.com/roysitumorang/laukpauk-mobile/pull/83)).
+The Poin screen: the signed-in buyer's points history, newest first, in tabs "Semua" (no filter), "Referral" (`point_type=0`) and "Belanja" (`point_type=1`). Query: `limit` (the app sends 100) and `point_type`: 0 referral (a referral code's points, the owner's or the user's), 1 shopping (the points of a period), 2 spent on a transaction (a negative amount, recorded when the transaction is created), 3 given back when that transaction is cancelled (shown under "Semua"). Another `point_type` answers `400 point_type: not found`. The page is in the backend's `data` envelope: `links` (`next` is the full URL of the next page, empty on the last), `info` and `rows`. The app requests `data.links.next` until it is empty and shows each row's `description` and `amount` ([laukpauk-mobile#83](https://github.com/roysitumorang/laukpauk-mobile/pull/83)).
 
 Request:
 
