@@ -51,6 +51,7 @@ type TransactionService interface {
 		request *models.Transaction,
 	) (*models.Transaction, error)
 	AutoCompleteTransactions(ctx context.Context) error
+	AccumulatePointEarnings(ctx context.Context) error
 	FindVouchersUsages(
 		ctx context.Context,
 		userID uuid.UUID,
@@ -73,6 +74,8 @@ type transactionService struct {
 	voucherRepository            repositories.VoucherRepository
 	promotionRepository          repositories.PromotionRepository
 	pointSpendingCapRepository   repositories.PointSpendingCapRepository
+	pointEarningCapRepository    repositories.PointEarningCapRepository
+	pointEarningRepository       repositories.PointEarningRepository
 	pointRepository              repositories.PointRepository
 	productVariantRepository     repositories.ProductVariantRepository
 	paymentChannelRepository     repositories.PaymentChannelRepository
@@ -91,6 +94,8 @@ func NewTransactionService(
 	voucherRepository repositories.VoucherRepository,
 	promotionRepository repositories.PromotionRepository,
 	pointSpendingCapRepository repositories.PointSpendingCapRepository,
+	pointEarningCapRepository repositories.PointEarningCapRepository,
+	pointEarningRepository repositories.PointEarningRepository,
 	pointRepository repositories.PointRepository,
 	productVariantRepository repositories.ProductVariantRepository,
 	paymentChannelRepository repositories.PaymentChannelRepository,
@@ -108,6 +113,8 @@ func NewTransactionService(
 		voucherRepository:            voucherRepository,
 		promotionRepository:          promotionRepository,
 		pointSpendingCapRepository:   pointSpendingCapRepository,
+		pointEarningCapRepository:    pointEarningCapRepository,
+		pointEarningRepository:       pointEarningRepository,
 		pointRepository:              pointRepository,
 		productVariantRepository:     productVariantRepository,
 		paymentChannelRepository:     paymentChannelRepository,
@@ -1050,6 +1057,150 @@ func (q *transactionService) AutoCompleteTransactions(ctx context.Context) error
 			point.CreatedAt = models.NanoTime{Time: now}
 			point.UpdatedAt = point.CreatedAt
 			if _, err = q.pointRepository.CreatePoint(ctx, tx, point); err != nil {
+				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreatePoint")
+				return err
+			}
+		}
+	}
+	if err = tx.Commit(ctx); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		return err
+	}
+	return nil
+}
+
+// AccumulatePointEarnings gives buyers their shopping points. A buyer's first period starts on the day of their
+// first completed transaction and lasts points_accumulation_window_in_days days, each next period the same number
+// of days after it. Once a period's last day is over, the shopping cost of the transactions completed in it is
+// matched against point_earning_caps: the earned points are recorded in point_earnings (0 too, so the period isn't
+// counted again), added to the buyer's points and listed in the points history.
+func (q *transactionService) AccumulatePointEarnings(ctx context.Context) error {
+	ctxt := "TransactionService-AccumulatePointEarnings"
+	setting, err := q.settingRepository.FindSetting(ctx)
+	if errors.Is(err, models.ErrSettingNotFound) {
+		return nil
+	}
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
+		return err
+	}
+	days := int(setting.PointsAccumulationWindowInDays)
+	if days < 1 {
+		return nil
+	}
+	transactions, _, _, err := q.transactionRepository.FindTransactions(
+		ctx,
+		models.NewTransactionFilter().
+			WithTransactionStatuses(models.TransactionStatusCompleted),
+	)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindTransactions")
+		return err
+	}
+	mapTransactions := map[uuid.UUID][]*models.Transaction{}
+	for _, transaction := range transactions {
+		if transaction.CompletedAt != nil {
+			mapTransactions[transaction.UserID] = append(mapTransactions[transaction.UserID], transaction)
+		}
+	}
+	if len(mapTransactions) == 0 {
+		return nil
+	}
+	now := time.Now().In(time.Local)
+	tx, err := repositories.BeginTx(ctx)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		return err
+	}
+	defer func(ctx context.Context) {
+		if err = tx.Rollback(ctx); errors.Is(err, pgx.ErrTxClosed) {
+			err = nil
+		}
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
+		}
+	}(ctx)
+	for userID, userTransactions := range mapTransactions {
+		first := userTransactions[0].CompletedAt.In(time.Local)
+		for _, transaction := range userTransactions {
+			if completedAt := transaction.CompletedAt.In(time.Local); completedAt.Before(first) {
+				first = completedAt
+			}
+		}
+		pointEarnings, _, _, err := q.pointEarningRepository.FindPointEarnings(
+			ctx,
+			models.NewPointEarningFilter().
+				WithUserIDs(userID),
+		)
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPointEarnings")
+			return err
+		}
+		mapPeriods := make(map[int64]struct{}, len(pointEarnings))
+		for _, pointEarning := range pointEarnings {
+			mapPeriods[pointEarning.StartDate.UnixNano()] = struct{}{}
+		}
+		for start := time.Date(first.Year(), first.Month(), first.Day(), 0, 0, 0, 0, time.Local); ; start = start.AddDate(0, 0, days) {
+			end := start.AddDate(0, 0, days)
+			if end.After(now) {
+				break
+			}
+			if _, ok := mapPeriods[start.UnixNano()]; ok {
+				continue
+			}
+			var shoppingCost int64
+			for _, transaction := range userTransactions {
+				if !transaction.CompletedAt.Before(start) && transaction.CompletedAt.Before(end) {
+					shoppingCost += transaction.RevisedShoppingCost
+				}
+			}
+			var earnedPoints int64
+			if shoppingCost > 0 {
+				pointEarningCap, err := q.pointEarningCapRepository.FindPointEarningCap(
+					ctx,
+					models.NewPointEarningCapFilter().
+						WithRecordStatuses(models.RecordStatusActive).
+						WithShoppingCost(shoppingCost, shoppingCost),
+				)
+				if err != nil && !errors.Is(err, models.ErrPointEarningCapNotFound) {
+					helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPointEarningCap")
+					return err
+				}
+				if pointEarningCap != nil {
+					earnedPoints = pointEarningCap.EarnedPoints
+				}
+			}
+			if _, err = q.pointEarningRepository.CreatePointEarning(ctx, tx, &models.PointEarning{
+				UserID:    userID,
+				StartDate: models.NanoTime{Time: start},
+				EndDate:   models.NanoTime{Time: end},
+				Amount:    int(earnedPoints),
+				CreatedAt: models.NanoTime{Time: now},
+				UpdatedAt: models.NanoTime{Time: now},
+			}); err != nil {
+				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreatePointEarning")
+				return err
+			}
+			if earnedPoints < 1 {
+				continue
+			}
+			if _, err = q.userRepository.AddUserBalances(ctx, tx, userID, earnedPoints, 0, now); err != nil {
+				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
+				return err
+			}
+			if _, err = q.pointRepository.CreatePoint(ctx, tx, &models.Point{
+				RecordStatus: models.RecordStatusActive,
+				PointType:    models.PointTypeReward,
+				UserID:       userID,
+				Amount:       earnedPoints,
+				Description: helper.Sprintf(
+					"Poin belanja %s - %s",
+					start.Format("2 Jan 2006"),
+					end.AddDate(0, 0, -1).Format("2 Jan 2006"),
+				),
+				CreatedAt: models.NanoTime{Time: now},
+				UpdatedAt: models.NanoTime{Time: now},
+			}); err != nil {
 				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreatePoint")
 				return err
 			}
