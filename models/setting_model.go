@@ -56,6 +56,9 @@ func (q *Setting) Validate() error {
 	if err != nil {
 		return fmt.Errorf("whatsapp_phone_number: %w", err)
 	}
+	if !phonenumbers.IsValidNumber(whatsappPhoneNumber) {
+		return errors.New("whatsapp_phone_number: is invalid")
+	}
 	q.WhatsappPhoneNumber = phonenumbers.Format(whatsappPhoneNumber, phonenumbers.E164)
 	now := time.Now().In(time.Local)
 	if q.VacationMode {

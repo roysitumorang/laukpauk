@@ -116,6 +116,9 @@ func (q *User) Validate() error {
 	if err != nil {
 		return fmt.Errorf("mobile_phone: %w", err)
 	}
+	if !phonenumbers.IsValidNumber(mobilePhone) {
+		return errors.New("mobile_phone: is invalid")
+	}
 	q.MobilePhone = phonenumbers.Format(mobilePhone, phonenumbers.E164)
 	if q.Email != nil {
 		if _, err = mail.ParseAddress(*q.Email); err != nil {
@@ -295,6 +298,9 @@ func (q *SignUp) Validate() error {
 	if err != nil {
 		return fmt.Errorf("mobile_phone: %w", err)
 	}
+	if !phonenumbers.IsValidNumber(mobilePhone) {
+		return errors.New("mobile_phone: is invalid")
+	}
 	q.MobilePhone = phonenumbers.Format(mobilePhone, phonenumbers.E164)
 	if q.Base64Password = strings.TrimSpace(q.Base64Password); q.Base64Password == "" {
 		return errors.New("password: is required")
@@ -451,6 +457,9 @@ func (q *UserAccount) Validate(passwordRequired, addressRequired bool) error {
 	if err != nil {
 		return fmt.Errorf("mobile_phone: %w", err)
 	}
+	if !phonenumbers.IsValidNumber(mobilePhone) {
+		return errors.New("mobile_phone: is invalid")
+	}
 	q.MobilePhone = phonenumbers.Format(mobilePhone, phonenumbers.E164)
 	if q.Email != nil {
 		if *q.Email = strings.ToLower(strings.TrimSpace(*q.Email)); *q.Email == "" {
@@ -563,6 +572,9 @@ func (q *SellerAccount) Validate(creating bool) error {
 	mobilePhone, err := phonenumbers.Parse(q.MobilePhone, "ID")
 	if err != nil {
 		return fmt.Errorf("mobile_phone: %w", err)
+	}
+	if !phonenumbers.IsValidNumber(mobilePhone) {
+		return errors.New("mobile_phone: is invalid")
 	}
 	q.MobilePhone = phonenumbers.Format(mobilePhone, phonenumbers.E164)
 	if q.Email != nil {
