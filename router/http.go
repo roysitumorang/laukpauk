@@ -172,6 +172,7 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 				{From: "/v1/buyer/point_earning_caps", To: "/point_earning_caps/v1/buyer"},
 				{From: "/v1/buyer/point_spending_caps", To: "/point_spending_caps/v1/buyer"},
 				{From: "/v1/buyer/points", To: "/points/v1/buyer"},
+				{From: "/v1/buyer/wallets", To: "/wallets/v1/buyer"},
 				{From: "/v1/buyer/photos/*", To: "/photos/v1/buyer/$1"},
 				{From: "/v1/buyer/payment_channels", To: "/payment_channels/v1/buyer"},
 				{From: "/v1/buyer/recipes", To: "/recipes/v1/buyer"},
@@ -273,6 +274,11 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 		q.UserService,
 		q.JsonWebTokenService,
 	).Mount(app.Group("/points"))
+	controllers.NewWalletController(
+		q.WalletService,
+		q.UserService,
+		q.JsonWebTokenService,
+	).Mount(app.Group("/wallets"))
 	controllers.NewVoucherController(
 		q.VoucherService,
 		q.JsonWebTokenService,

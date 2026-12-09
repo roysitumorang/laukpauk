@@ -42,7 +42,7 @@ func (q *pointController) Mount(r fiber.Router) {
 }
 
 // V1BuyerIndex lists the signed-in buyer's points history, newest first; point_type filters it (0 referral,
-// 1 shopping, 2 spent on a transaction).
+// 1 shopping, 2 spent on a transaction, 3 given back when that transaction is cancelled).
 func (q *pointController) V1BuyerIndex(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "PointController-V1BuyerIndex"
