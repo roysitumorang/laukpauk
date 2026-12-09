@@ -37,6 +37,8 @@ type Product struct {
 	DeletedAt           *NanoTime         `json:"deleted_at"`
 	DeletionReason      *string           `json:"deletion_reason"`
 	Variants            []*ProductVariant `json:"variants"`
+	// buyer product detail only: up to 10 other ready-stock products of the same category
+	OtherProducts []*Product `json:"other_products,omitempty"`
 }
 
 func (q *Product) Validate() error {
