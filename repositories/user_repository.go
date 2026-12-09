@@ -65,6 +65,13 @@ type UserRepository interface {
 		tx pgx.Tx,
 		userID uuid.UUID,
 	) (*models.User, error)
+	SaveSignIn(
+		ctx context.Context,
+		tx pgx.Tx,
+		userID uuid.UUID,
+		signedInAt models.NanoTime,
+		ip string,
+	) (*models.User, error)
 	ConfirmOtp(
 		ctx context.Context,
 		tx pgx.Tx,
@@ -1243,6 +1250,115 @@ func (q *userRepository) AddFailedAttempts(
 			, deactivation_reason`,
 		userID,
 		lockedAt,
+	).Scan(
+		&response.ID,
+		&response.Role,
+		&response.Status,
+		&response.Name,
+		&response.UnconfirmedMobilePhone,
+		&response.MobilePhoneConfirmedAt,
+		&response.MobilePhone,
+		&response.Username,
+		&response.EncryptedPassword,
+		&response.PasswordChangedAt,
+		&response.SignInCount,
+		&response.CurrentSignInAt,
+		&response.LastSignInAt,
+		&response.CurrentSignInIP,
+		&response.LastSignInIP,
+		&response.FailedAttempts,
+		&response.LockedAt,
+		&response.OtpSecret,
+		&response.OtpExpiredAt,
+		&response.OtpPurpose,
+		&response.OtpChallenge,
+		&response.OtpConfirmedAt,
+		&response.Photo,
+		&response.UserLevel,
+		&response.ReferralCode,
+		&response.ReferrerID,
+		&response.ReferralPoints,
+		&response.RewardPoints,
+		&response.Wallet,
+		&response.CreatedBy,
+		&response.CreatedAt,
+		&response.UpdatedBy,
+		&response.UpdatedAt,
+		&response.DeactivatedBy,
+		&response.DeactivatedAt,
+		&response.DeactivationReason,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, models.ErrUserNotFound
+	}
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		return nil, err
+	}
+	return &response, nil
+}
+
+// SaveSignIn records a successful sign-in at signedInAt from ip: the count goes up, the previous sign-in becomes the
+// last one, and failed attempts and a lock are cleared.
+func (q *userRepository) SaveSignIn(
+	ctx context.Context,
+	tx pgx.Tx,
+	userID uuid.UUID,
+	signedInAt models.NanoTime,
+	ip string,
+) (*models.User, error) {
+	ctxt := "UserRepository-SaveSignIn"
+	var response models.User
+	err := tx.QueryRow(
+		ctx,
+		`UPDATE users SET
+			sign_in_count = sign_in_count + 1
+			, last_sign_in_at = current_sign_in_at
+			, last_sign_in_ip = current_sign_in_ip
+			, current_sign_in_at = $2
+			, current_sign_in_ip = $3
+			, failed_attempts = 0
+			, locked_at = NULL
+		WHERE id = $1
+		RETURNING id
+			, role
+			, status
+			, name
+			, unconfirmed_mobile_phone
+			, mobile_phone_confirmed_at
+			, mobile_phone
+			, username
+			, encrypted_password
+			, password_changed_at
+			, sign_in_count
+			, current_sign_in_at
+			, last_sign_in_at
+			, current_sign_in_ip
+			, last_sign_in_ip
+			, failed_attempts
+			, locked_at
+			, otp_secret
+			, otp_expired_at
+			, otp_purpose
+			, otp_challenge
+			, otp_confirmed_at
+			, photo
+			, user_level
+			, referral_code
+			, referrer_id
+			, referral_points
+			, reward_points
+			, wallet
+			, created_by
+			, created_at
+			, updated_by
+			, updated_at
+			, deactivated_by
+			, deactivated_at
+			, deactivation_reason`,
+		userID,
+		signedInAt,
+		ip,
 	).Scan(
 		&response.ID,
 		&response.Role,
