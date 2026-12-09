@@ -21,9 +21,9 @@ type Setting struct {
 	VoucherEnabled                       bool            `json:"voucher_enabled"`
 	ReferralPointsEnabled                bool            `json:"referral_points_enabled"`
 	ReferralPointsMinimumShoppingCost    int64           `json:"referral_points_minimum_shopping_cost"`
-	ReferralPointsAmount                 int64           `json:"referral_points_amount"`
-	ReferralPointsSlots                  []int64         `json:"referral_points_slots"`
-	ReferralPointsExpense                int64           `json:"referral_points_expense"`
+	ReferrerPointsAmount                 int64           `json:"referrer_points_amount"`
+	ReferrerPointsSlots                  []int64         `json:"referrer_points_slots"`
+	RefereePoints                        int64           `json:"referee_points"`
 	RewardPointsAccumulationWindowInDays int16           `json:"reward_points_accumulation_window_in_days"`
 	DeliveryOriginLongitude              decimal.Decimal `json:"delivery_origin_longitude"`
 	DeliveryOriginLatitude               decimal.Decimal `json:"delivery_origin_latitude"`
@@ -90,18 +90,21 @@ func (q *Setting) Validate() error {
 		q.VacationEndDate = nil
 	}
 	if q.ReferralPointsEnabled {
-		if q.ReferralPointsAmount > 0 && len(q.ReferralPointsSlots) == 0 {
-			return errors.New("referral_points_slots: is required")
+		if q.ReferrerPointsAmount > 0 && len(q.ReferrerPointsSlots) == 0 {
+			return errors.New("referrer_points_slots: is required")
 		}
-		var referralPointsSlots int64
-		for i, referralPointSlot := range q.ReferralPointsSlots {
-			if referralPointSlot < 1 {
-				return fmt.Errorf("referral_points_slots[%d]: should exceed 0", i)
+		var referrerPointsSlots int64
+		for i, referrerPointsSlot := range q.ReferrerPointsSlots {
+			if referrerPointsSlot < 1 {
+				return fmt.Errorf("referrer_points_slots[%d]: should exceed 0", i)
 			}
-			referralPointsSlots += referralPointSlot
+			referrerPointsSlots += referrerPointsSlot
 		}
-		if q.ReferralPointsAmount != referralPointsSlots {
-			return errors.New("referral_points_slots: should match referral_points_amount")
+		if q.ReferrerPointsAmount != referrerPointsSlots {
+			return errors.New("referrer_points_slots: should match referrer_points_amount")
+		}
+		if q.RefereePoints < 0 {
+			return errors.New("referee_points: should not be negative")
 		}
 	}
 	if q.PaymentTerms < 1 {
