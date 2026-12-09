@@ -1842,6 +1842,41 @@ await step('points: shopping points accumulate once a period is over (CLI)', asy
   if (want < 1 || !earnings.startsWith(`1|${want}|${days}`) || after - before !== want || rewardRows !== (want > 0 ? `1|${want}` : '0|0')) throw new Error('shopping points were not accumulated once');
 });
 
+await step('receive: a buyer confirms or complains, auto-complete skips the complaint, the seller cancels it', async () => {
+  const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
+  const token = (await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login: 'tamuref', password: Buffer.from('rahasia123').toString('base64') })).json.data.id_token;
+  // three shipped orders of the buyer, copied from a seeded one and shipped long enough ago to be completed automatically
+  const columns = sql(`SELECT string_agg(column_name, ', ' ORDER BY ordinal_position) FROM information_schema.columns
+    WHERE table_name = 'transactions' AND column_name NOT IN ('id', 'reference_number', 'user_id', 'status', 'sub_status', 'shipped_at')`);
+  const shippedAt = BigInt(Date.now() - 2 * 86400000) * 1000000n;
+  const [plain, complained, untouched] = ['LP26334101RCV1', 'LP26334102RCV2', 'LP26334103RCV3'].map((ref) => sql(`INSERT INTO transactions
+    (reference_number, user_id, status, sub_status, shipped_at, ${columns})
+    SELECT '${ref}', (SELECT id FROM users WHERE username = 'tamuref'), 4, 4, ${shippedAt}, ${columns}
+    FROM transactions WHERE reference_number = 'LP26334001E2E1' RETURNING id`).split('\n')[0]);
+  const received = await apiAs(token, 'PUT', `/v1/buyer/transactions/${plain}/receive`, {});
+  const again = await apiAs(token, 'PUT', `/v1/buyer/transactions/${plain}/receive`, { complaint: 'Telat' });
+  const complaint = await apiAs(token, 'PUT', `/v1/buyer/transactions/${complained}/receive`, { complaint: '  Tahu hancur  ' });
+  console.log(`   receive: ${received.status} ${received.json?.message} (sub ${received.json?.data?.sub_status}); again: ${again.status}; complaint: ${complaint.status} ${complaint.json?.message} (sub ${complaint.json?.data?.sub_status}, "${complaint.json?.data?.complaint}")`);
+  if (received.status !== 200 || received.json.data.sub_status !== 5 || !received.json.data.received_at || received.json.data.complaint !== null) throw new Error('a plain receipt was not saved');
+  if (again.status !== 404) throw new Error('a confirmed order was confirmed again');
+  if (complaint.status !== 200 || complaint.json.data.sub_status !== 6 || complaint.json.data.complaint !== 'Tahu hancur') throw new Error('the complaint was not saved');
+  // auto-complete completes the received and the untouched orders, not the complained one
+  execFileSync('./laukpauk', ['transaction', 'autocomplete'], { cwd: '../../backend' });
+  const states = [plain, complained, untouched].map((id) => sql(`SELECT status || '/' || sub_status FROM transactions WHERE id = '${id}'`)).join(' ');
+  console.log(`   after autocomplete: ${states}`);
+  if (states !== '7/7 4/6 7/7') throw new Error('auto-complete did not skip only the complaint');
+  // the seller sees the complaint and cancels the order after talking to the buyer
+  await page.goto(`${APP}#/transactions/${complained}`);
+  await page.locator('.alert-danger', { hasText: 'Tahu hancur' }).waitFor();
+  await page.getByRole('button', { name: 'Tandai selesai' }).waitFor();
+  await page.getByRole('button', { name: 'Batalkan pesanan' }).click();
+  await modal().getByRole('button', { name: 'Batalkan pesanan' }).click();
+  await toast('Pesanan dibatalkan.');
+  const cancelled = sql(`SELECT status, sub_status, cancelled_by IS NOT NULL, cancellation_reason IS NULL, complaint FROM transactions WHERE id = '${complained}'`);
+  console.log(`   cancelled: ${cancelled}`);
+  if (cancelled !== '8|8|t|t|Tahu hancur') throw new Error('the complained order was not cancelled');
+});
+
 await step('profile: the seller edits their own profile and photo', async () => {
   await closeToasts();
   await page.getByRole('button', { name: 'Profil' }).click();
