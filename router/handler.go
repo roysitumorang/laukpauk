@@ -189,6 +189,8 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		voucherRepository,
 		promotionRepository,
 		pointSpendingCapRepository,
+		pointEarningCapRepository,
+		pointEarningRepository,
 		pointRepository,
 		productVariantRepository,
 		paymentChannelRepository,
