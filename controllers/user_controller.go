@@ -60,6 +60,8 @@ func (q *userController) Mount(r fiber.Router) {
 		Post("/password_reset/confirm", q.V1SellerResetPassword).
 		Get("/me", sellerKeyAuth, q.V1SellerMe).
 		Put("/password", sellerKeyAuth, q.V1SellerChangePassword).
+		Post("/mobile_phone/confirmation", sellerKeyAuth, q.V1SellerRequestMobilePhoneConfirmation).
+		Post("/mobile_phone/confirm", sellerKeyAuth, q.V1SellerConfirmMobilePhone).
 		Post("/mobile_phone/change", sellerKeyAuth, q.V1SellerChangeMobilePhone).
 		Post("/mobile_phone/change/confirm", sellerKeyAuth, q.V1SellerConfirmMobilePhoneChange).
 		Delete("/sign_out", sellerKeyAuth, q.V1SellerSignOut).
@@ -692,8 +694,8 @@ func (q *userController) signInWhatsapp(c fiber.Ctx, role, ctxt string) error {
 	user.FailedAttempts = 0
 	user.LockedAt = nil
 	q.userService.ClearOtp(user)
-	// the code came from the buyer's WhatsApp, which confirms the mobile phone
-	if role == models.RoleBuyer && user.MobilePhoneConfirmedAt == nil {
+	// the code came from the account's WhatsApp, which confirms the mobile phone
+	if user.MobilePhoneConfirmedAt == nil {
 		user.MobilePhoneConfirmedAt = new(models.NanoTime{Time: now})
 	}
 	response, err := q.userService.UpdateUser(ctx, tx, user)
@@ -1195,11 +1197,18 @@ func (q *userController) V1BuyerSignOut(c fiber.Ctx) error {
 		SendStatus(c)
 }
 
-// V1BuyerRequestMobilePhoneConfirmation answers a code for the signed-in buyer to send from their WhatsApp to
-// confirm the mobile phone, with the wa.me link and the challenge to poll mobile_phone/confirm with.
+func (q *userController) V1SellerRequestMobilePhoneConfirmation(c fiber.Ctx) error {
+	return q.requestMobilePhoneConfirmation(c, "UserController-V1SellerRequestMobilePhoneConfirmation")
+}
+
 func (q *userController) V1BuyerRequestMobilePhoneConfirmation(c fiber.Ctx) error {
+	return q.requestMobilePhoneConfirmation(c, "UserController-V1BuyerRequestMobilePhoneConfirmation")
+}
+
+// requestMobilePhoneConfirmation answers a code for the signed-in user to send from their WhatsApp to confirm the
+// mobile phone, with the wa.me link and the challenge to poll mobile_phone/confirm with.
+func (q *userController) requestMobilePhoneConfirmation(c fiber.Ctx, ctxt string) error {
 	ctx := c.Context()
-	ctxt := "UserController-V1BuyerRequestMobilePhoneConfirmation"
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	if currentUser.MobilePhoneConfirmedAt != nil {
 		return helper.NewResponse(fiber.StatusOK).
@@ -1254,12 +1263,19 @@ func (q *userController) V1BuyerRequestMobilePhoneConfirmation(c fiber.Ctx) erro
 		JSON(c)
 }
 
-// V1BuyerConfirmMobilePhone is polled after mobile_phone/confirmation: 202 while the code hasn't come from the
-// buyer's WhatsApp, 200 with the updated user once it has and the mobile phone is confirmed (200 without data when
-// it already was), 410 once it expired, and 422 for a challenge that isn't the buyer's current one.
+func (q *userController) V1SellerConfirmMobilePhone(c fiber.Ctx) error {
+	return q.confirmMobilePhone(c, "UserController-V1SellerConfirmMobilePhone")
+}
+
 func (q *userController) V1BuyerConfirmMobilePhone(c fiber.Ctx) error {
+	return q.confirmMobilePhone(c, "UserController-V1BuyerConfirmMobilePhone")
+}
+
+// confirmMobilePhone is polled after mobile_phone/confirmation: 202 while the code hasn't come from the user's
+// WhatsApp, 200 with the updated user once it has and the mobile phone is confirmed (200 without data when it
+// already was), 410 once it expired, and 422 for a challenge that isn't the user's current one.
+func (q *userController) confirmMobilePhone(c fiber.Ctx, ctxt string) error {
 	ctx := c.Context()
-	ctxt := "UserController-V1BuyerConfirmMobilePhone"
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	request, statusCode, err := sanitizers.ConfirmMobilePhone(ctx, c)
 	if err != nil {
