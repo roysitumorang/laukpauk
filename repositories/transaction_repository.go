@@ -145,18 +145,15 @@ func (q *transactionRepository) FindTransactions(
 		, payment_captured_at
 		, payment_id
 		, paid_at
-		, withdrawal_requested_at
-		, withdrawal_reason
-		, withdrawn_by
-		, withdrawn_at
+		, cancellation_requested_at
+		, cancellation_reason
+		, cancelled_by
 		, processed_by
 		, processed_at
 		, revised_shopping_cost
 		, revised_discounted_shopping_cost
 		, revised_payment_amount
 		, refund_amount
-		, refunded_at
-		, refund_id
 		, shipped_by
 		, shipped_at
 		, delivery_actual_cost
@@ -294,18 +291,15 @@ func (q *transactionRepository) FindTransactions(
 			&transaction.PaymentCapturedAt,
 			&transaction.PaymentID,
 			&transaction.PaidAt,
-			&transaction.WithdrawalRequestedAt,
-			&transaction.WithdrawalReason,
-			&transaction.WithdrawnBy,
-			&transaction.WithdrawnAt,
+			&transaction.CancellationRequestedAt,
+			&transaction.CancellationReason,
+			&transaction.CancelledBy,
 			&transaction.ProcessedBy,
 			&transaction.ProcessedAt,
 			&transaction.RevisedShoppingCost,
 			&transaction.RevisedDiscountedShoppingCost,
 			&transaction.RevisedPaymentAmount,
 			&transaction.RefundAmount,
-			&transaction.RefundedAt,
-			&transaction.RefundID,
 			&transaction.ShippedBy,
 			&transaction.ShippedAt,
 			&transaction.DeliveryActualCost,
@@ -449,18 +443,15 @@ func (q *transactionRepository) FindTransaction(
 			, payment_captured_at
 			, payment_id
 			, paid_at
-			, withdrawal_requested_at
-			, withdrawal_reason
-			, withdrawn_by
-			, withdrawn_at
+			, cancellation_requested_at
+			, cancellation_reason
+			, cancelled_by
 			, processed_by
 			, processed_at
 			, revised_shopping_cost
 			, revised_discounted_shopping_cost
 			, revised_payment_amount
 			, refund_amount
-			, refunded_at
-			, refund_id
 			, shipped_by
 			, shipped_at
 			, delivery_actual_cost
@@ -526,18 +517,15 @@ func (q *transactionRepository) FindTransaction(
 		&response.PaymentCapturedAt,
 		&response.PaymentID,
 		&response.PaidAt,
-		&response.WithdrawalRequestedAt,
-		&response.WithdrawalReason,
-		&response.WithdrawnBy,
-		&response.WithdrawnAt,
+		&response.CancellationRequestedAt,
+		&response.CancellationReason,
+		&response.CancelledBy,
 		&response.ProcessedBy,
 		&response.ProcessedAt,
 		&response.RevisedShoppingCost,
 		&response.RevisedDiscountedShoppingCost,
 		&response.RevisedPaymentAmount,
 		&response.RefundAmount,
-		&response.RefundedAt,
-		&response.RefundID,
 		&response.ShippedBy,
 		&response.ShippedAt,
 		&response.DeliveryActualCost,
@@ -737,18 +725,15 @@ func (q *transactionRepository) CreateTransaction(
 			, payment_captured_at
 			, payment_id
 			, paid_at
-			, withdrawal_requested_at
-			, withdrawal_reason
-			, withdrawn_by
-			, withdrawn_at
+			, cancellation_requested_at
+			, cancellation_reason
+			, cancelled_by
 			, processed_by
 			, processed_at
 			, revised_shopping_cost
 			, revised_discounted_shopping_cost
 			, revised_payment_amount
 			, refund_amount
-			, refunded_at
-			, refund_id
 			, shipped_by
 			, shipped_at
 			, delivery_actual_cost
@@ -855,18 +840,15 @@ func (q *transactionRepository) CreateTransaction(
 		&response.PaymentCapturedAt,
 		&response.PaymentID,
 		&response.PaidAt,
-		&response.WithdrawalRequestedAt,
-		&response.WithdrawalReason,
-		&response.WithdrawnBy,
-		&response.WithdrawnAt,
+		&response.CancellationRequestedAt,
+		&response.CancellationReason,
+		&response.CancelledBy,
 		&response.ProcessedBy,
 		&response.ProcessedAt,
 		&response.RevisedShoppingCost,
 		&response.RevisedDiscountedShoppingCost,
 		&response.RevisedPaymentAmount,
 		&response.RefundAmount,
-		&response.RefundedAt,
-		&response.RefundID,
 		&response.ShippedBy,
 		&response.ShippedAt,
 		&response.DeliveryActualCost,
@@ -1084,18 +1066,15 @@ func (q *transactionRepository) UpdateTransaction(
 			, payment_captured_at
 			, payment_id
 			, paid_at
-			, withdrawal_requested_at
-			, withdrawal_reason
-			, withdrawn_by
-			, withdrawn_at
+			, cancellation_requested_at
+			, cancellation_reason
+			, cancelled_by
 			, processed_by
 			, processed_at
 			, revised_shopping_cost
 			, revised_discounted_shopping_cost
 			, revised_payment_amount
 			, refund_amount
-			, refunded_at
-			, refund_id
 			, shipped_by
 			, shipped_at
 			, delivery_actual_cost
@@ -1160,18 +1139,15 @@ func (q *transactionRepository) UpdateTransaction(
 		&response.PaymentCapturedAt,
 		&response.PaymentID,
 		&response.PaidAt,
-		&response.WithdrawalRequestedAt,
-		&response.WithdrawalReason,
-		&response.WithdrawnBy,
-		&response.WithdrawnAt,
+		&response.CancellationRequestedAt,
+		&response.CancellationReason,
+		&response.CancelledBy,
 		&response.ProcessedBy,
 		&response.ProcessedAt,
 		&response.RevisedShoppingCost,
 		&response.RevisedDiscountedShoppingCost,
 		&response.RevisedPaymentAmount,
 		&response.RefundAmount,
-		&response.RefundedAt,
-		&response.RefundID,
 		&response.ShippedBy,
 		&response.ShippedAt,
 		&response.DeliveryActualCost,
@@ -1296,33 +1272,26 @@ func (q *transactionRepository) UpdateTransaction(
 		}
 		_, _ = fmt.Fprintf(sb, " paid_at = $%d", n)
 	}
-	if response.WithdrawalRequestedAt == nil && request.WithdrawalRequestedAt != nil {
-		params = append(params, request.WithdrawalRequestedAt)
+	if response.CancellationRequestedAt == nil && request.CancellationRequestedAt != nil {
+		params = append(params, request.CancellationRequestedAt)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
 		}
-		_, _ = fmt.Fprintf(sb, " withdrawal_requested_at = $%d", n)
+		_, _ = fmt.Fprintf(sb, " cancellation_requested_at = $%d", n)
 	}
-	if response.WithdrawalReason == nil && request.WithdrawalReason != nil {
-		params = append(params, request.WithdrawalReason)
+	if response.CancellationReason == nil && request.CancellationReason != nil {
+		params = append(params, request.CancellationReason)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
 		}
-		_, _ = fmt.Fprintf(sb, " withdrawal_reason = $%d", n)
+		_, _ = fmt.Fprintf(sb, " cancellation_reason = $%d", n)
 	}
-	if response.WithdrawnBy == nil && request.WithdrawnBy != nil {
-		params = append(params, request.WithdrawnBy)
+	if response.CancelledBy == nil && request.CancelledBy != nil {
+		params = append(params, request.CancelledBy)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
 		}
-		_, _ = fmt.Fprintf(sb, " withdrawn_by = $%d", n)
-	}
-	if response.WithdrawnAt == nil && request.WithdrawnAt != nil {
-		params = append(params, request.WithdrawnAt)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " withdrawn_at = $%d", n)
+		_, _ = fmt.Fprintf(sb, " cancelled_by = $%d", n)
 	}
 	if response.ProcessedBy == nil && request.ProcessedBy != nil {
 		params = append(params, request.ProcessedBy)
@@ -1365,20 +1334,6 @@ func (q *transactionRepository) UpdateTransaction(
 			_, _ = sb.WriteString(",")
 		}
 		_, _ = fmt.Fprintf(sb, " refund_amount = $%d", n)
-	}
-	if response.RefundedAt == nil && request.RefundedAt != nil {
-		params = append(params, request.RefundedAt)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " refunded_at = $%d", n)
-	}
-	if response.RefundID == nil && request.RefundID != nil {
-		params = append(params, request.RefundID)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " refund_id = $%d", n)
 	}
 	if response.ShippedBy == nil && request.ShippedBy != nil {
 		params = append(params, request.ShippedBy)
@@ -1474,18 +1429,15 @@ func (q *transactionRepository) UpdateTransaction(
 				, payment_captured_at
 				, payment_id
 				, paid_at
-				, withdrawal_requested_at
-				, withdrawal_reason
-				, withdrawn_by
-				, withdrawn_at
+				, cancellation_requested_at
+				, cancellation_reason
+				, cancelled_by
 				, processed_by
 				, processed_at
 				, revised_shopping_cost
 				, revised_discounted_shopping_cost
 				, revised_payment_amount
 				, refund_amount
-				, refunded_at
-				, refund_id
 				, shipped_by
 				, shipped_at
 				, delivery_actual_cost
@@ -1546,18 +1498,15 @@ func (q *transactionRepository) UpdateTransaction(
 			&response.PaymentCapturedAt,
 			&response.PaymentID,
 			&response.PaidAt,
-			&response.WithdrawalRequestedAt,
-			&response.WithdrawalReason,
-			&response.WithdrawnBy,
-			&response.WithdrawnAt,
+			&response.CancellationRequestedAt,
+			&response.CancellationReason,
+			&response.CancelledBy,
 			&response.ProcessedBy,
 			&response.ProcessedAt,
 			&response.RevisedShoppingCost,
 			&response.RevisedDiscountedShoppingCost,
 			&response.RevisedPaymentAmount,
 			&response.RefundAmount,
-			&response.RefundedAt,
-			&response.RefundID,
 			&response.ShippedBy,
 			&response.ShippedAt,
 			&response.DeliveryActualCost,

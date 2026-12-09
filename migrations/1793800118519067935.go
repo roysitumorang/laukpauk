@@ -13,10 +13,10 @@ func init() {
 		Version: 1793800118519067935,
 		Up: func(ctx context.Context, tx pgx.Tx) (err error) {
 			ctxt := "Migration-Up"
-			// withdrawals
+			// payouts
 			if _, err = tx.Exec(
 				ctx,
-				`CREATE TABLE withdrawals (
+				`CREATE TABLE payouts (
 					id UUID NOT NULL PRIMARY KEY DEFAULT uuidv7()
 					, user_id UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, recipient_name text NOT NULL
@@ -35,14 +35,14 @@ func init() {
 			}
 			if _, err = tx.Exec(
 				ctx,
-				`CREATE INDEX withdrawals_user_id_idx ON withdrawals (user_id);`,
+				`CREATE INDEX payouts_user_id_idx ON payouts (user_id);`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 				return
 			}
 			if _, err = tx.Exec(
 				ctx,
-				`CREATE INDEX withdrawals_reviewed_by_idx ON withdrawals (reviewed_by);`,
+				`CREATE INDEX payouts_reviewed_by_idx ON payouts (reviewed_by);`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 			}
@@ -52,7 +52,7 @@ func init() {
 			ctxt := "Migration-Down"
 			if _, err = tx.Exec(
 				ctx,
-				"DROP TABLE withdrawals",
+				"DROP TABLE payouts",
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 			}
