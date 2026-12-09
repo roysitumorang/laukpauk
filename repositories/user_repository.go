@@ -42,8 +42,7 @@ type UserRepository interface {
 		ctx context.Context,
 		tx pgx.Tx,
 		userID uuid.UUID,
-		referralPoints,
-		rewardPoints,
+		points,
 		wallet int64,
 		now time.Time,
 	) (*models.User, error)
@@ -149,8 +148,7 @@ func (q *userRepository) FindUsers(
 		, user_level
 		, referral_code
 		, referrer_id
-		, referral_points
-		, reward_points
+		, points
 		, wallet
 		, created_by
 		, created_at
@@ -234,8 +232,7 @@ func (q *userRepository) FindUsers(
 			&user.UserLevel,
 			&user.ReferralCode,
 			&user.ReferrerID,
-			&user.ReferralPoints,
-			&user.RewardPoints,
+			&user.Points,
 			&user.Wallet,
 			&user.CreatedBy,
 			&user.CreatedAt,
@@ -301,8 +298,7 @@ func (q *userRepository) FindUser(
 			, user_level
 			, referral_code
 			, referrer_id
-			, referral_points
-			, reward_points
+			, points
 			, wallet
 			, created_by
 			, created_at
@@ -342,8 +338,7 @@ func (q *userRepository) FindUser(
 		&response.UserLevel,
 		&response.ReferralCode,
 		&response.ReferrerID,
-		&response.ReferralPoints,
-		&response.RewardPoints,
+		&response.Points,
 		&response.Wallet,
 		&response.CreatedBy,
 		&response.CreatedAt,
@@ -516,8 +511,7 @@ func (q *userRepository) CreateUser(
 			, user_level
 			, referral_code
 			, referrer_id
-			, referral_points
-			, reward_points
+			, points
 			, wallet
 			, created_by
 			, created_at
@@ -530,7 +524,7 @@ func (q *userRepository) CreateUser(
 			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10
 			, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20
 			, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30
-			, $31, $32, $33, $34, $35
+			, $31, $32, $33, $34
 		)
 		RETURNING id
 			, role
@@ -558,8 +552,7 @@ func (q *userRepository) CreateUser(
 			, user_level
 			, referral_code
 			, referrer_id
-			, referral_points
-			, reward_points
+			, points
 			, wallet
 			, created_by
 			, created_at
@@ -593,8 +586,7 @@ func (q *userRepository) CreateUser(
 		request.UserLevel,
 		request.ReferralCode,
 		request.ReferrerID,
-		request.ReferralPoints,
-		request.RewardPoints,
+		request.Points,
 		request.Wallet,
 		request.CreatedBy,
 		request.CreatedAt,
@@ -630,8 +622,7 @@ func (q *userRepository) CreateUser(
 		&response.UserLevel,
 		&response.ReferralCode,
 		&response.ReferrerID,
-		&response.ReferralPoints,
-		&response.RewardPoints,
+		&response.Points,
 		&response.Wallet,
 		&response.CreatedBy,
 		&response.CreatedAt,
@@ -963,8 +954,7 @@ func (q *userRepository) UpdateUser(
 			, user_level
 			, referral_code
 			, referrer_id
-			, referral_points
-			, reward_points
+			, points
 			, wallet
 			, created_by
 			, created_at
@@ -1002,8 +992,7 @@ func (q *userRepository) UpdateUser(
 		&response.UserLevel,
 		&response.ReferralCode,
 		&response.ReferrerID,
-		&response.ReferralPoints,
-		&response.RewardPoints,
+		&response.Points,
 		&response.Wallet,
 		&response.CreatedBy,
 		&response.CreatedAt,
@@ -1036,8 +1025,7 @@ func (q *userRepository) AddUserBalances(
 	ctx context.Context,
 	tx pgx.Tx,
 	userID uuid.UUID,
-	referralPoints,
-	rewardPoints,
+	points,
 	wallet int64,
 	now time.Time,
 ) (*models.User, error) {
@@ -1055,19 +1043,12 @@ func (q *userRepository) AddUserBalances(
 	}()
 	sb.Reset()
 	_, _ = sb.WriteString("UPDATE users SET")
-	if referralPoints != 0 {
-		params = append(params, referralPoints)
+	if points != 0 {
+		params = append(params, points)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
 		}
-		_, _ = fmt.Fprintf(sb, " referral_points = COALESCE(referral_points, 0) + $%d", n)
-	}
-	if rewardPoints != 0 {
-		params = append(params, rewardPoints)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " reward_points = COALESCE(reward_points, 0) + $%d", n)
+		_, _ = fmt.Fprintf(sb, " points = COALESCE(points, 0) + $%d", n)
 	}
 	if wallet != 0 {
 		params = append(params, wallet)
@@ -1114,8 +1095,7 @@ func (q *userRepository) AddUserBalances(
 			, user_level
 			, referral_code
 			, referrer_id
-			, referral_points
-			, reward_points
+			, points
 			, wallet
 			, created_by
 			, created_at
@@ -1153,8 +1133,7 @@ func (q *userRepository) AddUserBalances(
 		&response.UserLevel,
 		&response.ReferralCode,
 		&response.ReferrerID,
-		&response.ReferralPoints,
-		&response.RewardPoints,
+		&response.Points,
 		&response.Wallet,
 		&response.CreatedBy,
 		&response.CreatedAt,
@@ -1238,8 +1217,7 @@ func (q *userRepository) AddFailedAttempts(
 			, user_level
 			, referral_code
 			, referrer_id
-			, referral_points
-			, reward_points
+			, points
 			, wallet
 			, created_by
 			, created_at
@@ -1277,8 +1255,7 @@ func (q *userRepository) AddFailedAttempts(
 		&response.UserLevel,
 		&response.ReferralCode,
 		&response.ReferrerID,
-		&response.ReferralPoints,
-		&response.RewardPoints,
+		&response.Points,
 		&response.Wallet,
 		&response.CreatedBy,
 		&response.CreatedAt,
@@ -1346,8 +1323,7 @@ func (q *userRepository) SaveSignIn(
 			, user_level
 			, referral_code
 			, referrer_id
-			, referral_points
-			, reward_points
+			, points
 			, wallet
 			, created_by
 			, created_at
@@ -1386,8 +1362,7 @@ func (q *userRepository) SaveSignIn(
 		&response.UserLevel,
 		&response.ReferralCode,
 		&response.ReferrerID,
-		&response.ReferralPoints,
-		&response.RewardPoints,
+		&response.Points,
 		&response.Wallet,
 		&response.CreatedBy,
 		&response.CreatedAt,
@@ -1442,8 +1417,7 @@ func (q *userRepository) LockUser(
 			, user_level
 			, referral_code
 			, referrer_id
-			, referral_points
-			, reward_points
+			, points
 			, wallet
 			, created_by
 			, created_at
@@ -1483,8 +1457,7 @@ func (q *userRepository) LockUser(
 		&response.UserLevel,
 		&response.ReferralCode,
 		&response.ReferrerID,
-		&response.ReferralPoints,
-		&response.RewardPoints,
+		&response.Points,
 		&response.Wallet,
 		&response.CreatedBy,
 		&response.CreatedAt,

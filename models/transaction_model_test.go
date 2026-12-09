@@ -58,14 +58,14 @@ func TestReviseWalletCoversDeliveryWithRemainingBalance(t *testing.T) {
 // Only the points actually used are kept as the discount (they are what is debited and refunded).
 func TestCalculateDiscountKeepsOnlyTheUsedPoints(t *testing.T) {
 	q := Transaction{
-		ShoppingCost:           6000,
-		DeliveryEstimatedCost:  8000,
-		RewardPointsDiscounted: true,
-		RewardPointsDiscount:   20000,
+		ShoppingCost:          6000,
+		DeliveryEstimatedCost: 8000,
+		PointsDiscounted:      true,
+		PointsDiscount:        20000,
 	}
 	q.CalculateDiscount()
-	if q.RewardPointsDiscount != 14000 || q.PaymentAmount != 0 {
-		t.Fatalf("RewardPointsDiscount = %d, PaymentAmount = %d; want 14000 and 0", q.RewardPointsDiscount, q.PaymentAmount)
+	if q.PointsDiscount != 14000 || q.PaymentAmount != 0 {
+		t.Fatalf("PointsDiscount = %d, PaymentAmount = %d; want 14000 and 0", q.PointsDiscount, q.PaymentAmount)
 	}
 }
 

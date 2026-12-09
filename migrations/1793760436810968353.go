@@ -46,8 +46,7 @@ func init() {
 					, user_level text NOT NULL
 					, referral_code text COLLATE "case_insensitive" CONSTRAINT users_unique_referral_code UNIQUE
 					, referrer_id UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
-					, referral_points bigint
-					, reward_points bigint
+					, points bigint
 					, wallet bigint
 					, created_by UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, created_at bigint NOT NULL
