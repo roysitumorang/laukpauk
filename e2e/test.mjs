@@ -398,8 +398,13 @@ await step('settings: referral slots must add up', async () => {
   await page.getByRole('button', { name: 'Simpan pengaturan' }).click();
   await page.locator('#slotsFeedback', { hasText: 'Totalnya harus sama' }).waitFor({ state: 'visible' });
   await page.getByLabel('Pembagian poin per transaksi').fill('5000, 3000, 2000');
+  await page.getByLabel('Poin untuk pengguna kode referal').fill('7500');
   await page.getByRole('button', { name: 'Simpan pengaturan' }).click();
   await toast('Pengaturan disimpan.');
+  const s = (await apiAs(null, 'GET', '/v1/buyer/setting')).json?.data;
+  console.log(`   referral: referrer ${s?.referrer_points_amount} ${JSON.stringify(s?.referrer_points_slots)}, referee ${s?.referee_points}, expense ${s?.referral_points_expense}`);
+  if (s?.referrer_points_amount !== 10000 || JSON.stringify(s?.referrer_points_slots) !== '[5000,3000,2000]' || s?.referee_points !== 7500
+    || 'referral_points_expense' in s) throw new Error('referral settings were not saved under their new names');
 });
 
 await step('settings: changes a default photo', async () => {
