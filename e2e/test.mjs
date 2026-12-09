@@ -1752,7 +1752,10 @@ await step('referral: the referee gets referee_points when the transaction compl
   const sql = (q) => run('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
   const b64 = (t) => Buffer.from(t).toString('base64');
   const setting = (await apiAs(null, 'GET', '/v1/buyer/setting')).json.data;
+  // buyers who sign up get no referral code yet; the referrer gets one here
+  sql(`UPDATE users SET referral_code = 'RINA01' WHERE username = 'rina' AND referral_code IS NULL`);
   const referralCode = sql(`SELECT referral_code FROM users WHERE username = 'rina'`);
+  if (!setting.referral_points_enabled) throw new Error('referral points are off');
   // the referee: a new buyer with a confirmed number and enough in the wallet to pay without a payment channel
   const signUp = await apiAs(null, 'POST', '/v1/buyer/users', { name: 'Tamu Referal', username: 'tamuref', mobile_phone: '081299990099', password: b64('rahasia123') });
   if (signUp.status !== 201) throw new Error(`referee sign-up: ${signUp.status} ${signUp.json?.message}`);
