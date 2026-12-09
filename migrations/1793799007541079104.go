@@ -31,7 +31,7 @@ func init() {
 					, shopping_cost bigint NOT NULL
 					, referrer_id UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, referral_code text
-					, referral_points bigint NOT NULL
+					, referrer_points bigint NOT NULL
 					, referee_points bigint NOT NULL
 					, voucher_id UUID REFERENCES vouchers (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, voucher_type smallint
@@ -39,8 +39,8 @@ func init() {
 					, promotion_id UUID
 					, promotion_code text
 					, promotion_discount bigint NOT NULL
-					, reward_points_discounted BOOLEAN NOT NULL
-					, reward_points_discount bigint NOT NULL
+					, points_discounted BOOLEAN NOT NULL
+					, points_discount bigint NOT NULL
 					, wallet_discounted BOOLEAN NOT NULL
 					, wallet_amount bigint NOT NULL
 					, wallet_discount bigint NOT NULL

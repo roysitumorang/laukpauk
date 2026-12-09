@@ -57,7 +57,7 @@ func (q *settingRepository) FindSetting(
 			, referrer_points_amount
 			, referrer_points_slots
 			, referee_points
-			, reward_points_accumulation_window_in_days
+			, points_accumulation_window_in_days
 			, delivery_origin_longitude
 			, delivery_origin_latitude
 			, delivery_cost_per_km
@@ -94,7 +94,7 @@ func (q *settingRepository) FindSetting(
 		&response.ReferrerPointsAmount,
 		&response.ReferrerPointsSlots,
 		&response.RefereePoints,
-		&response.RewardPointsAccumulationWindowInDays,
+		&response.PointsAccumulationWindowInDays,
 		&response.DeliveryOriginLongitude,
 		&response.DeliveryOriginLatitude,
 		&response.DeliveryCostPerKM,
@@ -150,7 +150,7 @@ func (q *settingRepository) UpdateSetting(
 			, referrer_points_amount
 			, referrer_points_slots
 			, referee_points
-			, reward_points_accumulation_window_in_days
+			, points_accumulation_window_in_days
 			, delivery_origin_longitude
 			, delivery_origin_latitude
 			, delivery_cost_per_km
@@ -188,7 +188,7 @@ func (q *settingRepository) UpdateSetting(
 		&response.ReferrerPointsAmount,
 		&response.ReferrerPointsSlots,
 		&response.RefereePoints,
-		&response.RewardPointsAccumulationWindowInDays,
+		&response.PointsAccumulationWindowInDays,
 		&response.DeliveryOriginLongitude,
 		&response.DeliveryOriginLatitude,
 		&response.DeliveryCostPerKM,
@@ -293,12 +293,12 @@ func (q *settingRepository) UpdateSetting(
 		}
 		_, _ = fmt.Fprintf(sb, " referee_points = $%d", n)
 	}
-	if response.RewardPointsAccumulationWindowInDays != request.RewardPointsAccumulationWindowInDays {
-		params = append(params, request.RewardPointsAccumulationWindowInDays)
+	if response.PointsAccumulationWindowInDays != request.PointsAccumulationWindowInDays {
+		params = append(params, request.PointsAccumulationWindowInDays)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
 		}
-		_, _ = fmt.Fprintf(sb, " reward_points_accumulation_window_in_days = $%d", n)
+		_, _ = fmt.Fprintf(sb, " points_accumulation_window_in_days = $%d", n)
 	}
 	if response.DeliveryOriginLongitude != request.DeliveryOriginLongitude {
 		params = append(params, request.DeliveryOriginLongitude)
@@ -480,7 +480,7 @@ func (q *settingRepository) UpdateSetting(
 			, referrer_points_amount
 			, referrer_points_slots
 			, referee_points
-			, reward_points_accumulation_window_in_days
+			, points_accumulation_window_in_days
 			, delivery_origin_longitude
 			, delivery_origin_latitude
 			, delivery_cost_per_km
@@ -518,7 +518,7 @@ func (q *settingRepository) UpdateSetting(
 		&response.ReferrerPointsAmount,
 		&response.ReferrerPointsSlots,
 		&response.RefereePoints,
-		&response.RewardPointsAccumulationWindowInDays,
+		&response.PointsAccumulationWindowInDays,
 		&response.DeliveryOriginLongitude,
 		&response.DeliveryOriginLatitude,
 		&response.DeliveryCostPerKM,

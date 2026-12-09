@@ -83,7 +83,7 @@ type Transaction struct {
 	ShoppingCost                    int64              `json:"shopping_cost"`
 	ReferrerID                      *uuid.UUID         `json:"referrer_id"`
 	ReferralCode                    *string            `json:"referral_code"`
-	ReferralPoints                  int64              `json:"referral_points"`
+	ReferrerPoints                  int64              `json:"referrer_points"`
 	RefereePoints                   int64              `json:"referee_points"`
 	VoucherID                       *uuid.UUID         `json:"voucher_id"`
 	VoucherType                     *VoucherType       `json:"voucher_type"`
@@ -91,8 +91,8 @@ type Transaction struct {
 	PromotionID                     *uuid.UUID         `json:"promotion_id"`
 	PromotionCode                   *string            `json:"promotion_code"`
 	PromotionDiscount               int64              `json:"promotion_discount"`
-	RewardPointsDiscounted          bool               `json:"reward_points_discounted"`
-	RewardPointsDiscount            int64              `json:"reward_points_discount"`
+	PointsDiscounted                bool               `json:"points_discounted"`
+	PointsDiscount                  int64              `json:"points_discount"`
 	WalletDiscounted                bool               `json:"wallet_discounted"`
 	WalletAmount                    int64              `json:"wallet_amount"`
 	WalletDiscount                  int64              `json:"wallet_discount"`
@@ -180,7 +180,7 @@ func (q *Transaction) Validate() error {
 			q.ReferralCode = nil
 		}
 	}
-	if !q.RewardPointsDiscounted &&
+	if !q.PointsDiscounted &&
 		q.VoucherID != nil &&
 		q.VoucherID.Compare(uuid.Nil()) == 0 {
 		q.VoucherID = nil
@@ -232,7 +232,7 @@ func (q *Transaction) CalculateShoppingCost() {
 	q.RevisedShoppingCost = q.ShoppingCost
 }
 
-// CalculateDiscount applies, in order: the promotion (shopping cost only), the reward points or the voucher, then the
+// CalculateDiscount applies, in order: the promotion (shopping cost only), the points or the voucher, then the
 // wallet.
 func (q *Transaction) CalculateDiscount() {
 	q.DiscountedShoppingCost = q.ShoppingCost
@@ -240,20 +240,20 @@ func (q *Transaction) CalculateDiscount() {
 	// only the discount actually used, at most the shopping cost
 	q.PromotionDiscount = q.promotionDeduction(q.DiscountedShoppingCost)
 	q.DiscountedShoppingCost -= q.PromotionDiscount
-	if q.RewardPointsDiscounted && q.RewardPointsDiscount > 0 {
-		rewardPointsAmount := q.RewardPointsDiscount
+	if q.PointsDiscounted && q.PointsDiscount > 0 {
+		pointsAmount := q.PointsDiscount
 		if q.DiscountedShoppingCost > 0 {
-			rewardPointsDiscount := min(q.DiscountedShoppingCost, rewardPointsAmount)
+			rewardPointsDiscount := min(q.DiscountedShoppingCost, pointsAmount)
 			q.DiscountedShoppingCost -= rewardPointsDiscount
-			rewardPointsAmount -= rewardPointsDiscount
+			pointsAmount -= rewardPointsDiscount
 		}
-		if q.DiscountedDeliveryEstimatedCost > 0 && rewardPointsAmount > 0 {
-			rewardPointsDiscount := min(q.DiscountedDeliveryEstimatedCost, rewardPointsAmount)
+		if q.DiscountedDeliveryEstimatedCost > 0 && pointsAmount > 0 {
+			rewardPointsDiscount := min(q.DiscountedDeliveryEstimatedCost, pointsAmount)
 			q.DiscountedDeliveryEstimatedCost -= rewardPointsDiscount
-			rewardPointsAmount -= rewardPointsDiscount
+			pointsAmount -= rewardPointsDiscount
 		}
 		// only the points actually used: they are debited from the buyer and refunded on cancellation
-		q.RewardPointsDiscount -= rewardPointsAmount
+		q.PointsDiscount -= pointsAmount
 	} else if q.VoucherID != nil && q.VoucherType != nil {
 		if *q.VoucherType == VoucherTypeShoppingCost {
 			q.DiscountedShoppingCost = max(0, q.DiscountedShoppingCost-q.VoucherDiscount)
@@ -300,15 +300,15 @@ func (q *Transaction) Revise() {
 	q.RevisedDiscountedShoppingCost = q.RevisedShoppingCost
 	q.DiscountedDeliveryEstimatedCost = q.DeliveryEstimatedCost
 	q.RevisedDiscountedShoppingCost -= q.promotionDeduction(q.RevisedDiscountedShoppingCost)
-	if q.RewardPointsDiscounted && q.RewardPointsDiscount > 0 {
-		rewardPointsAmount := q.RewardPointsDiscount
+	if q.PointsDiscounted && q.PointsDiscount > 0 {
+		pointsAmount := q.PointsDiscount
 		if q.RevisedDiscountedShoppingCost > 0 {
-			rewardPointsDiscount := min(q.RevisedDiscountedShoppingCost, rewardPointsAmount)
+			rewardPointsDiscount := min(q.RevisedDiscountedShoppingCost, pointsAmount)
 			q.RevisedDiscountedShoppingCost -= rewardPointsDiscount
-			rewardPointsAmount -= rewardPointsDiscount
+			pointsAmount -= rewardPointsDiscount
 		}
-		if q.DiscountedDeliveryEstimatedCost > 0 && rewardPointsAmount > 0 {
-			rewardPointsDiscount := min(q.DiscountedDeliveryEstimatedCost, rewardPointsAmount)
+		if q.DiscountedDeliveryEstimatedCost > 0 && pointsAmount > 0 {
+			rewardPointsDiscount := min(q.DiscountedDeliveryEstimatedCost, pointsAmount)
 			q.DiscountedDeliveryEstimatedCost -= rewardPointsDiscount
 		}
 	} else if q.VoucherID != nil && q.VoucherType != nil {
