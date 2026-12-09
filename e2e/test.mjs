@@ -1754,6 +1754,7 @@ await step('referral: the referee gets referee_points when the transaction compl
   const setting = (await apiAs(null, 'GET', '/v1/buyer/setting')).json.data;
   // every buyer gets a referral code of 6 random characters when signing up
   const referralCode = sql(`SELECT referral_code FROM users WHERE username = 'rina'`);
+  const referrerBefore = Number(sql(`SELECT COALESCE(points, 0) FROM users WHERE username = 'rina'`));
   if (!/^[A-Z0-9]{6}$/.test(referralCode)) throw new Error(`rina's referral code: ${referralCode}`);
   if (!setting.referral_points_enabled) throw new Error('referral points are off');
   // the referee: a new buyer with a confirmed number and enough in the wallet to pay without a payment channel
@@ -1766,7 +1767,7 @@ await step('referral: the referee gets referee_points when the transaction compl
   const confirmation = (await apiAs(token, 'POST', '/v1/buyer/users/mobile_phone/confirmation')).json.data;
   await whatsappSays('+6281299990099', whatsappText(confirmation.whatsapp));
   await apiAs(token, 'POST', '/v1/buyer/users/mobile_phone/confirm', { challenge: confirmation.challenge });
-  sql(`UPDATE users SET wallet = 100000000, reward_points = 0 WHERE username = 'tamuref'`);
+  sql(`UPDATE users SET wallet = 100000000, points = 0 WHERE username = 'tamuref'`);
   const [variantId, price] = sql(`SELECT v.id, v.selling_price FROM product_variants v JOIN products p ON p.id = v.product_id
     WHERE v.record_status = 0 AND p.record_status = 0 AND p.ready_stock AND v.selling_price > 0 ORDER BY v.selling_price DESC LIMIT 1`).split('|');
   const quantity = Math.ceil((setting.referral_points_minimum_shopping_cost + 1) / Number(price));
@@ -1784,12 +1785,12 @@ await step('referral: the referee gets referee_points when the transaction compl
     cart_id: cart.json.data.id, items: cart.json.data.items.map((i) => ({ cart_item_id: i.id, buyer_note: '' })),
     recipient_name: 'Tamu Referal', recipient_mobile_phone: '081299990099', buyer_note: '',
     delivery_address_id: addressId, delivery_datetime: deliveryTime,
-    reward_points_discounted: false, wallet_discounted: true, wallet_amount: 100000000, referral_code: referralCode,
+    points_discounted: false, wallet_discounted: true, wallet_amount: 100000000, referral_code: referralCode,
   });
   if (created.status >= 300) throw new Error(`transaction: ${created.status} ${created.json?.message}`);
   const id = created.json.data.id ?? created.json.data.transaction?.id;
-  const saved = sql(`SELECT referral_points, referee_points FROM transactions WHERE id = '${id}'`);
-  console.log(`   referral transaction: referral_points|referee_points ${saved} (setting referee ${setting.referee_points})`);
+  const saved = sql(`SELECT referrer_points, referee_points FROM transactions WHERE id = '${id}'`);
+  console.log(`   referral transaction: referrer_points|referee_points ${saved} (setting referee ${setting.referee_points})`);
   if (saved !== `${setting.referrer_points_slots[0]}|${setting.referee_points}`) throw new Error('the transaction lacks the referee points');
   if (created.json.data.referee_points !== setting.referee_points) throw new Error(`answer referee_points: ${created.json.data.referee_points}`);
   // shipped, then completed by the seller
@@ -1797,9 +1798,12 @@ await step('referral: the referee gets referee_points when the transaction compl
   const sellerToken = await page.evaluate(() => JSON.parse(localStorage.getItem('laukpauk.seller.session')).token);
   const completed = await apiAs(sellerToken, 'PUT', `/v1/seller/transactions/${id}/complete`);
   if (completed.status >= 300) throw new Error(`complete: ${completed.status} ${completed.json?.message}`);
-  const points = sql(`SELECT reward_points FROM users WHERE username = 'tamuref'`);
-  console.log(`   referee reward_points after completion: ${points}`);
+  const points = sql(`SELECT points FROM users WHERE username = 'tamuref'`);
+  console.log(`   referee points after completion: ${points}`);
   if (Number(points) !== setting.referee_points) throw new Error(`referee reward points: ${points}`);
+  const referrerAfter = Number(sql(`SELECT COALESCE(points, 0) FROM users WHERE username = 'rina'`));
+  console.log(`   referrer points: ${referrerBefore} -> ${referrerAfter}`);
+  if (referrerAfter - referrerBefore !== setting.referrer_points_slots[0]) throw new Error('the referrer did not gain referrer_points');
 });
 
 await step('signs out', async () => {

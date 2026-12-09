@@ -24,8 +24,8 @@ BEGIN
   INSERT INTO carts (created_at, updated_at) VALUES (now_ns, now_ns) RETURNING id INTO cart2;
 
   INSERT INTO transactions (reordered, user_id, cart_id, reference_number, status, sub_status, recipient_name,
-    recipient_mobile_phone, buyer_note, shopping_cost, referral_points, referee_points, voucher_discount, promotion_discount,
-    reward_points_discounted, reward_points_discount, wallet_discounted, wallet_amount, wallet_discount,
+    recipient_mobile_phone, buyer_note, shopping_cost, referrer_points, referee_points, voucher_discount, promotion_discount,
+    points_discounted, points_discount, wallet_discounted, wallet_amount, wallet_discount,
     discounted_shopping_cost, delivery_estimated_cost, discounted_delivery_estimated_cost, delivery_address_id,
     delivery_destination_latitude, delivery_destination_longitude, delivery_distance_km, delivery_street_address,
     delivery_street_address_note, delivery_instruction, delivery_datetime, payment_amount, paid_at, created_at,
@@ -37,8 +37,8 @@ BEGIN
   RETURNING id INTO t1;
 
   INSERT INTO transactions (reordered, user_id, cart_id, reference_number, status, sub_status, recipient_name,
-    recipient_mobile_phone, buyer_note, shopping_cost, referral_points, referee_points, voucher_discount, promotion_discount,
-    reward_points_discounted, reward_points_discount, wallet_discounted, wallet_amount, wallet_discount,
+    recipient_mobile_phone, buyer_note, shopping_cost, referrer_points, referee_points, voucher_discount, promotion_discount,
+    points_discounted, points_discount, wallet_discounted, wallet_amount, wallet_discount,
     discounted_shopping_cost, delivery_estimated_cost, discounted_delivery_estimated_cost, delivery_address_id,
     delivery_destination_latitude, delivery_destination_longitude, delivery_distance_km, delivery_street_address,
     delivery_street_address_note, delivery_instruction, delivery_datetime, payment_amount, paid_at,
