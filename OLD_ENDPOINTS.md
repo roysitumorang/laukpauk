@@ -18,7 +18,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 
 ## Contents
 
-- [AccountApi](#accountapi) (5)
+- [AccountApi](#accountapi) (4)
 - [AddressApi](#addressapi) (4)
 - [AuthApi](#authapi) (9)
 - [CartApi](#cartapi) (2)
@@ -32,12 +32,12 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 - [PushApi](#pushapi) (2)
 - [RepeatOrderApi](#repeatorderapi) (2)
 - [RecipeApi](#recipeapi) (3)
-- [SettingApi](#settingapi) (3)
+- [SettingApi](#settingapi) (1)
 - [TransactionApi](#transactionapi) (6)
 - [UserApi](#userapi) (5)
 - [VoucherApi](#voucherapi) (2)
 
-63 endpoint definitions in total.
+60 endpoint definitions in total.
 
 ## Index
 
@@ -47,7 +47,6 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 | PUT | `buyer/users/password` | yes | `AccountApi.changePassword` |
 | POST | `buyer/users/mobile_phone/change` | yes | `AccountApi.changeMobilePhone` |
 | POST | `buyer/users/mobile_phone/change/confirm` | yes | `AccountApi.confirmMobilePhoneChange` |
-| GET | `Pengaturan/getReferralConfiguration` | yes | `AccountApi.getReferralConfiguration` |
 | GET | `buyer/delivery_addresses` | yes | `AddressApi.list` |
 | GET | `data.links.next` of `buyer/delivery_addresses` | yes | `AddressApi.page` |
 | POST | `buyer/delivery_addresses` | yes | `AddressApi.create` |
@@ -95,8 +94,6 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 | GET | `data.links.next` of `buyer/recipes` | no | `RecipeApi.buyerRecipesPage` |
 | GET | `buyer/recipes/{id}` | no | `RecipeApi.buyerRecipe` |
 | GET | `buyer/setting` | no | `SettingApi.buyerSetting` |
-| GET | `Pengaturan/getSettingValue/{key}` | no | `SettingApi.getSettingValue` |
-| GET | `Pengaturan/getContactUsWhatsappConfiguration` | no | `SettingApi.getContactUsWhatsappConfiguration` |
 | GET | `buyer/transactions` | yes | `TransactionApi.buyerTransactions` |
 | GET | `data.links.next` of `buyer/transactions` | yes | `TransactionApi.buyerTransactionsPage` |
 | GET | `buyer/transactions/{id}` | yes | `TransactionApi.buyerTransaction` |
@@ -232,27 +229,6 @@ Response:
     "username": "string",
     "mobile_phone": "+6281298765432",
     "mobile_phone_confirmed_at": "2026-12-09T10:35:00+07:00"
-  }
-}
-```
-
-### `GET Pengaturan/getReferralConfiguration`
-
-App method: `AccountApi.getReferralConfiguration`.
-
-Request:
-
-```http
-GET Pengaturan/getReferralConfiguration
-Authorization: Bearer <JWT>
-```
-
-Response (`AccountResponses.ReferralConfiguration`):
-
-```json
-{
-  "referralConfiguration": {
-    "referralWallet": 0
   }
 }
 ```
@@ -1827,7 +1803,15 @@ Response (`BuyerRecipeResponses.One`):
 
 App method: `SettingApi.buyerSetting`.
 
-The store settings (no sign-in needed). Checkout's delivery cost is `distance_km` of the delivery address (`GET buyer/delivery_addresses`, the address at the saved delivery point) times `delivery_cost_per_km`; the product unit sheet shows `delivery_cost_per_km` as the per-km rate. The app reads `delivery_cost_per_km` and `delivery_max_distance_km`.
+The store settings (no sign-in needed). Checkout's delivery cost is `distance_km` of the delivery address (`GET buyer/delivery_addresses`, the address at the saved delivery point) times `delivery_cost_per_km`; it also gives ([laukpauk-mobile#82](https://github.com/roysitumorang/laukpauk-mobile/pull/82)):
+
+- `whatsapp_phone_number`: "Hubungi Kami" and "Konfirmasi pembayaran" open `https://wa.me/<its digits>`.
+- `bank_account_number` and `bank_account_holder`: the bank transfer screen of an order.
+- `privacy_policy_url`: "Kebijakan Privasi".
+- `referral_points_enabled` and `referrer_points_amount`: the points a referral code earns its owner, shown on Akun and Kode Referal.
+- `referee_points`: the friend's points, named in the share text only when above 0.
+
+The app reads those, `voucher_enabled`, `delivery_cost_per_km` and `delivery_max_distance_km`.
 
 Request:
 
@@ -1846,63 +1830,26 @@ Response (`SettingResponses.Buyer`):
     "vacation_mode": false,
     "vacation_end_date": null,
     "voucher_enabled": true,
-    "referral_points_enabled": false,
-    "referral_points_minimum_shopping_cost": 0,
-    "referral_points_amount": 0,
-    "referral_points_slots": [],
-    "referral_points_expense": 0,
+    "referral_points_enabled": true,
+    "referral_points_minimum_shopping_cost": 60000,
+    "referrer_points_amount": 25000,
+    "referrer_points_slots": [10000, 15000],
+    "referee_points": 0,
     "reward_points_accumulation_window_in_days": 0,
     "delivery_origin_longitude": "98.6600",
     "delivery_origin_latitude": "3.5800",
     "delivery_cost_per_km": 5000,
     "delivery_max_distance_km": 20,
     "whatsapp_phone_number": "+6281234567890",
+    "bank_account_number": "1234567890",
+    "bank_account_holder": "PT Laukpauk",
+    "privacy_policy_url": "https://laukpauk.id/kebijakan-privasi",
     "payment_terms": "1h0m0s",
     "maximum_delivery_time": "3h0m0s",
     "transaction_auto_withdrawal_window_min": null,
     "transaction_auto_withdrawal_window_max": null,
     "otp_required_for_login": false
   }
-}
-```
-
-### `GET Pengaturan/getSettingValue/{key}`
-
-App method: `SettingApi.getSettingValue`.
-
-`{"settingValue": <any>`}.
-
-Request:
-
-```http
-GET Pengaturan/getSettingValue/{key}
-```
-
-Response (`Map<String, Object>`):
-
-```json
-{
-  "<key>": "<value>"
-}
-```
-
-### `GET Pengaturan/getContactUsWhatsappConfiguration`
-
-App method: `SettingApi.getContactUsWhatsappConfiguration`.
-
-`{"contactUsWhatsappConfiguration": <object|false>`}.
-
-Request:
-
-```http
-GET Pengaturan/getContactUsWhatsappConfiguration
-```
-
-Response (`Map<String, Object>`):
-
-```json
-{
-  "<key>": "<value>"
 }
 ```
 
