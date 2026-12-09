@@ -1436,9 +1436,10 @@ await step('users: shows a locked buyer and unlocks it', async () => {
   if (signIn.status >= 300) throw new Error(`an unlocked buyer can't sign in: ${signIn.status}`);
 });
 
-await step('login: a locked seller unlocks with the texted code', async () => {
+await step('login: a locked seller unlocks with a code sent from WhatsApp', async () => {
   const { execFileSync: run } = await import('node:child_process');
   const sql = (q) => run('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
+  const sariPhone = sql(`SELECT mobile_phone FROM users WHERE username = 'sari'`);
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const p = await ctx.newPage();
   try {
@@ -1454,40 +1455,22 @@ await step('login: a locked seller unlocks with the texted code', async () => {
     await attempt('salah-ui-5');
     await p.locator('#loginError', { hasText: 'Akun Anda terkunci' }).waitFor();
     await p.screenshot({ path: 'shots/22a-login-locked.png' });
-    await p.getByRole('link', { name: 'Masukkan kode dari WhatsApp' }).click();
+    await p.getByRole('link', { name: 'Buka kunci lewat WhatsApp' }).click();
     await p.waitForURL(/#\/unlock\?login=sari/);
     if (await p.locator('#login').inputValue() !== 'sari') throw new Error('the login is not carried over');
-    const boxes = p.locator('.code-box');
-    await boxes.first().waitFor();
-    if (await boxes.count() !== 6) throw new Error('expected 6 code boxes');
-    const code = decryptCode(sql(`SELECT body FROM messages WHERE user_id = (SELECT id FROM users WHERE username = 'sari') AND message_type = 'unlock' ORDER BY created_at DESC LIMIT 1`));
-    const wrong = code === '000000' ? '111111' : '000000';
-    await p.getByRole('button', { name: 'Buka kunci' }).click();
-    await p.locator('.code-feedback', { hasText: 'Isi ke-6 digit kode.' }).waitFor({ state: 'visible' });
-    await boxes.first().focus();
-    await p.keyboard.type(wrong);
-    const typed = await boxes.evaluateAll((els) => els.map((el) => el.value).join(''));
-    if (typed !== wrong) throw new Error(`typing did not move through the boxes: ${typed}`);
-    await p.keyboard.press('Backspace');
-    await p.keyboard.press('Backspace');
-    const afterBack = await boxes.evaluateAll((els) => els.map((el) => el.value).join(''));
-    if (afterBack !== wrong.slice(0, 4)) throw new Error(`backspace did not go back: ${afterBack}`);
-    await p.keyboard.type(wrong.slice(4));
-    await p.getByRole('button', { name: 'Buka kunci' }).click();
-    await p.locator('#unlockError', { hasText: 'Kode salah' }).waitFor();
-    await boxes.nth(2).fill(code);
-    const pasted = await boxes.evaluateAll((els) => els.map((el) => el.value).join(''));
-    console.log(`   six digits filled from box 3: ${JSON.stringify(pasted)}`);
-    await boxes.first().fill(code);
-    const filled = await boxes.evaluateAll((els) => els.map((el) => el.value).join(''));
-    if (filled !== code) throw new Error(`a whole code in the first box did not spread: ${filled}`);
-    if (await p.locator('.code-feedback').isVisible()) throw new Error('the missing-digits note is still shown');
+    await p.getByRole('button', { name: 'Minta kode' }).click();
+    const link = p.getByRole('link', { name: 'Kirim lewat WhatsApp' });
+    await link.waitFor();
+    const href = await link.getAttribute('href');
+    const shown = (await p.locator('.whatsapp-code-digits').textContent()).replace(/\s/g, '');
+    if (!href.includes(shown) || !/^\d{6}$/.test(shown)) throw new Error(`the link ${href} doesn't carry the code ${shown}`);
+    if (await p.locator('#unlockLogin').textContent() !== 'sari') throw new Error('the account is not named');
     await p.screenshot({ path: 'shots/22b-unlock.png' });
-    await p.getByRole('button', { name: 'Buka kunci' }).click();
-    await p.waitForURL(/#\/login\?login=sari/);
+    await p.waitForTimeout(2500);
+    if (!p.url().includes('#/unlock')) throw new Error('left the page before the message came');
+    if (await whatsappSays(sariPhone, whatsappText(href)) !== 200) throw new Error('the webhook refused the message');
+    await p.waitForURL(/#\/login\?login=sari/, { timeout: 10000 });
     await p.locator('.toast', { hasText: 'Kunci akun dibuka. Silakan masuk.' }).waitFor();
-    await p.locator('#loginForm').waitFor();
-    if (await p.locator('#login').inputValue() !== 'sari') throw new Error('the login is not filled in after unlocking');
     await p.locator('#password').fill('baru12345');
     await p.getByRole('button', { name: /Masuk/ }).click();
     await p.locator('#topbar').waitFor({ state: 'visible' });
@@ -1496,52 +1479,39 @@ await step('login: a locked seller unlocks with the texted code', async () => {
   }
 });
 
-await step('login: a seller resets a forgotten password with a WhatsApp code', async () => {
+await step('login: a seller resets a forgotten password with a code sent from WhatsApp', async () => {
   const { execFileSync: run } = await import('node:child_process');
   const sql = (q) => run('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
-  const lastCode = () => decryptCode(sql(`SELECT body FROM messages WHERE user_id = (SELECT id FROM users WHERE username = 'sari') AND message_type = 'password_reset' ORDER BY created_at DESC LIMIT 1`));
-  const sent = () => Number(sql(`SELECT count(*) FROM messages WHERE user_id = (SELECT id FROM users WHERE username = 'sari') AND message_type = 'password_reset'`));
+  const sariPhone = sql(`SELECT mobile_phone FROM users WHERE username = 'sari'`);
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const p = await ctx.newPage();
   try {
-    await new Promise((r) => setTimeout(r, 2200));
     await p.goto(APP + '#/login');
     await p.locator('#login').fill('sari');
     await p.getByRole('link', { name: 'Lupa password?' }).click();
     await p.waitForURL(/#\/password_reset\?login=sari/);
     if (await p.locator('#login').inputValue() !== 'sari') throw new Error('the login is not carried over');
-    await p.screenshot({ path: 'shots/23a-password-reset-request.png' });
-    const before = sent();
-    await p.getByRole('button', { name: 'Kirim kode' }).click();
-    await p.locator('#resetForm').waitFor({ state: 'visible' });
-    if (await p.locator('#resetLogin').textContent() !== 'sari') throw new Error('the reset form does not name the account');
-    for (let i = 0; i < 20 && sent() === before; i++) await p.waitForTimeout(250);
-    if (sent() !== before + 1) throw new Error('no password reset message was created');
-    const resend = p.locator('#resend');
-    if (!(await resend.isDisabled()) || !/Kirim ulang kode dalam \d+ detik/.test(await resend.textContent())) throw new Error(`resend is not counting down: ${await resend.textContent()}`);
-    const code = lastCode();
-    const boxes = p.locator('.code-box');
-    const save = p.getByRole('button', { name: 'Simpan password baru' });
-    await save.click();
-    await p.locator('.code-feedback', { hasText: 'Isi ke-6 digit kode.' }).waitFor({ state: 'visible' });
-    await boxes.first().fill(code === '000000' ? '111111' : '000000');
     await p.locator('#password').fill('pendek');
     await p.locator('#passwordConfirmation').fill('pendek');
-    await save.click();
+    await p.getByRole('button', { name: 'Minta kode' }).click();
     if (!(await p.locator('#password').evaluate((el) => el.matches(':invalid')))) throw new Error('a short password passes');
     await p.locator('#password').fill('baru12345');
     await p.locator('#passwordConfirmation').fill('baru1234x');
-    await save.click();
-    if (!(await p.locator('#passwordConfirmation').evaluate((el) => el.matches(':invalid')))) throw new Error('a mismatched confirmation passes');
+    await p.getByRole('button', { name: 'Minta kode' }).click();
+    if (!(await p.locator('#passwordConfirmation').evaluate((el) => el.matches(':invalid')))) throw new Error('a mismatched repeat passes');
     await p.locator('#passwordConfirmation').fill('baru12345');
-    await save.click();
-    await p.locator('#resetError', { hasText: 'Kode salah' }).waitFor();
-    const cleared = await boxes.evaluateAll((els) => els.map((el) => el.value).join(''));
-    if (cleared !== '') throw new Error(`the boxes are not cleared after a wrong code: ${cleared}`);
-    await boxes.first().fill(code);
+    await p.screenshot({ path: 'shots/23a-password-reset-request.png' });
+    await p.getByRole('button', { name: 'Minta kode' }).click();
+    const link = p.getByRole('link', { name: 'Kirim lewat WhatsApp' });
+    await link.waitFor();
+    if (await p.locator('#resetForm').isVisible()) throw new Error('the form is still shown');
     await p.screenshot({ path: 'shots/23b-password-reset.png' });
-    await save.click();
-    await p.waitForURL(/#\/login\?login=sari/);
+    // a message from another number doesn't count
+    await whatsappSays('+6281100000000', whatsappText(await link.getAttribute('href')));
+    await p.waitForTimeout(2500);
+    if (!p.url().includes('#/password_reset')) throw new Error('reset without the account\'s message');
+    await whatsappSays(sariPhone, whatsappText(await link.getAttribute('href')));
+    await p.waitForURL(/#\/login\?login=sari/, { timeout: 10000 });
     await p.locator('.toast', { hasText: 'Password diganti. Silakan masuk dengan password baru.' }).waitFor();
     await p.locator('#password').fill('baru12345');
     await p.getByRole('button', { name: /Masuk/ }).click();
@@ -1554,8 +1524,7 @@ await step('login: a seller resets a forgotten password with a WhatsApp code', a
 await step('login: a WhatsApp code is asked when the setting is on', async () => {
   const { execFileSync: run } = await import('node:child_process');
   const sql = (q) => run('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
-  const lastCode = () => decryptCode(sql(`SELECT body FROM messages WHERE user_id = (SELECT id FROM users WHERE username = 'sari') AND message_type = 'login' ORDER BY created_at DESC LIMIT 1`));
-  const codes = () => Number(sql(`SELECT count(*) FROM messages WHERE user_id = (SELECT id FROM users WHERE username = 'sari') AND message_type = 'login'`));
+  const sariPhone = sql(`SELECT mobile_phone FROM users WHERE username = 'sari'`);
   // the owner turns it on in the settings page
   await page.goto(APP + '#/settings');
   const toggle = page.getByLabel('Wajib kode WhatsApp saat masuk (penjual & pembeli)');
@@ -1567,32 +1536,23 @@ await step('login: a WhatsApp code is asked when the setting is on', async () =>
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const p = await ctx.newPage();
   try {
-    await new Promise((r) => setTimeout(r, 2200));
     await p.goto(APP + '#/login');
     await p.locator('#login').fill('sari');
     await p.locator('#password').fill('baru12345');
-    const before = codes();
-    await p.getByRole('button', { name: /Masuk/ }).first().click();
-    await p.locator('#otpForm').waitFor({ state: 'visible' });
+    await p.getByRole('button', { name: /Masuk/ }).click();
+    const link = p.getByRole('link', { name: 'Kirim lewat WhatsApp' });
+    await link.waitFor();
     if (await p.locator('#loginForm').isVisible()) throw new Error('the password form is still shown');
-    if (await p.locator('#otpLogin').textContent() !== 'sari') throw new Error('the code form does not name the account');
-    for (let i = 0; i < 20 && codes() === before; i++) await p.waitForTimeout(250);
-    if (codes() !== before + 1) throw new Error('no login message was created');
-    if (!(await p.locator('#resendOtp').isDisabled())) throw new Error('resend is not counting down');
-    const code = lastCode();
-    const boxes = p.locator('#otpForm .code-box');
-    const enter = p.locator('#otpForm').getByRole('button', { name: /Masuk/ });
-    await enter.click();
-    await p.locator('#otpForm .code-feedback', { hasText: 'Isi ke-6 digit kode.' }).waitFor({ state: 'visible' });
-    await boxes.first().fill(code === '000000' ? '111111' : '000000');
-    await enter.click();
-    await p.locator('#loginError', { hasText: 'Kode salah, sudah dipakai, atau kedaluwarsa' }).waitFor();
-    if (!(await p.locator('#otpForm').isVisible())) throw new Error('a wrong code left the code form');
-    await boxes.first().fill(code);
+    if (await p.locator('#otpLogin').textContent() !== 'sari') throw new Error('the code step does not name the account');
+    // an expired code offers a new one
+    sql(`UPDATE users SET otp_expired_at = otp_expired_at - 11 * 60 * 1000000000::bigint WHERE username = 'sari'`);
+    await p.locator('#loginError', { hasText: 'Kode sudah kedaluwarsa' }).waitFor({ timeout: 10000 });
+    await p.getByRole('button', { name: 'Minta kode baru' }).click();
+    await link.waitFor();
     await p.screenshot({ path: 'shots/24-login-otp.png' });
-    await enter.click();
-    await p.locator('#topbar').waitFor({ state: 'visible' });
-    if (sql(`SELECT failed_attempts, otp_secret IS NULL FROM users WHERE username = 'sari'`) !== '0|t') throw new Error('the sign-in did not reset the code');
+    await whatsappSays(sariPhone, whatsappText(await link.getAttribute('href')));
+    await p.locator('#topbar').waitFor({ state: 'visible', timeout: 10000 });
+    if (sql(`SELECT failed_attempts, otp_secret IS NULL FROM users WHERE username = 'sari'`) !== '0|t') throw new Error('the sign-in did not clear the code');
   } finally {
     await ctx.close();
     sql(`UPDATE setting SET otp_required_for_login = false`);

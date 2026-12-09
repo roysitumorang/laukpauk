@@ -35,7 +35,8 @@ function buildUrl(path, query) {
  * @param {{query?: object, json?: unknown, file?: File, auth?: boolean}} [options]
  *   json is sent as application/json; file is sent as the raw body with its own type.
  */
-export async function request(method, path, { query, json, file, auth = true } = {}) {
+// With withStatus, it answers { status, data }, for answers that differ by status alone (200 and 202 without data).
+export async function request(method, path, { query, json, file, auth = true, withStatus = false } = {}) {
   const headers = { Accept: 'application/json', 'X-Request-Id': crypto.randomUUID() };
   let body;
   if (file) {
@@ -57,7 +58,7 @@ export async function request(method, path, { query, json, file, auth = true } =
     throw new ApiError(0, 'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.');
   }
 
-  if (response.status === 204) return null;
+  if (response.status === 204) return withStatus ? { status: 204, data: null } : null;
   let envelope = null;
   if ((response.headers.get('Content-Type') || '').includes('json')) {
     envelope = await response.json().catch(() => null);
@@ -69,7 +70,7 @@ export async function request(method, path, { query, json, file, auth = true } =
     }
     throw new ApiError(response.status, envelope?.message || response.statusText);
   }
-  return envelope?.data ?? null;
+  return withStatus ? { status: response.status, data: envelope?.data ?? null } : envelope?.data ?? null;
 }
 
 // The backend's default request body limit.
