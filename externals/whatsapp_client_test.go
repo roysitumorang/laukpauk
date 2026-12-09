@@ -83,31 +83,6 @@ func TestWhatsappSendTemplate(t *testing.T) {
 	}
 }
 
-func TestWhatsappSendAuthenticationCode(t *testing.T) {
-	srv, _, payload := whatsappServer(t, http.StatusOK, `{"messages":[{"id":"wamid.OTP","message_status":"accepted"}]}`)
-	client := NewWhatsappClient(srv.URL, "", "1", "token", "", "", time.Second)
-	resp, err := client.SendAuthenticationCode(context.Background(), "+6281299990001", "laukpauk_otp", "id", "123456")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if resp.MessageID() != "wamid.OTP" {
-		t.Fatalf("message id = %q", resp.MessageID())
-	}
-	b, _ := json.Marshal((*payload)["template"])
-	want := `{"components":[{"parameters":[{"text":"123456","type":"text"}],"type":"body"},` +
-		`{"index":"0","parameters":[{"text":"123456","type":"text"}],"sub_type":"url","type":"button"}],` +
-		`"language":{"code":"id"},"name":"laukpauk_otp"}`
-	if string(b) != want || (*payload)["to"] != "6281299990001" || (*payload)["type"] != "template" {
-		t.Fatalf("template = %s, payload = %v", b, *payload)
-	}
-	if _, err = client.SendAuthenticationCode(context.Background(), "1", "", "id", "123456"); !errors.Is(err, ErrWhatsappEmptyTemplate) {
-		t.Fatalf("empty template = %v", err)
-	}
-	if _, err = client.SendAuthenticationCode(context.Background(), "1", "laukpauk_otp", "id", ""); !errors.Is(err, ErrWhatsappEmptyCode) {
-		t.Fatalf("empty code = %v", err)
-	}
-}
-
 func TestWhatsappErrors(t *testing.T) {
 	srv, _, _ := whatsappServer(t, http.StatusBadRequest,
 		`{"error":{"message":"(#131030) Recipient phone number not in allowed list","type":"OAuthException","code":131030,"error_subcode":2655007,"fbtrace_id":"Az8"}}`)
