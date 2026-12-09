@@ -2,10 +2,12 @@ package sanitizers
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/url"
 	"strconv"
 	"strings"
+	"uuid"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/utils/v2"
@@ -30,6 +32,15 @@ func FindProducts(ctx context.Context, c fiber.Ctx) (*models.ProductFilter, erro
 	if keyword := strings.TrimSpace(c.Query("q")); keyword != "" {
 		urlValues.Set("q", keyword)
 		response.WithKeyword(keyword)
+	}
+	if productCategoryID := strings.TrimSpace(c.Query("product_category_id")); productCategoryID != "" {
+		id, err := uuid.Parse(productCategoryID)
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+			return nil, errors.New("product_category_id: is invalid")
+		}
+		urlValues.Set("product_category_id", id.String())
+		response.WithProductCategoryIDs(id)
 	}
 	if sortBy := urlValues["sort_by"]; len(sortBy) > 0 {
 		urlValues.Set("sort_by", c.Query("sort_by"))
