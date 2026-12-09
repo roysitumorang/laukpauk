@@ -40,6 +40,7 @@ type Service struct {
 	SettingService            services.SettingService
 	DeliveryPlanService       services.DeliveryPlanService
 	PointService              services.PointService
+	WalletService             services.WalletService
 	VoucherService            services.VoucherService
 	PointEarningCapService    services.PointEarningCapService
 	PointSpendingCapService   services.PointSpendingCapService
@@ -140,6 +141,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 	settingRepository := repositories.NewSettingRepository(dbRead, dbWrite)
 	deliveryPlanRepository := repositories.NewDeliveryPlanRepository(dbRead, dbWrite)
 	pointRepository := repositories.NewPointRepository(dbRead, dbWrite)
+	walletRepository := repositories.NewWalletRepository(dbRead, dbWrite)
 	voucherRepository := repositories.NewVoucherRepository(dbRead, dbWrite)
 	pointEarningCapRepository := repositories.NewPointEarningCapRepository(dbRead, dbWrite)
 	pointSpendingCapRepository := repositories.NewPointSpendingCapRepository(dbRead, dbWrite)
@@ -176,6 +178,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		userRepository,
 		transactionRepository,
 	)
+	walletService := services.NewWalletService(walletRepository, transactionRepository)
 	voucherService := services.NewVoucherService(voucherRepository)
 	pointEarningCapService := services.NewPointEarningCapService(pointEarningCapRepository)
 	pointSpendingCapService := services.NewPointSpendingCapService(pointSpendingCapRepository)
@@ -192,6 +195,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		pointEarningCapRepository,
 		pointEarningRepository,
 		pointRepository,
+		walletRepository,
 		productVariantRepository,
 		paymentChannelRepository,
 		userRepository,
@@ -234,6 +238,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		SettingService:            settingService,
 		DeliveryPlanService:       deliveryPlanService,
 		PointService:              pointService,
+		WalletService:             walletService,
 		VoucherService:            voucherService,
 		PointEarningCapService:    pointEarningCapService,
 		PointSpendingCapService:   pointSpendingCapService,

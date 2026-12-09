@@ -77,6 +77,7 @@ type transactionService struct {
 	pointEarningCapRepository    repositories.PointEarningCapRepository
 	pointEarningRepository       repositories.PointEarningRepository
 	pointRepository              repositories.PointRepository
+	walletRepository             repositories.WalletRepository
 	productVariantRepository     repositories.ProductVariantRepository
 	paymentChannelRepository     repositories.PaymentChannelRepository
 	userRepository               repositories.UserRepository
@@ -97,6 +98,7 @@ func NewTransactionService(
 	pointEarningCapRepository repositories.PointEarningCapRepository,
 	pointEarningRepository repositories.PointEarningRepository,
 	pointRepository repositories.PointRepository,
+	walletRepository repositories.WalletRepository,
 	productVariantRepository repositories.ProductVariantRepository,
 	paymentChannelRepository repositories.PaymentChannelRepository,
 	userRepository repositories.UserRepository,
@@ -116,6 +118,7 @@ func NewTransactionService(
 		pointEarningCapRepository:    pointEarningCapRepository,
 		pointEarningRepository:       pointEarningRepository,
 		pointRepository:              pointRepository,
+		walletRepository:             walletRepository,
 		productVariantRepository:     productVariantRepository,
 		paymentChannelRepository:     paymentChannelRepository,
 		userRepository:               userRepository,
@@ -577,10 +580,39 @@ func (q *transactionService) CreateTransaction(
 			return nil, nil, err
 		}
 	}
-	// the points and wallet this order uses (refunded when it is cancelled)
+	// the points and wallet this order uses, taken now and recorded in the buyer's histories (given back when it is
+	// cancelled)
 	if request.PointsDiscount > 0 || request.WalletDiscount > 0 {
 		if _, err = q.userRepository.AddUserBalances(ctx, tx, buyer.ID, -request.PointsDiscount, -request.WalletDiscount, now); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
+			return nil, nil, err
+		}
+	}
+	if request.PointsDiscount > 0 {
+		if _, err = q.pointRepository.CreatePoint(ctx, tx, &models.Point{
+			RecordStatus:  models.RecordStatusActive,
+			PointType:     models.PointTypeDiscount,
+			UserID:        buyer.ID,
+			Amount:        -request.PointsDiscount,
+			TransactionID: &response.ID,
+			Description:   helper.Sprintf("Potongan poin transaksi %s", response.ReferenceNumber),
+			CreatedAt:     models.NanoTime{Time: now},
+			UpdatedAt:     models.NanoTime{Time: now},
+		}); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreatePoint")
+			return nil, nil, err
+		}
+	}
+	if request.WalletDiscount > 0 {
+		if _, err = q.walletRepository.CreateWallet(ctx, tx, &models.Wallet{
+			UserID:             buyer.ID,
+			WalletTransferType: models.WalletTransferTypePayment,
+			TransactionID:      &response.ID,
+			Amount:             -request.WalletDiscount,
+			Description:        helper.Sprintf("Potongan dompet transaksi %s", response.ReferenceNumber),
+			CreatedAt:          models.NanoTime{Time: now},
+		}); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateWallet")
 			return nil, nil, err
 		}
 	}
@@ -757,12 +789,7 @@ func (q *transactionService) CancelTransaction(
 	request *models.Transaction,
 ) (*models.Transaction, error) {
 	ctxt := "TransactionService-CancelTransaction"
-	if request.PaymentID != nil {
-		if _, err := q.xenditClient.CancelPayment(ctx, *request.PaymentID); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCancelPayment")
-			return nil, err
-		}
-	}
+	// the payment isn't cancelled at the gateway: it was captured, and refundBalances gives it back to the wallet
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
@@ -794,21 +821,98 @@ func (q *transactionService) CancelTransaction(
 	return response, nil
 }
 
-// refundBalances gives the buyer back the points and wallet a cancelled transaction used
-// (CreateTransaction debited them).
+// refundBalances gives the buyer back what a cancelled transaction took: its payment_amount when it was paid, and the
+// wallet and points its own rows took (CreateTransaction recorded them), so a seller's revision changing
+// wallet_discount afterwards doesn't matter. The refund is recorded in the buyer's histories, and given only once.
 func (q *transactionService) refundBalances(ctx context.Context, tx pgx.Tx, transaction *models.Transaction, now time.Time) error {
-	if transaction.PointsDiscount <= 0 && transaction.WalletDiscount <= 0 {
-		return nil
-	}
-	_, err := q.userRepository.AddUserBalances(
+	ctxt := "TransactionService-refundBalances"
+	_, walletRefunds, err := q.walletRepository.SumWalletAmounts(
 		ctx,
 		tx,
-		transaction.UserID,
-		max(0, transaction.PointsDiscount),
-		max(0, transaction.WalletDiscount),
-		now,
+		models.NewWalletFilter().
+			WithTransactionIDs(transaction.ID).
+			WithWalletTransferTypes(models.WalletTransferTypeCancellationRefund),
 	)
-	return err
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSumWalletAmounts")
+		return err
+	}
+	_, pointRefunds, err := q.pointRepository.SumPointAmounts(
+		ctx,
+		tx,
+		models.NewPointFilter().
+			WithTransactionIDs(transaction.ID).
+			WithPointTypes(models.PointTypeRefund),
+	)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSumPointAmounts")
+		return err
+	}
+	if walletRefunds > 0 || pointRefunds > 0 {
+		return nil
+	}
+	walletSpent, _, err := q.walletRepository.SumWalletAmounts(
+		ctx,
+		tx,
+		models.NewWalletFilter().
+			WithTransactionIDs(transaction.ID).
+			WithWalletTransferTypes(models.WalletTransferTypePayment),
+	)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSumWalletAmounts")
+		return err
+	}
+	pointsSpent, _, err := q.pointRepository.SumPointAmounts(
+		ctx,
+		tx,
+		models.NewPointFilter().
+			WithTransactionIDs(transaction.ID).
+			WithPointTypes(models.PointTypeDiscount),
+	)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSumPointAmounts")
+		return err
+	}
+	wallet, points := -walletSpent, -pointsSpent
+	if transaction.PaidAt != nil {
+		wallet += transaction.PaymentAmount
+	}
+	if wallet <= 0 && points <= 0 {
+		return nil
+	}
+	if _, err = q.userRepository.AddUserBalances(ctx, tx, transaction.UserID, max(0, points), max(0, wallet), now); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
+		return err
+	}
+	if wallet > 0 {
+		if _, err = q.walletRepository.CreateWallet(ctx, tx, &models.Wallet{
+			UserID:             transaction.UserID,
+			WalletTransferType: models.WalletTransferTypeCancellationRefund,
+			TransactionID:      &transaction.ID,
+			Amount:             wallet,
+			Description:        helper.Sprintf("Pengembalian dana transaksi %s yang dibatalkan", transaction.ReferenceNumber),
+			CreatedAt:          models.NanoTime{Time: now},
+		}); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateWallet")
+			return err
+		}
+	}
+	if points > 0 {
+		if _, err = q.pointRepository.CreatePoint(ctx, tx, &models.Point{
+			RecordStatus:  models.RecordStatusActive,
+			PointType:     models.PointTypeRefund,
+			UserID:        transaction.UserID,
+			Amount:        points,
+			TransactionID: &transaction.ID,
+			Description:   helper.Sprintf("Pengembalian poin transaksi %s yang dibatalkan", transaction.ReferenceNumber),
+			CreatedAt:     models.NanoTime{Time: now},
+			UpdatedAt:     models.NanoTime{Time: now},
+		}); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreatePoint")
+			return err
+		}
+	}
+	return nil
 }
 
 func (q *transactionService) CompleteTransaction(
@@ -861,8 +965,22 @@ func (q *transactionService) CompleteTransaction(
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
 			return nil, err
 		}
-		if _, err = q.userRepository.AddUserBalances(ctx, tx, buyer.ID, 0, max(0, response.RefundAmount), now); err != nil {
+	}
+	// what the seller's revisions took off goes to the buyer's wallet, whoever completes the transaction
+	if response.RefundAmount > 0 {
+		if _, err = q.userRepository.AddUserBalances(ctx, tx, response.UserID, 0, response.RefundAmount, now); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
+			return nil, err
+		}
+		if _, err = q.walletRepository.CreateWallet(ctx, tx, &models.Wallet{
+			UserID:             response.UserID,
+			WalletTransferType: models.WalletTransferTypeRevisionRefund,
+			TransactionID:      &response.ID,
+			Amount:             response.RefundAmount,
+			Description:        helper.Sprintf("Pengembalian revisi transaksi %s", response.ReferenceNumber),
+			CreatedAt:          models.NanoTime{Time: now},
+		}); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateWallet")
 			return nil, err
 		}
 	}
@@ -881,7 +999,8 @@ func (q *transactionService) CompleteTransaction(
 			return nil, err
 		}
 	}
-	// the transaction's points go to the points history: the referral points it gave and the points it spent
+	// the referral points the transaction gave go to the points history (the points it spent were recorded when it
+	// was created)
 	var points []*models.Point
 	if response.ReferrerID != nil && response.ReferrerPoints > 0 {
 		points = append(points, &models.Point{
@@ -897,14 +1016,6 @@ func (q *transactionService) CompleteTransaction(
 			UserID:      response.UserID,
 			Amount:      response.RefereePoints,
 			Description: helper.Sprintf("Poin referal transaksi %s", response.ReferenceNumber),
-		})
-	}
-	if response.PointsDiscount > 0 {
-		points = append(points, &models.Point{
-			PointType:   models.PointTypeDiscount,
-			UserID:      response.UserID,
-			Amount:      -response.PointsDiscount,
-			Description: helper.Sprintf("Potongan poin transaksi %s", response.ReferenceNumber),
 		})
 	}
 	for _, point := range points {
@@ -1007,8 +1118,22 @@ func (q *transactionService) AutoCompleteTransactions(ctx context.Context) error
 				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
 				return err
 			}
-			if _, err = q.userRepository.AddUserBalances(ctx, tx, buyer.ID, 0, max(0, response.RefundAmount), now); err != nil {
+		}
+		// what the seller's revisions took off goes to the buyer's wallet, whoever completes the transaction
+		if response.RefundAmount > 0 {
+			if _, err = q.userRepository.AddUserBalances(ctx, tx, response.UserID, 0, response.RefundAmount, now); err != nil {
 				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
+				return err
+			}
+			if _, err = q.walletRepository.CreateWallet(ctx, tx, &models.Wallet{
+				UserID:             response.UserID,
+				WalletTransferType: models.WalletTransferTypeRevisionRefund,
+				TransactionID:      &response.ID,
+				Amount:             response.RefundAmount,
+				Description:        helper.Sprintf("Pengembalian revisi transaksi %s", response.ReferenceNumber),
+				CreatedAt:          models.NanoTime{Time: now},
+			}); err != nil {
+				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateWallet")
 				return err
 			}
 		}
@@ -1027,7 +1152,8 @@ func (q *transactionService) AutoCompleteTransactions(ctx context.Context) error
 				return err
 			}
 		}
-		// the transaction's points go to the points history: the referral points it gave and the points it spent
+		// the referral points the transaction gave go to the points history (the points it spent were recorded when it
+		// was created)
 		var points []*models.Point
 		if response.ReferrerID != nil && response.ReferrerPoints > 0 {
 			points = append(points, &models.Point{
@@ -1043,14 +1169,6 @@ func (q *transactionService) AutoCompleteTransactions(ctx context.Context) error
 				UserID:      response.UserID,
 				Amount:      response.RefereePoints,
 				Description: helper.Sprintf("Poin referal transaksi %s", response.ReferenceNumber),
-			})
-		}
-		if response.PointsDiscount > 0 {
-			points = append(points, &models.Point{
-				PointType:   models.PointTypeDiscount,
-				UserID:      response.UserID,
-				Amount:      -response.PointsDiscount,
-				Description: helper.Sprintf("Potongan poin transaksi %s", response.ReferenceNumber),
 			})
 		}
 		for _, point := range points {

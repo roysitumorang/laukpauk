@@ -29,6 +29,13 @@ type PointRepository interface {
 		tx pgx.Tx,
 		request *models.Point,
 	) (*models.Point, error)
+	// SumPointAmounts sums the amounts of the matching rows and counts them, inside the database transaction (so
+	// rows it wrote count, and a refund isn't given twice).
+	SumPointAmounts(
+		ctx context.Context,
+		tx pgx.Tx,
+		request *models.PointFilter,
+	) (int64, int64, error)
 	UpdatePoint(
 		ctx context.Context,
 		tx pgx.Tx,
@@ -470,6 +477,29 @@ func (q *pointRepository) UpdatePoint(
 		return nil, err
 	}
 	return &response, nil
+}
+
+func (q *pointRepository) SumPointAmounts(
+	ctx context.Context,
+	tx pgx.Tx,
+	request *models.PointFilter,
+) (int64, int64, error) {
+	ctxt := "PointRepository-SumPointAmounts"
+	sb := pools.BuilderPool.Get()
+	defer func() {
+		sb.Reset()
+		pools.BuilderPool.Put(sb)
+	}()
+	sb.Reset()
+	condition, params := q.buildCondition(request, sb)
+	sb.Reset()
+	_, _ = fmt.Fprintf(sb, "SELECT COALESCE(SUM(amount), 0), COUNT(1) FROM points %s", condition)
+	var sum, count int64
+	if err := tx.QueryRow(ctx, sb.String(), params...).Scan(&sum, &count); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		return 0, 0, err
+	}
+	return sum, count, nil
 }
 
 func (q *pointRepository) buildCondition(request *models.PointFilter, sb *strings.Builder) (condition string, params []any) {
