@@ -1794,7 +1794,7 @@ await step('referral: the referee gets referee_points when the transaction compl
   if (saved !== `${setting.referrer_points_slots[0]}|${setting.referee_points}`) throw new Error('the transaction lacks the referee points');
   if (created.json.data.referee_points !== setting.referee_points) throw new Error(`answer referee_points: ${created.json.data.referee_points}`);
   // shipped, then completed by the seller
-  sql(`UPDATE transactions SET status = 5, sub_status = 5, shipped_at = ${Date.now() * 1e6} WHERE id = '${id}'`);
+  sql(`UPDATE transactions SET status = 4, sub_status = 4, shipped_at = ${Date.now() * 1e6} WHERE id = '${id}'`);
   const sellerToken = await page.evaluate(() => JSON.parse(localStorage.getItem('laukpauk.seller.session')).token);
   const completed = await apiAs(sellerToken, 'PUT', `/v1/seller/transactions/${id}/complete`);
   if (completed.status >= 300) throw new Error(`complete: ${completed.status} ${completed.json?.message}`);
