@@ -1889,7 +1889,7 @@ await step('profile: a buyer edits their own profile and photo (API)', async () 
 });
 
 await step('cart: skip_unavailable leaves out a variant that is gone or out of stock (API)', async () => {
-  const token = (await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login: 'tamuref', password: b64('rahasia123') })).json.data.id_token;
+  const token = (await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login: 'tamuref', password: Buffer.from('rahasia123').toString('base64') })).json.data.id_token;
   const [ready, outOfStock] = sql(`SELECT
     (SELECT v.id FROM product_variants v JOIN products p ON p.id = v.product_id
       WHERE v.record_status = 0 AND p.record_status = 0 AND p.ready_stock ORDER BY v.id LIMIT 1),
