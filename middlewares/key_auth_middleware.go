@@ -3,6 +3,7 @@ package middlewares
 import (
 	"errors"
 	"slices"
+	"strings"
 	"time"
 	"uuid"
 
@@ -29,7 +30,7 @@ func KeyAuthMiddleware(
 			if err == nil {
 				err = keyauth.ErrMissingOrMalformedAPIKey
 			}
-			if errors.Is(err, models.ErrAccessDenied) {
+			if errors.Is(err, models.ErrAccessDenied) || errors.Is(err, models.ErrMobilePhoneNotConfirmed) {
 				return helper.NewResponse(fiber.StatusForbidden).SetMessage(err.Error()).JSON(c)
 			}
 			return helper.NewResponse(fiber.StatusUnauthorized).SetMessage(err.Error()).JSON(c)
@@ -57,6 +58,17 @@ func KeyAuthMiddleware(
 			}
 			if len(userLevels) > 0 && !slices.Contains(userLevels, currentUser.UserLevel) {
 				return false, models.ErrAccessDenied
+			}
+			// a seller confirms the mobile phone (a new account, or a number the owner changed) before anything
+			// else: only reading themself, signing out, the password, the mobile phone and push registration are
+			// left (paths are rewritten: /v1/seller/users/me is /users/v1/seller/me)
+			if role == models.RoleSeller && currentUser.MobilePhoneConfirmedAt == nil {
+				path := c.Path()
+				if !slices.Contains([]string{"/users/v1/seller/me", "/users/v1/seller/sign_out", "/users/v1/seller/password"}, path) &&
+					!strings.HasPrefix(path, "/users/v1/seller/mobile_phone/") &&
+					!strings.HasPrefix(path, "/notification_targets/") {
+					return false, models.ErrMobilePhoneNotConfirmed
+				}
 			}
 			jsonWebTokenID, err := uuid.Parse(claims.Subject)
 			if err != nil {

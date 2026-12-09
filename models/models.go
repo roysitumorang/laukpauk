@@ -153,6 +153,10 @@ var DefaultAscendingSortBy = Sorting{
 }
 
 var ErrAccessDenied = errors.New("access denied")
+
+// ErrMobilePhoneNotConfirmed refuses a seller whose mobile phone isn't confirmed (a new account, or a number the
+// owner changed) anything but confirming it.
+var ErrMobilePhoneNotConfirmed = errors.New("mobile phone not confirmed")
 var MapLimits = map[int64]struct{}{10: {}, 25: {}, 50: {}, 100: {}}
 var Limits = []int64{10, 25, 50, 100}
 var PhoneNumberRegex = coregex.MustCompile(`^\+[1-9]\d{1,14}$`)
