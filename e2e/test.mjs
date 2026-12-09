@@ -1810,7 +1810,8 @@ await step('referral: the referee gets referee_points when the transaction compl
   console.log(`   referee points after completion: ${points} (1000 - ${spent} spent + ${setting.referee_points})`);
   if (Number(points) !== 1000 - spent + setting.referee_points) throw new Error(`referee points: ${points}`);
   // the points history: the referee's referral and spent points, the referrer's referral points
-  const history = (await apiAs(token, 'GET', '/v1/buyer/points')).json?.data?.rows ?? [];
+  // (leaving out the starting points the test gave the buyer)
+  const history = ((await apiAs(token, 'GET', '/v1/buyer/points')).json?.data?.rows ?? []).filter((p) => p.description !== 'Poin awal E2E');
   const referral = (await apiAs(token, 'GET', '/v1/buyer/points?point_type=0')).json?.data?.rows ?? [];
   console.log(`   referee history: ${history.map((p) => `${p.point_type}:${p.amount}`).join(', ')}; referral tab ${referral.length}`);
   const want = [`0:${setting.referee_points}`, ...(spent > 0 ? [`2:${-spent}`] : [])].sort().join(',');
@@ -1842,7 +1843,7 @@ await step('points: shopping points accumulate once a period is over (CLI)', asy
   accumulate(); // a period is counted once
   const earnings = sql(`SELECT count(*), SUM(amount), MIN(end_date - start_date) / 86400000000000 FROM point_earnings WHERE user_id = '${buyer}'`);
   const after = Number(sql(`SELECT COALESCE(points, 0) FROM users WHERE id = '${buyer}'`));
-  const rewardRows = sql(`SELECT count(*), COALESCE(SUM(amount), 0) FROM points WHERE user_id = '${buyer}' AND point_type = 1`);
+  const rewardRows = sql(`SELECT count(*), COALESCE(SUM(amount), 0) FROM points WHERE user_id = '${buyer}' AND point_type = 1 AND description <> 'Poin awal E2E'`);
   console.log(`   shopping cost ${cost} -> ${want} points; point_earnings count|sum|days ${earnings}; points ${before} -> ${after}; reward rows ${rewardRows}`);
   if (want < 1 || !earnings.startsWith(`1|${want}|${days}`) || after - before !== want || rewardRows !== (want > 0 ? `1|${want}` : '0|0')) throw new Error('shopping points were not accumulated once');
 });
@@ -1936,7 +1937,7 @@ await step('wallet: spending, refunds and revision refunds are recorded, and bal
   // every buyer's wallet and points are the sums of their rows
   const mismatches = sql(`SELECT count(*) FROM users u WHERE COALESCE(u.wallet, 0) <> (SELECT COALESCE(SUM(amount), 0) FROM wallets w WHERE w.user_id = u.id)
     OR COALESCE(u.points, 0) <> (SELECT COALESCE(SUM(amount), 0) FROM points p WHERE p.user_id = u.id AND p.record_status = 0)`);
-  const details = sql(`SELECT string_agg(username || ':' || COALESCE(wallet, 0) || '/' || COALESCE(points, 0), ' ') FROM users WHERE role = 2`);
+  const details = sql(`SELECT string_agg(username || ':' || COALESCE(wallet, 0) || '/' || COALESCE(points, 0), ' ') FROM users WHERE wallet <> 0 OR points <> 0`);
   console.log(`   balances: ${mismatches} mismatches (${details})`);
   if (mismatches !== '0') throw new Error('a balance does not match its rows');
 });
