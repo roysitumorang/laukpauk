@@ -1818,6 +1818,27 @@ await step('referral: the referee gets referee_points when the transaction compl
   if (referrerAfter - referrerBefore !== setting.referrer_points_slots[0]) throw new Error('the referrer did not gain referrer_points');
 });
 
+await step('points: shopping points accumulate once a period is over (CLI)', async () => {
+  const { execFileSync: run } = await import('node:child_process');
+  const sql = (q) => run('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
+  const days = Number(sql(`SELECT points_accumulation_window_in_days FROM setting`));
+  // the referee's completed transaction, moved back so that its period is over
+  const buyer = sql(`SELECT id FROM users WHERE username = 'tamuref'`);
+  const completedAt = BigInt(Date.now() - (days + 2) * 86400000) * 1000000n;
+  sql(`UPDATE transactions SET completed_at = ${completedAt} WHERE user_id = '${buyer}' AND status = 7`);
+  const cost = Number(sql(`SELECT SUM(revised_shopping_cost) FROM transactions WHERE user_id = '${buyer}' AND status = 7`));
+  const want = Number(sql(`SELECT COALESCE(MAX(earned_points), 0) FROM point_earning_caps WHERE record_status = 0 AND shopping_cost @> ${cost}::bigint`));
+  const before = Number(sql(`SELECT COALESCE(points, 0) FROM users WHERE id = '${buyer}'`));
+  const accumulate = () => run('./laukpauk', ['transaction', 'accumulate_points'], { cwd: '../../backend' }).toString();
+  accumulate();
+  accumulate(); // a period is counted once
+  const earnings = sql(`SELECT count(*), SUM(amount), MIN(end_date - start_date) / 86400000000000 FROM point_earnings WHERE user_id = '${buyer}'`);
+  const after = Number(sql(`SELECT COALESCE(points, 0) FROM users WHERE id = '${buyer}'`));
+  const rewardRows = sql(`SELECT count(*), COALESCE(SUM(amount), 0) FROM points WHERE user_id = '${buyer}' AND point_type = 1`);
+  console.log(`   shopping cost ${cost} -> ${want} points; point_earnings count|sum|days ${earnings}; points ${before} -> ${after}; reward rows ${rewardRows}`);
+  if (!earnings.startsWith(`1|${want}|${days}`) || after - before !== want || rewardRows !== (want > 0 ? `1|${want}` : '0|0')) throw new Error('shopping points were not accumulated once');
+});
+
 await step('signs out', async () => {
   await page.getByRole('button', { name: 'Keluar' }).click();
   await page.waitForURL(/#\/login/);
