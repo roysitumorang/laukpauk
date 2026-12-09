@@ -3,6 +3,7 @@ package models
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 	"uuid"
@@ -29,6 +30,9 @@ type Setting struct {
 	DeliveryCostPerKM                    int64           `json:"delivery_cost_per_km"`
 	DeliveryMaxDistanceKM                int64           `json:"delivery_max_distance_km"`
 	WhatsappPhoneNumber                  string          `json:"whatsapp_phone_number"`
+	BankAccountNumber                    string          `json:"bank_account_number"`
+	BankAccountHolder                    string          `json:"bank_account_holder"`
+	PrivacyPolicyURL                     string          `json:"privacy_policy_url"`
 	PaymentTerms                         Duration        `json:"payment_terms"`
 	MaximumDeliveryTime                  Duration        `json:"maximum_delivery_time"`
 	TransactionAutoWithdrawalEnabled     bool            `json:"transaction_auto_withdrawal_enabled"`
@@ -60,6 +64,20 @@ func (q *Setting) Validate() error {
 		return errors.New("whatsapp_phone_number: is invalid")
 	}
 	q.WhatsappPhoneNumber = phonenumbers.Format(whatsappPhoneNumber, phonenumbers.E164)
+	if q.BankAccountNumber = strings.TrimSpace(q.BankAccountNumber); q.BankAccountNumber == "" {
+		return errors.New("bank_account_number: is required")
+	}
+	if q.BankAccountHolder = strings.TrimSpace(q.BankAccountHolder); q.BankAccountHolder == "" {
+		return errors.New("bank_account_holder: is required")
+	}
+	if q.PrivacyPolicyURL = strings.TrimSpace(q.PrivacyPolicyURL); q.PrivacyPolicyURL == "" {
+		return errors.New("privacy_policy_url: is required")
+	}
+	if privacyPolicyURL, err := url.ParseRequestURI(q.PrivacyPolicyURL); err != nil ||
+		(privacyPolicyURL.Scheme != "http" && privacyPolicyURL.Scheme != "https") ||
+		privacyPolicyURL.Host == "" {
+		return errors.New("privacy_policy_url: is invalid")
+	}
 	now := time.Now().In(time.Local)
 	if q.VacationMode {
 		if q.VacationEndDate == nil {
