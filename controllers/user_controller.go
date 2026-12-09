@@ -60,6 +60,8 @@ func (q *userController) Mount(r fiber.Router) {
 		Post("/password_reset/confirm", q.V1SellerResetPassword).
 		Get("/me", sellerKeyAuth, q.V1SellerMe).
 		Put("/password", sellerKeyAuth, q.V1SellerChangePassword).
+		Post("/mobile_phone/change", sellerKeyAuth, q.V1SellerChangeMobilePhone).
+		Post("/mobile_phone/change/confirm", sellerKeyAuth, q.V1SellerConfirmMobilePhoneChange).
 		Delete("/sign_out", sellerKeyAuth, q.V1SellerSignOut).
 		Get("", sellerKeyAuth, q.V1SellerIndex).
 		Post("", sellerOwnerKeyAuth, q.V1SellerCreate).
@@ -79,6 +81,8 @@ func (q *userController) Mount(r fiber.Router) {
 		Post("/password_reset/confirm", q.V1BuyerResetPassword).
 		Get("/me", buyerKeyAuth, q.V1BuyerMe).
 		Put("/password", buyerKeyAuth, q.V1BuyerChangePassword).
+		Post("/mobile_phone/change", buyerKeyAuth, q.V1BuyerChangeMobilePhone).
+		Post("/mobile_phone/change/confirm", buyerKeyAuth, q.V1BuyerConfirmMobilePhoneChange).
 		Delete("/sign_out", buyerKeyAuth, q.V1BuyerSignOut).
 		Post("/mobile_phone/confirmation", buyerKeyAuth, q.V1BuyerRequestMobilePhoneConfirmation).
 		Post("/mobile_phone/confirm", buyerKeyAuth, q.V1BuyerConfirmMobilePhone)
@@ -1309,6 +1313,204 @@ func (q *userController) V1BuyerConfirmMobilePhone(c fiber.Ctx) error {
 	user.MobilePhoneConfirmedAt = new(models.NanoTime{Time: now})
 	q.userService.ClearOtp(user)
 	response, err := q.userService.UpdateUser(ctx, tx, user)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err = tx.Commit(ctx); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	return helper.NewResponse(fiber.StatusOK).
+		SetData(response).
+		JSON(c)
+}
+
+func (q *userController) V1SellerChangeMobilePhone(c fiber.Ctx) error {
+	return q.changeMobilePhone(c, "UserController-V1SellerChangeMobilePhone")
+}
+
+func (q *userController) V1BuyerChangeMobilePhone(c fiber.Ctx) error {
+	return q.changeMobilePhone(c, "UserController-V1BuyerChangeMobilePhone")
+}
+
+// changeMobilePhone starts changing the signed-in user's mobile phone, with their current password: it answers a
+// code to send from the new number's WhatsApp, which proves it's theirs, with the wa.me link and the challenge to
+// poll mobile_phone/change/confirm with. A number that's already an account's is refused.
+func (q *userController) changeMobilePhone(c fiber.Ctx, ctxt string) error {
+	ctx := c.Context()
+	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
+	request, statusCode, err := sanitizers.ValidateMobilePhoneChange(ctx, c)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateMobilePhoneChange")
+		return helper.NewResponse(statusCode).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if currentUser.EncryptedPassword == nil {
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage("current_password: invalid").
+			JSON(c)
+	}
+	matched, err := helper.VerifyPassword(request.CurrentPassword, *currentUser.EncryptedPassword)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrVerifyPassword")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if !matched {
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage("current_password: invalid").
+			JSON(c)
+	}
+	if request.MobilePhone == currentUser.MobilePhone {
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage("mobile_phone: is the current one").
+			JSON(c)
+	}
+	owner, err := q.userService.FindUser(
+		ctx,
+		models.NewUserFilter().
+			WithMobilePhone(request.MobilePhone),
+	)
+	if err != nil && !errors.Is(err, models.ErrUserNotFound) {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if owner != nil {
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(models.ErrUniqueUserMobilePhoneViolation.Error()).
+			JSON(c)
+	}
+	setting, err := q.settingService.FindSetting(ctx)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	tx, err := repositories.BeginTx(ctx)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	defer func(ctx context.Context) {
+		if err = tx.Rollback(ctx); errors.Is(err, pgx.ErrTxClosed) {
+			err = nil
+		}
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
+		}
+	}(ctx)
+	user, err := q.userService.LockUser(ctx, tx, currentUser.ID)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockUser")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	otp := q.userService.StartOtp(user, models.OtpPurposeMobilePhoneChange, setting.WhatsappPhoneNumber, time.Now().In(time.Local))
+	user.UnconfirmedMobilePhone = &request.MobilePhone
+	if _, err = q.userService.UpdateUser(ctx, tx, user); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err = tx.Commit(ctx); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	return helper.NewResponse(fiber.StatusOK).
+		SetMessage(models.MessageOtpStarted).
+		SetData(otp).
+		JSON(c)
+}
+
+func (q *userController) V1SellerConfirmMobilePhoneChange(c fiber.Ctx) error {
+	return q.confirmMobilePhoneChange(c, "UserController-V1SellerConfirmMobilePhoneChange")
+}
+
+func (q *userController) V1BuyerConfirmMobilePhoneChange(c fiber.Ctx) error {
+	return q.confirmMobilePhoneChange(c, "UserController-V1BuyerConfirmMobilePhoneChange")
+}
+
+// confirmMobilePhoneChange is polled after mobile_phone/change: 202 while the code hasn't come from the new number's
+// WhatsApp, 200 with the updated user once it has and the number is changed (and confirmed), 410 once it expired,
+// 422 for a challenge that isn't the user's current one or a number another account took meanwhile.
+func (q *userController) confirmMobilePhoneChange(c fiber.Ctx, ctxt string) error {
+	ctx := c.Context()
+	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
+	request, statusCode, err := sanitizers.ConfirmMobilePhone(ctx, c)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrConfirmMobilePhone")
+		return helper.NewResponse(statusCode).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	tx, err := repositories.BeginTx(ctx)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	defer func(ctx context.Context) {
+		if err = tx.Rollback(ctx); errors.Is(err, pgx.ErrTxClosed) {
+			err = nil
+		}
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
+		}
+	}(ctx)
+	user, err := q.userService.LockUser(ctx, tx, currentUser.ID)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockUser")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	now := time.Now().In(time.Local)
+	switch q.userService.CheckOtp(user, models.OtpPurposeMobilePhoneChange, request.Challenge, now) {
+	case models.OtpStateMismatch:
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage("mobile phone change failed").
+			JSON(c)
+	case models.OtpStateExpired:
+		return helper.NewResponse(fiber.StatusGone).
+			SetMessage(models.ErrOtpExpired.Error()).
+			JSON(c)
+	case models.OtpStateWaiting:
+		return helper.NewResponse(fiber.StatusAccepted).
+			SetMessage(models.MessageOtpWaiting).
+			JSON(c)
+	}
+	if user.UnconfirmedMobilePhone == nil {
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage("mobile phone change failed").
+			JSON(c)
+	}
+	user.MobilePhone = *user.UnconfirmedMobilePhone
+	user.MobilePhoneConfirmedAt = new(models.NanoTime{Time: now})
+	user.UpdatedBy = &user.ID
+	q.userService.ClearOtp(user)
+	response, err := q.userService.UpdateUser(ctx, tx, user)
+	if errors.Is(err, models.ErrUniqueUserMobilePhoneViolation) {
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
