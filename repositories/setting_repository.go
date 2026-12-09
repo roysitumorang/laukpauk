@@ -63,6 +63,9 @@ func (q *settingRepository) FindSetting(
 			, delivery_cost_per_km
 			, delivery_max_distance_km
 			, whatsapp_phone_number
+			, bank_account_number
+			, bank_account_holder
+			, privacy_policy_url
 			, payment_terms
 			, maximum_delivery_time
 			, transaction_auto_withdrawal_enabled
@@ -97,6 +100,9 @@ func (q *settingRepository) FindSetting(
 		&response.DeliveryCostPerKM,
 		&response.DeliveryMaxDistanceKM,
 		&response.WhatsappPhoneNumber,
+		&response.BankAccountNumber,
+		&response.BankAccountHolder,
+		&response.PrivacyPolicyURL,
 		&response.PaymentTerms,
 		&response.MaximumDeliveryTime,
 		&response.TransactionAutoWithdrawalEnabled,
@@ -150,6 +156,9 @@ func (q *settingRepository) UpdateSetting(
 			, delivery_cost_per_km
 			, delivery_max_distance_km
 			, whatsapp_phone_number
+			, bank_account_number
+			, bank_account_holder
+			, privacy_policy_url
 			, payment_terms
 			, maximum_delivery_time
 			, transaction_auto_withdrawal_enabled
@@ -185,6 +194,9 @@ func (q *settingRepository) UpdateSetting(
 		&response.DeliveryCostPerKM,
 		&response.DeliveryMaxDistanceKM,
 		&response.WhatsappPhoneNumber,
+		&response.BankAccountNumber,
+		&response.BankAccountHolder,
+		&response.PrivacyPolicyURL,
 		&response.PaymentTerms,
 		&response.MaximumDeliveryTime,
 		&response.TransactionAutoWithdrawalEnabled,
@@ -316,6 +328,27 @@ func (q *settingRepository) UpdateSetting(
 		}
 		_, _ = fmt.Fprintf(sb, " whatsapp_phone_number = $%d", n)
 	}
+	if response.BankAccountNumber != request.BankAccountNumber {
+		params = append(params, request.BankAccountNumber)
+		if n = len(params); n > 1 {
+			_, _ = sb.WriteString(",")
+		}
+		_, _ = fmt.Fprintf(sb, " bank_account_number = $%d", n)
+	}
+	if response.BankAccountHolder != request.BankAccountHolder {
+		params = append(params, request.BankAccountHolder)
+		if n = len(params); n > 1 {
+			_, _ = sb.WriteString(",")
+		}
+		_, _ = fmt.Fprintf(sb, " bank_account_holder = $%d", n)
+	}
+	if response.PrivacyPolicyURL != request.PrivacyPolicyURL {
+		params = append(params, request.PrivacyPolicyURL)
+		if n = len(params); n > 1 {
+			_, _ = sb.WriteString(",")
+		}
+		_, _ = fmt.Fprintf(sb, " privacy_policy_url = $%d", n)
+	}
 	if response.PaymentTerms != request.PaymentTerms {
 		params = append(params, request.PaymentTerms)
 		if n = len(params); n > 1 {
@@ -446,6 +479,9 @@ func (q *settingRepository) UpdateSetting(
 			, delivery_cost_per_km
 			, delivery_max_distance_km
 			, whatsapp_phone_number
+			, bank_account_number
+			, bank_account_holder
+			, privacy_policy_url
 			, payment_terms
 			, maximum_delivery_time
 			, transaction_auto_withdrawal_enabled
@@ -481,6 +517,9 @@ func (q *settingRepository) UpdateSetting(
 		&response.DeliveryCostPerKM,
 		&response.DeliveryMaxDistanceKM,
 		&response.WhatsappPhoneNumber,
+		&response.BankAccountNumber,
+		&response.BankAccountHolder,
+		&response.PrivacyPolicyURL,
 		&response.PaymentTerms,
 		&response.MaximumDeliveryTime,
 		&response.TransactionAutoWithdrawalEnabled,

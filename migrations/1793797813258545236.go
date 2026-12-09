@@ -36,6 +36,9 @@ func init() {
 					, delivery_cost_per_km bigint NOT NULL
 					, delivery_max_distance_km bigint NOT NULL
 					, whatsapp_phone_number text NOT NULL COLLATE "case_insensitive" CONSTRAINT setting_unique_whatsapp_phone_number UNIQUE
+					, bank_account_number text NOT NULL
+					, bank_account_holder text NOT NULL
+					, privacy_policy_url text NOT NULL
 					, payment_terms bigint NOT NULL
 					, maximum_delivery_time bigint NOT NULL
 					, transaction_auto_withdrawal_enabled boolean NOT NULL
@@ -168,6 +171,9 @@ func init() {
 					, delivery_cost_per_km
 					, delivery_max_distance_km
 					, whatsapp_phone_number
+					, bank_account_number
+					, bank_account_holder
+					, privacy_policy_url
 					, payment_terms
 					, maximum_delivery_time
 					, transaction_auto_withdrawal_enabled
@@ -186,8 +192,9 @@ func init() {
 					, updated_at
 				) VALUES (
 					$1, $2, $3, $4, $5, $6, $7, $8, $9, $10
-					, $11, $12, $13, $14, $15, $16, $17, int8range($18, $19, '[]'), $20
-					, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31
+					, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20
+					, int8range($21, $22, '[]'), $23, $24, $25, $26, $27, $28, $29, $30
+					, $31, $32, $33, $34
 				);`,
 				setting.VacationMode,
 				setting.VacationEndDate,
@@ -203,6 +210,9 @@ func init() {
 				setting.DeliveryCostPerKM,
 				setting.DeliveryMaxDistanceKM,
 				setting.WhatsappPhoneNumber,
+				setting.BankAccountNumber,
+				setting.BankAccountHolder,
+				setting.PrivacyPolicyURL,
 				setting.PaymentTerms,
 				setting.MaximumDeliveryTime,
 				setting.TransactionAutoWithdrawalEnabled,
