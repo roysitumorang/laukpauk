@@ -100,6 +100,38 @@ await step('signs in and returns to the page asked for', async () => {
   await page.locator('#currentUser', { hasText: 'Ben' }).waitFor();
 });
 
+const apiAs = (token, method, path, body) => page.evaluate(async ({ token, method, path, body }) => {
+  const headers = { 'Content-Type': 'application/json' };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const r = await fetch(`http://localhost:19000${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  return { status: r.status, json: await r.json().catch(() => null) };
+}, { token, method, path, body });
+
+await step('users: deactivates and reactivates a buyer', async () => {
+  await nav('Pengguna');
+  await page.getByRole('heading', { name: 'Pengguna' }).waitFor();
+  const row = page.locator('tr', { hasText: 'Rina Pembeli' });
+  await row.waitFor();
+  await row.getByRole('button', { name: 'Nonaktifkan Rina Pembeli' }).click();
+  await modal().getByRole('button', { name: 'Nonaktifkan' }).click();
+  await modal().locator('.invalid-feedback', { hasText: 'Alasan wajib diisi.' }).waitFor({ state: 'visible' });
+  await modal().getByLabel('Alasan').fill('Pesanan fiktif');
+  await modal().getByRole('button', { name: 'Nonaktifkan' }).click();
+  await toast('Pengguna dinonaktifkan.');
+  await page.locator('tr', { hasText: 'Rina Pembeli' }).locator('.badge', { hasText: 'Nonaktif' }).waitFor();
+  const signIn = await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login: 'rina', password: Buffer.from('rahasia123').toString('base64') });
+  console.log(`   deactivated buyer sign-in: ${signIn.status}`);
+  if (signIn.status < 300) throw new Error('a deactivated buyer could sign in');
+  await shot('20-users-buyers');
+  await closeToasts();
+  await page.locator('tr', { hasText: 'Rina Pembeli' }).getByRole('button', { name: 'Aktifkan Rina Pembeli' }).click();
+  await modal().getByRole('button', { name: 'Aktifkan' }).click();
+  await toast('Pengguna diaktifkan.');
+  await page.locator('tr', { hasText: 'Rina Pembeli' }).locator('.badge', { hasText: 'Aktif' }).waitFor();
+  const again = await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login: 'rina', password: Buffer.from('rahasia123').toString('base64') });
+  if (again.status >= 300) throw new Error(`reactivated buyer can't sign in: ${again.status}`);
+});
+
 await step('sign-up refuses an invalid mobile phone (API)', async () => {
   const r = await apiAs(null, 'POST', '/v1/buyer/users', { name: 'Budi', username: 'budi12', mobile_phone: '12', password: Buffer.from('rahasia123').toString('base64') });
   console.log(`   sign-up with "12": ${r.status} ${r.json?.message}`);
@@ -833,37 +865,6 @@ const nav = async (name) => {
   await closeToasts();
   await page.locator('#topbar').getByRole('link', { name, exact: true }).click();
 };
-const apiAs = (token, method, path, body) => page.evaluate(async ({ token, method, path, body }) => {
-  const headers = { 'Content-Type': 'application/json' };
-  if (token) headers.Authorization = `Bearer ${token}`;
-  const r = await fetch(`http://localhost:19000${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
-  return { status: r.status, json: await r.json().catch(() => null) };
-}, { token, method, path, body });
-
-await step('users: deactivates and reactivates a buyer', async () => {
-  await nav('Pengguna');
-  await page.getByRole('heading', { name: 'Pengguna' }).waitFor();
-  const row = page.locator('tr', { hasText: 'Rina Pembeli' });
-  await row.waitFor();
-  await row.getByRole('button', { name: 'Nonaktifkan Rina Pembeli' }).click();
-  await modal().getByRole('button', { name: 'Nonaktifkan' }).click();
-  await modal().locator('.invalid-feedback', { hasText: 'Alasan wajib diisi.' }).waitFor({ state: 'visible' });
-  await modal().getByLabel('Alasan').fill('Pesanan fiktif');
-  await modal().getByRole('button', { name: 'Nonaktifkan' }).click();
-  await toast('Pengguna dinonaktifkan.');
-  await page.locator('tr', { hasText: 'Rina Pembeli' }).locator('.badge', { hasText: 'Nonaktif' }).waitFor();
-  const signIn = await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login: 'rina', password: Buffer.from('rahasia123').toString('base64') });
-  console.log(`   deactivated buyer sign-in: ${signIn.status}`);
-  if (signIn.status < 300) throw new Error('a deactivated buyer could sign in');
-  await shot('20-users-buyers');
-  await closeToasts();
-  await page.locator('tr', { hasText: 'Rina Pembeli' }).getByRole('button', { name: 'Aktifkan Rina Pembeli' }).click();
-  await modal().getByRole('button', { name: 'Aktifkan' }).click();
-  await toast('Pengguna diaktifkan.');
-  await page.locator('tr', { hasText: 'Rina Pembeli' }).locator('.badge', { hasText: 'Aktif' }).waitFor();
-  const again = await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login: 'rina', password: Buffer.from('rahasia123').toString('base64') });
-  if (again.status >= 300) throw new Error(`reactivated buyer can't sign in: ${again.status}`);
-});
 
 await step('users: an owner adds, edits and deactivates a staff seller', async () => {
   await closeToasts();
