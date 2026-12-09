@@ -204,25 +204,16 @@ func (q *userController) signIn(c fiber.Ctx, role, ctxt string) error {
 				q.userService.ClearOtp(user)
 			}
 		}
-	} else if otp == nil {
-		user.SignInCount++
-		if user.CurrentSignInAt != nil {
-			user.LastSignInAt = new(*user.CurrentSignInAt)
-		}
-		if user.CurrentSignInIP != nil {
-			user.LastSignInIP = new(*user.CurrentSignInIP)
-		}
-		user.CurrentSignInAt = new(models.NanoTime{Time: now})
-		user.CurrentSignInIP = new(c.IP())
-		user.FailedAttempts = 0
-		user.LockedAt = nil
 	}
-	response, err := q.userService.UpdateUser(
-		ctx,
-		tx,
-		user,
-	)
-	if err != nil {
+	var response *models.User
+	if matched && otp == nil {
+		if response, err = q.userService.SaveSignIn(ctx, tx, user.ID, models.NanoTime{Time: now}, c.IP()); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSaveSignIn")
+			return helper.NewResponse(fiber.StatusBadRequest).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+	} else if response, err = q.userService.UpdateUser(ctx, tx, user); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
 		return helper.NewResponse(fiber.StatusBadRequest).
 			SetMessage(err.Error()).
@@ -682,25 +673,20 @@ func (q *userController) signInWhatsapp(c fiber.Ctx, role, ctxt string) error {
 			SetMessage(models.MessageOtpWaiting).
 			JSON(c)
 	}
-	user.SignInCount++
-	if user.CurrentSignInAt != nil {
-		user.LastSignInAt = new(*user.CurrentSignInAt)
-	}
-	if user.CurrentSignInIP != nil {
-		user.LastSignInIP = new(*user.CurrentSignInIP)
-	}
-	user.CurrentSignInAt = new(models.NanoTime{Time: now})
-	user.CurrentSignInIP = new(c.IP())
-	user.FailedAttempts = 0
-	user.LockedAt = nil
 	q.userService.ClearOtp(user)
 	// the code came from the account's WhatsApp, which confirms the mobile phone
 	if user.MobilePhoneConfirmedAt == nil {
 		user.MobilePhoneConfirmedAt = new(models.NanoTime{Time: now})
 	}
-	response, err := q.userService.UpdateUser(ctx, tx, user)
-	if err != nil {
+	if _, err = q.userService.UpdateUser(ctx, tx, user); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	response, err := q.userService.SaveSignIn(ctx, tx, user.ID, models.NanoTime{Time: now}, c.IP())
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSaveSignIn")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
 			JSON(c)
