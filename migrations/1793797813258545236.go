@@ -41,8 +41,8 @@ func init() {
 					, privacy_policy_url text NOT NULL
 					, payment_terms bigint NOT NULL
 					, maximum_delivery_time bigint NOT NULL
-					, transaction_auto_withdrawal_enabled boolean NOT NULL
-					, transaction_auto_withdrawal_window int8range NOT NULL
+					, transaction_auto_cancellation_enabled boolean NOT NULL
+					, transaction_auto_cancellation_window int8range NOT NULL
 					, otp_required_for_login boolean NOT NULL
 					, seller_default_photo text NOT NULL
 					, buyer_default_photo text NOT NULL
@@ -110,21 +110,21 @@ func init() {
 				),
 			}
 			setting := models.Setting{
-				VoucherEnabled:                    true,
-				ReferralPointsEnabled:             true,
-				ReferralPointsMinimumShoppingCost: 60_000,
-				ReferrerPointsAmount:              25_000,
-				ReferrerPointsSlots:               []int64{10_000, 15_000},
-				PointsAccumulationWindowInDays:    30,
-				DeliveryOriginLongitude:           longitude,
-				DeliveryOriginLatitude:            latitude,
-				DeliveryCostPerKM:                 3_000,
-				DeliveryMaxDistanceKM:             15,
-				WhatsappPhoneNumber:               "+628116099887",
-				PaymentTerms:                      models.Duration(24 * time.Hour),
-				MaximumDeliveryTime:               models.Duration(4 * time.Hour),
-				TransactionAutoWithdrawalEnabled:  true,
-				TransactionAutoWithdrawalWindowMin: new(models.NanoTime{Time: time.Date(
+				VoucherEnabled:                     true,
+				ReferralPointsEnabled:              true,
+				ReferralPointsMinimumShoppingCost:  60_000,
+				ReferrerPointsAmount:               25_000,
+				ReferrerPointsSlots:                []int64{10_000, 15_000},
+				PointsAccumulationWindowInDays:     30,
+				DeliveryOriginLongitude:            longitude,
+				DeliveryOriginLatitude:             latitude,
+				DeliveryCostPerKM:                  3_000,
+				DeliveryMaxDistanceKM:              15,
+				WhatsappPhoneNumber:                "+628116099887",
+				PaymentTerms:                       models.Duration(24 * time.Hour),
+				MaximumDeliveryTime:                models.Duration(4 * time.Hour),
+				TransactionAutoCancellationEnabled: true,
+				TransactionAutoCancellationWindowMin: new(models.NanoTime{Time: time.Date(
 					now.Year(),
 					now.Month(),
 					now.Day(),
@@ -134,7 +134,7 @@ func init() {
 					0,
 					now.Location(),
 				)}),
-				TransactionAutoWithdrawalWindowMax: new(models.NanoTime{Time: time.Date(
+				TransactionAutoCancellationWindowMax: new(models.NanoTime{Time: time.Date(
 					now.Year(),
 					now.Month(),
 					now.Day(),
@@ -176,8 +176,8 @@ func init() {
 					, privacy_policy_url
 					, payment_terms
 					, maximum_delivery_time
-					, transaction_auto_withdrawal_enabled
-					, transaction_auto_withdrawal_window
+					, transaction_auto_cancellation_enabled
+					, transaction_auto_cancellation_window
 					, otp_required_for_login
 					, seller_default_photo
 					, buyer_default_photo
@@ -215,9 +215,9 @@ func init() {
 				setting.PrivacyPolicyURL,
 				setting.PaymentTerms,
 				setting.MaximumDeliveryTime,
-				setting.TransactionAutoWithdrawalEnabled,
-				setting.TransactionAutoWithdrawalWindowMin,
-				setting.TransactionAutoWithdrawalWindowMax,
+				setting.TransactionAutoCancellationEnabled,
+				setting.TransactionAutoCancellationWindowMin,
+				setting.TransactionAutoCancellationWindowMax,
 				setting.OtpRequiredForLogin,
 				setting.SellerDefaultPhoto,
 				setting.BuyerDefaultPhoto,

@@ -38,11 +38,11 @@ type TransactionService interface {
 		request *models.Transaction,
 	) (*models.Transaction, error)
 	AutoCancelOverdueTransactions(ctx context.Context) error
-	RequestWithdrawal(
+	RequestCancellation(
 		ctx context.Context,
 		request *models.Transaction,
 	) (*models.Transaction, error)
-	WithdrawTransaction(
+	CancelTransaction(
 		ctx context.Context,
 		request *models.Transaction,
 	) (*models.Transaction, error)
@@ -577,7 +577,7 @@ func (q *transactionService) CreateTransaction(
 			return nil, nil, err
 		}
 	}
-	// the points and wallet this order uses (refunded when it is cancelled or withdrawn)
+	// the points and wallet this order uses (refunded when it is cancelled)
 	if request.PointsDiscount > 0 || request.WalletDiscount > 0 {
 		if _, err = q.userRepository.AddUserBalances(ctx, tx, buyer.ID, -request.PointsDiscount, -request.WalletDiscount, now); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
@@ -695,11 +695,11 @@ func (q *transactionService) AutoCancelOverdueTransactions(ctx context.Context) 
 	return nil
 }
 
-func (q *transactionService) RequestWithdrawal(
+func (q *transactionService) RequestCancellation(
 	ctx context.Context,
 	request *models.Transaction,
 ) (*models.Transaction, error) {
-	ctxt := "TransactionService-RequestWithdrawal"
+	ctxt := "TransactionService-RequestCancellation"
 	setting, err := q.settingRepository.FindSetting(ctx)
 	if errors.Is(err, models.ErrSettingNotFound) {
 		return nil, err
@@ -709,17 +709,17 @@ func (q *transactionService) RequestWithdrawal(
 		return nil, err
 	}
 	now := time.Now().In(time.Local)
-	if setting.TransactionAutoWithdrawalEnabled &&
-		setting.TransactionAutoWithdrawalWindowMin != nil &&
-		setting.TransactionAutoWithdrawalWindowMax != nil &&
-		!request.CreatedAt.Before(setting.TransactionAutoWithdrawalWindowMin.Time) &&
-		!request.CreatedAt.After(setting.TransactionAutoWithdrawalWindowMax.Time) {
+	if setting.TransactionAutoCancellationEnabled &&
+		setting.TransactionAutoCancellationWindowMin != nil &&
+		setting.TransactionAutoCancellationWindowMax != nil &&
+		!request.CreatedAt.Before(setting.TransactionAutoCancellationWindowMin.Time) &&
+		!request.CreatedAt.After(setting.TransactionAutoCancellationWindowMax.Time) {
 		request.Status = models.TransactionStatusCancelled
-		request.SubStatus = models.TransactionSubStatusWithdrawn
-		request.WithdrawnAt = new(models.NanoTime{Time: now})
+		request.SubStatus = models.TransactionStatusCancelled
+		request.CancelledAt = new(models.NanoTime{Time: now})
 	} else {
-		request.SubStatus = models.TransactionSubStatusWithdrawalPending
-		request.WithdrawalRequestedAt = new(models.NanoTime{Time: now})
+		request.SubStatus = models.TransactionSubStatusCancellationRequested
+		request.CancellationRequestedAt = new(models.NanoTime{Time: now})
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
@@ -752,11 +752,11 @@ func (q *transactionService) RequestWithdrawal(
 	return response, nil
 }
 
-func (q *transactionService) WithdrawTransaction(
+func (q *transactionService) CancelTransaction(
 	ctx context.Context,
 	request *models.Transaction,
 ) (*models.Transaction, error) {
-	ctxt := "TransactionService-WithdrawTransaction"
+	ctxt := "TransactionService-CancelTransaction"
 	if request.PaymentID != nil {
 		if _, err := q.xenditClient.CancelPayment(ctx, *request.PaymentID); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCancelPayment")
@@ -794,7 +794,7 @@ func (q *transactionService) WithdrawTransaction(
 	return response, nil
 }
 
-// refundBalances gives the buyer back the points and wallet a cancelled or withdrawn transaction used
+// refundBalances gives the buyer back the points and wallet a cancelled transaction used
 // (CreateTransaction debited them).
 func (q *transactionService) refundBalances(ctx context.Context, tx pgx.Tx, transaction *models.Transaction, now time.Time) error {
 	if transaction.PointsDiscount <= 0 && transaction.WalletDiscount <= 0 {

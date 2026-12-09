@@ -68,9 +68,9 @@ func (q *settingRepository) FindSetting(
 			, privacy_policy_url
 			, payment_terms
 			, maximum_delivery_time
-			, transaction_auto_withdrawal_enabled
-			, lower(transaction_auto_withdrawal_window)
-			, upper(transaction_auto_withdrawal_window) - 1
+			, transaction_auto_cancellation_enabled
+			, lower(transaction_auto_cancellation_window)
+			, upper(transaction_auto_cancellation_window) - 1
 			, otp_required_for_login
 			, seller_default_photo
 			, buyer_default_photo
@@ -105,9 +105,9 @@ func (q *settingRepository) FindSetting(
 		&response.PrivacyPolicyURL,
 		&response.PaymentTerms,
 		&response.MaximumDeliveryTime,
-		&response.TransactionAutoWithdrawalEnabled,
-		&response.TransactionAutoWithdrawalWindowMin,
-		&response.TransactionAutoWithdrawalWindowMax,
+		&response.TransactionAutoCancellationEnabled,
+		&response.TransactionAutoCancellationWindowMin,
+		&response.TransactionAutoCancellationWindowMax,
 		&response.OtpRequiredForLogin,
 		&response.SellerDefaultPhoto,
 		&response.BuyerDefaultPhoto,
@@ -161,9 +161,9 @@ func (q *settingRepository) UpdateSetting(
 			, privacy_policy_url
 			, payment_terms
 			, maximum_delivery_time
-			, transaction_auto_withdrawal_enabled
-			, lower(transaction_auto_withdrawal_window)
-			, upper(transaction_auto_withdrawal_window) - 1
+			, transaction_auto_cancellation_enabled
+			, lower(transaction_auto_cancellation_window)
+			, upper(transaction_auto_cancellation_window) - 1
 			, otp_required_for_login
 			, seller_default_photo
 			, buyer_default_photo
@@ -199,9 +199,9 @@ func (q *settingRepository) UpdateSetting(
 		&response.PrivacyPolicyURL,
 		&response.PaymentTerms,
 		&response.MaximumDeliveryTime,
-		&response.TransactionAutoWithdrawalEnabled,
-		&response.TransactionAutoWithdrawalWindowMin,
-		&response.TransactionAutoWithdrawalWindowMax,
+		&response.TransactionAutoCancellationEnabled,
+		&response.TransactionAutoCancellationWindowMin,
+		&response.TransactionAutoCancellationWindowMax,
 		&response.OtpRequiredForLogin,
 		&response.SellerDefaultPhoto,
 		&response.BuyerDefaultPhoto,
@@ -370,40 +370,40 @@ func (q *settingRepository) UpdateSetting(
 		}
 		_, _ = fmt.Fprintf(sb, " maximum_delivery_time = $%d", n)
 	}
-	if response.TransactionAutoWithdrawalEnabled != request.TransactionAutoWithdrawalEnabled {
-		params = append(params, request.TransactionAutoWithdrawalEnabled)
+	if response.TransactionAutoCancellationEnabled != request.TransactionAutoCancellationEnabled {
+		params = append(params, request.TransactionAutoCancellationEnabled)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
 		}
-		_, _ = fmt.Fprintf(sb, " transaction_auto_withdrawal_enabled = $%d", n)
+		_, _ = fmt.Fprintf(sb, " transaction_auto_cancellation_enabled = $%d", n)
 	}
 	var requestWindowMin,
 		responseWindowMin,
 		requestWindowMax,
 		responseWindowMax models.NanoTime
-	if request.TransactionAutoWithdrawalWindowMin != nil {
-		requestWindowMin = *request.TransactionAutoWithdrawalWindowMin
+	if request.TransactionAutoCancellationWindowMin != nil {
+		requestWindowMin = *request.TransactionAutoCancellationWindowMin
 	}
-	if response.TransactionAutoWithdrawalWindowMin != nil {
-		responseWindowMin = *response.TransactionAutoWithdrawalWindowMin
+	if response.TransactionAutoCancellationWindowMin != nil {
+		responseWindowMin = *response.TransactionAutoCancellationWindowMin
 	}
-	if request.TransactionAutoWithdrawalWindowMax != nil {
-		requestWindowMax = *request.TransactionAutoWithdrawalWindowMax
+	if request.TransactionAutoCancellationWindowMax != nil {
+		requestWindowMax = *request.TransactionAutoCancellationWindowMax
 	}
-	if response.TransactionAutoWithdrawalWindowMax != nil {
-		responseWindowMax = *response.TransactionAutoWithdrawalWindowMax
+	if response.TransactionAutoCancellationWindowMax != nil {
+		responseWindowMax = *response.TransactionAutoCancellationWindowMax
 	}
 	if !responseWindowMin.Equal(requestWindowMin.Time) ||
 		!responseWindowMax.Equal(requestWindowMax.Time) {
 		params = append(
 			params,
-			request.TransactionAutoWithdrawalWindowMin,
-			request.TransactionAutoWithdrawalWindowMax,
+			request.TransactionAutoCancellationWindowMin,
+			request.TransactionAutoCancellationWindowMax,
 		)
 		if n = len(params); n > 2 {
 			_, _ = sb.WriteString(",")
 		}
-		_, _ = fmt.Fprintf(sb, " transaction_auto_withdrawal_window = int8range($%d, $%d, '[]')", n-1, n)
+		_, _ = fmt.Fprintf(sb, " transaction_auto_cancellation_window = int8range($%d, $%d, '[]')", n-1, n)
 	}
 	if response.OtpRequiredForLogin != request.OtpRequiredForLogin {
 		params = append(params, request.OtpRequiredForLogin)
@@ -491,9 +491,9 @@ func (q *settingRepository) UpdateSetting(
 			, privacy_policy_url
 			, payment_terms
 			, maximum_delivery_time
-			, transaction_auto_withdrawal_enabled
-			, lower(transaction_auto_withdrawal_window)
-			, upper(transaction_auto_withdrawal_window) - 1
+			, transaction_auto_cancellation_enabled
+			, lower(transaction_auto_cancellation_window)
+			, upper(transaction_auto_cancellation_window) - 1
 			, otp_required_for_login
 			, seller_default_photo
 			, buyer_default_photo
@@ -529,9 +529,9 @@ func (q *settingRepository) UpdateSetting(
 		&response.PrivacyPolicyURL,
 		&response.PaymentTerms,
 		&response.MaximumDeliveryTime,
-		&response.TransactionAutoWithdrawalEnabled,
-		&response.TransactionAutoWithdrawalWindowMin,
-		&response.TransactionAutoWithdrawalWindowMax,
+		&response.TransactionAutoCancellationEnabled,
+		&response.TransactionAutoCancellationWindowMin,
+		&response.TransactionAutoCancellationWindowMax,
 		&response.OtpRequiredForLogin,
 		&response.SellerDefaultPhoto,
 		&response.BuyerDefaultPhoto,
