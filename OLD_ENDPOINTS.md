@@ -26,7 +26,6 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 - [DeliveryApi](#deliveryapi) (4)
 - [HomeApi](#homeapi) (6)
 - [NotificationApi](#notificationapi) (7)
-- [PackApi](#packapi) (3)
 - [PaymentApi](#paymentapi) (2)
 - [ProductApi](#productapi) (9)
 - [PromoApi](#promoapi) (2)
@@ -38,7 +37,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 - [UserApi](#userapi) (5)
 - [VoucherApi](#voucherapi) (2)
 
-76 endpoint definitions in total.
+73 endpoint definitions in total.
 
 ## Index
 
@@ -85,9 +84,6 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 | GET | `User/getJumlahNotifikasiKhusus` | yes | `NotificationApi.getSpecialNotificationCount` |
 | GET | `Notifikasi/getNotifikasi/{idNotifikasi}` | yes | `NotificationApi.getNotificationDetail` |
 | POST | `Notifikasi/setAs` | yes | `NotificationApi.setAs` |
-| GET | `Produk/detailPaket` | no | `PackApi.packDetail` |
-| GET | `Produk/getPaketLainnya` | no | `PackApi.getOtherPacks` |
-| POST | `Keranjang/saveCart` | no | `PackApi.saveCart` |
 | GET | `buyer/payment_channels` | yes | `PaymentApi.buyerPaymentChannels` |
 | POST | `buyer/transactions` | yes | `PaymentApi.createTransaction` |
 | GET | `buyer/products` | no | `ProductApi.buyerProducts` |
@@ -1395,88 +1391,6 @@ Response (`NotifikasiResponses.SetAs`):
 }
 ```
 
-## PackApi
-
-### `GET Produk/detailPaket`
-
-App method: `PackApi.packDetail`.
-
-Request:
-
-```http
-GET Produk/detailPaket?idPaket=<idPaket>
-```
-
-Response (`PaketResponses.Detail`):
-
-```json
-{
-  "detailPaket": {
-    "id": "string",
-    "nama": "string",
-    "foto": "string",
-    "harga": 0,
-    "diskon": 0,
-    "keterangan": "string"
-  }
-}
-```
-
-### `GET Produk/getPaketLainnya`
-
-App method: `PackApi.getOtherPacks`.
-
-Request:
-
-```http
-GET Produk/getPaketLainnya?idPaket=<idPaket>
-```
-
-Response (`PaketResponses.LainnyaList`):
-
-```json
-{
-  "paketLainnya": [
-    {
-      "id": "string",
-      "nama": "string",
-      "foto": "string"
-    }
-  ]
-}
-```
-
-### `POST Keranjang/saveCart`
-
-App method: `PackApi.saveCart`.
-
-Legacy PaketModel.addToCart (jenisProduk=paket, quantity=1).
-
-Request:
-
-```http
-POST Keranjang/saveCart
-Content-Type: application/json
-
-{
-  "cartCode": "<cartCode>",
-  "idProduk": "<idProduk>",
-  "jenisProduk": "nonpaket",
-  "quantity": "1",
-  "jadwalDeliveryCode": "<jadwalDeliveryCode>",
-  "dayDelivery": "Hari Pengantaran"
-}
-```
-
-Response (`AddToCartResult`):
-
-```json
-{
-  "statusAddCart": true,
-  "message": "string"
-}
-```
-
 ## PaymentApi
 
 ### `GET buyer/payment_channels`
@@ -1649,7 +1563,7 @@ GET https://sadia.id/v1/buyer/products?limit=10&next_row_no=11
 
 App method: `ProductApi.buyerProduct`.
 
-The product detail screen, for every `product_type` (paket included). The product is in the backend's `data` envelope, with its active `variants`. The app shows `photo` (full URL), `name`, `category_name`, `description`, `ready_stock` (false hides "Beli") and per variant `stock_unit`, `sale_price`, `selling_price` (struck through when discounted), `discount_type` (0 = fixed amount "cash", 1 = percentage "persentase"), `discount_rate`, `discount_amount`, `discount_minimum_quantity` and `description`. A missing or inactive product answers 404. The other fields are ignored.
+The product detail screen, for every `product_type` (paket included: packs are products, [laukpauk-mobile#78](https://github.com/roysitumorang/laukpauk-mobile/pull/78)). The product is in the backend's `data` envelope, with its active `variants`. The app shows `photo` (full URL), `name`, `category_name`, `description`, `ready_stock` (false hides "Beli") and per variant `stock_unit`, `sale_price`, `selling_price` (struck through when discounted), `discount_type` (0 = fixed amount "cash", 1 = percentage "persentase"), `discount_rate`, `discount_amount`, `discount_minimum_quantity` and `description`. A missing or inactive product answers 404. The other fields are ignored.
 
 Request:
 
