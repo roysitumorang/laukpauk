@@ -1889,7 +1889,7 @@ await step('profile: a buyer edits their own profile and photo (API)', async () 
 });
 
 await step('cart: skip_unavailable leaves out a variant that is gone or out of stock (API)', async () => {
-  const sql = (q) => run('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
+  const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
   const token = (await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login: 'tamuref', password: Buffer.from('rahasia123').toString('base64') })).json.data.id_token;
   const [ready, outOfStock] = sql(`SELECT
     (SELECT v.id FROM product_variants v JOIN products p ON p.id = v.product_id
