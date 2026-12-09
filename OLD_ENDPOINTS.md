@@ -1,6 +1,6 @@
 # Old endpoints used by laukpauk_mobile
 
-Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://github.com/roysitumorang/laukpauk_mobile), branch `dev`) makes, taken from its Retrofit interfaces in `android/app/src/main/java/id/laukpauk/data/remote/`. The list reflects the app after its seller and market code was removed (all products belong to a single seller) and after every call moved to JSON bodies, JWT auth and the `X-Version-Code` / `X-Request-Id` headers ([laukpauk_mobile#12](https://github.com/roysitumorang/laukpauk_mobile/pull/12)). Sign-in is `POST buyer/users/sign_in` and buyer registration is `POST buyer/users` ([laukpauk_mobile#13](https://github.com/roysitumorang/laukpauk_mobile/pull/13), [#14](https://github.com/roysitumorang/laukpauk_mobile/pull/14), [#26](https://github.com/roysitumorang/laukpauk_mobile/pull/26)), the home banners come from `GET buyer/banners` ([laukpauk_mobile#21](https://github.com/roysitumorang/laukpauk_mobile/pull/21)), the product lists and product search use `GET buyer/products` ([laukpauk_mobile#22](https://github.com/roysitumorang/laukpauk_mobile/pull/22)), the product detail screen uses `GET buyer/products/{id}` ([laukpauk_mobile#23](https://github.com/roysitumorang/laukpauk_mobile/pull/23)) and the cart uses `GET` / `POST buyer/cart` ([laukpauk_mobile#25](https://github.com/roysitumorang/laukpauk_mobile/pull/25), [#27](https://github.com/roysitumorang/laukpauk_mobile/pull/27)), checkout's delivery address comes from `buyer/delivery_addresses` ([laukpauk_mobile#28](https://github.com/roysitumorang/laukpauk_mobile/pull/28), [#38](https://github.com/roysitumorang/laukpauk_mobile/pull/38)) and its delivery schedule options from `GET buyer/delivery_plans/now` ([laukpauk_mobile#29](https://github.com/roysitumorang/laukpauk_mobile/pull/29)), and its delivery cost is the address's `distance_km` times `delivery_cost_per_km` of `GET buyer/setting` ([laukpauk_mobile#39](https://github.com/roysitumorang/laukpauk_mobile/pull/39)), and push notifications register the app's Firebase Installation ID with `POST buyer/notification_targets` and remove it on sign-out with `DELETE buyer/notification_targets/{fid}`, after which `DELETE buyer/users/sign_out` deletes the JWT ([laukpauk-mobile#64](https://github.com/roysitumorang/laukpauk-mobile/pull/64), [#65](https://github.com/roysitumorang/laukpauk-mobile/pull/65), [#67](https://github.com/roysitumorang/laukpauk-mobile/pull/67)), the profile screen changes the password with `PUT buyer/users/password` ([laukpauk-mobile#68](https://github.com/roysitumorang/laukpauk-mobile/pull/68)), and a locked account is unlocked with the code sent over WhatsApp through `POST buyer/users/unlock` ([laukpauk-mobile#70](https://github.com/roysitumorang/laukpauk-mobile/pull/70), [#71](https://github.com/roysitumorang/laukpauk-mobile/pull/71)), and a forgotten password is reset with a code sent over WhatsApp through `POST buyer/users/password_reset` and `POST buyer/users/password_reset/confirm` ([laukpauk-mobile#72](https://github.com/roysitumorang/laukpauk-mobile/pull/72)), and sign-in asks for a code sent over WhatsApp when setting `otp_required_for_login` is on ([laukpauk-mobile#73](https://github.com/roysitumorang/laukpauk-mobile/pull/73)). These are the endpoints the app calls, not the endpoints this repository serves; use this list to map the app onto the current API.
+Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://github.com/roysitumorang/laukpauk_mobile), branch `dev`) makes, taken from its Retrofit interfaces in `android/app/src/main/java/id/laukpauk/data/remote/`. The list reflects the app after its seller and market code was removed (all products belong to a single seller) and after every call moved to JSON bodies, JWT auth and the `X-Version-Code` / `X-Request-Id` headers ([laukpauk_mobile#12](https://github.com/roysitumorang/laukpauk_mobile/pull/12)). Sign-in is `POST buyer/users/sign_in` and buyer registration is `POST buyer/users` ([laukpauk_mobile#13](https://github.com/roysitumorang/laukpauk_mobile/pull/13), [#14](https://github.com/roysitumorang/laukpauk_mobile/pull/14), [#26](https://github.com/roysitumorang/laukpauk_mobile/pull/26)), the home banners come from `GET buyer/banners` ([laukpauk_mobile#21](https://github.com/roysitumorang/laukpauk_mobile/pull/21)), the product lists and product search use `GET buyer/products` ([laukpauk_mobile#22](https://github.com/roysitumorang/laukpauk_mobile/pull/22)), the product detail screen uses `GET buyer/products/{id}` ([laukpauk_mobile#23](https://github.com/roysitumorang/laukpauk_mobile/pull/23)) and the cart uses `GET` / `POST buyer/cart` ([laukpauk_mobile#25](https://github.com/roysitumorang/laukpauk_mobile/pull/25), [#27](https://github.com/roysitumorang/laukpauk_mobile/pull/27)), checkout's delivery address comes from `buyer/delivery_addresses` ([laukpauk_mobile#28](https://github.com/roysitumorang/laukpauk_mobile/pull/28), [#38](https://github.com/roysitumorang/laukpauk_mobile/pull/38)) and its delivery schedule options from `GET buyer/delivery_plans/now` ([laukpauk_mobile#29](https://github.com/roysitumorang/laukpauk_mobile/pull/29)), and its delivery cost is the address's `distance_km` times `delivery_cost_per_km` of `GET buyer/setting` ([laukpauk_mobile#39](https://github.com/roysitumorang/laukpauk_mobile/pull/39)), and push notifications register the app's Firebase Installation ID with `POST buyer/notification_targets` and remove it on sign-out with `DELETE buyer/notification_targets/{fid}`, after which `DELETE buyer/users/sign_out` deletes the JWT ([laukpauk-mobile#64](https://github.com/roysitumorang/laukpauk-mobile/pull/64), [#65](https://github.com/roysitumorang/laukpauk-mobile/pull/65), [#67](https://github.com/roysitumorang/laukpauk-mobile/pull/67)), the profile screen changes the password with `PUT buyer/users/password` ([laukpauk-mobile#68](https://github.com/roysitumorang/laukpauk-mobile/pull/68)), and codes are sent by the buyer from the account's WhatsApp, then polled for, to confirm the mobile phone (`POST buyer/users/mobile_phone/confirmation`, `POST buyer/users/mobile_phone/confirm`), unlock a locked account (`POST buyer/users/unlock/request`, `POST buyer/users/unlock`), reset a forgotten password (`POST buyer/users/password_reset`, `POST buyer/users/password_reset/confirm`) and sign in when setting `otp_required_for_login` is on (`POST buyer/users/sign_in/whatsapp`) ([laukpauk-mobile#70](https://github.com/roysitumorang/laukpauk-mobile/pull/70), [#72](https://github.com/roysitumorang/laukpauk-mobile/pull/72), [#73](https://github.com/roysitumorang/laukpauk-mobile/pull/73), [#74](https://github.com/roysitumorang/laukpauk-mobile/pull/74)). These are the endpoints the app calls, not the endpoints this repository serves; use this list to map the app onto the current API.
 
 ## Conventions
 
@@ -20,7 +20,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 
 - [AccountApi](#accountapi) (6)
 - [AddressApi](#addressapi) (4)
-- [AuthApi](#authapi) (7)
+- [AuthApi](#authapi) (9)
 - [CartApi](#cartapi) (4)
 - [CheckoutApi](#checkoutapi) (2)
 - [DeliveryApi](#deliveryapi) (4)
@@ -55,10 +55,12 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 | POST | `buyer/delivery_addresses` | yes | `AddressApi.create` |
 | PUT | `buyer/delivery_addresses/{id}` | yes | `AddressApi.update` |
 | POST | `buyer/users/sign_in` | no | `AuthApi.signIn` |
+| POST | `buyer/users/sign_in/whatsapp` | no | `AuthApi.signInWhatsapp` |
 | POST | `buyer/users` | no | `AuthApi.signUp` |
+| POST | `buyer/users/mobile_phone/confirmation` | yes | `AuthApi.requestMobilePhoneConfirmation` |
 | POST | `buyer/users/mobile_phone/confirm` | yes | `AuthApi.confirmMobilePhone` |
+| POST | `buyer/users/unlock/request` | no | `AuthApi.requestUnlock` |
 | POST | `buyer/users/unlock` | no | `AuthApi.unlock` |
-| POST | `Auth/resendOTP` | yes | `AuthApi.resendOTP` |
 | POST | `buyer/users/password_reset` | no | `AuthApi.requestPasswordReset` |
 | POST | `buyer/users/password_reset/confirm` | no | `AuthApi.resetPassword` |
 | GET | `buyer/cart` | yes | `CartApi.buyerCart` |
@@ -372,14 +374,14 @@ App method: `AddressApi.update`.
 
 App method: `AuthApi.signIn`.
 
-Sign-in. Body: `login` (string) and `password` (string, base64 of the UTF-8 password). The backend matches `login` exactly against `username`, `email` and `mobile_phone` (stored in E.164), so the app sends a phone number typed as `0812…`, `62812…` or `812…` as `+62812…`, and a username or email lower-cased. Answers `201` with `id_token` (the JWT), `expired_at` (RFC 3339 date-time) and `user` (the signed-in user) inside the backend's `data` envelope. Wrong credentials answer `400 login failed`. After `LOGIN_MAX_FAILED_ATTEMPTS` wrong passwords in a row the account locks for `LOGIN_LOCKOUT_DURATION`: the attempt before that answers `400 you have one more attempt before your account is locked`, shown as "Kombinasi nomor telepon dan password tidak sesuai !" plus "Satu kali lagi gagal, akun anda akan terkunci. …", and a locked account answers `400 your account has been locked due to too many failed attempts`, shown as "Akun anda terkunci karena terlalu banyak percobaan masuk yang gagal." ([laukpauk-mobile#69](https://github.com/roysitumorang/laukpauk-mobile/pull/69)). The app matches these messages exactly. When the account locks the backend sends a 6-digit code over WhatsApp, and the locked alert offers "Masukkan Kode", which opens the unlock screen (`POST buyer/users/unlock`).
+Sign-in. Body: `login` (string) and `password` (string, base64 of the UTF-8 password). The backend matches `login` exactly against `username`, `email` and `mobile_phone` (stored in E.164), so the app sends a phone number typed as `0812…`, `62812…` or `812…` as `+62812…`, and a username or email lower-cased. Answers `201` with `id_token` (the JWT), `expired_at` (RFC 3339 date-time) and `user` (the signed-in user) inside the backend's `data` envelope. Wrong credentials answer `400 login failed`. After `LOGIN_MAX_FAILED_ATTEMPTS` wrong passwords in a row the account locks for `LOGIN_LOCKOUT_DURATION`: the attempt before that answers `400 you have one more attempt before your account is locked`, shown as "Kombinasi nomor telepon dan password tidak sesuai !" plus "Satu kali lagi gagal, akun anda akan terkunci. …", and a locked account answers `400 your account has been locked due to too many failed attempts`, shown as "Akun anda terkunci karena terlalu banyak percobaan masuk yang gagal." ([laukpauk-mobile#69](https://github.com/roysitumorang/laukpauk-mobile/pull/69)). The app matches these messages exactly. When the account locks the backend warns the owner over WhatsApp (an approved template message), and the locked alert offers "Buka Kunci", which opens the unlock screen (`POST buyer/users/unlock/request`).
 
-When setting `otp_required_for_login` is on, sign-in takes two requests ([laukpauk-mobile#73](https://github.com/roysitumorang/laukpauk-mobile/pull/73)):
-
-1. **Password only.** A right password without `otp` answers `202 otp required` with no `data`. The backend sends a 6-digit code over WhatsApp, unless the pending one is younger than `LOGIN_OTP_RESEND_INTERVAL`. The login screen then hides the number and password and shows six code boxes, "Kirim ulang kode" after 60 seconds (the same sign-in without `otp`), and "Ganti nomor HP atau password".
-2. **Password and code.** The same body plus `otp` (the standard base64 of the code) answers `201` as above, while the code is younger than `LOGIN_OTP_TOKEN_AGE`. A right code also confirms an unconfirmed mobile phone.
-
-A wrong, used or expired code counts as a failed attempt. It answers `400 login otp failed`, shown as "Kode salah, sudah dipakai, atau kedaluwarsa. …". The last-attempt and locked answers are the same as for a wrong password; on the code screen the last attempt shows "Kode salah. Satu kali lagi gagal, akun anda akan terkunci.". With the setting off, `otp` is ignored.
+When setting `otp_required_for_login` is on, a right password answers `202 otp required` with a code in `data` instead of the JWT ([laukpauk-mobile#74](https://github.com/roysitumorang/laukpauk-mobile/pull/74)):
+- **The code:** `code` (6 digits), `challenge`, `whatsapp` and `expired_at`. `whatsapp` is a `wa.me` link that opens WhatsApp with "Halo Laukpauk, ini kode saya: 123456" to the store's number.
+- **The login screen:** hides the number and password and shows the code with "Kirim lewat WhatsApp", which opens the link. The buyer sends the message from the account's WhatsApp.
+- **Polling:** meanwhile the app polls `POST buyer/users/sign_in/whatsapp` every 2 seconds, which answers the JWT once the message came.
+- **Expiry:** an expired code offers "Minta Kode Baru", the same sign-in again.
+- **Failed attempts:** a right password alone doesn't reset them.
 
 Request:
 
@@ -393,26 +395,19 @@ Content-Type: application/json
 }
 ```
 
-The request with the code:
-
-```http
-POST buyer/users/sign_in
-Content-Type: application/json
-
-{
-  "login": "+6281234567890",
-  "password": "<base64 of the password>",
-  "otp": "MTIzNDU2"
-}
-```
-
-Response to the password alone when a code is needed:
+Response to a right password when a code is needed:
 
 ```json
 {
   "status_code": 202,
   "status": "Accepted",
-  "message": "otp required"
+  "message": "otp required",
+  "data": {
+    "code": "691886",
+    "challenge": "<43 random characters>",
+    "whatsapp": "https://wa.me/628116099887?text=Halo+Laukpauk%2C+ini+kode+saya%3A+691886",
+    "expired_at": "2026-12-09T10:42:00+07:00"
+  }
 }
 ```
 
@@ -440,7 +435,44 @@ Response (`id_token`, `expired_at`, `user`):
 }
 ```
 
-The app reads the three attributes from `data` (the backend's response envelope) when it is present, and from the top level otherwise. It stores `id_token` as the session JWT, `expired_at` (RFC 3339 date-time) as its expiry, and `user` as the current user. From `user` it reads `id` (the user id) and `mobile_phone_confirmed_at` (null opens the OTP screen, `POST buyer/users/mobile_phone/confirm`); the other `user` fields shown are the ones the backend's user model sends, and are stored as they come. After `expired_at` the app treats the session as signed out and stops sending the token. A 4xx status means the login or password is wrong. In the request, `password` is always the standard base64 (with padding) of the password's UTF-8 bytes, for example `cmFoYXNpYTEyMw==` for `rahasia123`; registration (`POST buyer/users`) and the password change (`PUT buyer/users/password`) encode their passwords the same way.
+The app reads the three attributes from `data` (the backend's response envelope) when it is present, and from the top level otherwise. It stores `id_token` as the session JWT, `expired_at` (RFC 3339 date-time) as its expiry, and `user` as the current user. From `user` it reads `id` (the user id) and `mobile_phone_confirmed_at` (null opens the phone confirmation screen, `POST buyer/users/mobile_phone/confirmation`); the other `user` fields shown are the ones the backend's user model sends, and are stored as they come. After `expired_at` the app treats the session as signed out and stops sending the token. A 4xx status means the login or password is wrong. In the request, `password` is always the standard base64 (with padding) of the password's UTF-8 bytes, for example `cmFoYXNpYTEyMw==` for `rahasia123`; registration (`POST buyer/users`) and the password change (`PUT buyer/users/password`) encode their passwords the same way.
+
+### `POST buyer/users/sign_in/whatsapp`
+
+App method: `AuthApi.signInWhatsapp`.
+
+Polled every 2 seconds after sign-in answered `202` with a code, without a JWT, until the buyer sent the code from the account's WhatsApp. Body: `login` (normalized like sign-in's) and `challenge` (from the `202`).
+
+| Answer | When | App |
+|---|---|---|
+| `202 waiting for the code from whatsapp` | the message hasn't come yet | keeps polling |
+| `201` like sign-in | the message came; the code is cleared and an unconfirmed mobile phone is confirmed too | saves the session |
+| `410 code expired` or `422 login otp failed` (a challenge that isn't the account's current one) | the code can't be used | offers "Minta Kode Baru" |
+| `400 your account has been locked due to too many failed attempts` | the account locked meanwhile | shows the locked alert |
+
+The app stops polling at `expired_at` or when the screen goes.
+
+Request:
+
+```http
+POST buyer/users/sign_in/whatsapp
+Content-Type: application/json
+
+{
+  "login": "+6281234567890",
+  "challenge": "<challenge>"
+}
+```
+
+Response while waiting:
+
+```json
+{
+  "status_code": 202,
+  "status": "Accepted",
+  "message": "waiting for the code from whatsapp"
+}
+```
 
 ### `POST buyer/users`
 
@@ -483,13 +515,54 @@ Response (the new user, shaped like `user` of sign-in):
 }
 ```
 
-The app reads the user from `data` (the backend's response envelope) when it is present, and from the top level otherwise. The backend sends a 6-digit confirmation code over WhatsApp to `mobile_phone`; the app signs the new buyer in (`POST buyer/users/sign_in`) and opens the OTP screen, which sends the code to `POST buyer/users/mobile_phone/confirm`. A new user's `mobile_phone_confirmed_at` is null. In the request, `password` is the standard base64 of the password's UTF-8 bytes, `referral_code` is left out when empty, and the password confirmation is checked in the app, not sent. A 4xx status means the registration was refused; the app shows the `message` of the error body.
+The app reads the user from `data` (the backend's response envelope) when it is present, and from the top level otherwise. The app signs the new buyer in (`POST buyer/users/sign_in`) and opens the phone confirmation screen (`POST buyer/users/mobile_phone/confirmation`); sign-up itself sends nothing. A new user's `mobile_phone_confirmed_at` is null. In the request, `password` is the standard base64 of the password's UTF-8 bytes, `referral_code` is left out when empty, and the password confirmation is checked in the app, not sent. A 4xx status means the registration was refused; the app shows the `message` of the error body.
+
+### `POST buyer/users/mobile_phone/confirmation`
+
+App method: `AuthApi.requestMobilePhoneConfirmation`.
+
+Asks for a code for the signed-in buyer to send from their WhatsApp, to confirm the mobile phone. No body. The phone confirmation screen asks right away. It opens:
+- after registering (the new buyer is signed in first);
+- after a sign-in while `user.mobile_phone_confirmed_at` is null;
+- at checkout's "verify your number" step.
+
+It answers `200` with the code in `data` (as for sign-in), or `200 mobile phone already confirmed` without `data`. The screen shows the code with "Kirim lewat WhatsApp" and polls `POST buyer/users/mobile_phone/confirm`. "Lewati" keeps the buyer signed in, and an expired code offers "Minta Kode" again.
+
+Request:
+
+```http
+POST buyer/users/mobile_phone/confirmation
+Authorization: Bearer <JWT>
+```
+
+Response:
+
+```json
+{
+  "status_code": 200,
+  "status": "OK",
+  "message": "send the code from the account's whatsapp",
+  "data": {
+    "code": "691886",
+    "challenge": "<43 random characters>",
+    "whatsapp": "https://wa.me/628116099887?text=Halo+Laukpauk%2C+ini+kode+saya%3A+691886",
+    "expired_at": "2026-12-09T10:42:00+07:00"
+  }
+}
+```
 
 ### `POST buyer/users/mobile_phone/confirm`
 
 App method: `AuthApi.confirmMobilePhone`.
 
-Confirms the signed-in buyer's mobile phone with the 6-digit code sent over WhatsApp at sign-up. Body: `token`, the standard base64 of the code (like passwords). The OTP screen opens after registering (the new buyer is signed in first) and after a sign-in while `user.mobile_phone_confirmed_at` is null; checkout's "verify your number" step uses the same call. Answers `200` with the updated user in `data` (the app stores it), or `200 mobile phone already confirmed` without `data` when `mobile_phone_confirmed_at` is already set. A wrong code, or a buyer with no pending code, answers `422 mobile phone confirmation failed`.
+Polled every 2 seconds after `POST buyer/users/mobile_phone/confirmation`. Body: `challenge`.
+
+| Answer | When |
+|---|---|
+| `202 waiting for the code from whatsapp` | the message hasn't come yet |
+| `200` with the updated user in `data` | the message came from the buyer's WhatsApp (the app stores the user) |
+| `200 mobile phone already confirmed` without `data` | the phone already was confirmed |
+| `410 code expired`, or `422 mobile phone confirmation failed` for a stale challenge | the code can't be used: ask again |
 
 Request:
 
@@ -499,7 +572,7 @@ Content-Type: application/json
 Authorization: Bearer <JWT>
 
 {
-  "token": "MTIzNDU2"
+  "challenge": "<challenge>"
 }
 ```
 
@@ -522,11 +595,35 @@ Response:
 }
 ```
 
+### `POST buyer/users/unlock/request`
+
+App method: `AuthApi.requestUnlock`.
+
+Asks for a code to send from the account's WhatsApp to unlock an account that sign-in locked after too many failed attempts, without a JWT. Body: `login` (normalized like sign-in's). The unlock screen opens from the login screen's locked alert ("Buka Kunci") with the number typed there, and "Minta Kode" asks.
+- **Answer:** `200` with the code in `data` (as for sign-in).
+- **Hiding which accounts exist:** an unknown login, or an account that isn't locked, gets a code that never confirms, so the answer looks the same.
+
+The screen then shows the code with "Kirim lewat WhatsApp" and polls `POST buyer/users/unlock`.
+
+Request:
+
+```http
+POST buyer/users/unlock/request
+Content-Type: application/json
+
+{
+  "login": "+6281234567890"
+}
+```
+
 ### `POST buyer/users/unlock`
 
 App method: `AuthApi.unlock`.
 
-Unlocks an account that sign-in locked after too many failed attempts, without a JWT. Opened from the login screen's locked alert ("Masukkan Kode") with the login typed there. Body: `login` (normalized like sign-in's) and `token`, the standard base64 of the 6-digit code the backend sent over WhatsApp when the account locked. The screen takes the code in six boxes: typing moves forward, Backspace goes back, and a pasted or autofilled code spreads over the boxes. Answers `200 account unlocked successfully` (no `data`); the app shows "Akun anda sudah dibuka. Silahkan login kembali." and returns to the login screen. A wrong or already used code, a code discarded after too many wrong ones, and an unknown login all answer `422 unlock failed`, shown as "Kode salah, sudah dipakai, atau kedaluwarsa. …"; a wrong code also counts as a failed attempt.
+Polled every 2 seconds after `POST buyer/users/unlock/request`, without a JWT. Body: `login` and `challenge`.
+- **Waiting:** `202 waiting for the code from whatsapp`. This is also the answer for an unknown login or a stale challenge, so polling doesn't tell which logins exist.
+- **Unlocked:** `200 account unlocked successfully` (no `data`) once the message came. The app shows "Akun anda sudah dibuka. Silahkan login kembali." and returns to the login screen.
+- **Expired:** `410 code expired`. The app shows the form again with "Minta Kode" and stops polling at `expired_at` anyway.
 
 Request:
 
@@ -536,7 +633,7 @@ Content-Type: application/json
 
 {
   "login": "+6281234567890",
-  "token": "MTIzNDU2"
+  "challenge": "<challenge>"
 }
 ```
 
@@ -550,36 +647,14 @@ Response:
 }
 ```
 
-### `POST Auth/resendOTP`
-
-App method: `AuthApi.resendOTP`.
-
-Request:
-
-```http
-POST Auth/resendOTP
-Authorization: Bearer <JWT>
-Content-Type: application/json
-
-{
-  "nomorTelepon": "<nomorTelepon>"
-}
-```
-
-Response (`AuthResponses.ResendOTP`):
-
-```json
-{
-  "statusResendOTP": true,
-  "messageResendOTP": "string"
-}
-```
-
 ### `POST buyer/users/password_reset`
 
 App method: `AuthApi.requestPasswordReset`.
 
-Asks for a password reset code, without a JWT. The forgot password screen ("Lupa Password", from the login screen's link or its login failed alert, which carries the typed number over) sends the typed number. Body: `login` (normalized like sign-in's). When the account exists the backend sends a 6-digit code over WhatsApp. It answers `200 if the account exists, a password reset code has been sent to its mobile phone` either way, and sends nothing while the last code is younger than `PASSWORD_RESET_RESEND_INTERVAL`. The app then opens the reset screen with the number.
+Asks for a code to send from the account's WhatsApp to reset a forgotten password, without a JWT. Body: `login` (normalized like sign-in's).
+- **Screen:** the forgot password screen ("Lupa Password") opens from the login screen's link, or from its login failed alert, which carries the typed number over. It takes the number and the new password twice, checks the length (at least 8 characters) and the repeat, then "Minta Kode" asks.
+- **Answer:** `200` with the code in `data` (as for sign-in). An unknown login gets a code that never confirms.
+- **Next:** the screen shows the code with "Kirim lewat WhatsApp" and polls `POST buyer/users/password_reset/confirm` with the new password.
 
 Request:
 
@@ -592,23 +667,15 @@ Content-Type: application/json
 }
 ```
 
-Response:
-
-```json
-{
-  "status_code": 200,
-  "status": "OK",
-  "message": "if the account exists, a password reset code has been sent to its mobile phone"
-}
-```
-
 ### `POST buyer/users/password_reset/confirm`
 
 App method: `AuthApi.resetPassword`.
 
-Sets a new password with the reset code, without a JWT. Body: `login` (normalized like sign-in's), `token` (the standard base64 of the 6-digit code) and `password` (the standard base64 of the new password, at least 8 characters). The reset screen takes the code in six boxes, like unlock, and the new password twice. It checks the length and the repeat before sending, and offers "Kirim ulang kode" (`POST buyer/users/password_reset`) after 60 seconds. A code stays valid for `PASSWORD_RESET_TOKEN_AGE`.
-- **Success:** answers `200 password reset successfully` (no `data`). The account is also unlocked and all its JWTs are deleted. The app shows "Password anda sudah diganti. Silahkan login dengan password baru." and opens the login screen.
-- **Failure:** a wrong, used, expired or discarded code and an unknown login all answer `422 password reset failed`, shown as "Kode salah, sudah dipakai, atau kedaluwarsa. …". A wrong code counts as a failed attempt. From `2 × LOGIN_MAX_FAILED_ATTEMPTS` failed attempts on, a wrong code also discards the code.
+Polled every 2 seconds after `POST buyer/users/password_reset`, without a JWT. Body: `login` (normalized like sign-in's), `challenge` and `password` (the standard base64 of the new password, at least 8 characters).
+- **Waiting:** `202 waiting for the code from whatsapp`. This is also the answer for an unknown login or a stale challenge.
+- **Reset:** `200 password reset successfully` (no `data`) once the message came. The password is set, the account unlocked and all its JWTs deleted. The app shows "Password anda sudah diganti. Silahkan login dengan password baru." and opens the login screen.
+- **Expired:** `410 code expired`. The app shows the form again.
+- **Short password:** `400`.
 
 Request:
 
@@ -618,7 +685,7 @@ Content-Type: application/json
 
 {
   "login": "+6281234567890",
-  "token": "MTIzNDU2",
+  "challenge": "<challenge>",
   "password": "cmFoYXNpYTEyMw=="
 }
 ```
