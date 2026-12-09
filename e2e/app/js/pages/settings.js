@@ -87,6 +87,7 @@ export async function renderSettings(_params, _query, isCurrent) {
             <input class="form-control" id="bank_account_holder" name="bank_account_holder" required value="${s.bank_account_holder ?? ''}">
             <div class="invalid-feedback">Wajib diisi.</div>
           </div>
+          ${numberField('minimum_payout_amount', 'Minimal penarikan dompet', s.minimum_payout_amount, { min: 1, prefix: 'Rp', help: 'Jumlah terkecil yang bisa ditarik pembeli dari dompetnya ke rekening.' })}
           <div class="col-12">
             ${toggle('vacation_mode', 'Mode libur', s.vacation_mode, 'Toko tidak menerima pesanan sampai tanggal berakhirnya.')}
             <div class="row g-3" data-when="vacation_mode">
@@ -243,6 +244,7 @@ function collect(form, current) {
     bank_account_number: f.bank_account_number.value.trim(),
     bank_account_holder: f.bank_account_holder.value.trim(),
     privacy_policy_url: f.privacy_policy_url.value.trim(),
+    minimum_payout_amount: Number(f.minimum_payout_amount.value),
     vacation_mode: vacation,
     vacation_end_date: vacation ? fromDatetimeLocal(f.vacation_end_date.value) : null,
     otp_required_for_login: f.otp_required_for_login.checked,

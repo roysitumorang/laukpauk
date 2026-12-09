@@ -16,6 +16,7 @@ import { renderRecipes } from './pages/recipes.js';
 import { renderRecipeDetail } from './pages/recipe-detail.js';
 import { renderNotifications } from './pages/notifications.js';
 import { renderBuyerPoints } from './pages/buyer-points.js';
+import { renderPayouts } from './pages/payouts.js';
 import { ownPasswordForm, ownProfileForm, renderUsers } from './pages/users.js';
 import { renderPasswordReset } from './pages/password-reset.js';
 import { renderMobilePhone } from './pages/mobile-phone.js';
@@ -92,6 +93,7 @@ route('/recipes', renderRecipes);
 route('/recipes/:id', renderRecipeDetail);
 route('/notifications', renderNotifications);
 route('/buyer-points', renderBuyerPoints);
+route('/payouts', renderPayouts);
 route('/users', renderUsers);
 route('/mobile_phone', renderMobilePhone);
 fallback(() => mount(html`<div class="text-center py-5"><h1 class="h4">Halaman tidak ditemukan</h1>

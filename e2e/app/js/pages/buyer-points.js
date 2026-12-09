@@ -7,6 +7,7 @@ const TYPES = [
   { value: 1, label: 'Poin belanja' },
   { value: 0, label: 'Poin referal' },
   { value: 2, label: 'Dipakai belanja' },
+  { value: 3, label: 'Dikembalikan (batal)' },
 ];
 
 export const renderBuyerPoints = crudPage({
