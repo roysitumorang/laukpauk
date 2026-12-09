@@ -168,8 +168,6 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		whatsappClient,
 		os.Getenv("WHATSAPP_OTP_TEMPLATE_NAME"),
 		os.Getenv("WHATSAPP_OTP_TEMPLATE_LANGUAGE"),
-		os.Getenv("WHATSAPP_ACCOUNT_LOCKED_TEMPLATE_NAME"),
-		os.Getenv("WHATSAPP_ACCOUNT_LOCKED_TEMPLATE_LANGUAGE"),
 	)
 	settingService := services.NewSettingService(settingRepository)
 	deliveryPlanService := services.NewDeliveryPlanService(deliveryPlanRepository)
