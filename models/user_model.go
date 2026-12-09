@@ -610,3 +610,25 @@ func (q *Deactivation) Validate() error {
 	}
 	return nil
 }
+
+// UserProfile is what a signed-in seller or buyer edits of their own account (PUT .../users/me): the mobile phone
+// and the password have endpoints of their own. An empty photo keeps the current one.
+type UserProfile struct {
+	Name     string `json:"name"`
+	Username string `json:"username"`
+	Photo    string `json:"photo"`
+}
+
+func (q *UserProfile) Validate() error {
+	if q.Name = strings.TrimSpace(q.Name); q.Name == "" {
+		return errors.New("name: is required")
+	}
+	if q.Username = strings.ToLower(strings.TrimSpace(q.Username)); q.Username == "" {
+		return errors.New("username: is required")
+	}
+	if strings.ContainsAny(q.Username, " \t@") {
+		return errors.New("username: may not contain spaces or @")
+	}
+	q.Photo = strings.TrimSpace(q.Photo)
+	return nil
+}
