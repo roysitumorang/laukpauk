@@ -328,6 +328,20 @@ await step('lists products with prices', async () => {
   await shot('04-products');
 });
 
+await step('buyer product detail lists other_products of its category (API)', async () => {
+  const { execFileSync: run } = await import('node:child_process');
+  const sql = (q) => run('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
+  const [id, categoryId] = sql(`SELECT id, product_category_id FROM products WHERE record_status = 0 LIMIT 1`).split('|');
+  const want = Number(sql(`SELECT least(10, count(*)) FROM products WHERE record_status = 0 AND ready_stock AND product_category_id = '${categoryId}' AND id <> '${id}'`));
+  for (let i = 0; i < 2; i++) { // the second answer comes from the product cache
+    const r = await apiAs(null, 'GET', `/v1/buyer/products/${id}`);
+    const others = r.json?.data?.other_products ?? [];
+    console.log(`   product ${id}: ${r.status}, ${others.length} other products (want ${want})`);
+    if (r.status !== 200 || others.length !== want) throw new Error('other_products count');
+    if (others.some((p) => p.id === id || p.category_id !== categoryId || !p.ready_stock || !p.photo.startsWith('http'))) throw new Error('other_products content');
+  }
+});
+
 await step('buyer products filtered by product_category_id (API)', async () => {
   const { execFileSync: run } = await import('node:child_process');
   const sql = (q) => run('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
