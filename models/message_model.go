@@ -14,13 +14,15 @@ var MapMessageSortings = map[string]struct{}{
 	SortingFieldID: {},
 }
 
-// MessageType says what a message is for. Every type but MessageTypeText carries a code, kept encrypted in
-// the body and sent with the authentication template.
+// MessageType says what a message is for. MessageTypeText is sent as text and MessageTypeAccountLocked with its
+// own template; every other type carries a code, kept encrypted in the body and sent with the authentication
+// template.
 const (
 	MessageTypeMobilePhoneConfirmation MessageType = "mobile_phone_confirmation"
 	MessageTypeUnlock                  MessageType = "unlock"
 	MessageTypePasswordReset           MessageType = "password_reset"
 	MessageTypeLogin                   MessageType = "login"
+	MessageTypeAccountLocked           MessageType = "account_locked"
 	MessageTypeText                    MessageType = "text"
 )
 
@@ -29,6 +31,7 @@ var MapMessageTypes = map[MessageType]struct{}{
 	MessageTypeUnlock:                  {},
 	MessageTypePasswordReset:           {},
 	MessageTypeLogin:                   {},
+	MessageTypeAccountLocked:           {},
 	MessageTypeText:                    {},
 }
 

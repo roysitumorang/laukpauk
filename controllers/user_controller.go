@@ -246,7 +246,7 @@ func (q *userController) signIn(c fiber.Ctx, role, ctxt string) error {
 			JSON(c)
 	}
 	if !matched || otpStep {
-		var message *models.Message
+		var requests []*models.Message
 		if code != "" {
 			var encryptedCode string
 			if encryptedCode, err = helper.Encrypt(code); err != nil {
@@ -255,19 +255,24 @@ func (q *userController) signIn(c fiber.Ctx, role, ctxt string) error {
 					SetMessage(err.Error()).
 					JSON(c)
 			}
-			if message, err = q.messageService.CreateMessage(
-				ctx,
-				tx,
-				&models.Message{
-					UserID:      response.ID,
-					MobilePhone: response.MobilePhone,
-					MessageType: messageType,
-					Body:        encryptedCode,
-					CreatedBy:   &response.ID,
-					CreatedAt:   models.NanoTime{Time: now},
-					UpdatedAt:   models.NanoTime{Time: now},
-				},
-			); err != nil {
+			requests = append(requests, &models.Message{MessageType: messageType, Body: encryptedCode})
+		}
+		if messageType == models.MessageTypeUnlock {
+			// the account just locked: besides the unlock code, warn the owner, since someone else may be
+			// signing in, with the right password when the last failure was a wrong code
+			requests = append(requests, &models.Message{
+				MessageType: models.MessageTypeAccountLocked,
+				Body:        models.ErrUserLocked.Error(),
+			})
+		}
+		messages := make([]*models.Message, len(requests))
+		for i, messageRequest := range requests {
+			messageRequest.UserID = response.ID
+			messageRequest.MobilePhone = response.MobilePhone
+			messageRequest.CreatedBy = &response.ID
+			messageRequest.CreatedAt = models.NanoTime{Time: now}
+			messageRequest.UpdatedAt = models.NanoTime{Time: now}
+			if messages[i], err = q.messageService.CreateMessage(ctx, tx, messageRequest); err != nil {
 				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateMessage")
 				return helper.NewResponse(fiber.StatusUnprocessableEntity).
 					SetMessage(err.Error()).
@@ -280,7 +285,7 @@ func (q *userController) signIn(c fiber.Ctx, role, ctxt string) error {
 				SetMessage(err.Error()).
 				JSON(c)
 		}
-		if message != nil {
+		for _, message := range messages {
 			go func() {
 				if err := q.kafkaClient.Publish(
 					ctx,
