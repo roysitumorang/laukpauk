@@ -1891,39 +1891,40 @@ await step('profile: a buyer edits their own profile and photo (API)', async () 
 await step('cart: skip_unavailable leaves out a variant that is gone or out of stock (API)', async () => {
   const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
   const token = (await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login: 'tamuref', password: Buffer.from('rahasia123').toString('base64') })).json.data.id_token;
-  const ready = sql(`SELECT v.id FROM product_variants v JOIN products p ON p.id = v.product_id
-    WHERE v.record_status = 0 AND p.record_status = 0 AND p.ready_stock ORDER BY v.id LIMIT 1`);
-  // a variant of another product, whose product is then out of stock
-  const [outOfStock, productId, wasReady] = sql(`SELECT v.id, p.id, p.ready_stock FROM product_variants v JOIN products p ON p.id = v.product_id
-    WHERE v.record_status = 0 AND p.record_status = 0 AND p.id <> (SELECT product_id FROM product_variants WHERE id = '${ready}') LIMIT 1`).split('|');
-  if (!ready || !outOfStock) throw new Error(`need variants of two products: ${ready} ${outOfStock}`);
+  const [ready, productId] = sql(`SELECT v.id, p.id FROM product_variants v JOIN products p ON p.id = v.product_id
+    WHERE v.record_status = 0 AND p.record_status = 0 AND p.ready_stock ORDER BY v.id LIMIT 1`).split('|');
+  if (!ready) throw new Error('no ready variant');
+  const gone = '00000000-0000-7000-8000-000000000001';
+  const items = [{ product_variant_id: ready, quantity: 2, note: 'segar' }, { product_variant_id: gone, quantity: 1, note: '' }];
+  // without the option the first unavailable item is refused, as before
+  const refused = await apiAs(token, 'POST', '/v1/buyer/cart', { items });
+  console.log(`   without skip_unavailable: ${refused.status} ${refused.json?.message}`);
+  if (refused.status !== 400 || refused.json?.message !== 'items[1].product_variant_id: not found or out of stock') {
+    throw new Error('a cart with an unknown variant was not refused');
+  }
+  // with it the rest is saved and the unknown variant listed
+  const saved = await apiAs(token, 'POST', '/v1/buyer/cart', { items, skip_unavailable: true });
+  const data = saved.json?.data ?? {};
+  console.log(`   with skip_unavailable: ${saved.status}, items ${(data.items ?? []).map((i) => `${i.product_variant_id}x${i.quantity}`)}, skipped ${data.skipped_product_variant_ids}`);
+  if (saved.status !== 200) throw new Error(`skip_unavailable: ${saved.status} ${saved.json?.message}`);
+  if ((data.items ?? []).length !== 1 || data.items[0].product_variant_id !== ready || data.items[0].quantity !== 2 || data.items[0].note !== 'segar') {
+    throw new Error('the available item was not saved alone');
+  }
+  if (JSON.stringify(data.skipped_product_variant_ids) !== JSON.stringify([gone])) throw new Error('the unknown variant is not listed');
+  // an out-of-stock product's variant is left out too, and a plain save lists nothing
   sql(`UPDATE products SET ready_stock = false WHERE id = '${productId}'`);
   try {
-    const gone = '00000000-0000-7000-8000-000000000001';
-    const items = [
-      { product_variant_id: ready, quantity: 2, note: 'segar' },
-      { product_variant_id: outOfStock, quantity: 1, note: '' },
-      { product_variant_id: gone, quantity: 1, note: '' },
-    ];
-    const refused = await apiAs(token, 'POST', '/v1/buyer/cart', { items });
-    console.log(`   without skip_unavailable: ${refused.status} ${refused.json?.message}`);
-    if (refused.status !== 400 || refused.json?.message !== 'items[1].product_variant_id: not found or out of stock') {
-      throw new Error('a cart with an unavailable variant was not refused');
+    const outOfStock = await apiAs(token, 'POST', '/v1/buyer/cart', { id: data.id, items: [{ product_variant_id: ready, quantity: 1, note: '' }], skip_unavailable: true });
+    console.log(`   out of stock: ${outOfStock.status}, items ${(outOfStock.json?.data?.items ?? []).length}, skipped ${outOfStock.json?.data?.skipped_product_variant_ids}`);
+    if (outOfStock.status !== 200 || (outOfStock.json.data.items ?? []).length !== 0
+      || JSON.stringify(outOfStock.json.data.skipped_product_variant_ids) !== JSON.stringify([ready])) {
+      throw new Error('the out-of-stock variant was not left out');
     }
-    const saved = await apiAs(token, 'POST', '/v1/buyer/cart', { items, skip_unavailable: true });
-    const data = saved.json?.data ?? {};
-    console.log(`   with skip_unavailable: ${saved.status}, items ${(data.items ?? []).map((i) => `${i.product_variant_id}x${i.quantity}`)}, skipped ${data.skipped_product_variant_ids}`);
-    if (saved.status !== 200) throw new Error(`skip_unavailable: ${saved.status} ${saved.json?.message}`);
-    if ((data.items ?? []).length !== 1 || data.items[0].product_variant_id !== ready || data.items[0].quantity !== 2 || data.items[0].note !== 'segar') {
-      throw new Error('the available item was not saved alone');
-    }
-    if (JSON.stringify(data.skipped_product_variant_ids) !== JSON.stringify([outOfStock, gone])) throw new Error('the skipped variants are not listed');
-    const plain = await apiAs(token, 'POST', '/v1/buyer/cart', { id: data.id, items: [{ product_variant_id: ready, quantity: 1, note: '' }] });
-    if (plain.status !== 200 || 'skipped_product_variant_ids' in plain.json.data) throw new Error('a plain save lists skipped variants');
-    await apiAs(token, 'POST', '/v1/buyer/cart', { id: data.id, items: [] });
   } finally {
-    sql(`UPDATE products SET ready_stock = ${wasReady === 't'} WHERE id = '${productId}'`);
+    sql(`UPDATE products SET ready_stock = true WHERE id = '${productId}'`);
   }
+  const plain = await apiAs(token, 'POST', '/v1/buyer/cart', { id: data.id, items: [] });
+  if (plain.status !== 200 || 'skipped_product_variant_ids' in plain.json.data) throw new Error('a plain save lists skipped variants');
 });
 
 await step('signs out', async () => {
