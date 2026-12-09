@@ -49,15 +49,34 @@ func (q *photoController) Mount(r fiber.Router) {
 	sellerKeyAuth := middlewares.KeyAuthMiddleware(models.RoleSeller, q.userService, q.jsonWebTokenService)
 	r.Group("/v1/seller", sellerKeyAuth).
 		Post("/:table_name", q.V1SellerCreate)
+	buyerKeyAuth := middlewares.KeyAuthMiddleware(models.RoleBuyer, q.userService, q.jsonWebTokenService)
+	r.Group("/v1/buyer", buyerKeyAuth).
+		Post("/:table_name", q.V1BuyerCreate)
 }
 
-func (q *photoController) V1SellerCreate(c fiber.Ctx) (err error) {
+func (q *photoController) V1SellerCreate(c fiber.Ctx) error {
+	return q.createPhoto(c, models.RoleSeller, "PhotoController-V1SellerCreate")
+}
+
+func (q *photoController) V1BuyerCreate(c fiber.Ctx) error {
+	return q.createPhoto(c, models.RoleBuyer, "PhotoController-V1BuyerCreate")
+}
+
+// createPhoto saves an uploaded JPG/PNG/WEBP (the raw body) as WEBP for a table's photo. Sellers upload for their
+// tables; a buyer only uploads their own profile photo (users), which is theirs from the start.
+func (q *photoController) createPhoto(c fiber.Ctx, role, ctxt string) (err error) {
 	ctx := c.Context()
-	ctxt := "PhotoController-V1SellerCreate"
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	request := &models.Photo{}
 	request.TableName = c.Params("table_name")
-	if request.TableName != "product_categories" &&
+	if role == models.RoleBuyer {
+		if request.TableName != "users" {
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage("table_name: invalid").
+				JSON(c)
+		}
+		request.TableID = &currentUser.ID
+	} else if request.TableName != "product_categories" &&
 		request.TableName != "banners" &&
 		request.TableName != "users" &&
 		request.TableName != "products" &&
