@@ -54,7 +54,7 @@ export async function renderUsers(params, query, isCurrent) {
       <div class="d-flex flex-wrap gap-2 mb-3">
         <div class="input-group search-box">
           <span class="input-group-text"><i class="fa-solid fa-magnifying-glass"></i></span>
-          <input class="form-control" id="search" type="search" placeholder="Cari nama, username, email, atau HP" value="${q}" aria-label="Cari pengguna">
+          <input class="form-control" id="search" type="search" placeholder="Cari nama, username, atau HP" value="${q}" aria-label="Cari pengguna">
         </div>
         <select class="form-select w-auto" id="statusFilter" aria-label="Status">
           <option value="">Semua status</option>
@@ -73,7 +73,7 @@ export async function renderUsers(params, query, isCurrent) {
             <td class="col-thumb">${photo(u.photo, u.name)}</td>
             <td><div class="fw-medium">${u.name}${u.id === me ? html` <span class="badge text-bg-light border">Anda</span>` : ''}</div>
               <div class="text-secondary small">${u.username ? `@${u.username}` : ''}</div></td>
-            <td><div>${u.mobile_phone}${u.mobile_phone_confirmed_at ? '' : html` <span class="badge text-bg-warning">Belum dikonfirmasi</span>`}</div><div class="text-secondary small">${u.email ?? ''}</div></td>
+            <td><div>${u.mobile_phone}${u.mobile_phone_confirmed_at ? '' : html` <span class="badge text-bg-warning">Belum dikonfirmasi</span>`}</div></td>
             ${sellers
               ? html`<td>${u.user_level === 'owner' ? 'Pemilik' : 'Staf'}</td>`
               : html`<td class="amount">${number(u.reward_points ?? 0)}</td><td class="amount">${number(u.wallet ?? 0)}</td>`}
@@ -166,11 +166,6 @@ function sellerForm(user) {
         <div class="invalid-feedback">Nomor HP wajib diisi.</div>
       </div>
       <div class="col-sm-6">
-        <label class="form-label" for="userEmail">Email <span class="text-secondary small">(opsional)</span></label>
-        <input class="form-control" id="userEmail" name="email" type="email" value="${user?.email ?? ''}">
-        <div class="invalid-feedback">Email tidak valid.</div>
-      </div>
-      <div class="col-12">
         <label class="form-label" for="userLevel">Level</label>
         <select class="form-select" id="userLevel" name="user_level" ${user?.id === getSession()?.user?.id ? 'disabled' : ''}>
           <option value="staff" ${user?.user_level !== 'owner' ? 'selected' : ''}>Staf</option>
@@ -190,7 +185,6 @@ function sellerForm(user) {
     onSubmit: async (form) => {
       const { password, password_again: _again, ...values } = formValues(form);
       if (form.user_level.disabled) values.user_level = user.user_level;
-      values.email = values.email || null;
       if (password) values.password = encodePassword(password);
       const file = form.querySelector('#userPhoto').files[0] ?? null;
       values.photo = await api.photoFor('users', file, {

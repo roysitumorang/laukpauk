@@ -17,7 +17,7 @@ export async function renderUnlock(_params, query) {
           <div id="unlockError"></div>
           <form id="unlockForm" novalidate>
             <div class="mb-3">
-              <label class="form-label" for="login">Username, email, atau nomor HP</label>
+              <label class="form-label" for="login">Username atau nomor HP</label>
               <input class="form-control" id="login" name="login" autocomplete="username" value="${query.get('login') ?? ''}" required>
               <div class="invalid-feedback">Wajib diisi.</div>
             </div>
