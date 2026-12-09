@@ -1198,6 +1198,17 @@ await step('push: registers the service worker and sends the FID', async () => {
   }
 });
 
+// what the backend sees when a phone sends a WhatsApp text to the business number: a webhook signed with the app
+// secret (x here), from the number without +
+const whatsappSays = async (mobilePhone, text, secret = 'x') => {
+  const { createHmac } = await import('node:crypto');
+  const body = JSON.stringify({ object: 'whatsapp_business_account', entry: [{ id: '1', changes: [{ field: 'messages', value: { messaging_product: 'whatsapp', messages: [{ from: mobilePhone.replace(/^\+/, ''), id: 'wamid.IN' + Date.now() + Math.random(), timestamp: '1', type: 'text', text: { body: text } }] } }] }] });
+  const r = await fetch('http://localhost:19000/whatsapp/v1/webhook', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Hub-Signature-256': 'sha256=' + createHmac('sha256', secret).update(body).digest('hex') }, body });
+  return r.status;
+};
+// the prefilled message of a wa.me link
+const whatsappText = (link) => new URL(link).searchParams.get('text');
+
 await step('account locking after too many failed sign-ins', async () => {
   const { execFileSync: run } = await import('node:child_process');
   const sql = (q) => { try { return run('psql', [process.env.DB_WRITE_URL, '-At', '-c', q], { stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim(); } catch (e) { return 'SQL ERROR ' + String(e.stderr ?? e.message).slice(0, 200); } };
@@ -1221,8 +1232,8 @@ await step('account locking after too many failed sign-ins', async () => {
     const r = await api('POST', '/v1/seller/users/sign_in', { login: 'sari', password: b64('salah-' + i) });
     out.sellerAttempts.push(`${i}: ${r.status} ${r.message}${r.json?.data?.id_token ? ' [GOT A JWT]' : ''}`);
   }
-  out.sellerRow = sql(`SELECT failed_attempts, locked_at IS NOT NULL, octet_length(unlock_token), unlock_token ~ '^[0-9a-f]{64}$' FROM users WHERE username = 'sari'`);
-  out.sellerUnlockSms = sql(`SELECT count(*) FROM messages WHERE user_id = '${staffId}' AND message_type = 'unlock'`);
+  out.sellerRow = sql(`SELECT failed_attempts, locked_at IS NOT NULL FROM users WHERE username = 'sari'`);
+  out.sellerMessages = sql(`SELECT string_agg(message_type, ',') FROM messages WHERE user_id = '${staffId}'`);
   const right = await api('POST', '/v1/seller/users/sign_in', { login: 'sari', password: b64('baru12345') });
   out.sellerRightWhileLocked = `${right.status} ${right.message}`;
   const activate = await api('PUT', `/v1/seller/users/${staffId}/activate`, null, owner);
@@ -1231,25 +1242,17 @@ await step('account locking after too many failed sign-ins', async () => {
   out.sellerAfterActivate = `${afterActivate.status} ${afterActivate.message}`;
 
   const signUp = await api('POST', '/v1/buyer/users', { name: 'Kunci Pembeli', username: 'kuncibeli', mobile_phone: '081299990078', password: b64('rahasia123') });
-  out.buyerSignUp = `${signUp.status} ${signUp.message}`;
-  out.buyerConfirmToken = sql(`SELECT mobile_phone_confirmation_token ~ '^[0-9a-f]{64}$' FROM users WHERE username = 'kuncibeli'`);
+  out.buyerSignUp = `${signUp.status} ${signUp.message} -> ${sql(`SELECT count(*) FROM messages WHERE user_id = (SELECT id FROM users WHERE username = 'kuncibeli')`)} messages`;
   const buyerIn = await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('rahasia123') });
   out.buyerSignIn = `${buyerIn.status} ${buyerIn.message}`;
   const sellerViaBuyer = await api('POST', '/v1/buyer/users/sign_in', { login: 'sari', password: b64('baru12345') });
   out.sellerViaBuyerEndpoint = `${sellerViaBuyer.status} ${sellerViaBuyer.message}`;
-  const buyerToken = buyerIn.json?.data?.id_token;
-  if (buyerToken) {
-    const otp = decryptCode(sql(`SELECT body FROM messages WHERE user_id = (SELECT id FROM users WHERE username = 'kuncibeli') AND message_type = 'mobile_phone_confirmation' ORDER BY created_at LIMIT 1`));
-    const confirm = await api('POST', '/v1/buyer/users/mobile_phone/confirm', { token: b64(otp) }, buyerToken);
-    out.buyerConfirm = `${confirm.status} ${confirm.message}`;
-  }
   out.buyerAttempts = [];
   for (let i = 1; i <= 6; i++) {
     const r = await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('salah-' + i) });
     out.buyerAttempts.push(`${i}: ${r.status} ${r.message}${r.json?.data?.id_token ? ' [GOT A JWT]' : ''}`);
   }
-  out.buyerRow = sql(`SELECT failed_attempts, locked_at IS NOT NULL, unlock_token ~ '^[0-9a-f]{64}$' FROM users WHERE username = 'kuncibeli'`);
-  out.buyerUnlockSms = sql(`SELECT count(*) FROM messages WHERE user_id = (SELECT id FROM users WHERE username = 'kuncibeli') AND message_type = 'unlock'`);
+  out.buyerRow = sql(`SELECT failed_attempts, locked_at IS NOT NULL FROM users WHERE username = 'kuncibeli'`);
   const buyerRight = await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('rahasia123') });
   out.buyerRightWhileLocked = `${buyerRight.status} ${buyerRight.message}`;
   sql(`UPDATE users SET locked_at = 1 WHERE username = 'kuncibeli'`);
@@ -1259,11 +1262,11 @@ await step('account locking after too many failed sign-ins', async () => {
     out.expiredLockWrongPasswords.push(`${i}: ${r.status} ${r.message}${r.json?.data?.id_token ? ' [GOT A JWT]' : ''}`);
   }
   out.afterExpiredWrong = sql(`SELECT failed_attempts, locked_at > 1 FROM users WHERE username = 'kuncibeli'`);
-  out.unlockSmsAfterExpiry = sql(`SELECT count(*) FROM messages WHERE user_id = (SELECT id FROM users WHERE username = 'kuncibeli') AND message_type = 'unlock'`);
+  out.warningsAfterExpiry = sql(`SELECT count(*) FROM messages WHERE user_id = (SELECT id FROM users WHERE username = 'kuncibeli') AND message_type = 'account_locked'`);
   sql(`UPDATE users SET locked_at = 1 WHERE username = 'kuncibeli'`);
   const expiredRight = await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('rahasia123') });
   out.expiredLockRightPassword = `${expiredRight.status} ${expiredRight.message}${expiredRight.json?.data?.id_token ? ' [GOT A JWT]' : ''}`;
-  out.afterExpiredRight = sql(`SELECT failed_attempts, locked_at IS NULL, unlock_token IS NULL FROM users WHERE username = 'kuncibeli'`);
+  out.afterExpiredRight = sql(`SELECT failed_attempts, locked_at IS NULL FROM users WHERE username = 'kuncibeli'`);
   for (let i = 1; i <= 4; i++) await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('serial-' + i) });
   out.beforeBurst = sql(`SELECT failed_attempts, locked_at IS NOT NULL FROM users WHERE username = 'kuncibeli'`);
   const burst = await Promise.all(Array.from({ length: 16 }, (_, i) => api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64(i % 4 === 3 ? 'rahasia123' : 'burst-' + i) })));
@@ -1273,56 +1276,28 @@ await step('account locking after too many failed sign-ins', async () => {
   out.afterBurst = sql(`SELECT failed_attempts, locked_at IS NOT NULL FROM users WHERE username = 'kuncibeli'`);
   const lockedList = await api('GET', '/v1/seller/users?status=locked&role=buyer', null, owner);
   out.lockedFilter = `${lockedList.status} ${(lockedList.json?.data?.rows ?? []).map((u) => u.username).join(',')}`;
-  const smsCode = () => decryptCode(sql(`SELECT body FROM messages WHERE user_id = (SELECT id FROM users WHERE username = 'kuncibeli') AND message_type = 'unlock' ORDER BY created_at DESC LIMIT 1`));
-  out.unlockMessageStored = sql(`SELECT message_type, body ~ '^[0-9]{6}$', length(body) > 6 FROM messages WHERE user_id = (SELECT id FROM users WHERE username = 'kuncibeli') AND message_type = 'unlock' ORDER BY created_at DESC LIMIT 1`);
-  // WhatsApp is unreachable here, so the consumer marks the message failed instead of retrying it
-  const unlockMessageId = sql(`SELECT id FROM messages WHERE user_id = (SELECT id FROM users WHERE username = 'kuncibeli') AND message_type = 'unlock' ORDER BY created_at DESC LIMIT 1`);
-  for (let i = 0; i < 30 && sql(`SELECT coalesce(delivery_status, '') FROM messages WHERE id = '${unlockMessageId}'`) === ''; i++) await new Promise((r) => setTimeout(r, 500));
-  out.sendFailedStatus = sql(`SELECT delivery_status, provider_message_id IS NULL, sent_at IS NULL FROM messages WHERE id = '${unlockMessageId}'`);
+  // the lock warning goes out with its template; WhatsApp is unreachable here, so it ends failed, not retried
+  const warningId = sql(`SELECT id FROM messages WHERE user_id = (SELECT id FROM users WHERE username = 'kuncibeli') AND message_type = 'account_locked' ORDER BY created_at DESC LIMIT 1`);
+  for (let i = 0; i < 30 && sql(`SELECT coalesce(delivery_status, '') FROM messages WHERE id = '${warningId}'`) === ''; i++) await new Promise((r) => setTimeout(r, 500));
+  out.warningFailed = sql(`SELECT delivery_status, provider_message_id IS NULL, sent_at IS NULL FROM messages WHERE id = '${warningId}'`);
   // webhook statuses only move forward: delivered then a late sent stays delivered, failed always applies
   const { createHmac } = await import('node:crypto');
-  sql(`UPDATE messages SET delivery_status = 'accepted', provider_message_id = 'wamid.E2E' WHERE id = '${unlockMessageId}'`);
+  sql(`UPDATE messages SET delivery_status = 'accepted', provider_message_id = 'wamid.E2E' WHERE id = '${warningId}'`);
   const hook = async (status, secret = 'x') => {
     const body = JSON.stringify({ object: 'whatsapp_business_account', entry: [{ id: '1', changes: [{ field: 'messages', value: { messaging_product: 'whatsapp', statuses: [{ id: 'wamid.E2E', status, timestamp: '1', recipient_id: '6281' }] } }] }] });
     const r = await fetch('http://localhost:19000/whatsapp/v1/webhook', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Hub-Signature-256': 'sha256=' + createHmac('sha256', secret).update(body).digest('hex') }, body });
-    return `${r.status}:` + sql(`SELECT delivery_status FROM messages WHERE id = '${unlockMessageId}'`);
+    return `${r.status}:` + sql(`SELECT delivery_status FROM messages WHERE id = '${warningId}'`);
   };
   out.webhookStatuses = [await hook('delivered'), await hook('sent'), await hook('read', 'wrong-secret'), await hook('read'), await hook('failed'), await hook('delivered')].join(' ');
-  const code = smsCode();
-  const wrongCode = await api('POST', '/v1/buyer/users/unlock', { login: 'kuncibeli', token: b64(code === '000000' ? '111111' : '000000') });
-  out.unlockWrongCode = `${wrongCode.status} ${wrongCode.message}`;
-  const rightCode = await api('POST', '/v1/buyer/users/unlock', { login: 'kuncibeli', token: b64(code) });
-  out.unlockRightCode = `${rightCode.status} ${rightCode.message}`;
-  out.afterUnlock = sql(`SELECT failed_attempts, locked_at IS NULL, unlock_token IS NULL FROM users WHERE username = 'kuncibeli'`);
-  const afterUnlockIn = await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('rahasia123') });
-  out.signInAfterUnlock = `${afterUnlockIn.status} ${afterUnlockIn.message}${afterUnlockIn.json?.data?.id_token ? ' [GOT A JWT]' : ''}`;
-  const reused = await api('POST', '/v1/buyer/users/unlock', { login: 'kuncibeli', token: b64(code) });
-  out.unlockCodeReused = `${reused.status} ${reused.message}`;
-  for (let i = 1; i <= 5; i++) await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('again-' + i) });
-  const code2 = smsCode();
-  out.burnAttempts = [];
-  for (let i = 1; i <= 5; i++) {
-    const r = await api('POST', '/v1/buyer/users/unlock', { login: 'kuncibeli', token: b64(String((Number(code2) + i) % 1000000).padStart(6, '0')) });
-    out.burnAttempts.push(`${i}: ${r.status} ${r.message}`);
-  }
-  out.afterBurn = sql(`SELECT failed_attempts, locked_at IS NOT NULL, unlock_token IS NULL FROM users WHERE username = 'kuncibeli'`);
-  const burnedRight = await api('POST', '/v1/buyer/users/unlock', { login: 'kuncibeli', token: b64(code2) });
-  out.rightCodeAfterBurn = `${burnedRight.status} ${burnedRight.message}`;
-  const unknownLogin = await api('POST', '/v1/buyer/users/unlock', { login: 'nobody-here', token: b64('123456') });
-  out.unlockUnknownLogin = `${unknownLogin.status} ${unknownLogin.message}`;
   const buyerId = sql(`SELECT id FROM users WHERE username = 'kuncibeli'`);
   const ownerUnlocksBuyer = await api('PUT', `/v1/seller/users/${buyerId}/activate`, null, owner);
   out.ownerActivatesLockedBuyer = `${ownerUnlocksBuyer.status} ${ownerUnlocksBuyer.message}`;
   const activateAgain = await api('PUT', `/v1/seller/users/${buyerId}/activate`, null, owner);
   out.activateUnlockedBuyer = `${activateAgain.status} ${activateAgain.message}`;
-  const buyerToken2 = (await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('rahasia123') })).json?.data?.id_token;
-  sql(`UPDATE users SET mobile_phone_confirmation_token = NULL, mobile_phone_confirmed_at = NULL WHERE username = 'kuncibeli'`);
-  const noToken = await api('POST', '/v1/buyer/users/mobile_phone/confirm', { token: b64('123456') }, buyerToken2);
-  out.confirmWithoutToken = `${noToken.status} ${noToken.message}`;
   for (const [k, v] of Object.entries(out)) console.log(`   ${k}: ${Array.isArray(v) ? '\n      ' + v.join('\n      ') : v}`);
 });
 
-await step('password reset with a WhatsApp code', async () => {
+await step('codes sent from the account\'s WhatsApp', async () => {
   const { execFileSync: run } = await import('node:child_process');
   const sql = (q) => { try { return run('psql', [process.env.DB_WRITE_URL, '-At', '-c', q], { stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim(); } catch (e) { return 'SQL ERROR ' + String(e.stderr ?? e.message).slice(0, 200); } };
   const api = async (method, path, body, token) => {
@@ -1331,135 +1306,108 @@ await step('password reset with a WhatsApp code', async () => {
     const r = await fetch('http://localhost:19000' + path, { method, headers, body: body && JSON.stringify(body) });
     const text = await r.text();
     let json = null; try { json = JSON.parse(text); } catch {}
-    return { status: r.status, message: json?.message ?? ('UNPARSED ' + text.length + ' ' + text.slice(-260)), json };
+    return { status: r.status, message: json?.message ?? ('UNPARSED ' + text.length + ' ' + text.slice(-260)), json, data: json?.data };
   };
   const b64 = (s) => Buffer.from(s).toString('base64');
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const said = (r) => `${r.status} ${r.message}${r.data?.id_token ? ' +jwt' : ''}`;
+  const phone = (name) => sql(`SELECT mobile_phone FROM users WHERE username = '${name}'`);
+  const row = (name) => sql(`SELECT coalesce(otp_purpose, '-'), otp_secret IS NOT NULL, otp_challenge IS NOT NULL, otp_confirmed_at IS NOT NULL FROM users WHERE username = '${name}'`);
   const out = {};
-  const who = `(SELECT id FROM users WHERE username = 'kuncibeli')`;
-  const codes = () => sql(`SELECT count(*) FROM messages WHERE user_id = ${who} AND message_type = 'password_reset'`);
-  const lastCode = () => decryptCode(sql(`SELECT body FROM messages WHERE user_id = ${who} AND message_type = 'password_reset' ORDER BY created_at DESC LIMIT 1`));
-  const ask = async (login, role = 'buyer') => { const r = await api('POST', `/v1/${role}/users/password_reset`, { login }); return `${r.status} ${r.message}`; };
-  const reset = async (login, token, password, role = 'buyer') => { const r = await api('POST', `/v1/${role}/users/password_reset/confirm`, { login, token: b64(token), password: b64(password) }); return `${r.status} ${r.message}`; };
+  const buyerPhone = phone('kuncibeli');
+  const sariPhone = phone('sari');
 
-  out.unknownLogin = await ask('nobody-here');
-  out.noBody = (await api('POST', '/v1/buyer/users/password_reset', {})).status;
-  out.request = await ask('kuncibeli');
-  out.stored = sql(`SELECT password_reset_token ~ '^[0-9a-f]{64}$', password_reset_sent_at IS NOT NULL FROM users WHERE username = 'kuncibeli'`);
-  out.messagesAfterRequest = codes();
-  out.messageStored = sql(`SELECT body ~ '^[0-9]{6}$', length(body) > 6 FROM messages WHERE user_id = ${who} AND message_type = 'password_reset' ORDER BY created_at DESC LIMIT 1`);
-  out.requestAgainAtOnce = `${await ask('kuncibeli')} -> ${codes()} messages`;
-  await sleep(2200);
-  out.requestAfterInterval = `${await ask('kuncibeli')} -> ${codes()} messages`;
-  const code = lastCode();
-  const tokenBefore = (await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('rahasia123') })).json?.data?.id_token;
-  out.wrongCode = await reset('kuncibeli', code === '000000' ? '111111' : '000000', 'lupa-lagi-123');
-  out.failedAfterWrong = sql(`SELECT failed_attempts FROM users WHERE username = 'kuncibeli'`);
-  out.shortPassword = await reset('kuncibeli', code, 'pendek');
-  out.viaSellerEndpoint = await reset('kuncibeli', code, 'lupa-lagi-123', 'seller');
-  out.rightCode = await reset('kuncibeli', code, 'lupa-lagi-123');
-  out.afterReset = sql(`SELECT failed_attempts, password_reset_token IS NULL, password_changed_at IS NOT NULL, (SELECT count(*) FROM json_web_tokens WHERE user_id = users.id) FROM users WHERE username = 'kuncibeli'`);
+  // mobile phone confirmation of a signed-in buyer
+  sql(`UPDATE users SET mobile_phone_confirmed_at = NULL WHERE username = 'kuncibeli'`);
+  const buyer = (await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('rahasia123') })).data?.id_token;
+  const confirmation = await api('POST', '/v1/buyer/users/mobile_phone/confirmation', null, buyer);
+  const c = confirmation.data;
+  out.confirmationRequest = `${said(confirmation)} | code ${/^\d{6}$/.test(c?.code)} | challenge ${c?.challenge?.length} | text ${whatsappText(c?.whatsapp)} | to ${new URL(c?.whatsapp).pathname} | ${row('kuncibeli')}`;
+  out.confirmBeforeMessage = said(await api('POST', '/v1/buyer/users/mobile_phone/confirm', { challenge: c.challenge }, buyer));
+  out.confirmWrongChallenge = said(await api('POST', '/v1/buyer/users/mobile_phone/confirm', { challenge: 'x' + c.challenge.slice(1) }, buyer));
+  out.otherNumberSendsCode = `${await whatsappSays(sariPhone, `Halo Laukpauk, ini kode saya: ${c.code}`)} -> ${row('kuncibeli')}`;
+  out.twoCodesInOneMessage = `${await whatsappSays(buyerPhone, `kode ${c.code} atau 123456`)} -> ${row('kuncibeli')}`;
+  out.wrongCodeFromOwner = `${await whatsappSays(buyerPhone, `Halo Laukpauk, ini kode saya: ${c.code === '000000' ? '111111' : '000000'}`)} -> ${row('kuncibeli')}`;
+  out.badSignature = `${await whatsappSays(buyerPhone, whatsappText(c.whatsapp), 'wrong-secret')} -> ${row('kuncibeli')}`;
+  out.rightCodeFromOwner = `${await whatsappSays(buyerPhone, whatsappText(c.whatsapp))} -> ${row('kuncibeli')}`;
+  const confirmed = await api('POST', '/v1/buyer/users/mobile_phone/confirm', { challenge: c.challenge }, buyer);
+  out.confirmAfterMessage = `${said(confirmed)} | phone confirmed ${!!confirmed.data?.mobile_phone_confirmed_at} | ${row('kuncibeli')}`;
+  out.confirmAgain = said(await api('POST', '/v1/buyer/users/mobile_phone/confirm', { challenge: c.challenge }, buyer));
+  out.requestWhenConfirmed = said(await api('POST', '/v1/buyer/users/mobile_phone/confirmation', null, buyer));
+
+  // unlock
+  for (let i = 1; i <= 5; i++) await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('kunci-' + i) });
+  out.locked = sql(`SELECT failed_attempts, locked_at IS NOT NULL FROM users WHERE username = 'kuncibeli'`);
+  const unlockRequest = await api('POST', '/v1/buyer/users/unlock/request', { login: 'kuncibeli' });
+  const u = unlockRequest.data;
+  out.unlockRequest = `${said(unlockRequest)} | ${row('kuncibeli')}`;
+  out.unlockBeforeMessage = said(await api('POST', '/v1/buyer/users/unlock', { login: 'kuncibeli', challenge: u.challenge }));
+  out.unlockStaleChallenge = said(await api('POST', '/v1/buyer/users/unlock', { login: 'kuncibeli', challenge: c.challenge }));
+  out.unlockCodeMessage = `${await whatsappSays(buyerPhone, whatsappText(u.whatsapp))} -> ${row('kuncibeli')}`;
+  out.signInWhileLockedConfirmed = said(await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('rahasia123') }));
+  out.unlockOtherRole = said(await api('POST', '/v1/seller/users/unlock', { login: 'kuncibeli', challenge: u.challenge }));
+  out.unlock = `${said(await api('POST', '/v1/buyer/users/unlock', { login: 'kuncibeli', challenge: u.challenge }))} | ${sql(`SELECT failed_attempts, locked_at IS NULL FROM users WHERE username = 'kuncibeli'`)} | ${row('kuncibeli')}`;
+  out.unlockAgain = said(await api('POST', '/v1/buyer/users/unlock', { login: 'kuncibeli', challenge: u.challenge }));
+  out.signInAfterUnlock = said(await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('rahasia123') }));
+  const notLocked = await api('POST', '/v1/buyer/users/unlock/request', { login: 'kuncibeli' });
+  out.unlockRequestNotLocked = `${said(notLocked)} | lookalike ${!!notLocked.data?.challenge} | ${row('kuncibeli')} | poll ${said(await api('POST', '/v1/buyer/users/unlock', { login: 'kuncibeli', challenge: notLocked.data?.challenge }))}`;
+  const unknown = await api('POST', '/v1/buyer/users/unlock/request', { login: 'nobody-here' });
+  out.unlockRequestUnknown = `${said(unknown)} | lookalike ${!!unknown.data?.challenge} | poll ${said(await api('POST', '/v1/buyer/users/unlock', { login: 'nobody-here', challenge: unknown.data?.challenge }))}`;
+  // an expired code doesn't confirm
+  for (let i = 1; i <= 5; i++) await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('lagi-' + i) });
+  const late = (await api('POST', '/v1/buyer/users/unlock/request', { login: 'kuncibeli' })).data;
+  sql(`UPDATE users SET otp_expired_at = otp_expired_at - 11 * 60 * 1000000000::bigint WHERE username = 'kuncibeli'`);
+  out.expiredCodeMessage = `${await whatsappSays(buyerPhone, whatsappText(late.whatsapp))} -> ${row('kuncibeli')}`;
+  out.expiredPoll = said(await api('POST', '/v1/buyer/users/unlock', { login: 'kuncibeli', challenge: late.challenge }));
+  const again = (await api('POST', '/v1/buyer/users/unlock/request', { login: 'kuncibeli' })).data;
+  await whatsappSays(buyerPhone, whatsappText(again.whatsapp));
+  out.unlockWithNewCode = said(await api('POST', '/v1/buyer/users/unlock', { login: 'kuncibeli', challenge: again.challenge }));
+
+  // password reset
+  const resetRequest = await api('POST', '/v1/buyer/users/password_reset', { login: 'kuncibeli' });
+  const r = resetRequest.data;
+  out.resetRequest = `${said(resetRequest)} | ${row('kuncibeli')}`;
+  const tokenBefore = (await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('rahasia123') })).data?.id_token;
+  out.resetShortPassword = said(await api('POST', '/v1/buyer/users/password_reset/confirm', { login: 'kuncibeli', challenge: r.challenge, password: b64('pendek') }));
+  out.resetBeforeMessage = said(await api('POST', '/v1/buyer/users/password_reset/confirm', { login: 'kuncibeli', challenge: r.challenge, password: b64('lupa-lagi-123') }));
+  out.resetCodeAtSignInPoll = said(await api('POST', '/v1/buyer/users/sign_in/whatsapp', { login: 'kuncibeli', challenge: r.challenge }));
+  await whatsappSays(buyerPhone, whatsappText(r.whatsapp));
+  out.reset = `${said(await api('POST', '/v1/buyer/users/password_reset/confirm', { login: 'kuncibeli', challenge: r.challenge, password: b64('lupa-lagi-123') }))} | jwts ${sql(`SELECT count(*) FROM json_web_tokens WHERE user_id = (SELECT id FROM users WHERE username = 'kuncibeli')`)} | ${row('kuncibeli')}`;
   out.oldJwt = (await api('GET', '/v1/buyer/users/me', null, tokenBefore)).status;
   out.oldPassword = (await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('rahasia123') })).status;
   out.newPassword = (await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('lupa-lagi-123') })).status;
-  out.codeReused = await reset('kuncibeli', code, 'lagi-lagi-123');
+  const resetUnknown = await api('POST', '/v1/buyer/users/password_reset', { login: 'nobody-here' });
+  out.resetUnknown = `${said(resetUnknown)} | lookalike ${!!resetUnknown.data?.challenge} | poll ${said(await api('POST', '/v1/buyer/users/password_reset/confirm', { login: 'nobody-here', challenge: resetUnknown.data?.challenge, password: b64('apa-saja-123') }))}`;
+  // back to the usual password
+  const back = (await api('POST', '/v1/buyer/users/password_reset', { login: 'kuncibeli' })).data;
+  await whatsappSays(buyerPhone, whatsappText(back.whatsapp));
+  out.resetBack = said(await api('POST', '/v1/buyer/users/password_reset/confirm', { login: 'kuncibeli', challenge: back.challenge, password: b64('rahasia123') }));
 
-  // an expired code fails, even the right one
-  await sleep(2200);
-  await ask('kuncibeli');
-  const code2 = lastCode();
-  sql(`UPDATE users SET password_reset_sent_at = password_reset_sent_at - 16 * 60 * 1000000000::bigint WHERE username = 'kuncibeli'`);
-  out.expiredCode = await reset('kuncibeli', code2, 'kedaluwarsa-1');
-
-  // a locked account: the reset unlocks it; wrong codes past 2 x max discard the code
-  for (let i = 1; i <= 5; i++) await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('kunci-' + i) });
-  out.lockedBefore = sql(`SELECT failed_attempts, locked_at IS NOT NULL FROM users WHERE username = 'kuncibeli'`);
-  await sleep(2200);
-  out.requestWhileLocked = await ask('kuncibeli');
-  const code3 = lastCode();
-  out.burn = [];
-  for (let i = 1; i <= 5; i++) out.burn.push(await reset('kuncibeli', String((Number(code3) + i) % 1000000).padStart(6, '0'), 'buka-kunci-123'));
-  out.afterBurn = sql(`SELECT failed_attempts, password_reset_token IS NULL FROM users WHERE username = 'kuncibeli'`);
-  out.rightAfterBurn = await reset('kuncibeli', code3, 'buka-kunci-123');
-  await sleep(2200);
-  await ask('kuncibeli');
-  out.resetUnlocks = await reset('kuncibeli', lastCode(), 'rahasia123');
-  out.afterUnlockReset = sql(`SELECT failed_attempts, locked_at IS NULL, unlock_token IS NULL FROM users WHERE username = 'kuncibeli'`);
-  out.signInAfter = (await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('rahasia123') })).status;
-
-  // sellers: same flow on their own endpoint; a buyer endpoint doesn't reach a seller
-  out.sellerViaBuyer = `${await ask('sari')} -> ${sql(`SELECT count(*) FROM messages WHERE user_id = (SELECT id FROM users WHERE username = 'sari') AND message_type = 'password_reset'`)} messages`;
-  out.sellerRequest = await ask('sari', 'seller');
-  const sellerCode = decryptCode(sql(`SELECT body FROM messages WHERE user_id = (SELECT id FROM users WHERE username = 'sari') AND message_type = 'password_reset' ORDER BY created_at DESC LIMIT 1`));
-  out.sellerReset = await reset('sari', sellerCode, 'baru12345', 'seller');
-  out.sellerSignIn = (await api('POST', '/v1/seller/users/sign_in', { login: 'sari', password: b64('baru12345') })).status;
-  for (const [k, v] of Object.entries(out)) console.log(`   ${k}: ${Array.isArray(v) ? '\n      ' + v.join('\n      ') : v}`);
-});
-
-await step('sign-in with a WhatsApp code when otp_required_for_login is on', async () => {
-  const { execFileSync: run } = await import('node:child_process');
-  const sql = (q) => { try { return run('psql', [process.env.DB_WRITE_URL, '-At', '-c', q], { stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim(); } catch (e) { return 'SQL ERROR ' + String(e.stderr ?? e.message).slice(0, 200); } };
-  const b64 = (s) => Buffer.from(s).toString('base64');
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const signIn = async (login, password, otp, role = 'buyer') => {
-    const body = { login, password: b64(password) };
-    if (otp !== undefined) body.otp = b64(otp);
-    const r = await fetch(`http://localhost:19000/v1/${role}/users/sign_in`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    const json = await r.json().catch(() => null);
-    return `${r.status} ${json?.message ?? ''}${json?.data?.id_token ? ' +jwt' : ''}`.trim();
-  };
-  const user = (name) => `(SELECT id FROM users WHERE username = '${name}')`;
-  const codes = (name) => sql(`SELECT count(*) FROM messages WHERE user_id = ${user(name)} AND message_type = 'login'`);
-  const lastCode = (name) => decryptCode(sql(`SELECT body FROM messages WHERE user_id = ${user(name)} AND message_type = 'login' ORDER BY created_at DESC LIMIT 1`));
-  const other = (code) => code === '000000' ? '111111' : '000000';
-  const out = {};
-  out.settingOff = await signIn('kuncibeli', 'rahasia123');
+  // sign-in with a code when otp_required_for_login is on
   out.settingOn = sql(`UPDATE setting SET otp_required_for_login = true`);
   try {
     sql(`UPDATE users SET mobile_phone_confirmed_at = NULL WHERE username = 'kuncibeli'`);
-    out.passwordOnly = `${await signIn('kuncibeli', 'rahasia123')} -> ${codes('kuncibeli')} codes`;
-    out.stored = sql(`SELECT otp_secret ~ '^[0-9a-f]{64}$', round((otp_expired_at - extract(epoch from now()) * 1e9) / 60e9) FROM users WHERE username = 'kuncibeli'`);
-    out.againAtOnce = `${await signIn('kuncibeli', 'rahasia123')} -> ${codes('kuncibeli')} codes`;
-    const code = lastCode('kuncibeli');
-    out.wrongPasswordRightCode = await signIn('kuncibeli', 'salah-salah', code);
-    out.wrongCode = await signIn('kuncibeli', 'rahasia123', other(code));
-    out.failedAttempts = sql(`SELECT failed_attempts FROM users WHERE username = 'kuncibeli'`);
-    out.passwordAloneKeepsCount = `${await signIn('kuncibeli', 'rahasia123')} -> failed ${sql(`SELECT failed_attempts FROM users WHERE username = 'kuncibeli'`)}`;
-    out.rightCode = await signIn('kuncibeli', 'rahasia123', code);
-    out.afterRightCode = sql(`SELECT failed_attempts, otp_secret IS NULL, otp_expired_at IS NULL, mobile_phone_confirmed_at IS NOT NULL FROM users WHERE username = 'kuncibeli'`);
-    out.codeReused = await signIn('kuncibeli', 'rahasia123', code);
-    await sleep(2200);
-    out.newCode = `${await signIn('kuncibeli', 'rahasia123')} -> ${codes('kuncibeli')} codes`;
-    const expired = lastCode('kuncibeli');
-    sql(`UPDATE users SET otp_expired_at = otp_expired_at - 6 * 60 * 1000000000::bigint WHERE username = 'kuncibeli'`);
-    out.expiredCode = await signIn('kuncibeli', 'rahasia123', expired);
-    out.expiredAsksAgain = `${await signIn('kuncibeli', 'rahasia123')} -> ${codes('kuncibeli')} codes`;
-    // wrong codes lock the account like wrong passwords (failed_attempts is 2 here)
-    const pending = lastCode('kuncibeli');
-    out.guesses = [];
-    for (let i = 1; i <= 3; i++) out.guesses.push(await signIn('kuncibeli', 'rahasia123', String((Number(pending) + i) % 1000000).padStart(6, '0')));
-    out.locked = sql(`SELECT failed_attempts, locked_at IS NOT NULL, unlock_token IS NOT NULL, otp_secret IS NULL FROM users WHERE username = 'kuncibeli'`);
-    out.lockMessages = sql(`SELECT message_type, body FROM messages WHERE user_id = ${user('kuncibeli')} AND created_at >= (SELECT locked_at FROM users WHERE username = 'kuncibeli') ORDER BY message_type`).replace(/\n/g, ' ; ');
-    await sleep(1500);
-    out.warningStatus = sql(`SELECT delivery_status FROM messages WHERE user_id = ${user('kuncibeli')} AND message_type = 'account_locked' ORDER BY created_at DESC LIMIT 1`);
-    out.rightCodeWhileLocked = await signIn('kuncibeli', 'rahasia123', pending);
-    const unlockCode = decryptCode(sql(`SELECT body FROM messages WHERE user_id = ${user('kuncibeli')} AND message_type = 'unlock' ORDER BY created_at DESC LIMIT 1`));
-    const unlocked = await fetch('http://localhost:19000/v1/buyer/users/unlock', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login: 'kuncibeli', token: b64(unlockCode) }) });
-    out.unlock = unlocked.status;
-    await sleep(2200);
-    await signIn('kuncibeli', 'rahasia123');
-    out.afterUnlock = await signIn('kuncibeli', 'rahasia123', lastCode('kuncibeli'));
-    // sellers, the owner included
-    out.sellerStaff = await signIn('sari', 'baru12345', undefined, 'seller');
-    out.sellerStaffCode = await signIn('sari', 'baru12345', lastCode('sari'), 'seller');
-    out.sellerOwner = await signIn(LOGIN, PASSWORD, undefined, 'seller');
-    out.sellerOwnerCode = await signIn(LOGIN, PASSWORD, lastCode(LOGIN), 'seller');
-    out.buyerEndpointForSeller = await signIn('sari', 'baru12345', undefined, 'buyer');
+    const step1 = await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('rahasia123') });
+    const s = step1.data;
+    out.signInPassword = `${said(step1)} | code ${/^\d{6}$/.test(s?.code)} | ${row('kuncibeli')}`;
+    out.signInWrongPassword = said(await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('salah-salah') }));
+    out.pollWrongChallenge = said(await api('POST', '/v1/buyer/users/sign_in/whatsapp', { login: 'kuncibeli', challenge: 'x' + s.challenge.slice(1) }));
+    out.pollBeforeMessage = said(await api('POST', '/v1/buyer/users/sign_in/whatsapp', { login: 'kuncibeli', challenge: s.challenge }));
+    out.pollOtherRole = said(await api('POST', '/v1/seller/users/sign_in/whatsapp', { login: 'kuncibeli', challenge: s.challenge }));
+    await whatsappSays(buyerPhone, whatsappText(s.whatsapp));
+    out.pollAfterMessage = `${said(await api('POST', '/v1/buyer/users/sign_in/whatsapp', { login: 'kuncibeli', challenge: s.challenge }))} | ${sql(`SELECT failed_attempts, mobile_phone_confirmed_at IS NOT NULL FROM users WHERE username = 'kuncibeli'`)} | ${row('kuncibeli')}`;
+    out.pollAgain = said(await api('POST', '/v1/buyer/users/sign_in/whatsapp', { login: 'kuncibeli', challenge: s.challenge }));
+    const staff = (await api('POST', '/v1/seller/users/sign_in', { login: 'sari', password: b64('baru12345') })).data;
+    await whatsappSays(sariPhone, whatsappText(staff.whatsapp));
+    out.sellerStaff = said(await api('POST', '/v1/seller/users/sign_in/whatsapp', { login: 'sari', challenge: staff.challenge }));
+    const ownerStep = await api('POST', '/v1/seller/users/sign_in', { login: LOGIN, password: b64(PASSWORD) });
+    await whatsappSays(phone(LOGIN), whatsappText(ownerStep.data.whatsapp));
+    out.sellerOwner = `${said(ownerStep)} -> ${said(await api('POST', '/v1/seller/users/sign_in/whatsapp', { login: LOGIN, challenge: ownerStep.data.challenge }))}`;
   } finally {
     sql(`UPDATE setting SET otp_required_for_login = false`);
   }
-  out.settingOffAgain = await signIn('kuncibeli', 'rahasia123', '999999');
-  for (const [k, v] of Object.entries(out)) console.log(`   ${k}: ${Array.isArray(v) ? v.join(' | ') : v}`);
+  out.settingOff = said(await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('rahasia123') }));
+  out.noCodeMessages = sql(`SELECT count(*) FROM messages WHERE message_type NOT IN ('text', 'account_locked')`);
+  for (const [k, v] of Object.entries(out)) console.log(`   ${k}: ${Array.isArray(v) ? '\n      ' + v.join('\n      ') : v}`);
 });
 
 await step('users: shows a locked buyer and unlocks it', async () => {
