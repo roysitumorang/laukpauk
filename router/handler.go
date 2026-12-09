@@ -41,6 +41,7 @@ type Service struct {
 	DeliveryPlanService       services.DeliveryPlanService
 	PointService              services.PointService
 	WalletService             services.WalletService
+	PayoutService             services.PayoutService
 	VoucherService            services.VoucherService
 	PointEarningCapService    services.PointEarningCapService
 	PointSpendingCapService   services.PointSpendingCapService
@@ -142,6 +143,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 	deliveryPlanRepository := repositories.NewDeliveryPlanRepository(dbRead, dbWrite)
 	pointRepository := repositories.NewPointRepository(dbRead, dbWrite)
 	walletRepository := repositories.NewWalletRepository(dbRead, dbWrite)
+	payoutRepository := repositories.NewPayoutRepository(dbRead, dbWrite)
 	voucherRepository := repositories.NewVoucherRepository(dbRead, dbWrite)
 	pointEarningCapRepository := repositories.NewPointEarningCapRepository(dbRead, dbWrite)
 	pointSpendingCapRepository := repositories.NewPointSpendingCapRepository(dbRead, dbWrite)
@@ -179,6 +181,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		transactionRepository,
 	)
 	walletService := services.NewWalletService(walletRepository, transactionRepository)
+	payoutService := services.NewPayoutService(payoutRepository, walletRepository, userRepository, settingRepository)
 	voucherService := services.NewVoucherService(voucherRepository)
 	pointEarningCapService := services.NewPointEarningCapService(pointEarningCapRepository)
 	pointSpendingCapService := services.NewPointSpendingCapService(pointSpendingCapRepository)
@@ -239,6 +242,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		DeliveryPlanService:       deliveryPlanService,
 		PointService:              pointService,
 		WalletService:             walletService,
+		PayoutService:             payoutService,
 		VoucherService:            voucherService,
 		PointEarningCapService:    pointEarningCapService,
 		PointSpendingCapService:   pointSpendingCapService,

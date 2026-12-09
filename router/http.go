@@ -131,6 +131,9 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 				{From: "/v1/seller/points", To: "/points/v1/seller"},
 				{From: "/v1/seller/points/*", To: "/points/v1/seller/$1"},
 				{From: "/v1/seller/points/*/*", To: "/points/v1/seller/$1/$2"},
+				{From: "/v1/seller/payouts", To: "/payouts/v1/seller"},
+				{From: "/v1/seller/payouts/*", To: "/payouts/v1/seller/$1"},
+				{From: "/v1/seller/payouts/*/*", To: "/payouts/v1/seller/$1/$2"},
 				{From: "/v1/seller/notifications", To: "/notifications/v1/seller"},
 				{From: "/v1/seller/notifications/*", To: "/notifications/v1/seller/$1"},
 				{From: "/v1/seller/notifications/*/*", To: "/notifications/v1/seller/$1/$2"},
@@ -173,6 +176,8 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 				{From: "/v1/buyer/point_spending_caps", To: "/point_spending_caps/v1/buyer"},
 				{From: "/v1/buyer/points", To: "/points/v1/buyer"},
 				{From: "/v1/buyer/wallets", To: "/wallets/v1/buyer"},
+				{From: "/v1/buyer/payouts", To: "/payouts/v1/buyer"},
+				{From: "/v1/buyer/payouts/*", To: "/payouts/v1/buyer/$1"},
 				{From: "/v1/buyer/photos/*", To: "/photos/v1/buyer/$1"},
 				{From: "/v1/buyer/payment_channels", To: "/payment_channels/v1/buyer"},
 				{From: "/v1/buyer/recipes", To: "/recipes/v1/buyer"},
@@ -279,6 +284,11 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 		q.UserService,
 		q.JsonWebTokenService,
 	).Mount(app.Group("/wallets"))
+	controllers.NewPayoutController(
+		q.PayoutService,
+		q.UserService,
+		q.JsonWebTokenService,
+	).Mount(app.Group("/payouts"))
 	controllers.NewVoucherController(
 		q.VoucherService,
 		q.JsonWebTokenService,

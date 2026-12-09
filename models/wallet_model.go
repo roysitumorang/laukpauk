@@ -69,6 +69,7 @@ type Wallet struct {
 	WalletTransferType         WalletTransferType `json:"wallet_transfer_type"`
 	TransactionID              *uuid.UUID         `json:"transaction_id"`
 	TransactionReferenceNumber *string            `json:"transaction_reference_number"`
+	PayoutID                   *uuid.UUID         `json:"payout_id"`
 	Amount                     int64              `json:"amount"`
 	Description                string             `json:"description"`
 	CreatedAt                  NanoTime           `json:"created_at"`
