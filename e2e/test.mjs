@@ -1770,6 +1770,11 @@ await step('referral: the referee gets referee_points when the transaction compl
   await whatsappSays('+6281299990099', whatsappText(confirmation.whatsapp));
   await apiAs(token, 'POST', '/v1/buyer/users/mobile_phone/confirm', { challenge: confirmation.challenge });
   sql(`UPDATE users SET wallet = 100000000, points = 1000 WHERE username = 'tamuref'`);
+  // with the rows that explain them, as every change to a wallet or points has
+  sql(`INSERT INTO wallets (user_id, wallet_transfer_type, amount, description, created_at)
+    SELECT id, 2, 100000000, 'Saldo awal E2E', ${Date.now() * 1e6} FROM users WHERE username = 'tamuref'`);
+  sql(`INSERT INTO points (record_status, point_type, user_id, amount, description, created_at, updated_at)
+    SELECT 0, 1, id, 1000, 'Poin awal E2E', ${Date.now() * 1e6}, ${Date.now() * 1e6} FROM users WHERE username = 'tamuref'`);
   const [variantId, price] = sql(`SELECT v.id, v.selling_price FROM product_variants v JOIN products p ON p.id = v.product_id
     WHERE v.record_status = 0 AND p.record_status = 0 AND p.ready_stock AND v.selling_price > 0 ORDER BY v.selling_price DESC LIMIT 1`).split('|');
   const quantity = Math.ceil((setting.referral_points_minimum_shopping_cost + 1) / Number(price));
@@ -1877,6 +1882,63 @@ await step('receive: a buyer confirms or complains, auto-complete skips the comp
   const cancelled = sql(`SELECT status, sub_status, cancelled_by IS NOT NULL, cancellation_reason IS NULL, complaint FROM transactions WHERE id = '${complained}'`);
   console.log(`   cancelled: ${cancelled}`);
   if (cancelled !== '8|8|t|t|Tahu hancur') throw new Error('the complained order was not cancelled');
+});
+
+await step('wallet: spending, refunds and revision refunds are recorded, and balances match their rows (API)', async () => {
+  const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
+  const token = (await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login: 'tamuref', password: Buffer.from('rahasia123').toString('base64') })).json.data.id_token;
+  const sellerToken = await page.evaluate(() => JSON.parse(localStorage.getItem('laukpauk.seller.session')).token);
+  const buyer = sql(`SELECT id FROM users WHERE username = 'tamuref'`);
+  // the referral order spent wallet and points when it was created, recorded once (not again when it completed)
+  const [referral, walletDiscount, pointsDiscount] = sql(`SELECT id, wallet_discount, points_discount FROM transactions
+    WHERE user_id = '${buyer}' AND referee_points > 0`).split('|');
+  const spent = sql(`SELECT
+    (SELECT string_agg(amount::text, ',') FROM wallets WHERE transaction_id = '${referral}' AND wallet_transfer_type = 0),
+    (SELECT string_agg(amount::text, ',') FROM points WHERE transaction_id = '${referral}' AND point_type = 2)`);
+  console.log(`   referral order: wallet_discount ${walletDiscount}, points_discount ${pointsDiscount}; rows ${spent}`);
+  if (spent !== `${Number(walletDiscount) > 0 ? -walletDiscount : ''}|${Number(pointsDiscount) > 0 ? -pointsDiscount : ''}`) throw new Error('the spending was not recorded once');
+  // the auto-completed orders' revision refunds went to the wallet
+  const revisions = sql(`SELECT string_agg((w.amount = t.refund_amount AND t.refund_amount > 0)::int::text, '' ORDER BY t.reference_number)
+    FROM wallets w JOIN transactions t ON t.id = w.transaction_id
+    WHERE w.wallet_transfer_type = 2 AND t.reference_number IN ('LP26334101RCV1', 'LP26334103RCV3')`);
+  console.log(`   revision refunds: ${revisions}`);
+  if (revisions !== '11') throw new Error('the revision refunds were not recorded');
+  // a paid order: the cancellation reason is required, and the cancellation gives the payment back once
+  const columns = sql(`SELECT string_agg(column_name, ', ' ORDER BY ordinal_position) FROM information_schema.columns
+    WHERE table_name = 'transactions' AND column_name NOT IN ('id', 'reference_number', 'user_id', 'cart_id', 'status', 'sub_status',
+      'paid_at', 'payment_amount', 'payment_request_id', 'payment_token_id', 'payment_id', 'wallet_discount', 'points_discount', 'created_at')`);
+  const now = BigInt(Date.now()) * 1000000n;
+  const paid = sql(`WITH cart AS (INSERT INTO carts (created_at, updated_at) VALUES (${now}, ${now}) RETURNING id)
+    INSERT INTO transactions (reference_number, user_id, cart_id, status, sub_status, paid_at, payment_amount, wallet_discount, points_discount, created_at, ${columns})
+    SELECT 'LP26334201WLT1', '${buyer}', (SELECT id FROM cart), 1, 1, ${now}, 50000, 0, 0, ${now - 86400000000000n}, ${columns}
+    FROM transactions WHERE reference_number = 'LP26334001E2E1' RETURNING id`).split('\n')[0];
+  const walletBefore = Number(sql(`SELECT wallet FROM users WHERE id = '${buyer}'`));
+  const noReason = await apiAs(token, 'PUT', `/v1/buyer/transactions/${paid}/cancel`, { reason: '  ' });
+  const requested = await apiAs(token, 'PUT', `/v1/buyer/transactions/${paid}/cancel`, { reason: 'Salah alamat' });
+  if (requested.json?.data?.status !== 8) {
+    const approved = await apiAs(sellerToken, 'PUT', `/v1/seller/transactions/${paid}/cancel`);
+    if (approved.status !== 200) throw new Error(`approve: ${approved.status} ${approved.json?.message}`);
+  }
+  const again = await apiAs(sellerToken, 'PUT', `/v1/seller/transactions/${paid}/cancel`);
+  const refunds = sql(`SELECT count(*), SUM(amount) FROM wallets WHERE transaction_id = '${paid}' AND wallet_transfer_type = 1`);
+  const walletAfter = Number(sql(`SELECT wallet FROM users WHERE id = '${buyer}'`));
+  console.log(`   paid order: empty reason ${noReason.status} ${noReason.json?.message}; request ${requested.status} (status ${requested.json?.data?.status}); again ${again.status}; refunds ${refunds}; wallet ${walletBefore} -> ${walletAfter}`);
+  if (noReason.status !== 400 || noReason.json?.message !== 'reason: is required') throw new Error('an empty cancellation reason was accepted');
+  if (requested.status !== 200 || again.status !== 404 || refunds !== '1|50000' || walletAfter - walletBefore !== 50000) throw new Error('the payment was not given back once');
+  // the history: newest first, with reference numbers, filtered by type
+  const all = await apiAs(token, 'GET', '/v1/buyer/wallets?limit=10');
+  const refundsOnly = await apiAs(token, 'GET', '/v1/buyer/wallets?wallet_transfer_type=1');
+  const first = all.json?.data?.rows?.[0];
+  console.log(`   history: ${all.status} total ${all.json?.data?.info?.total}, first ${first?.wallet_transfer_type} ${first?.amount} ${first?.transaction_reference_number} "${first?.description}"; refunds only ${refundsOnly.json?.data?.rows?.map((r) => r.wallet_transfer_type)}`);
+  if (all.status !== 200 || first?.transaction_reference_number !== 'LP26334201WLT1' || first?.amount !== 50000) throw new Error('the wallet history does not list the refund first');
+  if (!refundsOnly.json?.data?.rows?.length || refundsOnly.json.data.rows.some((r) => r.wallet_transfer_type !== 1)) throw new Error('the type filter does not work');
+  if ((await apiAs(token, 'GET', '/v1/buyer/wallets?wallet_transfer_type=9')).status !== 400) throw new Error('an unknown type was accepted');
+  // every buyer's wallet and points are the sums of their rows
+  const mismatches = sql(`SELECT count(*) FROM users u WHERE COALESCE(u.wallet, 0) <> (SELECT COALESCE(SUM(amount), 0) FROM wallets w WHERE w.user_id = u.id)
+    OR COALESCE(u.points, 0) <> (SELECT COALESCE(SUM(amount), 0) FROM points p WHERE p.user_id = u.id AND p.record_status = 0)`);
+  const details = sql(`SELECT string_agg(username || ':' || COALESCE(wallet, 0) || '/' || COALESCE(points, 0), ' ') FROM users WHERE role = 2`);
+  console.log(`   balances: ${mismatches} mismatches (${details})`);
+  if (mismatches !== '0') throw new Error('a balance does not match its rows');
 });
 
 await step('profile: the seller edits their own profile and photo', async () => {
