@@ -82,6 +82,7 @@ func (q *walletRepository) FindWallets(
 		, user_id
 		, wallet_transfer_type
 		, transaction_id
+		, payout_id
 		, amount
 		, description
 		, created_at`,
@@ -138,6 +139,7 @@ func (q *walletRepository) FindWallets(
 			&wallet.UserID,
 			&wallet.WalletTransferType,
 			&wallet.TransactionID,
+			&wallet.PayoutID,
 			&wallet.Amount,
 			&wallet.Description,
 			&wallet.CreatedAt,
@@ -169,20 +171,23 @@ func (q *walletRepository) CreateWallet(
 			user_id
 			, wallet_transfer_type
 			, transaction_id
+			, payout_id
 			, amount
 			, description
 			, created_at
-		) VALUES ($1, $2, $3, $4, $5, $6)
+		) VALUES ($1, $2, $3, $4, $5, $6, $7)
 		RETURNING id
 			, user_id
 			, wallet_transfer_type
 			, transaction_id
+			, payout_id
 			, amount
 			, description
 			, created_at`,
 		request.UserID,
 		request.WalletTransferType,
 		request.TransactionID,
+		request.PayoutID,
 		request.Amount,
 		request.Description,
 		request.CreatedAt,
@@ -191,6 +196,7 @@ func (q *walletRepository) CreateWallet(
 		&response.UserID,
 		&response.WalletTransferType,
 		&response.TransactionID,
+		&response.PayoutID,
 		&response.Amount,
 		&response.Description,
 		&response.CreatedAt,
