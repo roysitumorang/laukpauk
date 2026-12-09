@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"strings"
 	"time"
 	"uuid"
 
@@ -538,6 +539,21 @@ func (q *userController) V1BuyerSignUp(c fiber.Ctx) error {
 		}
 		if referrer != nil {
 			user.ReferrerID = &referrer.ID
+		}
+	}
+	// the buyer's own referral code to share: 6 random characters no other account has
+	for {
+		referralCode := strings.ToUpper(helper.RandomString(6))
+		_, err = q.userService.FindUser(ctx, models.NewUserFilter().WithReferralCodes(referralCode))
+		if errors.Is(err, models.ErrUserNotFound) {
+			user.ReferralCode = &referralCode
+			break
+		}
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
 		}
 	}
 	if err = user.Validate(); err != nil {
