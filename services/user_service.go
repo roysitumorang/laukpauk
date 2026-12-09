@@ -52,6 +52,13 @@ type UserService interface {
 		tx pgx.Tx,
 		userID uuid.UUID,
 	) (*models.User, error)
+	SaveSignIn(
+		ctx context.Context,
+		tx pgx.Tx,
+		userID uuid.UUID,
+		signedInAt models.NanoTime,
+		ip string,
+	) (*models.User, error)
 	StartOtp(
 		user *models.User,
 		purpose models.OtpPurpose,
@@ -194,6 +201,21 @@ func (q *userService) LockUser(
 	response, err := q.userRepository.LockUser(ctx, tx, userID)
 	if err != nil && !errors.Is(err, models.ErrUserNotFound) {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockUser")
+	}
+	return response, err
+}
+
+func (q *userService) SaveSignIn(
+	ctx context.Context,
+	tx pgx.Tx,
+	userID uuid.UUID,
+	signedInAt models.NanoTime,
+	ip string,
+) (*models.User, error) {
+	ctxt := "UserService-SaveSignIn"
+	response, err := q.userRepository.SaveSignIn(ctx, tx, userID, signedInAt, ip)
+	if err != nil && !errors.Is(err, models.ErrUserNotFound) {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSaveSignIn")
 	}
 	return response, err
 }
