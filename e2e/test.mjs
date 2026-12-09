@@ -1747,6 +1747,53 @@ await step('login: a staff member confirms a number the owner changed, then chan
   }
 });
 
+await step('referral: the referee gets referee_points when the transaction completes (API)', async () => {
+  const { execFileSync: run } = await import('node:child_process');
+  const sql = (q) => run('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
+  const b64 = (t) => Buffer.from(t).toString('base64');
+  const setting = (await apiAs(null, 'GET', '/v1/buyer/setting')).json.data;
+  const referralCode = sql(`SELECT referral_code FROM users WHERE username = 'rina'`);
+  // the referee: a new buyer with a confirmed number and enough in the wallet to pay without a payment channel
+  const signUp = await apiAs(null, 'POST', '/v1/buyer/users', { name: 'Tamu Referal', username: 'tamuref', mobile_phone: '081299990099', password: b64('rahasia123') });
+  if (signUp.status !== 201) throw new Error(`referee sign-up: ${signUp.status} ${signUp.json?.message}`);
+  const token = (await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login: 'tamuref', password: b64('rahasia123') })).json.data.id_token;
+  const confirmation = (await apiAs(token, 'POST', '/v1/buyer/users/mobile_phone/confirmation')).json.data;
+  await whatsappSays('+6281299990099', whatsappText(confirmation.whatsapp));
+  await apiAs(token, 'POST', '/v1/buyer/users/mobile_phone/confirm', { challenge: confirmation.challenge });
+  sql(`UPDATE users SET wallet = 100000000, reward_points = 0 WHERE username = 'tamuref'`);
+  const [variantId, price] = sql(`SELECT v.id, v.selling_price FROM product_variants v JOIN products p ON p.id = v.product_id
+    WHERE v.record_status = 0 AND p.record_status = 0 AND p.ready_stock AND v.selling_price > 0 ORDER BY v.selling_price DESC LIMIT 1`).split('|');
+  const quantity = Math.ceil((setting.referral_points_minimum_shopping_cost + 1) / Number(price));
+  const cart = await apiAs(token, 'POST', '/v1/buyer/cart', { items: [{ product_variant_id: variantId, quantity, note: '' }] });
+  if (cart.status >= 300) throw new Error(`cart: ${cart.status} ${cart.json?.message}`);
+  const address = await apiAs(token, 'POST', '/v1/buyer/delivery_addresses', { destination_longitude: String(setting.delivery_origin_longitude),
+    destination_latitude: String(setting.delivery_origin_latitude), street_address: 'Jl. Uji Referal 1', street_address_note: '', label: 'Rumah', main: true });
+  if (address.status >= 300) throw new Error(`address: ${address.status} ${address.json?.message}`);
+  const plan = await apiAs(token, 'GET', '/v1/buyer/delivery_plans/now');
+  const deliveryTime = (plan.json?.data?.delivery_times ?? []).find((t) => new Date(t) > new Date());
+  if (!deliveryTime) throw new Error(`no delivery time now: ${plan.status} ${plan.json?.message}`);
+  const created = await apiAs(token, 'POST', '/v1/buyer/transactions', {
+    cart_id: cart.json.data.id, items: cart.json.data.items.map((i) => ({ cart_item_id: i.id, buyer_note: '' })),
+    recipient_name: 'Tamu Referal', recipient_mobile_phone: '081299990099', buyer_note: '',
+    delivery_address_id: address.json.data.id, delivery_datetime: deliveryTime,
+    reward_points_discounted: false, wallet_discounted: true, wallet_amount: 100000000, referral_code: referralCode,
+  });
+  if (created.status >= 300) throw new Error(`transaction: ${created.status} ${created.json?.message}`);
+  const id = created.json.data.id ?? created.json.data.transaction?.id;
+  const saved = sql(`SELECT referral_points, referee_points FROM transactions WHERE id = '${id}'`);
+  console.log(`   referral transaction: referral_points|referee_points ${saved} (setting referee ${setting.referee_points})`);
+  if (saved !== `${setting.referrer_points_slots[0]}|${setting.referee_points}`) throw new Error('the transaction lacks the referee points');
+  if (created.json.data.referee_points !== setting.referee_points) throw new Error(`answer referee_points: ${created.json.data.referee_points}`);
+  // shipped, then completed by the seller
+  sql(`UPDATE transactions SET status = 5, sub_status = 5, shipped_at = ${Date.now() * 1e6} WHERE id = '${id}'`);
+  const sellerToken = await page.evaluate(() => JSON.parse(localStorage.getItem('laukpauk.seller.session')).token);
+  const completed = await apiAs(sellerToken, 'PUT', `/v1/seller/transactions/${id}/complete`);
+  if (completed.status >= 300) throw new Error(`complete: ${completed.status} ${completed.json?.message}`);
+  const points = sql(`SELECT reward_points FROM users WHERE username = 'tamuref'`);
+  console.log(`   referee reward_points after completion: ${points}`);
+  if (Number(points) !== setting.referee_points) throw new Error(`referee reward points: ${points}`);
+});
+
 await step('signs out', async () => {
   await page.getByRole('button', { name: 'Keluar' }).click();
   await page.waitForURL(/#\/login/);
