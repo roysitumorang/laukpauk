@@ -39,6 +39,7 @@ func init() {
 					, bank_account_number text NOT NULL
 					, bank_account_holder text NOT NULL
 					, privacy_policy_url text NOT NULL
+					, minimum_payout_amount bigint NOT NULL
 					, payment_terms bigint NOT NULL
 					, maximum_delivery_time bigint NOT NULL
 					, transaction_auto_cancellation_enabled boolean NOT NULL
@@ -123,6 +124,7 @@ func init() {
 				WhatsappPhoneNumber:                "+628116099887",
 				PaymentTerms:                       models.Duration(24 * time.Hour),
 				MaximumDeliveryTime:                models.Duration(4 * time.Hour),
+				MinimumPayoutAmount:                50_000,
 				TransactionAutoCancellationEnabled: true,
 				TransactionAutoCancellationWindowMin: new(models.NanoTime{Time: time.Date(
 					now.Year(),
@@ -186,6 +188,7 @@ func init() {
 					, product_default_photo
 					, voucher_default_photo
 					, recipe_default_photo
+					, minimum_payout_amount
 					, created_by
 					, created_at
 					, updated_by
@@ -194,7 +197,7 @@ func init() {
 					$1, $2, $3, $4, $5, $6, $7, $8, $9, $10
 					, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20
 					, int8range($21, $22, '[]'), $23, $24, $25, $26, $27, $28, $29, $30
-					, $31, $32, $33, $34
+					, $31, $32, $33, $34, $35
 				);`,
 				setting.VacationMode,
 				setting.VacationEndDate,
@@ -226,6 +229,7 @@ func init() {
 				setting.ProductDefaultPhoto,
 				setting.VoucherDefaultPhoto,
 				setting.RecipeDefaultPhoto,
+				setting.MinimumPayoutAmount,
 				sellerID,
 				nowNano,
 				sellerID,

@@ -33,6 +33,7 @@ type Setting struct {
 	BankAccountNumber                    string          `json:"bank_account_number"`
 	BankAccountHolder                    string          `json:"bank_account_holder"`
 	PrivacyPolicyURL                     string          `json:"privacy_policy_url"`
+	MinimumPayoutAmount                  int64           `json:"minimum_payout_amount"`
 	PaymentTerms                         Duration        `json:"payment_terms"`
 	MaximumDeliveryTime                  Duration        `json:"maximum_delivery_time"`
 	TransactionAutoCancellationEnabled   bool            `json:"transaction_auto_cancellation_enabled"`
@@ -77,6 +78,9 @@ func (q *Setting) Validate() error {
 		(privacyPolicyURL.Scheme != "http" && privacyPolicyURL.Scheme != "https") ||
 		privacyPolicyURL.Host == "" {
 		return errors.New("privacy_policy_url: is invalid")
+	}
+	if q.MinimumPayoutAmount < 1 {
+		return errors.New("minimum_payout_amount: requires a positive integer")
 	}
 	now := time.Now().In(time.Local)
 	if q.VacationMode {
