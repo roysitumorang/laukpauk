@@ -328,6 +328,23 @@ await step('lists products with prices', async () => {
   await shot('04-products');
 });
 
+await step('buyer products filtered by product_category_id (API)', async () => {
+  const { execFileSync: run } = await import('node:child_process');
+  const sql = (q) => run('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
+  const rows = sql(`SELECT product_category_id, count(*) FROM products WHERE record_status = 0 AND ready_stock GROUP BY 1 ORDER BY 2 DESC LIMIT 1`);
+  if (!rows) throw new Error('no buyer-visible product to filter');
+  const [categoryId, count] = rows.split('|');
+  const r = await apiAs(null, 'GET', `/v1/buyer/products?product_category_id=${categoryId}&limit=100`);
+  const got = r.json?.data?.rows ?? [];
+  console.log(`   category ${categoryId}: ${r.status}, ${got.length} rows (want ${count})`);
+  if (r.status !== 200 || got.length !== Number(count) || got.some((p) => p.category_id !== categoryId)) throw new Error('filter by product_category_id failed');
+  const other = await apiAs(null, 'GET', `/v1/buyer/products?product_category_id=00000000-0000-7000-8000-000000000000`);
+  if (other.status !== 200 || (other.json?.data?.rows ?? []).length !== 0) throw new Error(`unknown category: ${other.status}`);
+  const bad = await apiAs(null, 'GET', '/v1/buyer/products?product_category_id=abc');
+  console.log(`   invalid product_category_id: ${bad.status} ${bad.json?.message}`);
+  if (bad.status !== 400 || bad.json?.message !== 'product_category_id: is invalid') throw new Error('invalid product_category_id accepted');
+});
+
 await step('saves settings', async () => {
   await page.locator('#topbar').getByRole('link', { name: 'Pengaturan', exact: true }).click();
   await page.getByRole('heading', { name: 'Pengaturan' }).waitFor();
