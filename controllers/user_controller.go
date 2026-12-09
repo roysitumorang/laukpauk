@@ -261,9 +261,8 @@ func (q *userController) signIn(c fiber.Ctx, role, ctxt string) error {
 			// the account just locked: besides the unlock code, warn the owner, since someone else may be
 			// signing in, with the right password when the last failure was a wrong code
 			requests = append(requests, &models.Message{
-				MessageType: models.MessageTypeText,
-				Body: "Akun Laukpauk Anda dikunci karena terlalu banyak percobaan masuk yang gagal. " +
-					"Bila itu bukan Anda, segera ganti password Anda.",
+				MessageType: models.MessageTypeAccountLocked,
+				Body:        models.ErrUserLocked.Error(),
 			})
 		}
 		messages := make([]*models.Message, len(requests))
