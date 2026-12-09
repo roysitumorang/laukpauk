@@ -1,6 +1,6 @@
 # Old endpoints used by laukpauk_mobile
 
-Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://github.com/roysitumorang/laukpauk_mobile), branch `dev`) makes, taken from its Retrofit interfaces in `android/app/src/main/java/id/laukpauk/data/remote/`. The list reflects the app after its seller and market code was removed (all products belong to a single seller) and after every call moved to JSON bodies, JWT auth and the `X-Version-Code` / `X-Request-Id` headers ([laukpauk_mobile#12](https://github.com/roysitumorang/laukpauk_mobile/pull/12)). Sign-in is `POST buyer/users/sign_in` and buyer registration is `POST buyer/users` ([laukpauk_mobile#13](https://github.com/roysitumorang/laukpauk_mobile/pull/13), [#14](https://github.com/roysitumorang/laukpauk_mobile/pull/14), [#26](https://github.com/roysitumorang/laukpauk_mobile/pull/26)), the home banners come from `GET buyer/banners` ([laukpauk_mobile#21](https://github.com/roysitumorang/laukpauk_mobile/pull/21)), the product lists and product search use `GET buyer/products` ([laukpauk_mobile#22](https://github.com/roysitumorang/laukpauk_mobile/pull/22)), the product detail screen uses `GET buyer/products/{id}` ([laukpauk_mobile#23](https://github.com/roysitumorang/laukpauk_mobile/pull/23)) and the cart uses `GET` / `POST buyer/cart` ([laukpauk_mobile#25](https://github.com/roysitumorang/laukpauk_mobile/pull/25), [#27](https://github.com/roysitumorang/laukpauk_mobile/pull/27)), checkout's delivery address comes from `buyer/delivery_addresses` ([laukpauk_mobile#28](https://github.com/roysitumorang/laukpauk_mobile/pull/28), [#38](https://github.com/roysitumorang/laukpauk_mobile/pull/38)) and its delivery schedule options from `GET buyer/delivery_plans/now` ([laukpauk_mobile#29](https://github.com/roysitumorang/laukpauk_mobile/pull/29)), and its delivery cost is the address's `distance_km` times `delivery_cost_per_km` of `GET buyer/setting` ([laukpauk_mobile#39](https://github.com/roysitumorang/laukpauk_mobile/pull/39)), and push notifications register the app's Firebase Installation ID with `POST buyer/notification_targets` and remove it on sign-out with `DELETE buyer/notification_targets/{fid}`, after which `DELETE buyer/users/sign_out` deletes the JWT ([laukpauk-mobile#64](https://github.com/roysitumorang/laukpauk-mobile/pull/64), [#65](https://github.com/roysitumorang/laukpauk-mobile/pull/65), [#67](https://github.com/roysitumorang/laukpauk-mobile/pull/67)), the profile screen changes the password with `PUT buyer/users/password` ([laukpauk-mobile#68](https://github.com/roysitumorang/laukpauk-mobile/pull/68)) and the mobile phone with `POST buyer/users/mobile_phone/change`, then `POST buyer/users/mobile_phone/change/confirm` polled while the buyer sends the code from the new number's WhatsApp ([laukpauk-mobile#75](https://github.com/roysitumorang/laukpauk-mobile/pull/75)), and codes are sent by the buyer from the account's WhatsApp, then polled for, to confirm the mobile phone (`POST buyer/users/mobile_phone/confirmation`, `POST buyer/users/mobile_phone/confirm`), unlock a locked account (`POST buyer/users/unlock/request`, `POST buyer/users/unlock`), reset a forgotten password (`POST buyer/users/password_reset`, `POST buyer/users/password_reset/confirm`) and sign in when setting `otp_required_for_login` is on (`POST buyer/users/sign_in/whatsapp`) ([laukpauk-mobile#70](https://github.com/roysitumorang/laukpauk-mobile/pull/70), [#72](https://github.com/roysitumorang/laukpauk-mobile/pull/72), [#73](https://github.com/roysitumorang/laukpauk-mobile/pull/73), [#74](https://github.com/roysitumorang/laukpauk-mobile/pull/74)). These are the endpoints the app calls, not the endpoints this repository serves; use this list to map the app onto the current API.
+Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://github.com/roysitumorang/laukpauk_mobile), branch `dev`) makes, taken from its Retrofit interfaces in `android/app/src/main/java/id/laukpauk/data/remote/`. The list reflects the app after its seller and market code was removed (all products belong to a single seller) and after every call moved to JSON bodies, JWT auth and the `X-Version-Code` / `X-Request-Id` headers ([laukpauk_mobile#12](https://github.com/roysitumorang/laukpauk_mobile/pull/12)). Sign-in is `POST buyer/users/sign_in` and buyer registration is `POST buyer/users` ([laukpauk_mobile#13](https://github.com/roysitumorang/laukpauk_mobile/pull/13), [#14](https://github.com/roysitumorang/laukpauk_mobile/pull/14), [#26](https://github.com/roysitumorang/laukpauk_mobile/pull/26)), the home banners come from `GET buyer/banners` ([laukpauk_mobile#21](https://github.com/roysitumorang/laukpauk_mobile/pull/21)), the product lists and product search use `GET buyer/products` ([laukpauk_mobile#22](https://github.com/roysitumorang/laukpauk_mobile/pull/22)), the product category screen lists `GET buyer/product_categories` and a category's products with `GET buyer/products?product_category_id=<id>` ([laukpauk-mobile#77](https://github.com/roysitumorang/laukpauk-mobile/pull/77)), the product detail screen uses `GET buyer/products/{id}` ([laukpauk_mobile#23](https://github.com/roysitumorang/laukpauk_mobile/pull/23)) and the cart uses `GET` / `POST buyer/cart` ([laukpauk_mobile#25](https://github.com/roysitumorang/laukpauk_mobile/pull/25), [#27](https://github.com/roysitumorang/laukpauk_mobile/pull/27)), checkout's delivery address comes from `buyer/delivery_addresses` ([laukpauk_mobile#28](https://github.com/roysitumorang/laukpauk_mobile/pull/28), [#38](https://github.com/roysitumorang/laukpauk_mobile/pull/38)) and its delivery schedule options from `GET buyer/delivery_plans/now` ([laukpauk_mobile#29](https://github.com/roysitumorang/laukpauk_mobile/pull/29)), and its delivery cost is the address's `distance_km` times `delivery_cost_per_km` of `GET buyer/setting` ([laukpauk_mobile#39](https://github.com/roysitumorang/laukpauk_mobile/pull/39)), and push notifications register the app's Firebase Installation ID with `POST buyer/notification_targets` and remove it on sign-out with `DELETE buyer/notification_targets/{fid}`, after which `DELETE buyer/users/sign_out` deletes the JWT ([laukpauk-mobile#64](https://github.com/roysitumorang/laukpauk-mobile/pull/64), [#65](https://github.com/roysitumorang/laukpauk-mobile/pull/65), [#67](https://github.com/roysitumorang/laukpauk-mobile/pull/67)), the profile screen changes the password with `PUT buyer/users/password` ([laukpauk-mobile#68](https://github.com/roysitumorang/laukpauk-mobile/pull/68)) and the mobile phone with `POST buyer/users/mobile_phone/change`, then `POST buyer/users/mobile_phone/change/confirm` polled while the buyer sends the code from the new number's WhatsApp ([laukpauk-mobile#75](https://github.com/roysitumorang/laukpauk-mobile/pull/75)), and codes are sent by the buyer from the account's WhatsApp, then polled for, to confirm the mobile phone (`POST buyer/users/mobile_phone/confirmation`, `POST buyer/users/mobile_phone/confirm`), unlock a locked account (`POST buyer/users/unlock/request`, `POST buyer/users/unlock`), reset a forgotten password (`POST buyer/users/password_reset`, `POST buyer/users/password_reset/confirm`) and sign in when setting `otp_required_for_login` is on (`POST buyer/users/sign_in/whatsapp`) ([laukpauk-mobile#70](https://github.com/roysitumorang/laukpauk-mobile/pull/70), [#72](https://github.com/roysitumorang/laukpauk-mobile/pull/72), [#73](https://github.com/roysitumorang/laukpauk-mobile/pull/73), [#74](https://github.com/roysitumorang/laukpauk-mobile/pull/74)). These are the endpoints the app calls, not the endpoints this repository serves; use this list to map the app onto the current API.
 
 ## Conventions
 
@@ -28,7 +28,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 - [NotificationApi](#notificationapi) (7)
 - [PackApi](#packapi) (3)
 - [PaymentApi](#paymentapi) (2)
-- [ProductApi](#productapi) (8)
+- [ProductApi](#productapi) (9)
 - [PromoApi](#promoapi) (2)
 - [PushApi](#pushapi) (2)
 - [RepeatOrderApi](#repeatorderapi) (2)
@@ -38,7 +38,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 - [UserApi](#userapi) (5)
 - [VoucherApi](#voucherapi) (2)
 
-75 endpoint definitions in total.
+76 endpoint definitions in total.
 
 ## Index
 
@@ -75,8 +75,8 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 | GET | `buyer/banners` | no | `HomeApi.getBanner` |
 | GET | `Konten/getKonten` | no | `HomeApi.getContent` |
 | GET | `Konten/getKontenItemFromThisKonten/{idKonten}` | no | `HomeApi.getContentItem` |
-| GET | `KategoriProduk/getKategoriProduk` | no | `HomeApi.getProductCategory` |
-| GET | `Produk/getProductsInThisCategory/{idKategoriProduk}` | no | `HomeApi.getProductInThisCategory` |
+| GET | `buyer/product_categories` | no | `HomeApi.getProductCategories` |
+| GET | `data.links.next` of `buyer/product_categories` | no | `HomeApi.getProductCategoriesPage` |
 | GET | `Produk/getLowestPriceOfThisProduct/{idProduk}` | no | `HomeApi.getLowestPrice` |
 | GET | `User/getNotifikasi` | yes | `NotificationApi.getNotification` |
 | GET | `User/getNotifikasiKhusus` | yes | `NotificationApi.getSpecialNotification` |
@@ -91,6 +91,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 | GET | `buyer/payment_channels` | yes | `PaymentApi.buyerPaymentChannels` |
 | POST | `buyer/transactions` | yes | `PaymentApi.createTransaction` |
 | GET | `buyer/products` | no | `ProductApi.buyerProducts` |
+| GET | `buyer/products?product_category_id={id}` | no | `ProductApi.buyerProductsInCategory` |
 | GET | `data.next` of `buyer/products` | no | `ProductApi.buyerProductsPage` |
 | GET | `buyer/products/{id}` | no | `ProductApi.buyerProduct` |
 | GET | `Produk/detailProduk` | no | `ProductApi.productDetail` |
@@ -1134,56 +1135,62 @@ Response (`HomeResponses.KontenItems`):
 }
 ```
 
-### `GET KategoriProduk/getKategoriProduk`
+### `GET buyer/product_categories`
 
-App method: `HomeApi.getProductCategory`.
+App method: `HomeApi.getProductCategories`.
 
-Request:
-
-```http
-GET KategoriProduk/getKategoriProduk
-```
-
-Response (`HomeResponses.KategoriList`):
-
-```json
-{
-  "kategoriProduk": [
-    {
-      "id": "string",
-      "nama": "string",
-      "gambar": "string"
-    }
-  ]
-}
-```
-
-### `GET Produk/getProductsInThisCategory/{idKategoriProduk}`
-
-App method: `HomeApi.getProductInThisCategory`.
+The product category screen ("Semua Kategori Produk"): every active category. Query: `limit` (the app sends 100). The page is in the backend's `data` envelope: `links` (`next` is the full URL of the next page, empty on the last), `info` and `rows`. The app requests `data.links.next` until it is empty and uses `id`, `name` and `photo` (full URL; `http://` is loaded over `https://`). The other fields are ignored. A tap lists the category's products with `GET buyer/products?product_category_id={id}`.
 
 Request:
 
 ```http
-GET Produk/getProductsInThisCategory/{idKategoriProduk}
+GET buyer/product_categories?limit=100
 ```
 
-Response (`HomeResponses.ProdukInKategori`):
+Response (`HomeResponses.CategoryList`):
 
 ```json
 {
-  "productInThisCategory": [
-    {
-      "id": "string",
-      "nama": "string",
-      "foto": "string",
-      "namaKategoriProduk": "string",
-      "keteranganSingkat": "string",
-      "stokAvailable": true,
-      "promo": "<any JSON>"
-    }
-  ]
+  "status_code": 200,
+  "status": "OK",
+  "message": "",
+  "data": {
+    "links": {
+      "first": "https://sadia.id/v1/buyer/product_categories?limit=100",
+      "previous": "",
+      "current": "https://sadia.id/v1/buyer/product_categories?limit=100",
+      "next": "",
+      "last": "https://sadia.id/v1/buyer/product_categories?limit=100"
+    },
+    "info": {
+      "limit": 100,
+      "page": 1,
+      "pages": 1,
+      "total": 1
+    },
+    "rows": [
+      {
+        "id": "01a1f1a9-ec59-7f0c-ab72-6be87c24cc24",
+        "record_status": 0,
+        "name": "Sayuran",
+        "description": "string",
+        "photo": "https://sadia.id/images/product_categories/sayuran.webp"
+      }
+    ]
+  }
 }
+```
+
+### `GET` `data.links.next` of `buyer/product_categories`
+
+App method: `HomeApi.getProductCategoriesPage`.
+
+The next page of categories: the app requests the full URL in `data.links.next` as is, until it is empty. Same response as `GET buyer/product_categories`.
+
+Request:
+
+```http
+GET https://sadia.id/v1/buyer/product_categories?limit=100&page=2
 ```
 
 ### `GET Produk/getLowestPriceOfThisProduct/{idProduk}`
@@ -1614,11 +1621,23 @@ Response (`ProductResponses.BuyerProducts`):
 }
 ```
 
+### `GET buyer/products?product_category_id={id}`
+
+App method: `ProductApi.buyerProductsInCategory`.
+
+The products of a category tapped on the product category screen. Query: `limit` (the app sends 100) and `product_category_id`; an id that isn't a UUID answers `400 product_category_id: is invalid`. The app requests `data.next` until it is `null` and shows every product as a tile, like the home page "Produk" block. Same response as `GET buyer/products`; the pagination links keep the filter.
+
+Request:
+
+```http
+GET buyer/products?limit=100&product_category_id=01a1f1a9-ec59-7f0c-ab72-6be87c24cc24
+```
+
 ### `GET` `data.next` of `buyer/products`
 
 App method: `ProductApi.buyerProductsPage`.
 
-The next page of a product list or search: the app requests the full URL in `data.next` as is when the list is scrolled to its end, and stops when `data.next` is `null`. Same response as `GET buyer/products`.
+The next page of a product list or search: the app requests the full URL in `data.next` as is when the list is scrolled to its end, and stops when `data.next` is `null`. A category's products follow `data.next` straight to the last page. Same response as `GET buyer/products`.
 
 Request:
 
