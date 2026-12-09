@@ -120,6 +120,7 @@ func (q *userRepository) FindUsers(
 		, role
 		, status
 		, name
+		, unconfirmed_mobile_phone
 		, mobile_phone_confirmed_at
 		, mobile_phone
 		, username
@@ -208,6 +209,7 @@ func (q *userRepository) FindUsers(
 			&user.Role,
 			&user.Status,
 			&user.Name,
+			&user.UnconfirmedMobilePhone,
 			&user.MobilePhoneConfirmedAt,
 			&user.MobilePhone,
 			&user.Username,
@@ -278,6 +280,7 @@ func (q *userRepository) FindUser(
 			, role
 			, status
 			, name
+			, unconfirmed_mobile_phone
 			, mobile_phone_confirmed_at
 			, mobile_phone
 			, username
@@ -322,6 +325,7 @@ func (q *userRepository) FindUser(
 		&response.Role,
 		&response.Status,
 		&response.Name,
+		&response.UnconfirmedMobilePhone,
 		&response.MobilePhoneConfirmedAt,
 		&response.MobilePhone,
 		&response.Username,
@@ -506,6 +510,7 @@ func (q *userRepository) CreateUser(
 			role
 			, status
 			, name
+			, unconfirmed_mobile_phone
 			, mobile_phone_confirmed_at
 			, mobile_phone
 			, username
@@ -545,12 +550,13 @@ func (q *userRepository) CreateUser(
 			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10
 			, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20
 			, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30
-			, $31, $32, $33, $34, $35, $36, $37, $38
+			, $31, $32, $33, $34, $35, $36, $37, $38, $39
 		)
 		RETURNING id
 			, role
 			, status
 			, name
+			, unconfirmed_mobile_phone
 			, mobile_phone_confirmed_at
 			, mobile_phone
 			, username
@@ -589,6 +595,7 @@ func (q *userRepository) CreateUser(
 		request.Role,
 		request.Status,
 		request.Name,
+		request.UnconfirmedMobilePhone,
 		request.MobilePhoneConfirmedAt,
 		request.MobilePhone,
 		request.Username,
@@ -629,6 +636,7 @@ func (q *userRepository) CreateUser(
 		&response.Role,
 		&response.Status,
 		&response.Name,
+		&response.UnconfirmedMobilePhone,
 		&response.MobilePhoneConfirmedAt,
 		&response.MobilePhone,
 		&response.Username,
@@ -919,6 +927,16 @@ func (q *userRepository) UpdateUser(
 		}
 		_, _ = fmt.Fprintf(sb, " otp_confirmed_at = $%d", n)
 	}
+	if (response.UnconfirmedMobilePhone != nil && request.UnconfirmedMobilePhone == nil) ||
+		(response.UnconfirmedMobilePhone == nil && request.UnconfirmedMobilePhone != nil) ||
+		(response.UnconfirmedMobilePhone != nil && request.UnconfirmedMobilePhone != nil &&
+			*response.UnconfirmedMobilePhone != *request.UnconfirmedMobilePhone) {
+		params = append(params, request.UnconfirmedMobilePhone)
+		if n = len(params); n > 1 {
+			_, _ = sb.WriteString(",")
+		}
+		_, _ = fmt.Fprintf(sb, " unconfirmed_mobile_phone = $%d", n)
+	}
 	if response.Photo != request.Photo {
 		params = append(params, request.Photo)
 		if n = len(params); n > 1 {
@@ -994,6 +1012,7 @@ func (q *userRepository) UpdateUser(
 			, role
 			, status
 			, name
+			, unconfirmed_mobile_phone
 			, mobile_phone_confirmed_at
 			, mobile_phone
 			, username
@@ -1036,6 +1055,7 @@ func (q *userRepository) UpdateUser(
 		&response.Role,
 		&response.Status,
 		&response.Name,
+		&response.UnconfirmedMobilePhone,
 		&response.MobilePhoneConfirmedAt,
 		&response.MobilePhone,
 		&response.Username,
@@ -1153,6 +1173,7 @@ func (q *userRepository) AddUserBalances(
 			, role
 			, status
 			, name
+			, unconfirmed_mobile_phone
 			, mobile_phone_confirmed_at
 			, mobile_phone
 			, username
@@ -1195,6 +1216,7 @@ func (q *userRepository) AddUserBalances(
 		&response.Role,
 		&response.Status,
 		&response.Name,
+		&response.UnconfirmedMobilePhone,
 		&response.MobilePhoneConfirmedAt,
 		&response.MobilePhone,
 		&response.Username,
@@ -1283,6 +1305,7 @@ func (q *userRepository) AddFailedAttempts(
 			, role
 			, status
 			, name
+			, unconfirmed_mobile_phone
 			, mobile_phone_confirmed_at
 			, mobile_phone
 			, username
@@ -1325,6 +1348,7 @@ func (q *userRepository) AddFailedAttempts(
 		&response.Role,
 		&response.Status,
 		&response.Name,
+		&response.UnconfirmedMobilePhone,
 		&response.MobilePhoneConfirmedAt,
 		&response.MobilePhone,
 		&response.Username,
@@ -1384,6 +1408,7 @@ func (q *userRepository) LockUser(
 			, role
 			, status
 			, name
+			, unconfirmed_mobile_phone
 			, mobile_phone_confirmed_at
 			, mobile_phone
 			, username
@@ -1428,6 +1453,7 @@ func (q *userRepository) LockUser(
 		&response.Role,
 		&response.Status,
 		&response.Name,
+		&response.UnconfirmedMobilePhone,
 		&response.MobilePhoneConfirmedAt,
 		&response.MobilePhone,
 		&response.Username,
@@ -1474,8 +1500,8 @@ func (q *userRepository) LockUser(
 	return &response, nil
 }
 
-// ConfirmOtp marks the waiting, unexpired code of the account with mobilePhone confirmed when its HMAC is otpSecret,
-// and answers how many accounts changed.
+// ConfirmOtp marks the waiting, unexpired code sent from mobilePhone confirmed when its HMAC is otpSecret: the
+// account's own number, or the new number of a mobile phone change. It answers how many accounts changed.
 func (q *userRepository) ConfirmOtp(
 	ctx context.Context,
 	tx pgx.Tx,
@@ -1489,7 +1515,11 @@ func (q *userRepository) ConfirmOtp(
 		`UPDATE users SET
 			otp_confirmed_at = $3
 			, updated_at = $3
-		WHERE mobile_phone = $1
+		WHERE (
+				-- a new mobile phone is confirmed from itself; every other code from the account's own number
+				(otp_purpose = 'mobile_phone_change' AND unconfirmed_mobile_phone = $1)
+				OR (otp_purpose <> 'mobile_phone_change' AND mobile_phone = $1)
+			)
 			AND otp_secret = $2
 			AND otp_expired_at > $3
 			AND otp_confirmed_at IS NULL`,

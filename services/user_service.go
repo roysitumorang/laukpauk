@@ -258,6 +258,7 @@ func (q *userService) ClearOtp(
 	user.OtpChallenge = nil
 	user.OtpExpiredAt = nil
 	user.OtpConfirmedAt = nil
+	user.UnconfirmedMobilePhone = nil
 }
 
 // ConfirmOtp marks the waiting, unexpired code of the account with mobilePhone confirmed when code matches it: the
