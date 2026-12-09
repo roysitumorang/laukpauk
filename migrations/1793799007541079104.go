@@ -83,7 +83,7 @@ func init() {
 					, shipped_by UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, shipped_at bigint
 					, delivery_actual_cost bigint NOT NULL
-					, complained_at bigint
+					, received_at bigint
 					, complaint text
 					, completed_by UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, completed_at bigint

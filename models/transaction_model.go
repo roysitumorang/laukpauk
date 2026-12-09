@@ -140,6 +140,8 @@ type Transaction struct {
 	ShippedBy                       *uuid.UUID         `json:"shipped_by"`
 	ShippedAt                       *NanoTime          `json:"shipped_at"`
 	DeliveryActualCost              int64              `json:"delivery_actual_cost"`
+	ReceivedAt                      *NanoTime          `json:"received_at"`
+	Complaint                       *string            `json:"complaint"`
 	CompletedBy                     *uuid.UUID         `json:"completed_by"`
 	CompletedAt                     *NanoTime          `json:"completed_at"`
 	Items                           []*TransactionItem `json:"items"`
@@ -544,6 +546,17 @@ func (q *TransactionCancellation) Validate() error {
 	if q.Reason = strings.TrimSpace(q.Reason); q.Reason == "" {
 		return errors.New("reason: is required")
 	}
+	return nil
+}
+
+// TransactionReceipt is what a buyer sends to confirm a shipped transaction arrived: a complaint, or nothing for a
+// plain receipt.
+type TransactionReceipt struct {
+	Complaint string `json:"complaint"`
+}
+
+func (q *TransactionReceipt) Validate() error {
+	q.Complaint = strings.TrimSpace(q.Complaint)
 	return nil
 }
 
