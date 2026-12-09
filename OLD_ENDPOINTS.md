@@ -22,7 +22,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 - [AddressApi](#addressapi) (4)
 - [AuthApi](#authapi) (9)
 - [CartApi](#cartapi) (2)
-- [CheckoutApi](#checkoutapi) (2)
+- [CheckoutApi](#checkoutapi) (1)
 - [DeliveryApi](#deliveryapi) (3)
 - [HomeApi](#homeapi) (5)
 - [NotificationApi](#notificationapi) (7)
@@ -37,7 +37,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 - [UserApi](#userapi) (5)
 - [VoucherApi](#voucherapi) (2)
 
-64 endpoint definitions in total.
+63 endpoint definitions in total.
 
 ## Index
 
@@ -63,7 +63,6 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 | POST | `buyer/users/password_reset/confirm` | no | `AuthApi.resetPassword` |
 | GET | `buyer/cart` | yes | `CartApi.buyerCart` |
 | POST | `buyer/cart` | yes | `CartApi.saveBuyerCart` |
-| POST | `JadwalDelivery/isJadwalDeliveryOpened` | no | `CheckoutApi.isDeliveryScheduleOpened` |
 | GET | `buyer/promotions/{promo_code}` | yes | `CheckoutApi.buyerPromotion` |
 | GET | `buyer/delivery_plans/now` | yes | `DeliveryApi.deliveryPlanNow` |
 | GET | `https://maps.googleapis.com/maps/api/geocode/json` | no | `DeliveryApi.reverseGeocode` |
@@ -783,31 +782,6 @@ Response (`CartResponses.BuyerCartEnvelope`): same as `GET buyer/cart`. "Kosongk
 
 ## CheckoutApi
 
-### `POST JadwalDelivery/isJadwalDeliveryOpened`
-
-App method: `CheckoutApi.isDeliveryScheduleOpened`.
-
-Request:
-
-```http
-POST JadwalDelivery/isJadwalDeliveryOpened
-Content-Type: application/json
-
-{
-  "kode": "<kode>",
-  "day": "<day>",
-  "setOn": "<setOn>"
-}
-```
-
-Response (`CheckoutResponses.JadwalOpened`):
-
-```json
-{
-  "isJadwalDeliveryOpened": true
-}
-```
-
 ### `GET buyer/promotions/{promo_code}`
 
 App method: `CheckoutApi.buyerPromotion`.
@@ -861,6 +835,8 @@ Response (`BuyerPromotionResponses.One`):
 App method: `DeliveryApi.deliveryPlanNow`.
 
 The delivery schedule options for a signed-in buyer at checkout: the delivery plan whose transaction window covers now, in the backend's `data` envelope. Each `delivery_times` entry (RFC 3339) is one option: the app shows its day ("Hari ini", "Besok", "Lusa", or e.g. "Sel, 24 Nov"), a session from its hour (Pagi < 11, Siang < 15, Sore < 18, otherwise Malam) and its hours (start to start + `delivery_time_interval`, a Go duration such as `1h0m0s`). A time that has already started cannot be chosen. The chosen option keeps the `delivery_time` text exactly (the transaction is checked against the plan's delivery times by instant) together with `delivery_plan_id`; it expires once that time has passed. No plan for now answers `404 delivery plan not found`: no options. Buyers log in before saving the cart, so there is no signed-out schedule request.
+
+The app reads it again before checkout: the saved schedule is still open when its `delivery_time` is one of the `delivery_times` and that slot hasn't started; otherwise (a 404 included) the buyer is asked to pick another schedule ([laukpauk-mobile#81](https://github.com/roysitumorang/laukpauk-mobile/pull/81)).
 
 Request:
 
