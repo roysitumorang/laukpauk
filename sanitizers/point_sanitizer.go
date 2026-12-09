@@ -2,6 +2,7 @@ package sanitizers
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/url"
 	"strconv"
@@ -26,6 +27,18 @@ func FindPoints(ctx context.Context, c fiber.Ctx) (*models.PointFilter, error) {
 	if keyword := strings.TrimSpace(c.Query("q")); keyword != "" {
 		urlValues.Set("q", keyword)
 		response.WithKeyword(keyword)
+	}
+	if pointTypes := urlValues["point_type"]; len(pointTypes) > 0 {
+		var filter []models.PointType
+		for _, value := range pointTypes {
+			pointType, err := strconv.ParseUint(strings.TrimSpace(value), 10, 8)
+			if _, ok := models.MapPointTypes[models.PointType(pointType)]; err != nil || !ok {
+				helper.Log(ctx, slog.LevelError, "point_type: not found", ctxt, "ErrParseUint")
+				return response, errors.New("point_type: not found")
+			}
+			filter = append(filter, models.PointType(pointType))
+		}
+		response.WithPointTypes(filter...)
 	}
 	if sortBy := urlValues["sort_by"]; len(sortBy) > 0 {
 		urlValues.Set("sort_by", c.Query("sort_by"))
