@@ -55,9 +55,7 @@ type messageService struct {
 	kafkaClient       *externals.KafkaClient
 	whatsappClient    *externals.WhatsappClient
 	otpTemplateName,
-	otpTemplateLanguage,
-	accountLockedTemplateName,
-	accountLockedTemplateLanguage string
+	otpTemplateLanguage string
 }
 
 func NewMessageService(
@@ -65,18 +63,14 @@ func NewMessageService(
 	kafkaClient *externals.KafkaClient,
 	whatsappClient *externals.WhatsappClient,
 	otpTemplateName,
-	otpTemplateLanguage,
-	accountLockedTemplateName,
-	accountLockedTemplateLanguage string,
+	otpTemplateLanguage string,
 ) MessageService {
 	return &messageService{
-		messageRepository:             messageRepository,
-		kafkaClient:                   kafkaClient,
-		whatsappClient:                whatsappClient,
-		otpTemplateName:               otpTemplateName,
-		otpTemplateLanguage:           otpTemplateLanguage,
-		accountLockedTemplateName:     accountLockedTemplateName,
-		accountLockedTemplateLanguage: accountLockedTemplateLanguage,
+		messageRepository:   messageRepository,
+		kafkaClient:         kafkaClient,
+		whatsappClient:      whatsappClient,
+		otpTemplateName:     otpTemplateName,
+		otpTemplateLanguage: otpTemplateLanguage,
 	}
 }
 
@@ -189,14 +183,6 @@ func (q *messageService) ConsumeMessage(
 	switch message.MessageType {
 	case models.MessageTypeText:
 		response, err = q.whatsappClient.SendText(ctx, message.MobilePhone, message.Body, false)
-	case models.MessageTypeAccountLocked:
-		// a business-initiated warning needs an approved template; its wording is the template's
-		response, err = q.whatsappClient.SendTemplate(
-			ctx,
-			message.MobilePhone,
-			q.accountLockedTemplateName,
-			q.accountLockedTemplateLanguage,
-		)
 	default:
 		var code string
 		if code, err = helper.Decrypt(message.Body); err != nil {
