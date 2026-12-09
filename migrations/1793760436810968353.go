@@ -24,6 +24,7 @@ func init() {
 					, role text NOT NULL
 					, status text NOT NULL
 					, name text NOT NULL COLLATE "case_insensitive"
+					, unconfirmed_mobile_phone text
 					, mobile_phone_confirmed_at bigint
 					, mobile_phone text NOT NULL COLLATE "case_insensitive" CONSTRAINT users_unique_mobile_phone UNIQUE
 					, username text CONSTRAINT users_unique_username UNIQUE COLLATE "case_insensitive"

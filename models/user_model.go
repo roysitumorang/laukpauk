@@ -51,11 +51,14 @@ var MapUserLevels = map[string]struct{}{
 }
 
 type User struct {
-	RowNo                   int64     `json:"-"`
-	ID                      uuid.UUID `json:"id"`
-	Role                    string    `json:"role"`
-	Status                  string    `json:"status"`
-	Name                    string    `json:"name"`
+	RowNo  int64     `json:"-"`
+	ID     uuid.UUID `json:"id"`
+	Role   string    `json:"role"`
+	Status string    `json:"status"`
+	Name   string    `json:"name"`
+	// the new number of a waiting mobile phone change (otp_purpose mobile_phone_change), not confirmed yet: the code
+	// must come from it, and it becomes mobile_phone once it did
+	UnconfirmedMobilePhone  *string   `json:"-"`
 	MobilePhoneConfirmedAt  *NanoTime `json:"mobile_phone_confirmed_at"`
 	MobilePhone             string    `json:"mobile_phone"`
 	Username                *string   `json:"username"`
@@ -334,6 +337,7 @@ const (
 	OtpPurposeUnlock                  OtpPurpose = "unlock"
 	OtpPurposePasswordReset           OtpPurpose = "password_reset"
 	OtpPurposeMobilePhoneConfirmation OtpPurpose = "mobile_phone_confirmation"
+	OtpPurposeMobilePhoneChange       OtpPurpose = "mobile_phone_change"
 )
 
 // OtpState is where a code the user sends from the account's WhatsApp stands, for a poll with its challenge.
@@ -474,6 +478,35 @@ func (q *UserAccount) Validate(passwordRequired, addressRequired bool) error {
 	}
 	if q.Password, err = helper.Base64Decode(q.Base64Password); err != nil {
 		return fmt.Errorf("password: %s", err.Error())
+	}
+	return nil
+}
+
+// MobilePhoneChange asks to change the signed-in user's mobile phone to MobilePhone (normalized to E.164 like
+// sign-up's), with the current password, base64 like sign-in's.
+type MobilePhoneChange struct {
+	MobilePhone           string `json:"mobile_phone"`
+	Base64CurrentPassword string `json:"current_password"`
+	CurrentPassword       string `json:"-"`
+}
+
+func (q *MobilePhoneChange) Validate() (err error) {
+	if q.MobilePhone = strings.TrimSpace(q.MobilePhone); q.MobilePhone == "" {
+		return errors.New("mobile_phone: is required")
+	}
+	mobilePhone, err := phonenumbers.Parse(q.MobilePhone, "ID")
+	if err != nil {
+		return fmt.Errorf("mobile_phone: %w", err)
+	}
+	if !phonenumbers.IsValidNumber(mobilePhone) {
+		return errors.New("mobile_phone: is invalid")
+	}
+	q.MobilePhone = phonenumbers.Format(mobilePhone, phonenumbers.E164)
+	if q.Base64CurrentPassword = strings.TrimSpace(q.Base64CurrentPassword); q.Base64CurrentPassword == "" {
+		return errors.New("current_password: is required")
+	}
+	if q.CurrentPassword, err = helper.Base64Decode(q.Base64CurrentPassword); err != nil {
+		return fmt.Errorf("current_password: %s", err.Error())
 	}
 	return nil
 }
