@@ -34,10 +34,10 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 - [RecipeApi](#recipeapi) (3)
 - [SettingApi](#settingapi) (1)
 - [TransactionApi](#transactionapi) (6)
-- [UserApi](#userapi) (5)
+- [UserApi](#userapi) (6)
 - [VoucherApi](#voucherapi) (2)
 
-60 endpoint definitions in total.
+61 endpoint definitions in total.
 
 ## Index
 
@@ -102,7 +102,8 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 | POST | `Transaksi/belanjaUlang/{id}` | no | `TransactionApi.reorder` |
 | GET | `buyer/users/me` | yes | `UserApi.me` |
 | GET | `User/getRiwayatDompet` | yes | `UserApi.getWalletRecords` |
-| GET | `User/getRiwayatPoint` | yes | `UserApi.getPointRecords` |
+| GET | `buyer/points` | yes | `UserApi.points` |
+| GET | `data.links.next` of `buyer/points` | yes | `UserApi.pointsPage` |
 | POST | `User/updateProfil` | yes | `UserApi.updateProfile` |
 | POST | `User/updateFotoProfil` | yes | `UserApi.updateProfilePhoto` |
 | GET | `buyer/vouchers` | yes | `VoucherApi.buyerVouchers` |
@@ -1276,7 +1277,7 @@ Response (`PaymentChannelsResponse`):
 
 App method: `PaymentApi.createTransaction`.
 
-"Buat Pesanan" in the "Metode Pembayaran" sheet, after a channel is picked. The body (`PaymentRepository.transactionBody`): `cart_id` and `items[]` (`cart_item_id`, `buyer_note`) of `GET buyer/cart`; `recipient_name`, `recipient_mobile_phone` and `buyer_note` from the checkout form; `delivery_address_id` of the chosen delivery address; `delivery_datetime`, the chosen slot's `delivery_time` exactly as `GET buyer/delivery_plans/now` sent it; `reward_points_discounted`, or `voucher_id` when a voucher is chosen; `promotion_id` when a valid promo code is entered; `wallet_discounted` and `wallet_amount` (`wallet` of `GET buyer/users/me`); `payment_channel_id`, the `id` of the picked channel. On `201` the order success screen shows `reference_number`, `payment_amount`, `payment_channel_name`, `payment_virtual_account_number` and `payment_due_date` ("Pesanan sudah lunas." when `payment_amount` is 0); an error shows `message` in a dialog.
+"Buat Pesanan" in the "Metode Pembayaran" sheet, after a channel is picked. The body (`PaymentRepository.transactionBody`): `cart_id` and `items[]` (`cart_item_id`, `buyer_note`) of `GET buyer/cart`; `recipient_name`, `recipient_mobile_phone` and `buyer_note` from the checkout form; `delivery_address_id` of the chosen delivery address; `delivery_datetime`, the chosen slot's `delivery_time` exactly as `GET buyer/delivery_plans/now` sent it; `points_discounted`, or `voucher_id` when a voucher is chosen; `promotion_id` when a valid promo code is entered; `wallet_discounted` and `wallet_amount` (`wallet` of `GET buyer/users/me`); `payment_channel_id`, the `id` of the picked channel. On `201` the order success screen shows `reference_number`, `payment_amount`, `payment_channel_name`, `payment_virtual_account_number` and `payment_due_date` ("Pesanan sudah lunas." when `payment_amount` is 0); an error shows `message` in a dialog.
 
 Request:
 
@@ -1298,7 +1299,7 @@ Authorization: Bearer <JWT>
   "buyer_note": "Titip satpam",
   "delivery_address_id": "string",
   "delivery_datetime": "2026-11-26T07:00:00+07:00",
-  "reward_points_discounted": false,
+  "points_discounted": false,
   "voucher_id": "string",
   "promotion_id": "string",
   "wallet_discounted": true,
@@ -1835,7 +1836,7 @@ Response (`SettingResponses.Buyer`):
     "referrer_points_amount": 25000,
     "referrer_points_slots": [10000, 15000],
     "referee_points": 0,
-    "reward_points_accumulation_window_in_days": 0,
+    "points_accumulation_window_in_days": 0,
     "delivery_origin_longitude": "98.6600",
     "delivery_origin_latitude": "3.5800",
     "delivery_cost_per_km": 5000,
@@ -1898,7 +1899,7 @@ Response (`BuyerTransactionResponses.Page`):
         "shopping_cost": 50000,
         "voucher_type": 0,
         "voucher_discount": 5000,
-        "reward_points_discount": 0,
+        "points_discount": 0,
         "wallet_discount": 10000,
         "delivery_estimated_cost": 15000,
         "delivery_street_address": "Jl. Merdeka No. 1, Medan",
@@ -2053,7 +2054,7 @@ Response (`TransaksiResponses.BelanjaUlang`):
 
 App method: `UserApi.me`.
 
-The signed-in buyer, used by the Akun dashboard, Profil Saya, Kode Referal, the home wallet card (wallet and points), checkout (name, phone, address, wallet and points in one request) and the auth screens (phone number). The app reads `name`, `username`, `address`, `mobile_phone`, `mobile_phone_confirmed_at`, `photo` (a full URL, or a legacy file name in the user folder), `referral_code`, `created_at` (shown as "24 November 2026"), `wallet` (the dompet balance) and `reward_points` (the buyer's points); null is shown as 0. Replaces `User/getDetailUser`, `User/getTotalDompet` and `Point/getPoint`.
+The signed-in buyer, used by the Akun dashboard, Profil Saya, Kode Referal, the home wallet card (wallet and points), checkout (name, phone, address, wallet and points in one request) and the auth screens (phone number). The app reads `name`, `username`, `address`, `mobile_phone`, `mobile_phone_confirmed_at`, `photo` (a full URL, or a legacy file name in the user folder), `referral_code`, `created_at` (shown as "24 November 2026"), `wallet` (the dompet balance) and `points` (the buyer's points); null is shown as 0. Replaces `User/getDetailUser`, `User/getTotalDompet` and `Point/getPoint`.
 
 Request:
 
@@ -2089,8 +2090,7 @@ Response (`AccountResponses.Me`):
     "referral_code": "BUDI01",
     "address": "Jl. Merdeka No. 1",
     "referrer_id": null,
-    "referral_points": 0,
-    "reward_points": 10,
+    "points": 10,
     "wallet": 25000,
     "created_at": "2026-11-19T10:00:00+07:00"
   },
@@ -2102,7 +2102,7 @@ Response (`AccountResponses.Me`):
 
 App method: `UserApi.getWalletRecords`.
 
-`jenisDompet`: "referral", "potongantransaksi" or null for all.
+`jenisDompet`: "potongantransaksi" for the "Potongan Transaksi" tab, or null for "Semua". The Referral tab is gone: referral gives points, listed by `GET buyer/points` ([laukpauk-mobile#83](https://github.com/roysitumorang/laukpauk-mobile/pull/83)).
 
 Request:
 
@@ -2126,29 +2126,68 @@ Response (`AccountResponses.RiwayatDompetList`):
 }
 ```
 
-### `GET User/getRiwayatPoint`
+### `GET buyer/points`
 
-App method: `UserApi.getPointRecords`.
+App method: `UserApi.points`.
+
+The Poin screen: the signed-in buyer's points history, newest first, in tabs "Semua" (no filter), "Referral" (`point_type=0`) and "Belanja" (`point_type=1`). Query: `limit` (the app sends 100) and `point_type`: 0 referral (a referral code's points, the owner's or the user's), 1 shopping (the points of a period), 2 spent on a transaction (a negative amount). Another `point_type` answers `400 point_type: not found`. The page is in the backend's `data` envelope: `links` (`next` is the full URL of the next page, empty on the last), `info` and `rows`. The app requests `data.links.next` until it is empty and shows each row's `description` and `amount` ([laukpauk-mobile#83](https://github.com/roysitumorang/laukpauk-mobile/pull/83)).
 
 Request:
 
 ```http
-GET User/getRiwayatPoint
+GET buyer/points?limit=100&point_type=0
 Authorization: Bearer <JWT>
 ```
 
-Response (`AccountResponses.RiwayatPointList`):
+Response (`BuyerPoint.Envelope`):
 
 ```json
 {
-  "riwayatPoint": [
-    {
-      "keterangan": "string",
-      "createdFrom": "string",
-      "nilai": 0
-    }
-  ]
+  "status_code": 200,
+  "status": "OK",
+  "message": "",
+  "data": {
+    "links": {
+      "first": "https://sadia.id/v1/buyer/points?limit=100&point_type=0",
+      "previous": "",
+      "current": "https://sadia.id/v1/buyer/points?limit=100&point_type=0",
+      "next": "",
+      "last": "https://sadia.id/v1/buyer/points?limit=100&point_type=0"
+    },
+    "info": {
+      "limit": 100,
+      "page": 1,
+      "pages": 1,
+      "total": 1
+    },
+    "rows": [
+      {
+        "id": "01a1f1aa-c6a0-7c2e-9d11-5b0e3f1c2a7d",
+        "record_status": 0,
+        "point_type": 0,
+        "user_id": "01a1f1a9-4f55-70b9-b339-24501657e0cc",
+        "amount": 7500,
+        "transaction_id": "01a1f1aa-c5ff-73dc-9618-01b224bed65f",
+        "transaction_reference_number": "LP26343001ABC1",
+        "description": "Poin referal transaksi LP26343001ABC1",
+        "created_at": "2026-12-09T17:30:00+07:00"
+      }
+    ]
+  }
 }
+```
+
+### `GET` `data.links.next` of `buyer/points`
+
+App method: `UserApi.pointsPage`.
+
+The next page of the points history: the app requests the full URL in `data.links.next` as is, until it is empty. Same response as `GET buyer/points`.
+
+Request:
+
+```http
+GET https://sadia.id/v1/buyer/points?limit=100&page=2
+Authorization: Bearer <JWT>
 ```
 
 ### `POST User/updateProfil`
