@@ -332,12 +332,14 @@ await step('buyer product detail lists other_products of its category (API)', as
   const { execFileSync: run } = await import('node:child_process');
   const sql = (q) => run('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
   const [id, categoryId] = sql(`SELECT id, product_category_id FROM products WHERE record_status = 0 LIMIT 1`).split('|');
+  // a ready sibling in the same category, and an out-of-stock one that must not be listed
+  sql(`INSERT INTO products SELECT (jsonb_populate_record(t, jsonb_build_object('id', uuidv7(), 'name', t.name || ' kembar ' || s, 'ready_stock', s = 1))).* FROM products t, generate_series(1, 2) s WHERE t.id = '${id}'`);
   const want = Number(sql(`SELECT least(10, count(*)) FROM products WHERE record_status = 0 AND ready_stock AND product_category_id = '${categoryId}' AND id <> '${id}'`));
   for (let i = 0; i < 2; i++) { // the second answer comes from the product cache
     const r = await apiAs(null, 'GET', `/v1/buyer/products/${id}`);
     const others = r.json?.data?.other_products ?? [];
     console.log(`   product ${id}: ${r.status}, ${others.length} other products (want ${want})`);
-    if (r.status !== 200 || others.length !== want) throw new Error('other_products count');
+    if (r.status !== 200 || others.length !== want || want < 1) throw new Error('other_products count');
     if (others.some((p) => p.id === id || p.category_id !== categoryId || !p.ready_stock || !p.photo.startsWith('http'))) throw new Error('other_products content');
   }
 });
