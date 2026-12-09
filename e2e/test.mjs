@@ -1766,16 +1766,18 @@ await step('referral: the referee gets referee_points when the transaction compl
   const quantity = Math.ceil((setting.referral_points_minimum_shopping_cost + 1) / Number(price));
   const cart = await apiAs(token, 'POST', '/v1/buyer/cart', { items: [{ product_variant_id: variantId, quantity, note: '' }] });
   if (cart.status >= 300) throw new Error(`cart: ${cart.status} ${cart.json?.message}`);
-  const address = await apiAs(token, 'POST', '/v1/buyer/delivery_addresses', { destination_longitude: String(setting.delivery_origin_longitude),
-    destination_latitude: String(setting.delivery_origin_latitude), street_address: 'Jl. Uji Referal 1', street_address_note: '', label: 'Rumah', main: true });
-  if (address.status >= 300) throw new Error(`address: ${address.status} ${address.json?.message}`);
+  // an address as the backend saves one (adding it through the API asks a routing service the probe can't reach)
+  const addressId = sql(`INSERT INTO delivery_addresses (record_status, user_id, origin_longitude, origin_latitude, destination_longitude,
+    destination_latitude, distance_meters, distance_km, street_address, street_address_note, label, main, created_at, updated_at)
+    SELECT 0, id, '98.6722', '3.5952', '98.6800', '3.6000', 2500, 3, 'Jl. Uji Referal 1', '', 'Rumah', true, ${Date.now() * 1e6}, ${Date.now() * 1e6}
+    FROM users WHERE username = 'tamuref' RETURNING id`).split('\n')[0];
   const plan = await apiAs(token, 'GET', '/v1/buyer/delivery_plans/now');
   const deliveryTime = (plan.json?.data?.delivery_times ?? []).find((t) => new Date(t) > new Date());
   if (!deliveryTime) throw new Error(`no delivery time now: ${plan.status} ${plan.json?.message}`);
   const created = await apiAs(token, 'POST', '/v1/buyer/transactions', {
     cart_id: cart.json.data.id, items: cart.json.data.items.map((i) => ({ cart_item_id: i.id, buyer_note: '' })),
     recipient_name: 'Tamu Referal', recipient_mobile_phone: '081299990099', buyer_note: '',
-    delivery_address_id: address.json.data.id, delivery_datetime: deliveryTime,
+    delivery_address_id: addressId, delivery_datetime: deliveryTime,
     reward_points_discounted: false, wallet_discounted: true, wallet_amount: 100000000, referral_code: referralCode,
   });
   if (created.status >= 300) throw new Error(`transaction: ${created.status} ${created.json?.message}`);
