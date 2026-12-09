@@ -548,11 +548,10 @@ func (q *messageRepository) buildCondition(request *models.MessageFilter, sb *st
 					AND (
 						users.name LIKE $%d
 						OR users.username LIKE $%d
-						OR users.email LIKE $%d
 						OR users.mobile_phone LIKE $%d
 					)
 			)`,
-			n, n, n, n,
+			n, n, n,
 		)
 		conds = append(conds, sb.String())
 	}

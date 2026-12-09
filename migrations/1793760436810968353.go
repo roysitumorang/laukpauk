@@ -28,10 +28,6 @@ func init() {
 					, mobile_phone_confirmed_at bigint
 					, mobile_phone text NOT NULL COLLATE "case_insensitive" CONSTRAINT users_unique_mobile_phone UNIQUE
 					, username text CONSTRAINT users_unique_username UNIQUE COLLATE "case_insensitive"
-					, email_confirmation_sent_at bigint
-					, email_confirmation_token text
-					, email_confirmed_at bigint
-					, email text CONSTRAINT users_unique_email UNIQUE COLLATE "case_insensitive"
 					, encrypted_password text
 					, password_changed_at bigint
 					, sign_in_count integer NOT NULL DEFAULT 0
@@ -150,22 +146,18 @@ func init() {
 					, mobile_phone_confirmed_at
 					, mobile_phone
 					, username
-					, email_confirmed_at
-					, email
 					, encrypted_password
 					, photo
 					, user_level
 					, created_at
 					, updated_at
-				) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+				) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
 				models.RoleSeller,
 				models.UserStatusActive,
 				"Ben",
 				updatedAt,
 				"+6281265688889",
 				"bigben",
-				updatedAt,
-				"benni.surbakti@gmail.com",
 				encryptedPassword,
 				"seller-default.png",
 				models.UserLevelSellerOwner,

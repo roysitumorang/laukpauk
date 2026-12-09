@@ -72,8 +72,8 @@ func init() {
 				ctx,
 				`SELECT id
 				FROM users
-				WHERE email = $1`,
-				"benni.surbakti@gmail.com",
+				WHERE username = $1`,
+				"bigben",
 			).Scan(&sellerID); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
 				return
