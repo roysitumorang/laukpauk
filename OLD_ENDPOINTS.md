@@ -104,8 +104,8 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 | GET | `User/getRiwayatDompet` | yes | `UserApi.getWalletRecords` |
 | GET | `buyer/points` | yes | `UserApi.points` |
 | GET | `data.links.next` of `buyer/points` | yes | `UserApi.pointsPage` |
-| POST | `User/updateProfil` | yes | `UserApi.updateProfile` |
-| POST | `User/updateFotoProfil` | yes | `UserApi.updateProfilePhoto` |
+| POST | `buyer/photos/users` | yes | `UserApi.uploadPhoto` |
+| PUT | `buyer/users/me` | yes | `UserApi.updateMe` |
 | GET | `buyer/vouchers` | yes | `VoucherApi.buyerVouchers` |
 | GET | `buyer/vouchers/{id}` | yes | `VoucherApi.buyerVoucher` |
 
@@ -408,8 +408,7 @@ Response (`id_token`, `expired_at`, `user`):
       "username": "string",
       "photo": "string",
       "user_level": "string",
-      "referral_code": "string",
-      "address": "string"
+      "referral_code": "string"
     }
   }
 }
@@ -488,8 +487,7 @@ Response (the new user, shaped like `user` of sign-in):
     "username": "string",
     "photo": "string",
     "user_level": "string",
-    "referral_code": "string",
-    "address": "string"
+    "referral_code": "string"
   }
 }
 ```
@@ -2088,7 +2086,6 @@ Response (`AccountResponses.Me`):
     "photo": "",
     "user_level": "string",
     "referral_code": "BUDI01",
-    "address": "Jl. Merdeka No. 1",
     "referrer_id": null,
     "points": 10,
     "wallet": 25000,
@@ -2190,53 +2187,56 @@ GET https://sadia.id/v1/buyer/points?limit=100&page=2
 Authorization: Bearer <JWT>
 ```
 
-### `POST User/updateProfil`
+### `POST buyer/photos/users`
 
-App method: `UserApi.updateProfile`.
+App method: `UserApi.uploadPhoto`.
 
-Request:
-
-```http
-POST User/updateProfil
-Authorization: Bearer <JWT>
-Content-Type: application/json
-
-{
-  "namaLengkap": "<namaLengkap>",
-  "alamat": "<alamat>",
-  "username": "<username>"
-}
-```
-
-Response (`AccountResponses.UpdateProfil`):
-
-```json
-{
-  "statusUpdateProfil": true
-}
-```
-
-### `POST User/updateFotoProfil`
-
-App method: `UserApi.updateProfilePhoto`.
+A new profile photo, uploaded when "Simpan foto" is tapped on Profil Saya, before `PUT buyer/users/me` saves it. The body is the picked JPG, PNG or WEBP file's raw bytes; it is stored as WEBP and is the buyer's from the start. Answers `201` with the photo in `data`; the app reads its `filename`. `400 photo: invalid JPG/PNG/WEBP file` for anything else ([laukpauk-mobile#84](https://github.com/roysitumorang/laukpauk-mobile/pull/84)).
 
 Request:
 
 ```http
-POST User/updateFotoProfil
+POST buyer/photos/users
+Authorization: Bearer <JWT>
+Content-Type: application/octet-stream
+
+<the image bytes>
+```
+
+Response:
+
+```json
+{
+  "status_code": 201,
+  "status": "Created",
+  "message": "photo created successfully",
+  "data": {
+    "id": "01a1f1aa-c6a0-7c2e-9d11-5b0e3f1c2a7d",
+    "filename": "5b0e3f1c-2a7d-4c2e-9d11-01a1f1aac6a0.webp",
+    "mimetype": "image/webp",
+    "table_name": "users",
+    "table_id": "01a1d0c2-7b3e-7f10-8a2b-3c4d5e6f7a8b"
+  }
+}
+```
+
+### `PUT buyer/users/me`
+
+App method: `UserApi.updateMe`.
+
+Profil Saya: "Simpan Perubahan Data Anda" sends `name` and `username` (the photo stays); "Simpan foto" sends them with the `photo` filename `POST buyer/photos/users` answered. An empty or missing `photo` keeps the current one, and the replaced photo is deleted. Answers `200` with the updated user in `data` (as `GET buyer/users/me`); `422 username: already exists`, shown as "Username itu sudah dipakai akun lain.", `422 photo: not found` for a photo the buyer didn't upload, `400` for a missing name or username, or a username with spaces or `@`.
+
+Request:
+
+```http
+PUT buyer/users/me
 Authorization: Bearer <JWT>
 Content-Type: application/json
 
 {
-  "fotoProfil": "<fotoProfil>"
-}
-```
-
-Response (`AccountResponses.UpdateFoto`):
-
-```json
-{
-  "saveFotoProfil": true
+  "name": "Budi Santoso",
+  "username": "budi",
+  "photo": "5b0e3f1c-2a7d-4c2e-9d11-01a1f1aac6a0.webp"
 }
 ```
 
