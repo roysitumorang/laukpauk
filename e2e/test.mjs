@@ -1891,13 +1891,12 @@ await step('profile: a buyer edits their own profile and photo (API)', async () 
 await step('cart: skip_unavailable leaves out a variant that is gone or out of stock (API)', async () => {
   const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
   const token = (await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login: 'tamuref', password: Buffer.from('rahasia123').toString('base64') })).json.data.id_token;
-  const [ready, outOfStock] = sql(`SELECT
-    (SELECT v.id FROM product_variants v JOIN products p ON p.id = v.product_id
-      WHERE v.record_status = 0 AND p.record_status = 0 AND p.ready_stock ORDER BY v.id LIMIT 1),
-    (SELECT v.id FROM product_variants v JOIN products p ON p.id = v.product_id
-      WHERE v.record_status = 0 AND p.record_status = 0 AND p.ready_stock ORDER BY v.id DESC LIMIT 1)`).split('|');
-  if (!ready || !outOfStock || ready === outOfStock) throw new Error(`need two ready variants: ${ready} ${outOfStock}`);
-  const productId = sql(`SELECT product_id FROM product_variants WHERE id = '${outOfStock}'`);
+  const ready = sql(`SELECT v.id FROM product_variants v JOIN products p ON p.id = v.product_id
+    WHERE v.record_status = 0 AND p.record_status = 0 AND p.ready_stock ORDER BY v.id LIMIT 1`);
+  // a variant of another product, whose product is then out of stock
+  const [outOfStock, productId, wasReady] = sql(`SELECT v.id, p.id, p.ready_stock FROM product_variants v JOIN products p ON p.id = v.product_id
+    WHERE v.record_status = 0 AND p.record_status = 0 AND p.id <> (SELECT product_id FROM product_variants WHERE id = '${ready}') LIMIT 1`).split('|');
+  if (!ready || !outOfStock) throw new Error(`need variants of two products: ${ready} ${outOfStock}`);
   sql(`UPDATE products SET ready_stock = false WHERE id = '${productId}'`);
   try {
     const gone = '00000000-0000-7000-8000-000000000001';
@@ -1923,7 +1922,7 @@ await step('cart: skip_unavailable leaves out a variant that is gone or out of s
     if (plain.status !== 200 || 'skipped_product_variant_ids' in plain.json.data) throw new Error('a plain save lists skipped variants');
     await apiAs(token, 'POST', '/v1/buyer/cart', { id: data.id, items: [] });
   } finally {
-    sql(`UPDATE products SET ready_stock = true WHERE id = '${productId}'`);
+    sql(`UPDATE products SET ready_stock = ${wasReady === 't'} WHERE id = '${productId}'`);
   }
 });
 
