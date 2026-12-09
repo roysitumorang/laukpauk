@@ -35,7 +35,6 @@ var (
 	ErrWhatsappEmptyBody      = errors.New("whatsapp: message body is empty")
 	ErrWhatsappBodyTooLong    = fmt.Errorf("whatsapp: message body is longer than %d characters", WhatsappTextMaxLength)
 	ErrWhatsappEmptyTemplate  = errors.New("whatsapp: template name and language code are required")
-	ErrWhatsappEmptyCode      = errors.New("whatsapp: authentication code is empty")
 )
 
 // WhatsappError is an error the Cloud API returned ({"error": {...}}).
@@ -68,11 +67,7 @@ type WhatsappTemplateParameter struct {
 }
 
 type WhatsappTemplateComponent struct {
-	Type string `json:"type"`
-	// SubType and Index pick the button a "button" component fills (sub_type "url", index "0" for the
-	// copy-code button of an authentication template).
-	SubType    string                      `json:"sub_type,omitempty"`
-	Index      string                      `json:"index,omitempty"`
+	Type       string                      `json:"type"`
 	Parameters []WhatsappTemplateParameter `json:"parameters,omitempty"`
 }
 
@@ -217,36 +212,6 @@ func (q *WhatsappClient) SendTemplate(
 		template.Components = []WhatsappTemplateComponent{{Type: "body", Parameters: parameters}}
 	}
 	return q.send(ctx, &WhatsappMessage{To: to, Type: "template", Template: template})
-}
-
-// SendAuthenticationCode sends code with an approved authentication template. Meta writes the template's
-// wording; the code fills both its body ({{1}}) and its copy-code button, which the API requires.
-func (q *WhatsappClient) SendAuthenticationCode(
-	ctx context.Context,
-	to,
-	name,
-	languageCode,
-	code string,
-) (*WhatsappResponse, error) {
-	if name == "" || languageCode == "" {
-		return nil, ErrWhatsappEmptyTemplate
-	}
-	if code == "" {
-		return nil, ErrWhatsappEmptyCode
-	}
-	parameters := []WhatsappTemplateParameter{{Type: "text", Text: code}}
-	return q.send(ctx, &WhatsappMessage{
-		To:   to,
-		Type: "template",
-		Template: &WhatsappTemplate{
-			Name:     name,
-			Language: WhatsappTemplateLanguage{Code: languageCode},
-			Components: []WhatsappTemplateComponent{
-				{Type: "body", Parameters: parameters},
-				{Type: "button", SubType: "url", Index: "0", Parameters: parameters},
-			},
-		},
-	})
 }
 
 func (q *WhatsappClient) send(ctx context.Context, message *WhatsappMessage) (*WhatsappResponse, error) {
