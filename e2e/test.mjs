@@ -366,8 +366,23 @@ await step('saves settings', async () => {
   await page.getByRole('heading', { name: 'Pengaturan' }).waitFor();
   await shot('05-settings');
   await page.getByLabel('Ongkos kirim per km').fill('2750');
+  // a new store has no bank account or privacy policy yet: they are required
+  await page.getByRole('button', { name: 'Simpan pengaturan' }).click();
+  await page.locator('#bank_account_number:invalid').waitFor();
+  await page.getByLabel('Nomor rekening').fill('1234567890');
+  await page.getByLabel('Atas nama rekening').fill('PT Laukpauk Sejahtera');
+  await page.getByLabel('URL kebijakan privasi').fill('https://laukpauk.id/kebijakan-privasi');
   await page.getByRole('button', { name: 'Simpan pengaturan' }).click();
   await toast('Pengaturan disimpan.');
+  const buyerSetting = (await apiAs(null, 'GET', '/v1/buyer/setting')).json?.data;
+  console.log(`   buyer setting: ${buyerSetting?.bank_account_number} / ${buyerSetting?.bank_account_holder} / ${buyerSetting?.privacy_policy_url}`);
+  if (buyerSetting?.bank_account_number !== '1234567890' || buyerSetting?.bank_account_holder !== 'PT Laukpauk Sejahtera'
+    || buyerSetting?.privacy_policy_url !== 'https://laukpauk.id/kebijakan-privasi') throw new Error('buyer setting lacks the bank account or privacy policy');
+  const token = await page.evaluate(() => JSON.parse(localStorage.getItem('laukpauk.seller.session')).token);
+  const sellerSetting = (await apiAs(token, 'GET', '/v1/seller/setting')).json?.data;
+  const badUrl = await apiAs(token, 'POST', '/v1/seller/setting', { ...sellerSetting, privacy_policy_url: 'ftp://laukpauk.id/privasi' });
+  console.log(`   privacy_policy_url ftp: ${badUrl.status} ${badUrl.json?.message}`);
+  if (badUrl.status !== 400 || badUrl.json?.message !== 'privacy_policy_url: is invalid') throw new Error('a non-http privacy policy URL was accepted');
   await page.reload();
   await page.getByLabel('Ongkos kirim per km').waitFor();
   const value = await page.getByLabel('Ongkos kirim per km').inputValue();
