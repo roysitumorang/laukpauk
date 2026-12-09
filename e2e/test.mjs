@@ -1847,11 +1847,13 @@ await step('receive: a buyer confirms or complains, auto-complete skips the comp
   const token = (await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login: 'tamuref', password: Buffer.from('rahasia123').toString('base64') })).json.data.id_token;
   // three shipped orders of the buyer, copied from a seeded one and shipped long enough ago to be completed automatically
   const columns = sql(`SELECT string_agg(column_name, ', ' ORDER BY ordinal_position) FROM information_schema.columns
-    WHERE table_name = 'transactions' AND column_name NOT IN ('id', 'reference_number', 'user_id', 'status', 'sub_status', 'shipped_at')`);
+    WHERE table_name = 'transactions' AND column_name NOT IN ('id', 'reference_number', 'user_id', 'cart_id', 'status', 'sub_status',
+      'shipped_at', 'payment_request_id', 'payment_token_id', 'payment_id')`);
   const shippedAt = BigInt(Date.now() - 2 * 86400000) * 1000000n;
-  const [plain, complained, untouched] = ['LP26334101RCV1', 'LP26334102RCV2', 'LP26334103RCV3'].map((ref) => sql(`INSERT INTO transactions
-    (reference_number, user_id, status, sub_status, shipped_at, ${columns})
-    SELECT '${ref}', (SELECT id FROM users WHERE username = 'tamuref'), 4, 4, ${shippedAt}, ${columns}
+  const [plain, complained, untouched] = ['LP26334101RCV1', 'LP26334102RCV2', 'LP26334103RCV3'].map((ref) => sql(`WITH cart AS (
+      INSERT INTO carts (created_at, updated_at) VALUES (${shippedAt}, ${shippedAt}) RETURNING id)
+    INSERT INTO transactions (reference_number, user_id, cart_id, status, sub_status, shipped_at, ${columns})
+    SELECT '${ref}', (SELECT id FROM users WHERE username = 'tamuref'), (SELECT id FROM cart), 4, 4, ${shippedAt}, ${columns}
     FROM transactions WHERE reference_number = 'LP26334001E2E1' RETURNING id`).split('\n')[0]);
   const received = await apiAs(token, 'PUT', `/v1/buyer/transactions/${plain}/receive`, {});
   const again = await apiAs(token, 'PUT', `/v1/buyer/transactions/${plain}/receive`, { complaint: 'Telat' });
