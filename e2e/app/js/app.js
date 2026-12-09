@@ -16,7 +16,7 @@ import { renderRecipes } from './pages/recipes.js';
 import { renderRecipeDetail } from './pages/recipe-detail.js';
 import { renderNotifications } from './pages/notifications.js';
 import { renderBuyerPoints } from './pages/buyer-points.js';
-import { ownPasswordForm, renderUsers } from './pages/users.js';
+import { ownPasswordForm, ownProfileForm, renderUsers } from './pages/users.js';
 import { renderPasswordReset } from './pages/password-reset.js';
 import { renderMobilePhone } from './pages/mobile-phone.js';
 import { renderUnlock } from './pages/unlock.js';
@@ -104,6 +104,14 @@ setUnconfirmedHandler(async () => {
   if (me) updateUser(me);
   const from = currentPath();
   if (from !== '/mobile_phone') navigate(`/mobile_phone?next=${encodeURIComponent(from)}`, { replace: true });
+});
+
+$('#editProfile').addEventListener('click', async () => {
+  const saved = await ownProfileForm();
+  if (!saved) return;
+  updateUser(saved);
+  $('#currentUser span').textContent = saved.name || saved.username || '';
+  toast('Profil disimpan.');
 });
 
 $('#changePassword').addEventListener('click', async () => {

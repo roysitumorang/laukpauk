@@ -211,6 +211,49 @@ function passwordForm(user) {
   });
 }
 
+// The signed-in seller's own name, username and photo (PUT /v1/seller/users/me): staff can edit theirs too. Resolves
+// to the saved user, or undefined when cancelled.
+export function ownProfileForm() {
+  const user = getSession()?.user ?? {};
+  return formModal({
+    title: 'Profil Anda',
+    body: html`<div class="row g-3">
+      <div class="col-sm-6">
+        <label class="form-label" for="profileName">Nama</label>
+        <input class="form-control" id="profileName" name="name" required value="${user.name ?? ''}">
+        <div class="invalid-feedback">Nama wajib diisi.</div>
+      </div>
+      <div class="col-sm-6">
+        <label class="form-label" for="profileUsername">Username</label>
+        <input class="form-control" id="profileUsername" name="username" required pattern="[^\\s@]+" autocapitalize="none" value="${user.username ?? ''}">
+        <div class="invalid-feedback">Wajib diisi, tanpa spasi atau @.</div>
+      </div>
+      <div class="col-12">
+        <label class="form-label" for="profilePhoto">Foto <span class="text-secondary small">(kosongkan jika tidak diganti)</span></label>
+        <div class="mb-2">${photo(user.photo, user.name, 'thumb-lg')}</div>
+        <input class="form-control" id="profilePhoto" type="file" accept="image/jpeg,image/png,image/webp">
+        <div class="form-text">JPG, PNG, atau WEBP, maksimal 4 MB.</div>
+      </div>
+    </div>`,
+    onSubmit: async (form) => {
+      const file = form.querySelector('#profilePhoto').files[0] ?? null;
+      try {
+        return await api.put(`${PATH}/me`, {
+          name: form.name.value.trim(),
+          username: form.username.value.trim(),
+          photo: await api.photoFor('users', file, { current: user.photo }),
+        });
+      } catch (error) {
+        if (error instanceof ApiError && error.message === 'username: already exists') {
+          form.username.select();
+          throw new ApiError(error.status, 'Username sudah dipakai.');
+        }
+        throw error;
+      }
+    },
+  });
+}
+
 export function ownPasswordForm() {
   return formModal({
     title: 'Ganti kata sandi Anda',
