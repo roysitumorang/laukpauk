@@ -233,7 +233,7 @@ export async function renderTransaction({ id }, _query, isCurrent) {
             ${breakdownRow('Total belanja', t.shopping_cost)}
             ${t.promotion_discount ? breakdownRow(`Promo ${t.promotion_code ?? ''}`, t.promotion_discount, { minus: true }) : ''}
             ${t.voucher_discount ? breakdownRow(t.voucher_type === VOUCHER_DELIVERY ? 'Voucher ongkir' : 'Voucher belanja', t.voucher_discount, { minus: true }) : ''}
-            ${t.reward_points_discount ? breakdownRow('Poin', t.reward_points_discount, { minus: true }) : ''}
+            ${t.points_discount ? breakdownRow('Poin', t.points_discount, { minus: true }) : ''}
             ${t.wallet_discount ? breakdownRow('Dompet', t.wallet_discount, { minus: true }) : ''}
             ${breakdownRow('Ongkos kirim', t.delivery_estimated_cost)}
             ${breakdownRow('Total dibayar', t.payment_amount, { strong: true })}

@@ -1,4 +1,4 @@
-// Points buyers have received (shopping or referral points). Read-only: sellers don't give points by hand.
+// Points buyers have received (shopping or referral points) or spent on a transaction. Read-only: sellers don't give points by hand.
 import { dateTime, number } from '../format.js';
 import { html } from '../ui.js';
 import { crudPage } from './crud.js';
@@ -6,6 +6,7 @@ import { crudPage } from './crud.js';
 const TYPES = [
   { value: 1, label: 'Poin belanja' },
   { value: 0, label: 'Poin referal' },
+  { value: 2, label: 'Dipakai belanja' },
 ];
 
 export const renderBuyerPoints = crudPage({

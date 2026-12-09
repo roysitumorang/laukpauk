@@ -76,7 +76,7 @@ export async function renderUsers(params, query, isCurrent) {
             <td><div>${u.mobile_phone}${u.mobile_phone_confirmed_at ? '' : html` <span class="badge text-bg-warning">Belum dikonfirmasi</span>`}</div></td>
             ${sellers
               ? html`<td>${u.user_level === 'owner' ? 'Pemilik' : 'Staf'}</td>`
-              : html`<td class="amount">${number(u.reward_points ?? 0)}</td><td class="amount">${number(u.wallet ?? 0)}</td>`}
+              : html`<td class="amount">${number(u.points ?? 0)}</td><td class="amount">${number(u.wallet ?? 0)}</td>`}
             <td><span class="badge ${STATUS[statusOf(u)]?.badge ?? 'text-bg-light'}">${STATUS[statusOf(u)]?.label ?? u.status}</span></td>
             <td class="small text-secondary">${u.last_sign_in_at ? dateTime(u.last_sign_in_at) : '–'}</td>
             <td class="table-actions text-nowrap">

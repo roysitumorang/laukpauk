@@ -140,7 +140,7 @@ export async function renderSettings(_params, _query, isCurrent) {
       ${section('Voucher & poin', 'fa-gift', html`
         ${toggle('voucher_enabled', 'Voucher aktif', s.voucher_enabled)}
         <div class="row g-3 mb-3">
-          ${numberField('reward_points_accumulation_window_in_days', 'Masa kumpul poin belanja', s.reward_points_accumulation_window_in_days, { suffix: 'hari' })}
+          ${numberField('points_accumulation_window_in_days', 'Masa kumpul poin belanja', s.points_accumulation_window_in_days, { suffix: 'hari' })}
         </div>
         ${toggle('referral_points_enabled', 'Poin referal aktif', s.referral_points_enabled)}
         <div class="row g-3" data-when="referral_points_enabled">
@@ -256,7 +256,7 @@ function collect(form, current) {
     transaction_auto_withdrawal_window_min: autoWithdrawal ? fromDatetimeLocal(f.transaction_auto_withdrawal_window_min.value) : current.transaction_auto_withdrawal_window_min,
     transaction_auto_withdrawal_window_max: autoWithdrawal ? fromDatetimeLocal(f.transaction_auto_withdrawal_window_max.value) : current.transaction_auto_withdrawal_window_max,
     voucher_enabled: f.voucher_enabled.checked,
-    reward_points_accumulation_window_in_days: Number(f.reward_points_accumulation_window_in_days.value),
+    points_accumulation_window_in_days: Number(f.points_accumulation_window_in_days.value),
     referral_points_enabled: referral,
     referral_points_minimum_shopping_cost: referral ? Number(f.referral_points_minimum_shopping_cost.value) : current.referral_points_minimum_shopping_cost,
     referrer_points_amount: referral ? Number(f.referrer_points_amount.value) : current.referrer_points_amount,
