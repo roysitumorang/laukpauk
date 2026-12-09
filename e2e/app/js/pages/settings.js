@@ -145,13 +145,14 @@ export async function renderSettings(_params, _query, isCurrent) {
         ${toggle('referral_points_enabled', 'Poin referal aktif', s.referral_points_enabled)}
         <div class="row g-3" data-when="referral_points_enabled">
           ${numberField('referral_points_minimum_shopping_cost', 'Minimal belanja untuk poin referal', s.referral_points_minimum_shopping_cost, { prefix: 'Rp' })}
-          ${numberField('referral_points_amount', 'Jumlah poin referal', s.referral_points_amount)}
+          ${numberField('referrer_points_amount', 'Jumlah poin referal', s.referrer_points_amount, { help: 'Untuk pemilik kode referal.' })}
           <div class="col-md-6">
-            <label class="form-label" for="referral_points_slots">Pembagian poin per transaksi</label>
-            <input class="form-control" id="referral_points_slots" name="referral_points_slots" value="${(s.referral_points_slots ?? []).join(', ')}" placeholder="mis. 5000, 3000, 2000">
+            <label class="form-label" for="referrer_points_slots">Pembagian poin per transaksi</label>
+            <input class="form-control" id="referrer_points_slots" name="referrer_points_slots" value="${(s.referrer_points_slots ?? []).join(', ')}" placeholder="mis. 5000, 3000, 2000">
             <div class="form-text">Pisahkan dengan koma. Totalnya harus sama dengan jumlah poin referal.</div>
             <div class="invalid-feedback" id="slotsFeedback">Tidak valid.</div>
           </div>
+          ${numberField('referee_points', 'Poin untuk pengguna kode referal', s.referee_points, { help: 'Untuk pembeli yang memakai kode referal; 0 jika tidak ada.' })}
         </div>`)}
 
       ${section('Foto bawaan', 'fa-image', html`
@@ -177,14 +178,14 @@ export async function renderSettings(_params, _query, isCurrent) {
     const min = form.transaction_auto_withdrawal_window_min.value;
     const max = form.transaction_auto_withdrawal_window_max.value;
     form.transaction_auto_withdrawal_window_max.setCustomValidity(min && max && max <= min ? 'setelah mulai' : '');
-    const slots = parseSlots(form.referral_points_slots.value);
+    const slots = parseSlots(form.referrer_points_slots.value);
     let slotsError = '';
     if (form.referral_points_enabled.checked) {
       if (slots === null) slotsError = 'Isi angka lebih dari 0, dipisahkan koma.';
       else if (slots.length === 0) slotsError = 'Wajib diisi.';
-      else if (slots.reduce((a, b) => a + b, 0) !== Number(form.referral_points_amount.value)) slotsError = 'Totalnya harus sama dengan jumlah poin referal.';
+      else if (slots.reduce((a, b) => a + b, 0) !== Number(form.referrer_points_amount.value)) slotsError = 'Totalnya harus sama dengan jumlah poin referal.';
     }
-    form.referral_points_slots.setCustomValidity(slotsError);
+    form.referrer_points_slots.setCustomValidity(slotsError);
     $('#slotsFeedback').textContent = slotsError || 'Tidak valid.';
   };
   form.addEventListener('input', sync);
@@ -258,7 +259,8 @@ function collect(form, current) {
     reward_points_accumulation_window_in_days: Number(f.reward_points_accumulation_window_in_days.value),
     referral_points_enabled: referral,
     referral_points_minimum_shopping_cost: referral ? Number(f.referral_points_minimum_shopping_cost.value) : current.referral_points_minimum_shopping_cost,
-    referral_points_amount: referral ? Number(f.referral_points_amount.value) : current.referral_points_amount,
-    referral_points_slots: referral ? parseSlots(f.referral_points_slots.value) : current.referral_points_slots,
+    referrer_points_amount: referral ? Number(f.referrer_points_amount.value) : current.referrer_points_amount,
+    referrer_points_slots: referral ? parseSlots(f.referrer_points_slots.value) : current.referrer_points_slots,
+    referee_points: referral ? Number(f.referee_points.value) : current.referee_points,
   };
 }

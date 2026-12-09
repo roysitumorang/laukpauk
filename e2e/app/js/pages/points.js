@@ -46,6 +46,6 @@ export const renderPointSpendingCaps = capPage({
   path: '/v1/seller/point_spending_caps',
   title: 'Poin Dipakai',
   noun: 'Batas poin',
-  pointsField: 'disposable_points',
+  pointsField: 'max_spendable_points',
   pointsLabel: 'Poin maksimal dipakai',
 });
