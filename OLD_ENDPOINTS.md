@@ -391,7 +391,7 @@ App method: `AddressApi.update`.
 
 App method: `AuthApi.signIn`.
 
-Sign-in. Body: `login` (string) and `password` (string, base64 of the UTF-8 password). The backend matches `login` exactly against `username`, `email` and `mobile_phone` (stored in E.164), so the app sends a phone number typed as `0812…`, `62812…` or `812…` as `+62812…`, and a username or email lower-cased. Answers `201` with `id_token` (the JWT), `expired_at` (RFC 3339 date-time) and `user` (the signed-in user) inside the backend's `data` envelope. Wrong credentials answer `400 login failed`. After `LOGIN_MAX_FAILED_ATTEMPTS` wrong passwords in a row the account locks for `LOGIN_LOCKOUT_DURATION`: the attempt before that answers `400 you have one more attempt before your account is locked`, shown as "Kombinasi nomor telepon dan password tidak sesuai !" plus "Satu kali lagi gagal, akun anda akan terkunci. …", and a locked account answers `400 your account has been locked due to too many failed attempts`, shown as "Akun anda terkunci karena terlalu banyak percobaan masuk yang gagal." ([laukpauk-mobile#69](https://github.com/roysitumorang/laukpauk-mobile/pull/69)). The app matches these messages exactly. When the account locks the backend warns the owner over WhatsApp (an approved template message), and the locked alert offers "Buka Kunci", which opens the unlock screen (`POST buyer/users/unlock/request`).
+Sign-in. Body: `login` (string) and `password` (string, base64 of the UTF-8 password). The backend matches `login` exactly against `username` and `mobile_phone` (stored in E.164), so the app sends a phone number typed as `0812…`, `62812…` or `812…` as `+62812…`, and a username lower-cased. Answers `201` with `id_token` (the JWT), `expired_at` (RFC 3339 date-time) and `user` (the signed-in user) inside the backend's `data` envelope. Wrong credentials answer `400 login failed`. After `LOGIN_MAX_FAILED_ATTEMPTS` wrong passwords in a row the account locks for `LOGIN_LOCKOUT_DURATION`: the attempt before that answers `400 you have one more attempt before your account is locked`, shown as "Kombinasi nomor telepon dan password tidak sesuai !" plus "Satu kali lagi gagal, akun anda akan terkunci. …", and a locked account answers `400 your account has been locked due to too many failed attempts`, shown as "Akun anda terkunci karena terlalu banyak percobaan masuk yang gagal." ([laukpauk-mobile#69](https://github.com/roysitumorang/laukpauk-mobile/pull/69)). The app matches these messages exactly. When the account locks the backend warns the owner over WhatsApp (an approved template message), and the locked alert offers "Buka Kunci", which opens the unlock screen (`POST buyer/users/unlock/request`).
 
 When setting `otp_required_for_login` is on, a right password answers `202 otp required` with a code in `data` instead of the JWT ([laukpauk-mobile#74](https://github.com/roysitumorang/laukpauk-mobile/pull/74)):
 - **The code:** `code` (6 digits), `challenge`, `whatsapp` and `expired_at`. `whatsapp` is a `wa.me` link that opens WhatsApp with "Halo Laukpauk, ini kode saya: 123456" to the store's number.
@@ -442,7 +442,6 @@ Response (`id_token`, `expired_at`, `user`):
       "mobile_phone": "string",
       "mobile_phone_confirmed_at": "2026-11-14T21:09:00+07:00",
       "username": "string",
-      "email": "string",
       "photo": "string",
       "user_level": "string",
       "referral_code": "string",
@@ -523,7 +522,6 @@ Response (the new user, shaped like `user` of sign-in):
     "mobile_phone": "string",
     "mobile_phone_confirmed_at": "2026-11-14T21:09:00+07:00",
     "username": "string",
-    "email": "string",
     "photo": "string",
     "user_level": "string",
     "referral_code": "string",
@@ -2439,7 +2437,6 @@ Response (`AccountResponses.Me`):
     "mobile_phone_confirmed_at": "2026-11-21T16:30:00+07:00",
     "mobile_phone": "+6281234567890",
     "username": "budi",
-    "email": null,
     "password_changed_at": null,
     "sign_in_count": 3,
     "current_sign_in_at": "2026-11-24T09:00:00+07:00",
