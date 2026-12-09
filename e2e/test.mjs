@@ -1942,6 +1942,64 @@ await step('wallet: spending, refunds and revision refunds are recorded, and bal
   if (mismatches !== '0') throw new Error('a balance does not match its rows');
 });
 
+await step('payouts: a buyer asks, the seller rejects then transfers, and the wallet follows (API + UI)', async () => {
+  const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
+  const token = (await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login: 'tamuref', password: Buffer.from('rahasia123').toString('base64') })).json.data.id_token;
+  const buyer = sql(`SELECT id FROM users WHERE username = 'tamuref'`);
+  const wallet = () => Number(sql(`SELECT wallet FROM users WHERE id = '${buyer}'`));
+  const bank = { bank_name: 'BCA', bank_account_number: '123 4567 890', bank_account_holder: 'Tamu Referal', note: 'Untuk belanja' };
+  const minimum = Number(sql(`SELECT minimum_payout_amount FROM setting`));
+  const tooLittle = await apiAs(token, 'POST', '/v1/buyer/payouts', { ...bank, amount: minimum - 1 });
+  const badAccount = await apiAs(token, 'POST', '/v1/buyer/payouts', { ...bank, bank_account_number: '12a4', amount: minimum });
+  console.log(`   minimum ${minimum}: ${tooLittle.status} ${tooLittle.json?.message}; bad account: ${badAccount.status} ${badAccount.json?.message}`);
+  if (tooLittle.status !== 422 || badAccount.status !== 400) throw new Error('an invalid payout was accepted');
+  // a request takes the amount from the wallet now; a second one waits for the first
+  let before = wallet();
+  const first = await apiAs(token, 'POST', '/v1/buyer/payouts', { ...bank, amount: 60000 });
+  const second = await apiAs(token, 'POST', '/v1/buyer/payouts', { ...bank, amount: 60000 });
+  const row = sql(`SELECT amount, wallet_transfer_type FROM wallets WHERE payout_id = '${first.json?.data?.id}'`);
+  console.log(`   request: ${first.status} ${first.json?.data?.bank_account_number} status ${first.json?.data?.status}; second: ${second.status} ${second.json?.message}; wallet ${before} -> ${wallet()}; row ${row}`);
+  if (first.status !== 201 || first.json.data.bank_account_number !== '1234567890' || before - wallet() !== 60000 || row !== '-60000|3') throw new Error('the payout did not take the wallet');
+  if (second.status !== 422 || second.json?.message !== 'payout: a pending one exists') throw new Error('a second pending payout was accepted');
+  // the seller rejects it in the app: the amount comes back
+  await page.goto(`${APP}#/payouts`);
+  await page.locator('td', { hasText: 'Tamu Referal' }).first().waitFor();
+  await page.getByRole('button', { name: 'Tolak' }).first().click();
+  await modal().getByLabel('Alasan').fill('Nama pemilik rekening tidak cocok');
+  await modal().getByRole('button', { name: 'Tolak' }).click();
+  await toast('Penarikan ditolak.');
+  const rejected = sql(`SELECT status, rejection_reason, reviewed_by IS NOT NULL FROM payouts WHERE id = '${first.json.data.id}'`);
+  const back = sql(`SELECT amount FROM wallets WHERE payout_id = '${first.json.data.id}' AND wallet_transfer_type = 4`);
+  console.log(`   rejected: ${rejected}; back ${back}; wallet ${wallet()}`);
+  if (rejected !== '2|Nama pemilik rekening tidak cocok|t' || back !== '60000' || wallet() !== before) throw new Error('the rejection did not give the amount back');
+  // a new request, transferred and approved with the bank's reference
+  before = wallet();
+  const third = await apiAs(token, 'POST', '/v1/buyer/payouts', { ...bank, amount: 70000 });
+  await page.goto(`${APP}#/payouts?status=0`);
+  await page.getByRole('button', { name: 'Sudah ditransfer' }).first().click();
+  await modal().getByLabel('Nomor referensi transfer').fill('BCA-20261210-001');
+  await modal().getByRole('button', { name: 'Sudah ditransfer' }).click();
+  await toast('Penarikan ditandai sudah ditransfer.');
+  const approved = sql(`SELECT status, transfer_reference, reviewed_at IS NOT NULL FROM payouts WHERE id = '${third.json?.data?.id}'`);
+  const again = await page.evaluate(async ({ id }) => {
+    const token = JSON.parse(localStorage.getItem('laukpauk.seller.session')).token;
+    const r = await fetch(`http://localhost:19000/v1/seller/payouts/${id}/reject`, { method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ rejection_reason: 'x' }) });
+    return r.status;
+  }, { id: third.json?.data?.id });
+  console.log(`   approved: ${approved}; reject afterwards ${again}; wallet ${before} -> ${wallet()}`);
+  if (approved !== '1|BCA-20261210-001|t' || again !== 404 || before - wallet() !== 70000) throw new Error('the approval was not saved once');
+  await page.goto(`${APP}#/payouts?status=1`);
+  await page.locator('td', { hasText: 'BCA-20261210-001' }).waitFor();
+  // more than the wallet is refused; the buyer's list shows both
+  const tooMuch = await apiAs(token, 'POST', '/v1/buyer/payouts', { ...bank, amount: wallet() + 1 });
+  const list = await apiAs(token, 'GET', '/v1/buyer/payouts');
+  console.log(`   too much: ${tooMuch.status} ${tooMuch.json?.message}; list ${list.json?.data?.rows?.map((p) => p.status)}`);
+  if (tooMuch.status !== 422 || tooMuch.json?.message !== 'amount: exceeds the wallet') throw new Error('more than the wallet was accepted');
+  if (JSON.stringify(list.json?.data?.rows?.map((p) => p.status)) !== '[1,2]') throw new Error('the buyer list is wrong');
+  const mismatches = sql(`SELECT count(*) FROM users u WHERE COALESCE(u.wallet, 0) <> (SELECT COALESCE(SUM(amount), 0) FROM wallets w WHERE w.user_id = u.id)`);
+  if (mismatches !== '0') throw new Error('a wallet does not match its rows');
+});
+
 await step('profile: the seller edits their own profile and photo', async () => {
   await closeToasts();
   await page.getByRole('button', { name: 'Profil' }).click();
