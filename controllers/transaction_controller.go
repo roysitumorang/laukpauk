@@ -46,12 +46,12 @@ func (q *transactionController) Mount(r fiber.Router) {
 		Post("", buyerKeyAuth, q.V1BuyerCreate).
 		Get("/:id", buyerKeyAuth, q.V1BuyerShow).
 		Post("/pay", q.V1Pay).
-		Put("/:id/withdraw", buyerKeyAuth, q.V1BuyerWithdraw)
+		Put("/:id/cancel", buyerKeyAuth, q.V1BuyerCancel)
 	sellerKeyAuth := middlewares.KeyAuthMiddleware(models.RoleSeller, q.userService, q.jsonWebTokenService)
 	r.Group("/v1/seller", sellerKeyAuth).
 		Get("", q.V1SellerIndex).
 		Get("/:id", q.V1SellerShow).
-		Put("/:id/withdraw", q.V1SellerWithdraw).
+		Put("/:id/cancel", q.V1SellerCancel).
 		Put("/:id/process", q.V1SellerProcess).
 		Put("/:id/ship", q.V1SellerShip).
 		Put("/:id/complete", q.V1SellerComplete)
@@ -232,9 +232,9 @@ func (q *transactionController) V1Pay(c fiber.Ctx) (err error) {
 		SendStatus(c)
 }
 
-func (q *transactionController) V1BuyerWithdraw(c fiber.Ctx) (err error) {
+func (q *transactionController) V1BuyerCancel(c fiber.Ctx) (err error) {
 	ctx := c.Context()
-	ctxt := "TransactionController-V1BuyerWithdraw"
+	ctxt := "TransactionController-V1BuyerCancel"
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	transactionID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
@@ -261,17 +261,17 @@ func (q *transactionController) V1BuyerWithdraw(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	request, statusCode, err := sanitizers.ValidateTransactionWithdrawal(ctx, c)
+	request, statusCode, err := sanitizers.ValidateTransactionCancellation(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateTransactionWithdrawal")
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateTransactionCancellation")
 		return helper.NewResponse(statusCode).
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	transaction.WithdrawalReason = &request.Reason
-	response, err := q.transactionService.RequestWithdrawal(ctx, transaction)
+	transaction.CancellationReason = &request.Reason
+	response, err := q.transactionService.RequestCancellation(ctx, transaction)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRequestWithdrawal")
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRequestCancellation")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
 			JSON(c)
@@ -341,8 +341,8 @@ func (q *transactionController) V1SellerShow(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
-func (q *transactionController) V1SellerWithdraw(c fiber.Ctx) (err error) {
-	ctxt := "TransactionController-V1SellerWithdraw"
+func (q *transactionController) V1SellerCancel(c fiber.Ctx) (err error) {
+	ctxt := "TransactionController-V1SellerCancel"
 	ctx := c.Context()
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	transactionID, err := uuid.Parse(c.Params("id"))
@@ -356,7 +356,7 @@ func (q *transactionController) V1SellerWithdraw(c fiber.Ctx) (err error) {
 		ctx,
 		models.NewTransactionFilter().
 			WithTransactionIDs(transactionID).
-			WithTransactionSubStatuses(models.TransactionSubStatusWithdrawalPending),
+			WithTransactionSubStatuses(models.TransactionSubStatusCancellationRequested),
 	)
 	if errors.Is(err, models.ErrTransactionNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
@@ -370,18 +370,18 @@ func (q *transactionController) V1SellerWithdraw(c fiber.Ctx) (err error) {
 			JSON(c)
 	}
 	transaction.Status = models.TransactionStatusCancelled
-	transaction.SubStatus = models.TransactionSubStatusWithdrawn
-	transaction.WithdrawnBy = &currentUser.ID
-	transaction.WithdrawnAt = new(models.NanoTime{Time: time.Now().In(time.Local)})
-	response, err := q.transactionService.WithdrawTransaction(ctx, transaction)
+	transaction.SubStatus = models.TransactionStatusCancelled
+	transaction.CancelledBy = &currentUser.ID
+	transaction.CancelledAt = new(models.NanoTime{Time: time.Now().In(time.Local)})
+	response, err := q.transactionService.CancelTransaction(ctx, transaction)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrWithdrawTransaction")
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCancelTransaction")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
-		SetMessage("transaction withdrawn successfully").
+		SetMessage("transaction cancelled successfully").
 		SetData(response).
 		JSON(c)
 }

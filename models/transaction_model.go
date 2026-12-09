@@ -27,10 +27,13 @@ type TransactionStatus uint8
 const (
 	TransactionStatusPending TransactionStatus = iota
 	TransactionStatusPaid
-	TransactionSubStatusWithdrawalPending
-	TransactionSubStatusWithdrawn
+	// sub-status only: the buyer asked to cancel a paid order (status stays paid)
+	TransactionSubStatusCancellationRequested
 	TransactionStatusProcessed
 	TransactionStatusShipped
+	// sub-status only: the buyer confirmed a shipped order arrived (status stays shipped)
+	TransactionSubStatusReceived
+	// sub-status only: the buyer complained about a shipped order (status stays shipped)
 	TransactionSubStatusComplained
 	TransactionStatusCompleted
 	TransactionStatusCancelled
@@ -46,14 +49,16 @@ func (q TransactionStatus) String() string {
 		return "cancelled"
 	case TransactionStatusPaid:
 		return "paid"
-	case TransactionSubStatusWithdrawalPending:
-		return "withdrawal_pending"
-	case TransactionSubStatusWithdrawn:
-		return "withdrawn"
+	case TransactionSubStatusCancellationRequested:
+		return "cancellation_requested"
 	case TransactionStatusProcessed:
 		return "processed"
 	case TransactionStatusShipped:
 		return "otw"
+	case TransactionSubStatusReceived:
+		return "received"
+	case TransactionSubStatusComplained:
+		return "complained"
 	case TransactionStatusCompleted:
 		return "delivered"
 	case TransactionStatusPending:
@@ -123,18 +128,15 @@ type Transaction struct {
 	PaymentCapturedAt               *NanoTime          `json:"payment_captured_at"`
 	PaymentID                       *string            `json:"payment_id"`
 	PaidAt                          *NanoTime          `json:"paid_at"`
-	WithdrawalRequestedAt           *NanoTime          `json:"withdrawal_requested_at"`
-	WithdrawalReason                *string            `json:"withdrawal_reason"`
-	WithdrawnBy                     *uuid.UUID         `json:"withdrawn_by"`
-	WithdrawnAt                     *NanoTime          `json:"withdrawn_at"`
+	CancellationRequestedAt         *NanoTime          `json:"cancellation_requested_at"`
+	CancellationReason              *string            `json:"cancellation_reason"`
+	CancelledBy                     *uuid.UUID         `json:"cancelled_by"`
 	ProcessedBy                     *uuid.UUID         `json:"processed_by"`
 	ProcessedAt                     *NanoTime          `json:"processed_at"`
 	RevisedShoppingCost             int64              `json:"revised_shopping_cost"`
 	RevisedDiscountedShoppingCost   int64              `json:"revised_discounted_shopping_cost"`
 	RevisedPaymentAmount            int64              `json:"revised_payment_amount"`
 	RefundAmount                    int64              `json:"refund_amount"`
-	RefundedAt                      *NanoTime          `json:"refunded_at"`
-	RefundID                        *string            `json:"refund_id"`
 	ShippedBy                       *uuid.UUID         `json:"shipped_by"`
 	ShippedAt                       *NanoTime          `json:"shipped_at"`
 	DeliveryActualCost              int64              `json:"delivery_actual_cost"`
@@ -534,11 +536,11 @@ type TransactionPaymentEvent struct {
 	} `json:"value"`
 }
 
-type TransactionWithdrawal struct {
+type TransactionCancellation struct {
 	Reason string `json:"reason"`
 }
 
-func (q *TransactionWithdrawal) Validate() error {
+func (q *TransactionCancellation) Validate() error {
 	if q.Reason = strings.TrimSpace(q.Reason); q.Reason == "" {
 		return errors.New("reason: is required")
 	}
