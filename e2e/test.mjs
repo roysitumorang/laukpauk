@@ -100,6 +100,12 @@ await step('signs in and returns to the page asked for', async () => {
   await page.locator('#currentUser', { hasText: 'Ben' }).waitFor();
 });
 
+await step('sign-up refuses an invalid mobile phone (API)', async () => {
+  const r = await apiAs(null, 'POST', '/v1/buyer/users', { name: 'Budi', username: 'budi12', mobile_phone: '12', password: Buffer.from('rahasia123').toString('base64') });
+  console.log(`   sign-up with "12": ${r.status} ${r.json?.message}`);
+  if (r.status !== 400 || r.json?.message !== 'mobile_phone: is invalid') throw new Error(`invalid number accepted: ${r.status} ${r.json?.message}`);
+});
+
 await step('photo entity: remaining checks (API)', async () => {
   const r = await page.evaluate(async (photoB64) => {
     const token = JSON.parse(localStorage.getItem('laukpauk.seller.session')).token;
