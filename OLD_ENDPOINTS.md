@@ -10,7 +10,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
   - `X-Request-Id`: a random UUID v4, new for each request.
   - `Accept: application/json`.
 - **Auth:** JWT. While a user is signed in, every backend request carries `Authorization: Bearer <JWT>` (the `id_token` returned by `POST buyer/users/sign_in`, until its `expired_at` passes). The examples show the header on the calls that need a signed-in user; no call sends the token in the URL or the body.
-- **Bodies:** every `POST` and `PUT` sends `Content-Type: application/json` with a JSON object, except `Transaksi/pesananDiterima/{id}`, which is sent with no body. Keys whose value is null are left out. Most values are JSON strings, because the app holds them as text. The profile photo is sent as a base64 string.
+- **Bodies:** every `POST` and `PUT` sends `Content-Type: application/json` with a JSON object, except `buyer/photos/users`, which sends the image's raw bytes. Keys whose value is null are left out. Most values are JSON strings, because the app holds them as text.
 - **Path parameters** are shown as `{name}`; placeholder values as `<name>`.
 - **Errors:** a failed call answers a non-2xx status; the app takes the reason from the `message` of the JSON error body when there is one.
 - **Responses** are JSON. The examples list only the fields the app reads (from its response classes), with type placeholders: `"string"`, `0`, `0.0`, `true`.
@@ -94,7 +94,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 | GET | `buyer/transactions` | yes | `TransactionApi.buyerTransactions` |
 | GET | `data.links.next` of `buyer/transactions` | yes | `TransactionApi.buyerTransactionsPage` |
 | GET | `buyer/transactions/{id}` | yes | `TransactionApi.buyerTransaction` |
-| POST | `Transaksi/pesananDiterima/{id}` | yes | `TransactionApi.orderReceived` |
+| PUT | `buyer/transactions/{id}/receive` | yes | `TransactionApi.receive` |
 | POST | `Transaksi/belanjaUlang/{id}` | no | `TransactionApi.reorder` |
 | GET | `buyer/users/me` | yes | `UserApi.me` |
 | GET | `User/getRiwayatDompet` | yes | `UserApi.getWalletRecords` |
@@ -1889,26 +1889,32 @@ Authorization: Bearer <JWT>
 
 Response (`BuyerTransactionResponses.One`): one transaction, the same attributes as a row of `GET buyer/transactions`, in `data`.
 
-### `POST Transaksi/pesananDiterima/{id}`
+### `PUT buyer/transactions/{id}/receive`
 
-App method: `TransactionApi.orderReceived`.
+App method: `TransactionApi.receive`.
 
-POST without a body.
+"Pesanan Diterima" on Pesanan Saya and Detail Transaksi, shown while the order is shipped and not yet confirmed (`status` and `sub_status` both 4). The dialog has an optional complaint field; OK sends it trimmed as `complaint`. The buyer confirms once ([laukpauk-mobile#88](https://github.com/roysitumorang/laukpauk-mobile/pull/88)):
+
+| `complaint` | Result | App |
+|---|---|---|
+| empty | `sub_status` 5 (received), `received_at` set; completed automatically as usual | "Berhasil menanda pesanan sebagai SUDAH DITERIMA !" |
+| text | `sub_status` 6 (complained), `received_at` and `complaint` set; not completed automatically. The seller calls the buyer, then completes or cancels the order | "Komplain terkirim. Penjual akan menghubungi Anda." |
+
+`404 transaction not found` for an order that isn't shipped or was already confirmed. Detail Transaksi shows the complaint as "Komplain Anda".
 
 Request:
 
 ```http
-POST Transaksi/pesananDiterima/{id}
+PUT buyer/transactions/{id}/receive
 Authorization: Bearer <JWT>
-```
+Content-Type: application/json
 
-Response (`TransaksiResponses.PesananDiterima`):
-
-```json
 {
-  "pesananDiterima": true
+  "complaint": "Tahunya hancur"
 }
 ```
+
+Response (`BuyerTransactionResponses.One`): the transaction, as `GET buyer/transactions/{id}`, with `"sub_status": 6`, `"received_at"` and `"complaint": "Tahunya hancur"`; `message` is "complaint sent successfully" (or "transaction received successfully" without a complaint).
 
 ### `POST Transaksi/belanjaUlang/{id}`
 
