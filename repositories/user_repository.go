@@ -124,10 +124,6 @@ func (q *userRepository) FindUsers(
 		, mobile_phone_confirmed_at
 		, mobile_phone
 		, username
-		, email_confirmation_sent_at
-		, email_confirmation_token
-		, email_confirmed_at
-		, email
 		, encrypted_password
 		, password_changed_at
 		, sign_in_count
@@ -213,10 +209,6 @@ func (q *userRepository) FindUsers(
 			&user.MobilePhoneConfirmedAt,
 			&user.MobilePhone,
 			&user.Username,
-			&user.EmailConfirmationSentAt,
-			&user.EmailConfirmationToken,
-			&user.EmailConfirmedAt,
-			&user.Email,
 			&user.EncryptedPassword,
 			&user.PasswordChangedAt,
 			&user.SignInCount,
@@ -284,10 +276,6 @@ func (q *userRepository) FindUser(
 			, mobile_phone_confirmed_at
 			, mobile_phone
 			, username
-			, email_confirmation_sent_at
-			, email_confirmation_token
-			, email_confirmed_at
-			, email
 			, encrypted_password
 			, password_changed_at
 			, sign_in_count
@@ -329,10 +317,6 @@ func (q *userRepository) FindUser(
 		&response.MobilePhoneConfirmedAt,
 		&response.MobilePhone,
 		&response.Username,
-		&response.EmailConfirmationSentAt,
-		&response.EmailConfirmationToken,
-		&response.EmailConfirmedAt,
-		&response.Email,
 		&response.EncryptedPassword,
 		&response.PasswordChangedAt,
 		&response.SignInCount,
@@ -446,7 +430,7 @@ func (q *userRepository) buildCondition(request *models.UserFilter, sb *strings.
 		params = append(params, request.Login)
 		n := len(params)
 		sb.Reset()
-		_, _ = fmt.Fprintf(sb, "(username = $%d OR email = $%d OR mobile_phone = $%d)", n, n, n)
+		_, _ = fmt.Fprintf(sb, "(username = $%d OR mobile_phone = $%d)", n, n)
 		conds = append(conds, sb.String())
 	}
 	if request.Keyword != "" {
@@ -459,9 +443,8 @@ func (q *userRepository) buildCondition(request *models.UserFilter, sb *strings.
 			sb,
 			`(name LIKE $%d
 				OR username LIKE $%d
-				OR email LIKE $%d
 				OR mobile_phone LIKE $%d)`,
-			n, n, n, n,
+			n, n, n,
 		)
 		conds = append(conds, sb.String())
 	}
@@ -469,12 +452,6 @@ func (q *userRepository) buildCondition(request *models.UserFilter, sb *strings.
 		params = append(params, request.Username)
 		sb.Reset()
 		_, _ = fmt.Fprintf(sb, "username = $%d", len(params))
-		conds = append(conds, sb.String())
-	}
-	if request.Email != "" {
-		params = append(params, request.Email)
-		sb.Reset()
-		_, _ = fmt.Fprintf(sb, "email = $%d", len(params))
 		conds = append(conds, sb.String())
 	}
 	if request.MobilePhone != "" {
@@ -514,10 +491,6 @@ func (q *userRepository) CreateUser(
 			, mobile_phone_confirmed_at
 			, mobile_phone
 			, username
-			, email_confirmation_sent_at
-			, email_confirmation_token
-			, email_confirmed_at
-			, email
 			, encrypted_password
 			, password_changed_at
 			, sign_in_count
@@ -550,7 +523,7 @@ func (q *userRepository) CreateUser(
 			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10
 			, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20
 			, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30
-			, $31, $32, $33, $34, $35, $36, $37, $38, $39
+			, $31, $32, $33, $34, $35
 		)
 		RETURNING id
 			, role
@@ -560,10 +533,6 @@ func (q *userRepository) CreateUser(
 			, mobile_phone_confirmed_at
 			, mobile_phone
 			, username
-			, email_confirmation_sent_at
-			, email_confirmation_token
-			, email_confirmed_at
-			, email
 			, encrypted_password
 			, password_changed_at
 			, sign_in_count
@@ -599,10 +568,6 @@ func (q *userRepository) CreateUser(
 		request.MobilePhoneConfirmedAt,
 		request.MobilePhone,
 		request.Username,
-		request.EmailConfirmationSentAt,
-		request.EmailConfirmationToken,
-		request.EmailConfirmedAt,
-		request.Email,
 		request.EncryptedPassword,
 		request.PasswordChangedAt,
 		request.SignInCount,
@@ -640,10 +605,6 @@ func (q *userRepository) CreateUser(
 		&response.MobilePhoneConfirmedAt,
 		&response.MobilePhone,
 		&response.Username,
-		&response.EmailConfirmationSentAt,
-		&response.EmailConfirmationToken,
-		&response.EmailConfirmedAt,
-		&response.Email,
 		&response.EncryptedPassword,
 		&response.PasswordChangedAt,
 		&response.SignInCount,
@@ -681,8 +642,6 @@ func (q *userRepository) CreateUser(
 				err = models.ErrUniqueUserUsernameViolation
 			case "users_unique_mobile_phone":
 				err = models.ErrUniqueUserMobilePhoneViolation
-			case "users_unique_email":
-				err = models.ErrUniqueUserEmailViolation
 			}
 		} else {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
@@ -755,43 +714,6 @@ func (q *userRepository) UpdateUser(
 			_, _ = sb.WriteString(",")
 		}
 		_, _ = fmt.Fprintf(sb, " username = $%d", n)
-	}
-	if (response.EmailConfirmationSentAt != nil && request.EmailConfirmationSentAt == nil) ||
-		(response.EmailConfirmationSentAt == nil && request.EmailConfirmationSentAt != nil) ||
-		(response.EmailConfirmationSentAt != nil && request.EmailConfirmationSentAt != nil &&
-			!response.EmailConfirmationSentAt.Equal(request.EmailConfirmationSentAt.Time)) {
-		params = append(params, request.EmailConfirmationSentAt)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " email_confirmation_sent_at = $%d", n)
-	}
-	if (response.EmailConfirmationToken != nil && request.EmailConfirmationToken == nil) ||
-		(response.EmailConfirmationToken == nil && request.EmailConfirmationToken != nil) ||
-		(response.EmailConfirmationToken != nil && request.EmailConfirmationToken != nil &&
-			*response.EmailConfirmationToken != *request.EmailConfirmationToken) {
-		params = append(params, request.EmailConfirmationToken)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " email_confirmation_token = $%d", n)
-	}
-	if (response.EmailConfirmedAt != nil && request.EmailConfirmedAt == nil) ||
-		(response.EmailConfirmedAt == nil && request.EmailConfirmedAt != nil) ||
-		(response.EmailConfirmedAt != nil && request.EmailConfirmedAt != nil &&
-			!response.EmailConfirmedAt.Equal(request.EmailConfirmedAt.Time)) {
-		params = append(params, request.EmailConfirmedAt)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " email_confirmed_at = $%d", n)
-	}
-	if response.Email != request.Email {
-		params = append(params, request.Email)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " email = $%d", n)
 	}
 	if (response.EncryptedPassword != nil && request.EncryptedPassword == nil) ||
 		(response.EncryptedPassword == nil && request.EncryptedPassword != nil) ||
@@ -1016,10 +938,6 @@ func (q *userRepository) UpdateUser(
 			, mobile_phone_confirmed_at
 			, mobile_phone
 			, username
-			, email_confirmation_sent_at
-			, email_confirmation_token
-			, email_confirmed_at
-			, email
 			, encrypted_password
 			, password_changed_at
 			, sign_in_count
@@ -1059,10 +977,6 @@ func (q *userRepository) UpdateUser(
 		&response.MobilePhoneConfirmedAt,
 		&response.MobilePhone,
 		&response.Username,
-		&response.EmailConfirmationSentAt,
-		&response.EmailConfirmationToken,
-		&response.EmailConfirmedAt,
-		&response.Email,
 		&response.EncryptedPassword,
 		&response.PasswordChangedAt,
 		&response.SignInCount,
@@ -1100,8 +1014,6 @@ func (q *userRepository) UpdateUser(
 				err = models.ErrUniqueUserUsernameViolation
 			case "users_unique_mobile_phone":
 				err = models.ErrUniqueUserMobilePhoneViolation
-			case "users_unique_email":
-				err = models.ErrUniqueUserEmailViolation
 			}
 		} else {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
@@ -1177,10 +1089,6 @@ func (q *userRepository) AddUserBalances(
 			, mobile_phone_confirmed_at
 			, mobile_phone
 			, username
-			, email_confirmation_sent_at
-			, email_confirmation_token
-			, email_confirmed_at
-			, email
 			, encrypted_password
 			, password_changed_at
 			, sign_in_count
@@ -1220,10 +1128,6 @@ func (q *userRepository) AddUserBalances(
 		&response.MobilePhoneConfirmedAt,
 		&response.MobilePhone,
 		&response.Username,
-		&response.EmailConfirmationSentAt,
-		&response.EmailConfirmationToken,
-		&response.EmailConfirmedAt,
-		&response.Email,
 		&response.EncryptedPassword,
 		&response.PasswordChangedAt,
 		&response.SignInCount,
@@ -1309,10 +1213,6 @@ func (q *userRepository) AddFailedAttempts(
 			, mobile_phone_confirmed_at
 			, mobile_phone
 			, username
-			, email_confirmation_sent_at
-			, email_confirmation_token
-			, email_confirmed_at
-			, email
 			, encrypted_password
 			, password_changed_at
 			, sign_in_count
@@ -1352,10 +1252,6 @@ func (q *userRepository) AddFailedAttempts(
 		&response.MobilePhoneConfirmedAt,
 		&response.MobilePhone,
 		&response.Username,
-		&response.EmailConfirmationSentAt,
-		&response.EmailConfirmationToken,
-		&response.EmailConfirmedAt,
-		&response.Email,
 		&response.EncryptedPassword,
 		&response.PasswordChangedAt,
 		&response.SignInCount,
@@ -1412,10 +1308,6 @@ func (q *userRepository) LockUser(
 			, mobile_phone_confirmed_at
 			, mobile_phone
 			, username
-			, email_confirmation_sent_at
-			, email_confirmation_token
-			, email_confirmed_at
-			, email
 			, encrypted_password
 			, password_changed_at
 			, sign_in_count
@@ -1457,10 +1349,6 @@ func (q *userRepository) LockUser(
 		&response.MobilePhoneConfirmedAt,
 		&response.MobilePhone,
 		&response.Username,
-		&response.EmailConfirmationSentAt,
-		&response.EmailConfirmationToken,
-		&response.EmailConfirmedAt,
-		&response.Email,
 		&response.EncryptedPassword,
 		&response.PasswordChangedAt,
 		&response.SignInCount,
