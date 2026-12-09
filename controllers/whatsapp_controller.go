@@ -1,28 +1,40 @@
 package controllers
 
 import (
+	"context"
 	"crypto/subtle"
+	"errors"
 	"log/slog"
+	"regexp"
+	"time"
 
 	"github.com/goccy/go-json/v2"
 	"github.com/gofiber/fiber/v3"
+	"github.com/jackc/pgx/v5"
 	"github.com/roysitumorang/laukpauk/externals"
 	"github.com/roysitumorang/laukpauk/helper"
+	"github.com/roysitumorang/laukpauk/repositories"
 	"github.com/roysitumorang/laukpauk/services"
 )
+
+// whatsappCodePattern finds a 6-digit code in a message a user sends from the account's WhatsApp.
+var whatsappCodePattern = regexp.MustCompile(`(?:^|\D)(\d{6})(?:\D|$)`)
 
 type whatsappController struct {
 	whatsappClient *externals.WhatsappClient
 	messageService services.MessageService
+	userService    services.UserService
 }
 
 func NewWhatsappController(
 	whatsappClient *externals.WhatsappClient,
 	messageService services.MessageService,
+	userService services.UserService,
 ) *whatsappController {
 	return &whatsappController{
 		whatsappClient: whatsappClient,
 		messageService: messageService,
+		userService:    userService,
 	}
 }
 
@@ -48,9 +60,11 @@ func (q *whatsappController) V1WebhookVerify(c fiber.Ctx) error {
 		SendString(c, c.Query("hub.challenge"))
 }
 
-// V1WebhookReceive accepts notifications signed with the app secret and stores the delivery status of the
-// messages we sent. Meta retries anything other than a 200, so a valid notification is acknowledged even when
-// nothing acts on it, and a status that couldn't be stored answers 500 to be sent again.
+// V1WebhookReceive accepts notifications signed with the app secret. It stores the delivery status of the
+// messages we sent, and confirms the waiting code of the account whose WhatsApp number sent a message holding
+// exactly one 6-digit code that matches it, replying in that chat whether it did. Meta retries anything other than
+// a 200, so a valid notification is acknowledged even when nothing acts on it, and a status or code that couldn't
+// be stored answers 500 to be sent again.
 func (q *whatsappController) V1WebhookReceive(c fiber.Ctx) error {
 	ctx := c.Context()
 	ctxt := "WhatsappController-V1WebhookReceive"
@@ -96,6 +110,45 @@ func (q *whatsappController) V1WebhookReceive(c fiber.Ctx) error {
 				// message contents aren't logged: they're the customer's
 				for _, message := range value.Messages {
 					helper.Log(ctx, slog.LevelInfo, helper.Sprintf("whatsapp: received %s message %s from %s", message.Type, message.ID, message.From), ctxt, "")
+					if message.Type != "text" || message.Text == nil {
+						continue
+					}
+					codes := whatsappCodePattern.FindAllStringSubmatch(message.Text.Body, -1)
+					if len(codes) != 1 {
+						continue
+					}
+					tx, err := repositories.BeginTx(ctx)
+					if err != nil {
+						helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+						return helper.NewResponse(fiber.StatusInternalServerError).
+							SetMessage(err.Error()).
+							JSON(c)
+					}
+					confirmed, err := q.userService.ConfirmOtp(ctx, tx, "+"+message.From, codes[0][1], time.Now().In(time.Local))
+					if err == nil {
+						err = tx.Commit(ctx)
+					}
+					if rollbackErr := tx.Rollback(ctx); rollbackErr != nil && !errors.Is(rollbackErr, pgx.ErrTxClosed) {
+						helper.Log(ctx, slog.LevelError, rollbackErr.Error(), ctxt, "ErrRollback")
+					}
+					if err != nil {
+						helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrConfirmOtp")
+						return helper.NewResponse(fiber.StatusInternalServerError).
+							SetMessage(err.Error()).
+							JSON(c)
+					}
+					// the user just wrote, so a text reply is allowed; it isn't needed for the code to count
+					reply := "Kode tidak dikenali atau sudah kedaluwarsa. Minta kode baru di aplikasi Laukpauk."
+					if confirmed > 0 {
+						reply = "Kode diterima. Silakan kembali ke aplikasi Laukpauk."
+					}
+					go func(to string) {
+						ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+						defer cancel()
+						if _, err := q.whatsappClient.SendText(ctx, to, reply, false); err != nil {
+							helper.Log(ctx, slog.LevelWarn, err.Error(), ctxt, "ErrSendText")
+						}
+					}(message.From)
 				}
 			}
 		}

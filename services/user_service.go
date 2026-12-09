@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net/url"
+	"strings"
+	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -49,6 +52,28 @@ type UserService interface {
 		tx pgx.Tx,
 		userID uuid.UUID,
 	) (*models.User, error)
+	StartOtp(
+		user *models.User,
+		purpose models.OtpPurpose,
+		whatsappPhoneNumber string,
+		now time.Time,
+	) *models.WhatsappCode
+	CheckOtp(
+		user *models.User,
+		purpose models.OtpPurpose,
+		challenge string,
+		now time.Time,
+	) models.OtpState
+	ClearOtp(
+		user *models.User,
+	)
+	ConfirmOtp(
+		ctx context.Context,
+		tx pgx.Tx,
+		mobilePhone,
+		code string,
+		now time.Time,
+	) (int64, error)
 }
 
 type userService struct {
@@ -169,6 +194,91 @@ func (q *userService) LockUser(
 	response, err := q.userRepository.LockUser(ctx, tx, userID)
 	if err != nil && !errors.Is(err, models.ErrUserNotFound) {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockUser")
+	}
+	return response, err
+}
+
+// StartOtp gives user a new 6-digit code to send from the account's WhatsApp for purpose, replacing any waiting
+// one, and answers what the app needs: the code, a wa.me link to whatsappPhoneNumber with a message holding it,
+// and a challenge to poll with. Only the HMACs are kept, and the caller saves user. With user nil (an unknown
+// login) it answers a lookalike that never confirms, so the answer doesn't tell which logins exist.
+func (q *userService) StartOtp(
+	user *models.User,
+	purpose models.OtpPurpose,
+	whatsappPhoneNumber string,
+	now time.Time,
+) *models.WhatsappCode {
+	code := helper.RandomNumber(6)
+	challenge := helper.RandomString(43)
+	expiredAt := models.NanoTime{Time: now.Add(helper.GetWhatsappCodeAge())}
+	if user != nil {
+		user.OtpPurpose = &purpose
+		user.OtpSecret = new(helper.ComputeHMAC(code))
+		user.OtpChallenge = new(helper.ComputeHMAC(challenge))
+		user.OtpExpiredAt = &expiredAt
+		user.OtpConfirmedAt = nil
+	}
+	return &models.WhatsappCode{
+		Code:      code,
+		Challenge: challenge,
+		Whatsapp: "https://wa.me/" + strings.TrimPrefix(whatsappPhoneNumber, "+") +
+			"?text=" + url.QueryEscape("Halo Laukpauk, ini kode saya: "+code),
+		ExpiredAt: expiredAt,
+	}
+}
+
+// CheckOtp answers where user's code for purpose stands, for a poll with challenge.
+func (q *userService) CheckOtp(
+	user *models.User,
+	purpose models.OtpPurpose,
+	challenge string,
+	now time.Time,
+) models.OtpState {
+	if user.OtpPurpose == nil ||
+		*user.OtpPurpose != purpose ||
+		user.OtpChallenge == nil ||
+		!helper.VerifyHMAC(challenge, *user.OtpChallenge) {
+		return models.OtpStateMismatch
+	}
+	if user.OtpConfirmedAt != nil {
+		return models.OtpStateConfirmed
+	}
+	if user.OtpExpiredAt == nil || !user.OtpExpiredAt.After(now) {
+		return models.OtpStateExpired
+	}
+	return models.OtpStateWaiting
+}
+
+// ClearOtp forgets user's code; the caller saves user.
+func (q *userService) ClearOtp(
+	user *models.User,
+) {
+	user.OtpPurpose = nil
+	user.OtpSecret = nil
+	user.OtpChallenge = nil
+	user.OtpExpiredAt = nil
+	user.OtpConfirmedAt = nil
+}
+
+// ConfirmOtp marks the waiting, unexpired code of the account with mobilePhone confirmed when code matches it: the
+// webhook got code in a message from that WhatsApp number. It answers how many accounts changed (0 or 1).
+func (q *userService) ConfirmOtp(
+	ctx context.Context,
+	tx pgx.Tx,
+	mobilePhone,
+	code string,
+	now time.Time,
+) (int64, error) {
+	ctxt := "UserService-ConfirmOtp"
+	response, err := q.userRepository.ConfirmOtp(
+		ctx,
+		tx,
+		mobilePhone,
+		helper.ComputeHMAC(code),
+		models.NanoTime{Time: now},
+	)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrConfirmOtp")
 	}
 	return response, err
 }

@@ -179,42 +179,18 @@ func (q *messageService) ConsumeMessage(
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindMessage")
 		return err
 	}
-	// a message without a code starts a conversation, so it needs an approved template; the rest go out as text,
-	// a code message wording its decrypted code by type
+	// a warning starts a conversation, so it needs an approved template; text only arrives within 24 hours of the
+	// user writing to the business number
 	var response *externals.WhatsappResponse
-	switch message.MessageType {
-	case models.MessageTypeAccountLocked:
+	if message.MessageType == models.MessageTypeAccountLocked {
 		response, err = q.whatsappClient.SendTemplate(
 			ctx,
 			message.MobilePhone,
 			q.accountLockedTemplateName,
 			q.accountLockedTemplateLanguage,
 		)
-	case models.MessageTypeText:
+	} else {
 		response, err = q.whatsappClient.SendText(ctx, message.MobilePhone, message.Body, false)
-	default:
-		var code string
-		if code, err = helper.Decrypt(message.Body); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDecrypt")
-			return err
-		}
-		purpose := "verifikasi"
-		switch message.MessageType {
-		case models.MessageTypeMobilePhoneConfirmation:
-			purpose = "konfirmasi nomor HP"
-		case models.MessageTypeUnlock:
-			purpose = "buka kunci akun"
-		case models.MessageTypePasswordReset:
-			purpose = "reset password"
-		case models.MessageTypeLogin:
-			purpose = "masuk"
-		}
-		response, err = q.whatsappClient.SendText(
-			ctx,
-			message.MobilePhone,
-			helper.Sprintf("Kode %s Laukpauk Anda: %s. Jangan berikan kode ini kepada siapa pun.", purpose, code),
-			false,
-		)
 	}
 	now := models.NanoTime{Time: time.Now()}
 	if err != nil {
