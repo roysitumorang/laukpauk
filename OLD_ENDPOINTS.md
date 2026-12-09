@@ -1780,8 +1780,8 @@ Response (`SettingResponses.Buyer`):
     "privacy_policy_url": "https://laukpauk.id/kebijakan-privasi",
     "payment_terms": "1h0m0s",
     "maximum_delivery_time": "3h0m0s",
-    "transaction_auto_withdrawal_window_min": null,
-    "transaction_auto_withdrawal_window_max": null,
+    "transaction_auto_cancellation_window_min": null,
+    "transaction_auto_cancellation_window_max": null,
     "otp_required_for_login": false
   }
 }
@@ -1793,7 +1793,7 @@ Response (`SettingResponses.Buyer`):
 
 App method: `TransactionApi.buyerTransactions`.
 
-"Pesanan Saya": the buyer's transactions, newest first, 25 per page. Query: `limit=25`; on "Hari Ini" (the first tab), `created_at_start` / `created_at_end` cover today and `status` comes from its dropdown (none for "Semua Status", else 0..8); on the other tabs `status` comes from the tab (Semua: none, Belum Bayar 0, Dibayar 2, Diproses 5, Dikirim 6, Selesai 8, Dibatalkan 1) and `created_at_start` / `created_at_end` from the date range, 00:00:00 of the start day and 23:59:59 of the end day in the phone's time zone, sent as RFC 3339 UTC (`…Z`); either may be left out. Page-based: `data.links.next` (empty on the last page) is loaded when the list is scrolled to the end; the transactions are `data.rows`. Each card shows `reference_number`, `payment_channel_name`, the delivery day and time of `delivery_datetime`, `created_at`, the status and `revised_payment_amount`.
+"Pesanan Saya": the buyer's transactions, newest first, 25 per page. Query: `limit=25`; on "Hari Ini" (the first tab), `created_at_start` / `created_at_end` cover today and `status` comes from its dropdown (none for "Semua Status", else one of 0 pending, 1 paid, 3 processed, 4 shipped, 7 completed, 8 cancelled); on the other tabs `status` comes from the tab (Semua: none, Belum Bayar 0, Dibayar 1, Diproses 3, Dikirim 4, Selesai 7, Dibatalkan 8) and `created_at_start` / `created_at_end` from the date range, 00:00:00 of the start day and 23:59:59 of the end day in the phone's time zone, sent as RFC 3339 UTC (`…Z`); either may be left out. Page-based: `data.links.next` (empty on the last page) is loaded when the list is scrolled to the end; the transactions are `data.rows`. Each card shows `reference_number`, `payment_channel_name`, the delivery day and time of `delivery_datetime`, `created_at`, the status and `revised_payment_amount`. The status shown is `sub_status` when that is 2 (cancellation requested), 5 (received) or 6 (complained), which are only ever sub-statuses, else `status` ([laukpauk-mobile#87](https://github.com/roysitumorang/laukpauk-mobile/pull/87)).
 
 Request:
 
@@ -1827,7 +1827,8 @@ Response (`BuyerTransactionResponses.Page`):
       {
         "id": "string",
         "reference_number": "LP26330001ABCD",
-        "status": 6,
+        "status": 4,
+        "sub_status": 4,
         "buyer_note": "Titip satpam",
         "shopping_cost": 50000,
         "voucher_type": 0,
@@ -1843,7 +1844,7 @@ Response (`BuyerTransactionResponses.Page`):
         "payment_channel_name": "BCA Virtual Account",
         "payment_virtual_account_number": null,
         "created_at": "2026-11-25T21:00:00+07:00",
-        "withdrawal_reason": null,
+        "cancellation_reason": null,
         "revised_payment_amount": 45000,
         "refund_amount": 5000,
         "items": [
