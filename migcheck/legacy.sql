@@ -10,7 +10,8 @@ CREATE TABLE penjual (id INT PRIMARY KEY, namaToko VARCHAR(100));
 INSERT INTO penjual VALUES (1, 'Laukpauk Inpres'), (2, 'Toko Lain');
 CREATE TABLE kategori_produk (id INT PRIMARY KEY, nama VARCHAR(100), keterangan TEXT, gambar VARCHAR(100), createdAt DATETIME, updatedAt DATETIME);
 INSERT INTO kategori_produk VALUES (1, 'Sayur', 'Sayur segar', 'kategori-produk-default.png', '2021-01-01 08:00:00', '2021-01-01 08:00:00'),
-  (2, 'Daging', '', 'kategori-produk-default.png', '2021-01-01 08:00:00', '2021-01-01 08:00:00');
+  (2, 'Daging', '', 'kategori-produk-default.png', '2021-01-01 08:00:00', '2021-01-01 08:00:00'),
+  (3, 'Paket', 'Paket belanja', 'kategori-produk-default.png', '2021-01-01 08:00:00', '2021-01-01 08:00:00');
 CREATE TABLE produk (id INT PRIMARY KEY, foto VARCHAR(100), nama VARCHAR(100), idKategoriProduk INT, stokAvailable TINYINT, superior TINYINT, idPenjual INT, createdAt DATETIME, updatedAt DATETIME);
 INSERT INTO produk VALUES (1, 'produk-default.png', 'Bayam', 1, 1, 1, 1, '2021-03-01 08:00:00', '2021-03-01 08:00:00'),
   (2, 'produk-default.png', 'Daging Sapi', 2, 1, 0, 1, '2021-03-01 08:00:00', '2021-03-01 08:00:00'),
