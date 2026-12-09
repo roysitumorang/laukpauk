@@ -1,0 +1,5 @@
+SELECT 'users', role || '/' || user_level || '/' || username || '/' || COALESCE(referral_code, '-') || '/' || (mobile_phone_confirmed_at IS NOT NULL)::text FROM users ORDER BY role, username;
+SELECT 'variants', product_name || ' ' || stock_unit || ' ' || selling_price || '-' || discount_amount || '=' || sale_price || ' type ' || discount_type FROM product_variants ORDER BY product_name, stock_unit;
+SELECT 'recipe_items', product_name || ': ' || quantity || ' x ' || product_variant_stock_unit || ' (' || note || ') variant ok ' || EXISTS(SELECT 1 FROM product_variants v WHERE v.id = product_variant_id AND v.product_id = recipe_items.product_id AND v.stock_unit = product_variant_stock_unit)::text FROM recipe_items ORDER BY product_name;
+SELECT 'counts', (SELECT count(*) FROM users), (SELECT count(*) FROM products), (SELECT count(*) FROM product_variants), (SELECT count(*) FROM product_categories), (SELECT count(*) FROM banners), (SELECT count(*) FROM recipes), (SELECT count(*) FROM recipe_guides), (SELECT count(*) FROM recipe_items), (SELECT count(*) FROM photos);
+SELECT 'balances', count(*) FROM users WHERE COALESCE(wallet, 0) <> 0 OR COALESCE(points, 0) <> 0;
