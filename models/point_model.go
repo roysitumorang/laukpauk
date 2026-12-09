@@ -14,8 +14,12 @@ var ErrPointNotFound = errors.New("point not found")
 type PointType uint8
 
 const (
+	// gained through a referral code: the code owner's referrer_points, the code user's referee_points
 	PointTypeReferral PointType = iota
+	// earned by shopping (point_earnings)
 	PointTypeReward
+	// spent on a transaction (points_discount), so the amount is negative
+	PointTypeDiscount
 )
 
 func (q PointType) Int() uint8 {
@@ -23,8 +27,11 @@ func (q PointType) Int() uint8 {
 }
 
 func (q PointType) String() string {
-	if q == PointTypeReward {
+	switch q {
+	case PointTypeReward:
 		return "reward"
+	case PointTypeDiscount:
+		return "discount"
 	}
 	return "referral"
 }
@@ -36,10 +43,12 @@ func (q PointType) Equal(v PointType) bool {
 var PointTypes = []PointType{
 	PointTypeReferral,
 	PointTypeReward,
+	PointTypeDiscount,
 }
 var MapPointTypes = map[PointType]struct{}{
 	PointTypeReferral: {},
 	PointTypeReward:   {},
+	PointTypeDiscount: {},
 }
 
 var MapRewardPointSortings = map[string]struct{}{
@@ -76,7 +85,11 @@ func (q *Point) Validate() error {
 	if q.UserID.Compare(uuid.Nil()) == 0 {
 		return errors.New("user_id: is required")
 	}
-	if q.Amount < 1 {
+	if q.PointType.Equal(PointTypeDiscount) {
+		if q.Amount > -1 {
+			return errors.New("amount: requires a negative integer")
+		}
+	} else if q.Amount < 1 {
 		return errors.New("amount: requires a positive integer")
 	}
 	if q.Description = strings.TrimSpace(q.Description); q.Description == "" {

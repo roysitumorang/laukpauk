@@ -51,6 +51,7 @@ type TransactionService interface {
 		request *models.Transaction,
 	) (*models.Transaction, error)
 	AutoCompleteTransactions(ctx context.Context) error
+	AccumulatePointEarnings(ctx context.Context) error
 	FindVouchersUsages(
 		ctx context.Context,
 		userID uuid.UUID,
@@ -73,6 +74,8 @@ type transactionService struct {
 	voucherRepository            repositories.VoucherRepository
 	promotionRepository          repositories.PromotionRepository
 	pointSpendingCapRepository   repositories.PointSpendingCapRepository
+	pointEarningCapRepository    repositories.PointEarningCapRepository
+	pointEarningRepository       repositories.PointEarningRepository
 	pointRepository              repositories.PointRepository
 	productVariantRepository     repositories.ProductVariantRepository
 	paymentChannelRepository     repositories.PaymentChannelRepository
@@ -91,6 +94,8 @@ func NewTransactionService(
 	voucherRepository repositories.VoucherRepository,
 	promotionRepository repositories.PromotionRepository,
 	pointSpendingCapRepository repositories.PointSpendingCapRepository,
+	pointEarningCapRepository repositories.PointEarningCapRepository,
+	pointEarningRepository repositories.PointEarningRepository,
 	pointRepository repositories.PointRepository,
 	productVariantRepository repositories.ProductVariantRepository,
 	paymentChannelRepository repositories.PaymentChannelRepository,
@@ -108,6 +113,8 @@ func NewTransactionService(
 		voucherRepository:            voucherRepository,
 		promotionRepository:          promotionRepository,
 		pointSpendingCapRepository:   pointSpendingCapRepository,
+		pointEarningCapRepository:    pointEarningCapRepository,
+		pointEarningRepository:       pointEarningRepository,
 		pointRepository:              pointRepository,
 		productVariantRepository:     productVariantRepository,
 		paymentChannelRepository:     paymentChannelRepository,
@@ -315,7 +322,7 @@ func (q *transactionService) CreateTransaction(
 				return nil, nil, errors.New("referral_code: is invalid")
 			}
 			request.ReferrerID = &referrer.ID
-			request.ReferralPoints = setting.ReferrerPointsSlots[total]
+			request.ReferrerPoints = setting.ReferrerPointsSlots[total]
 			// the referee's points come with their first referral transaction only
 			request.RefereePoints = 0
 			if total == 0 {
@@ -323,7 +330,7 @@ func (q *transactionService) CreateTransaction(
 			}
 		} else {
 			request.ReferrerID = nil
-			request.ReferralPoints = 0
+			request.ReferrerPoints = 0
 			request.RefereePoints = 0
 		}
 	}
@@ -362,8 +369,8 @@ func (q *transactionService) CreateTransaction(
 		request.PromotionCode = nil
 		request.PromotionDiscount = 0
 	}
-	request.RewardPointsDiscount = 0
-	if request.RewardPointsDiscounted {
+	request.PointsDiscount = 0
+	if request.PointsDiscounted {
 		pointSpendingCap, err := q.pointSpendingCapRepository.FindPointSpendingCap(
 			ctx,
 			models.NewPointSpendingCapFilter().
@@ -378,7 +385,7 @@ func (q *transactionService) CreateTransaction(
 			return nil, nil, err
 		}
 		if pointSpendingCap != nil {
-			request.RewardPointsDiscount = pointSpendingCap.MaxSpendablePoints
+			request.PointsDiscount = pointSpendingCap.MaxSpendablePoints
 		}
 	} else if setting.VoucherEnabled {
 		if request.VoucherID != nil {
@@ -452,7 +459,7 @@ func (q *transactionService) CreateTransaction(
 	}(ctx)
 	// the buyer's balances, read from the database and locked until this transaction ends, so two orders can't
 	// spend them twice; the request's wallet_amount is ignored
-	balances, err := q.userRepository.AddUserBalances(ctx, tx, buyer.ID, 0, 0, 0, now)
+	balances, err := q.userRepository.AddUserBalances(ctx, tx, buyer.ID, 0, 0, now)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
 		return nil, nil, err
@@ -461,12 +468,12 @@ func (q *transactionService) CreateTransaction(
 	if balances.Wallet != nil {
 		request.WalletAmount = max(0, *balances.Wallet)
 	}
-	if request.RewardPointsDiscounted {
-		var rewardPoints int64
-		if balances.RewardPoints != nil {
-			rewardPoints = max(0, *balances.RewardPoints)
+	if request.PointsDiscounted {
+		var points int64
+		if balances.Points != nil {
+			points = max(0, *balances.Points)
 		}
-		request.RewardPointsDiscount = min(request.RewardPointsDiscount, rewardPoints)
+		request.PointsDiscount = min(request.PointsDiscount, points)
 	}
 	request.CalculateDiscount()
 	var paymentChannel *models.PaymentChannel
@@ -571,8 +578,8 @@ func (q *transactionService) CreateTransaction(
 		}
 	}
 	// the points and wallet this order uses (refunded when it is cancelled or withdrawn)
-	if request.RewardPointsDiscount > 0 || request.WalletDiscount > 0 {
-		if _, err = q.userRepository.AddUserBalances(ctx, tx, buyer.ID, 0, -request.RewardPointsDiscount, -request.WalletDiscount, now); err != nil {
+	if request.PointsDiscount > 0 || request.WalletDiscount > 0 {
+		if _, err = q.userRepository.AddUserBalances(ctx, tx, buyer.ID, -request.PointsDiscount, -request.WalletDiscount, now); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
 			return nil, nil, err
 		}
@@ -787,18 +794,17 @@ func (q *transactionService) WithdrawTransaction(
 	return response, nil
 }
 
-// refundBalances gives the buyer back the reward points and wallet a cancelled or withdrawn transaction used
+// refundBalances gives the buyer back the points and wallet a cancelled or withdrawn transaction used
 // (CreateTransaction debited them).
 func (q *transactionService) refundBalances(ctx context.Context, tx pgx.Tx, transaction *models.Transaction, now time.Time) error {
-	if transaction.RewardPointsDiscount <= 0 && transaction.WalletDiscount <= 0 {
+	if transaction.PointsDiscount <= 0 && transaction.WalletDiscount <= 0 {
 		return nil
 	}
 	_, err := q.userRepository.AddUserBalances(
 		ctx,
 		tx,
 		transaction.UserID,
-		0,
-		max(0, transaction.RewardPointsDiscount),
+		max(0, transaction.PointsDiscount),
 		max(0, transaction.WalletDiscount),
 		now,
 	)
@@ -855,23 +861,59 @@ func (q *transactionService) CompleteTransaction(
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
 			return nil, err
 		}
-		if _, err = q.userRepository.AddUserBalances(ctx, tx, buyer.ID, 0, 0, max(0, response.RefundAmount), now); err != nil {
+		if _, err = q.userRepository.AddUserBalances(ctx, tx, buyer.ID, 0, max(0, response.RefundAmount), now); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
 			return nil, err
 		}
 	}
 	if response.ReferrerID != nil {
 		if buyer, ok := mapBuyers[*response.ReferrerID]; ok {
-			if _, err = q.userRepository.AddUserBalances(ctx, tx, buyer.ID, -response.ReferralPoints, response.RewardPointsDiscount, 0, now); err != nil {
+			if _, err = q.userRepository.AddUserBalances(ctx, tx, buyer.ID, response.ReferrerPoints, 0, now); err != nil {
 				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
 				return nil, err
 			}
 		}
 	}
-	// the referee's points, set when the transaction was created, go to their reward points once it completes
+	// the referee's points, set when the transaction was created, go to their points once it completes
 	if response.RefereePoints > 0 {
-		if _, err = q.userRepository.AddUserBalances(ctx, tx, response.UserID, 0, response.RefereePoints, 0, now); err != nil {
+		if _, err = q.userRepository.AddUserBalances(ctx, tx, response.UserID, response.RefereePoints, 0, now); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
+			return nil, err
+		}
+	}
+	// the transaction's points go to the points history: the referral points it gave and the points it spent
+	var points []*models.Point
+	if response.ReferrerID != nil && response.ReferrerPoints > 0 {
+		points = append(points, &models.Point{
+			PointType:   models.PointTypeReferral,
+			UserID:      *response.ReferrerID,
+			Amount:      response.ReferrerPoints,
+			Description: helper.Sprintf("Poin referal dari transaksi %s", response.ReferenceNumber),
+		})
+	}
+	if response.RefereePoints > 0 {
+		points = append(points, &models.Point{
+			PointType:   models.PointTypeReferral,
+			UserID:      response.UserID,
+			Amount:      response.RefereePoints,
+			Description: helper.Sprintf("Poin referal transaksi %s", response.ReferenceNumber),
+		})
+	}
+	if response.PointsDiscount > 0 {
+		points = append(points, &models.Point{
+			PointType:   models.PointTypeDiscount,
+			UserID:      response.UserID,
+			Amount:      -response.PointsDiscount,
+			Description: helper.Sprintf("Potongan poin transaksi %s", response.ReferenceNumber),
+		})
+	}
+	for _, point := range points {
+		point.RecordStatus = models.RecordStatusActive
+		point.TransactionID = &response.ID
+		point.CreatedAt = models.NanoTime{Time: now}
+		point.UpdatedAt = point.CreatedAt
+		if _, err = q.pointRepository.CreatePoint(ctx, tx, point); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreatePoint")
 			return nil, err
 		}
 	}
@@ -963,23 +1005,203 @@ func (q *transactionService) AutoCompleteTransactions(ctx context.Context) error
 				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
 				return err
 			}
-			if _, err = q.userRepository.AddUserBalances(ctx, tx, buyer.ID, 0, 0, max(0, response.RefundAmount), now); err != nil {
+			if _, err = q.userRepository.AddUserBalances(ctx, tx, buyer.ID, 0, max(0, response.RefundAmount), now); err != nil {
 				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
 				return err
 			}
 		}
 		if response.ReferrerID != nil {
 			if buyer, ok := mapBuyers[*response.ReferrerID]; ok {
-				if _, err = q.userRepository.AddUserBalances(ctx, tx, buyer.ID, -response.ReferralPoints, response.RewardPointsDiscount, 0, now); err != nil {
+				if _, err = q.userRepository.AddUserBalances(ctx, tx, buyer.ID, response.ReferrerPoints, 0, now); err != nil {
 					helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
 					return err
 				}
 			}
 		}
-		// the referee's points, set when the transaction was created, go to their reward points once it completes
+		// the referee's points, set when the transaction was created, go to their points once it completes
 		if response.RefereePoints > 0 {
-			if _, err = q.userRepository.AddUserBalances(ctx, tx, response.UserID, 0, response.RefereePoints, 0, now); err != nil {
+			if _, err = q.userRepository.AddUserBalances(ctx, tx, response.UserID, response.RefereePoints, 0, now); err != nil {
 				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
+				return err
+			}
+		}
+		// the transaction's points go to the points history: the referral points it gave and the points it spent
+		var points []*models.Point
+		if response.ReferrerID != nil && response.ReferrerPoints > 0 {
+			points = append(points, &models.Point{
+				PointType:   models.PointTypeReferral,
+				UserID:      *response.ReferrerID,
+				Amount:      response.ReferrerPoints,
+				Description: helper.Sprintf("Poin referal dari transaksi %s", response.ReferenceNumber),
+			})
+		}
+		if response.RefereePoints > 0 {
+			points = append(points, &models.Point{
+				PointType:   models.PointTypeReferral,
+				UserID:      response.UserID,
+				Amount:      response.RefereePoints,
+				Description: helper.Sprintf("Poin referal transaksi %s", response.ReferenceNumber),
+			})
+		}
+		if response.PointsDiscount > 0 {
+			points = append(points, &models.Point{
+				PointType:   models.PointTypeDiscount,
+				UserID:      response.UserID,
+				Amount:      -response.PointsDiscount,
+				Description: helper.Sprintf("Potongan poin transaksi %s", response.ReferenceNumber),
+			})
+		}
+		for _, point := range points {
+			point.RecordStatus = models.RecordStatusActive
+			point.TransactionID = &response.ID
+			point.CreatedAt = models.NanoTime{Time: now}
+			point.UpdatedAt = point.CreatedAt
+			if _, err = q.pointRepository.CreatePoint(ctx, tx, point); err != nil {
+				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreatePoint")
+				return err
+			}
+		}
+	}
+	if err = tx.Commit(ctx); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		return err
+	}
+	return nil
+}
+
+// AccumulatePointEarnings gives buyers their shopping points. A buyer's first period starts on the day of their
+// first completed transaction and lasts points_accumulation_window_in_days days, each next period the same number
+// of days after it. Once a period's last day is over, the shopping cost of the transactions completed in it is
+// matched against point_earning_caps: the earned points are recorded in point_earnings (0 too, so the period isn't
+// counted again), added to the buyer's points and listed in the points history.
+func (q *transactionService) AccumulatePointEarnings(ctx context.Context) error {
+	ctxt := "TransactionService-AccumulatePointEarnings"
+	setting, err := q.settingRepository.FindSetting(ctx)
+	if errors.Is(err, models.ErrSettingNotFound) {
+		return nil
+	}
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
+		return err
+	}
+	days := int(setting.PointsAccumulationWindowInDays)
+	if days < 1 {
+		return nil
+	}
+	transactions, _, _, err := q.transactionRepository.FindTransactions(
+		ctx,
+		models.NewTransactionFilter().
+			WithTransactionStatuses(models.TransactionStatusCompleted),
+	)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindTransactions")
+		return err
+	}
+	mapTransactions := map[uuid.UUID][]*models.Transaction{}
+	for _, transaction := range transactions {
+		if transaction.CompletedAt != nil {
+			mapTransactions[transaction.UserID] = append(mapTransactions[transaction.UserID], transaction)
+		}
+	}
+	if len(mapTransactions) == 0 {
+		return nil
+	}
+	now := time.Now().In(time.Local)
+	tx, err := repositories.BeginTx(ctx)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		return err
+	}
+	defer func(ctx context.Context) {
+		if err = tx.Rollback(ctx); errors.Is(err, pgx.ErrTxClosed) {
+			err = nil
+		}
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
+		}
+	}(ctx)
+	for userID, userTransactions := range mapTransactions {
+		first := userTransactions[0].CompletedAt.In(time.Local)
+		for _, transaction := range userTransactions {
+			if completedAt := transaction.CompletedAt.In(time.Local); completedAt.Before(first) {
+				first = completedAt
+			}
+		}
+		pointEarnings, _, _, err := q.pointEarningRepository.FindPointEarnings(
+			ctx,
+			models.NewPointEarningFilter().
+				WithUserIDs(userID),
+		)
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPointEarnings")
+			return err
+		}
+		mapPeriods := make(map[int64]struct{}, len(pointEarnings))
+		for _, pointEarning := range pointEarnings {
+			mapPeriods[pointEarning.StartDate.UnixNano()] = struct{}{}
+		}
+		for start := time.Date(first.Year(), first.Month(), first.Day(), 0, 0, 0, 0, time.Local); ; start = start.AddDate(0, 0, days) {
+			end := start.AddDate(0, 0, days)
+			if end.After(now) {
+				break
+			}
+			if _, ok := mapPeriods[start.UnixNano()]; ok {
+				continue
+			}
+			var shoppingCost int64
+			for _, transaction := range userTransactions {
+				if !transaction.CompletedAt.Before(start) && transaction.CompletedAt.Before(end) {
+					shoppingCost += transaction.RevisedShoppingCost
+				}
+			}
+			var earnedPoints int64
+			if shoppingCost > 0 {
+				pointEarningCap, err := q.pointEarningCapRepository.FindPointEarningCap(
+					ctx,
+					models.NewPointEarningCapFilter().
+						WithRecordStatuses(models.RecordStatusActive).
+						WithShoppingCost(shoppingCost, shoppingCost),
+				)
+				if err != nil && !errors.Is(err, models.ErrPointEarningCapNotFound) {
+					helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPointEarningCap")
+					return err
+				}
+				if pointEarningCap != nil {
+					earnedPoints = pointEarningCap.EarnedPoints
+				}
+			}
+			if _, err = q.pointEarningRepository.CreatePointEarning(ctx, tx, &models.PointEarning{
+				UserID:    userID,
+				StartDate: models.NanoTime{Time: start},
+				EndDate:   models.NanoTime{Time: end},
+				Amount:    int(earnedPoints),
+				CreatedAt: models.NanoTime{Time: now},
+				UpdatedAt: models.NanoTime{Time: now},
+			}); err != nil {
+				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreatePointEarning")
+				return err
+			}
+			if earnedPoints < 1 {
+				continue
+			}
+			if _, err = q.userRepository.AddUserBalances(ctx, tx, userID, earnedPoints, 0, now); err != nil {
+				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
+				return err
+			}
+			if _, err = q.pointRepository.CreatePoint(ctx, tx, &models.Point{
+				RecordStatus: models.RecordStatusActive,
+				PointType:    models.PointTypeReward,
+				UserID:       userID,
+				Amount:       earnedPoints,
+				Description: helper.Sprintf(
+					"Poin belanja %s - %s",
+					start.Format("2 Jan 2006"),
+					end.AddDate(0, 0, -1).Format("2 Jan 2006"),
+				),
+				CreatedAt: models.NanoTime{Time: now},
+				UpdatedAt: models.NanoTime{Time: now},
+			}); err != nil {
+				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreatePoint")
 				return err
 			}
 		}

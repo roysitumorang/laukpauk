@@ -30,7 +30,7 @@ func init() {
 					, referrer_points_amount bigint NOT NULL
 					, referrer_points_slots bigint[] NOT NULL
 					, referee_points bigint NOT NULL
-					, reward_points_accumulation_window_in_days smallint NOT NULL
+					, points_accumulation_window_in_days smallint NOT NULL
 					, delivery_origin_longitude text NOT NULL
 					, delivery_origin_latitude text NOT NULL
 					, delivery_cost_per_km bigint NOT NULL
@@ -110,20 +110,20 @@ func init() {
 				),
 			}
 			setting := models.Setting{
-				VoucherEnabled:                       true,
-				ReferralPointsEnabled:                true,
-				ReferralPointsMinimumShoppingCost:    60_000,
-				ReferrerPointsAmount:                 25_000,
-				ReferrerPointsSlots:                  []int64{10_000, 15_000},
-				RewardPointsAccumulationWindowInDays: 30,
-				DeliveryOriginLongitude:              longitude,
-				DeliveryOriginLatitude:               latitude,
-				DeliveryCostPerKM:                    3_000,
-				DeliveryMaxDistanceKM:                15,
-				WhatsappPhoneNumber:                  "+628116099887",
-				PaymentTerms:                         models.Duration(24 * time.Hour),
-				MaximumDeliveryTime:                  models.Duration(4 * time.Hour),
-				TransactionAutoWithdrawalEnabled:     true,
+				VoucherEnabled:                    true,
+				ReferralPointsEnabled:             true,
+				ReferralPointsMinimumShoppingCost: 60_000,
+				ReferrerPointsAmount:              25_000,
+				ReferrerPointsSlots:               []int64{10_000, 15_000},
+				PointsAccumulationWindowInDays:    30,
+				DeliveryOriginLongitude:           longitude,
+				DeliveryOriginLatitude:            latitude,
+				DeliveryCostPerKM:                 3_000,
+				DeliveryMaxDistanceKM:             15,
+				WhatsappPhoneNumber:               "+628116099887",
+				PaymentTerms:                      models.Duration(24 * time.Hour),
+				MaximumDeliveryTime:               models.Duration(4 * time.Hour),
+				TransactionAutoWithdrawalEnabled:  true,
 				TransactionAutoWithdrawalWindowMin: new(models.NanoTime{Time: time.Date(
 					now.Year(),
 					now.Month(),
@@ -165,7 +165,7 @@ func init() {
 					, referrer_points_amount
 					, referrer_points_slots
 					, referee_points
-					, reward_points_accumulation_window_in_days
+					, points_accumulation_window_in_days
 					, delivery_origin_longitude
 					, delivery_origin_latitude
 					, delivery_cost_per_km
@@ -204,7 +204,7 @@ func init() {
 				setting.ReferrerPointsAmount,
 				setting.ReferrerPointsSlots,
 				setting.RefereePoints,
-				setting.RewardPointsAccumulationWindowInDays,
+				setting.PointsAccumulationWindowInDays,
 				setting.DeliveryOriginLongitude,
 				setting.DeliveryOriginLatitude,
 				setting.DeliveryCostPerKM,

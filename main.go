@@ -104,6 +104,16 @@ func main() {
 							return err
 						}
 						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("cron: entry added with ID %d", entryID), ctxt, "")
+						// shopping points, for every period whose last day is over: daily, just after midnight
+						if entryID, err = c.AddFunc("5 0 * * *", func() {
+							if err := service.TransactionService.AccumulatePointEarnings(ctx); err != nil {
+								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAccumulatePointEarnings")
+							}
+						}); err != nil {
+							helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrAddFunc")
+							return err
+						}
+						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("cron: entry added with ID %d", entryID), ctxt, "")
 						if entryID, err = c.AddFunc("* * * * *", func() {
 							if err := service.DeliveryPlanService.AutoUpdateDate(ctx); err != nil {
 								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAutoUpdateDate")
@@ -199,11 +209,11 @@ func main() {
 				},
 			}, {
 				Name:  "transaction",
-				Usage: "transaction autocomplete",
+				Usage: "transaction autocomplete|accumulate_points",
 				Action: func(ctx context.Context, cmd *cli.Command) error {
 					if cmd.Args().Len() == 0 ||
-						cmd.Args().First() != "autocomplete" {
-						return errors.New("requires a parameter: autocomplete")
+						(cmd.Args().First() != "autocomplete" && cmd.Args().First() != "accumulate_points") {
+						return errors.New("requires a parameter: autocomplete|accumulate_points")
 					}
 					now := time.Now()
 					err := helper.InitHelper()
@@ -215,6 +225,14 @@ func main() {
 					if err != nil {
 						helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrMakeHandler")
 						return err
+					}
+					if cmd.Args().First() == "accumulate_points" {
+						if err = service.TransactionService.AccumulatePointEarnings(ctx); err != nil {
+							helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAccumulatePointEarnings")
+							return err
+						}
+						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("shopping points accumulated successfully in %s", time.Since(now).String()), ctxt, "")
+						return nil
 					}
 					if err = service.TransactionService.AutoCompleteTransactions(ctx); err != nil {
 						helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAutoCompleteTransactions")

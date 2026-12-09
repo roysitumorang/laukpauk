@@ -80,8 +80,7 @@ type User struct {
 	UserLevel          string      `json:"user_level"`
 	ReferralCode       *string     `json:"referral_code"`
 	ReferrerID         *uuid.UUID  `json:"referrer_id"`
-	ReferralPoints     *int64      `json:"referral_points"`
-	RewardPoints       *int64      `json:"reward_points"`
+	Points             *int64      `json:"points"`
 	Wallet             *int64      `json:"wallet"`
 	CreatedBy          *uuid.UUID  `json:"-"`
 	CreatedAt          NanoTime    `json:"created_at"`
