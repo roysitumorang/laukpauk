@@ -1767,7 +1767,7 @@ await step('referral: the referee gets referee_points when the transaction compl
   const confirmation = (await apiAs(token, 'POST', '/v1/buyer/users/mobile_phone/confirmation')).json.data;
   await whatsappSays('+6281299990099', whatsappText(confirmation.whatsapp));
   await apiAs(token, 'POST', '/v1/buyer/users/mobile_phone/confirm', { challenge: confirmation.challenge });
-  sql(`UPDATE users SET wallet = 100000000, points = 0 WHERE username = 'tamuref'`);
+  sql(`UPDATE users SET wallet = 100000000, points = 1000 WHERE username = 'tamuref'`);
   const [variantId, price] = sql(`SELECT v.id, v.selling_price FROM product_variants v JOIN products p ON p.id = v.product_id
     WHERE v.record_status = 0 AND p.record_status = 0 AND p.ready_stock AND v.selling_price > 0 ORDER BY v.selling_price DESC LIMIT 1`).split('|');
   const quantity = Math.ceil((setting.referral_points_minimum_shopping_cost + 1) / Number(price));
@@ -1785,7 +1785,7 @@ await step('referral: the referee gets referee_points when the transaction compl
     cart_id: cart.json.data.id, items: cart.json.data.items.map((i) => ({ cart_item_id: i.id, buyer_note: '' })),
     recipient_name: 'Tamu Referal', recipient_mobile_phone: '081299990099', buyer_note: '',
     delivery_address_id: addressId, delivery_datetime: deliveryTime,
-    points_discounted: false, wallet_discounted: true, wallet_amount: 100000000, referral_code: referralCode,
+    points_discounted: true, wallet_discounted: true, wallet_amount: 100000000, referral_code: referralCode,
   });
   if (created.status >= 300) throw new Error(`transaction: ${created.status} ${created.json?.message}`);
   const id = created.json.data.id ?? created.json.data.transaction?.id;
@@ -1798,9 +1798,21 @@ await step('referral: the referee gets referee_points when the transaction compl
   const sellerToken = await page.evaluate(() => JSON.parse(localStorage.getItem('laukpauk.seller.session')).token);
   const completed = await apiAs(sellerToken, 'PUT', `/v1/seller/transactions/${id}/complete`);
   if (completed.status >= 300) throw new Error(`complete: ${completed.status} ${completed.json?.message}`);
+  const spent = Number(sql(`SELECT points_discount FROM transactions WHERE id = '${id}'`));
   const points = sql(`SELECT points FROM users WHERE username = 'tamuref'`);
-  console.log(`   referee points after completion: ${points}`);
-  if (Number(points) !== setting.referee_points) throw new Error(`referee reward points: ${points}`);
+  console.log(`   referee points after completion: ${points} (1000 - ${spent} spent + ${setting.referee_points})`);
+  if (Number(points) !== 1000 - spent + setting.referee_points) throw new Error(`referee points: ${points}`);
+  // the points history: the referee's referral and spent points, the referrer's referral points
+  const history = (await apiAs(token, 'GET', '/v1/buyer/points')).json?.data?.rows ?? [];
+  const referral = (await apiAs(token, 'GET', '/v1/buyer/points?point_type=0')).json?.data?.rows ?? [];
+  console.log(`   referee history: ${history.map((p) => `${p.point_type}:${p.amount}`).join(', ')}; referral tab ${referral.length}`);
+  const want = [`0:${setting.referee_points}`, ...(spent > 0 ? [`2:${-spent}`] : [])].sort().join(',');
+  if (history.map((p) => `${p.point_type}:${p.amount}`).sort().join(',') !== want || referral.length !== 1
+    || history.some((p) => p.transaction_id !== id)) throw new Error('the referee points history is wrong');
+  const badType = await apiAs(token, 'GET', '/v1/buyer/points?point_type=9');
+  if (badType.status !== 400 || badType.json?.message !== 'point_type: not found') throw new Error(`point_type 9: ${badType.status}`);
+  const referrerRow = sql(`SELECT point_type, amount FROM points WHERE transaction_id = '${id}' AND user_id = (SELECT id FROM users WHERE username = 'rina')`);
+  if (referrerRow !== `0|${setting.referrer_points_slots[0]}`) throw new Error(`referrer points row: ${referrerRow}`);
   const referrerAfter = Number(sql(`SELECT COALESCE(points, 0) FROM users WHERE username = 'rina'`));
   console.log(`   referrer points: ${referrerBefore} -> ${referrerAfter}`);
   if (referrerAfter - referrerBefore !== setting.referrer_points_slots[0]) throw new Error('the referrer did not gain referrer_points');
