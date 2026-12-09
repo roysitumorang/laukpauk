@@ -51,48 +51,48 @@ var MapUserLevels = map[string]struct{}{
 }
 
 type User struct {
-	RowNo                         int64      `json:"-"`
-	ID                            uuid.UUID  `json:"id"`
-	Role                          string     `json:"role"`
-	Status                        string     `json:"status"`
-	Name                          string     `json:"name"`
-	MobilePhoneConfirmationSentAt *NanoTime  `json:"-"`
-	MobilePhoneConfirmationToken  *string    `json:"-"`
-	MobilePhoneConfirmedAt        *NanoTime  `json:"mobile_phone_confirmed_at"`
-	MobilePhone                   string     `json:"mobile_phone"`
-	Username                      *string    `json:"username"`
-	EmailConfirmationSentAt       *NanoTime  `json:"-"`
-	EmailConfirmationToken        *string    `json:"-"`
-	EmailConfirmedAt              *NanoTime  `json:"email_confirmed_at"`
-	Email                         *string    `json:"email"`
-	EncryptedPassword             *string    `json:"-"`
-	PasswordResetSentAt           *NanoTime  `json:"-"`
-	PasswordResetToken            *string    `json:"-"`
-	PasswordChangedAt             *NanoTime  `json:"password_changed_at"`
-	SignInCount                   int        `json:"sign_in_count"`
-	CurrentSignInAt               *NanoTime  `json:"current_sign_in_at"`
-	LastSignInAt                  *NanoTime  `json:"last_sign_in_at"`
-	CurrentSignInIP               *string    `json:"current_sign_in_ip"`
-	LastSignInIP                  *string    `json:"last_sign_in_ip"`
-	FailedAttempts                int        `json:"failed_attempts"`
-	UnlockToken                   *string    `json:"-"`
-	LockedAt                      *NanoTime  `json:"locked_at"`
-	OtpSecret                     *string    `json:"-"`
-	OtpExpiredAt                  *NanoTime  `json:"-"`
-	Photo                         string     `json:"photo"`
-	UserLevel                     string     `json:"user_level"`
-	ReferralCode                  *string    `json:"referral_code"`
-	ReferrerID                    *uuid.UUID `json:"referrer_id"`
-	ReferralPoints                *int64     `json:"referral_points"`
-	RewardPoints                  *int64     `json:"reward_points"`
-	Wallet                        *int64     `json:"wallet"`
-	CreatedBy                     *uuid.UUID `json:"-"`
-	CreatedAt                     NanoTime   `json:"created_at"`
-	UpdatedBy                     *uuid.UUID `json:"-"`
-	UpdatedAt                     NanoTime   `json:"-"`
-	DeactivatedBy                 *uuid.UUID `json:"-"`
-	DeactivatedAt                 *NanoTime  `json:"-"`
-	DeactivationReason            *string    `json:"-"`
+	RowNo                   int64     `json:"-"`
+	ID                      uuid.UUID `json:"id"`
+	Role                    string    `json:"role"`
+	Status                  string    `json:"status"`
+	Name                    string    `json:"name"`
+	MobilePhoneConfirmedAt  *NanoTime `json:"mobile_phone_confirmed_at"`
+	MobilePhone             string    `json:"mobile_phone"`
+	Username                *string   `json:"username"`
+	EmailConfirmationSentAt *NanoTime `json:"-"`
+	EmailConfirmationToken  *string   `json:"-"`
+	EmailConfirmedAt        *NanoTime `json:"email_confirmed_at"`
+	Email                   *string   `json:"email"`
+	EncryptedPassword       *string   `json:"-"`
+	PasswordChangedAt       *NanoTime `json:"password_changed_at"`
+	SignInCount             int       `json:"sign_in_count"`
+	CurrentSignInAt         *NanoTime `json:"current_sign_in_at"`
+	LastSignInAt            *NanoTime `json:"last_sign_in_at"`
+	CurrentSignInIP         *string   `json:"current_sign_in_ip"`
+	LastSignInIP            *string   `json:"last_sign_in_ip"`
+	FailedAttempts          int       `json:"failed_attempts"`
+	LockedAt                *NanoTime `json:"locked_at"`
+	OtpSecret               *string   `json:"-"`
+	OtpExpiredAt            *NanoTime `json:"-"`
+	// a code the user sends from the account's WhatsApp: what it is for, the HMAC of the challenge the app polls
+	// with, and when the webhook received it
+	OtpPurpose         *OtpPurpose `json:"-"`
+	OtpChallenge       *string     `json:"-"`
+	OtpConfirmedAt     *NanoTime   `json:"-"`
+	Photo              string      `json:"photo"`
+	UserLevel          string      `json:"user_level"`
+	ReferralCode       *string     `json:"referral_code"`
+	ReferrerID         *uuid.UUID  `json:"referrer_id"`
+	ReferralPoints     *int64      `json:"referral_points"`
+	RewardPoints       *int64      `json:"reward_points"`
+	Wallet             *int64      `json:"wallet"`
+	CreatedBy          *uuid.UUID  `json:"-"`
+	CreatedAt          NanoTime    `json:"created_at"`
+	UpdatedBy          *uuid.UUID  `json:"-"`
+	UpdatedAt          NanoTime    `json:"-"`
+	DeactivatedBy      *uuid.UUID  `json:"-"`
+	DeactivatedAt      *NanoTime   `json:"-"`
+	DeactivationReason *string     `json:"-"`
 }
 
 func (q *User) Validate() error {
@@ -169,7 +169,6 @@ type UserFilter struct {
 	Username,
 	Email,
 	MobilePhone,
-	PasswordResetToken,
 	PaginationURL string
 	Locked      bool
 	Sortings    []Sorting
@@ -238,11 +237,6 @@ func (q *UserFilter) WithEmail(email string) *UserFilter {
 
 func (q *UserFilter) WithMobilePhone(mobilePhone string) *UserFilter {
 	q.MobilePhone = mobilePhone
-	return q
-}
-
-func (q *UserFilter) WithPasswordResetToken(passwordResetToken string) *UserFilter {
-	q.PasswordResetToken = passwordResetToken
 	return q
 }
 
@@ -315,9 +309,6 @@ type SignInRequest struct {
 	Login          string `json:"login"`
 	Base64Password string `json:"password"`
 	Password       string `json:"-"`
-	// Base64Otp is the code sent over WhatsApp when setting otp_required_for_login is on; empty asks for one
-	Base64Otp string `json:"otp"`
-	Otp       string `json:"-"`
 }
 
 func (q *SignInRequest) Validate() error {
@@ -332,52 +323,72 @@ func (q *SignInRequest) Validate() error {
 		return fmt.Errorf("password: %s", err.Error())
 	}
 	q.Password = password
-	if q.Base64Otp = strings.TrimSpace(q.Base64Otp); q.Base64Otp != "" {
-		if q.Otp, err = helper.Base64Decode(q.Base64Otp); err != nil {
-			return fmt.Errorf("otp: %s", err.Error())
-		}
-	}
 	return nil
 }
 
-type UnlockRequest struct {
-	Login       string `json:"login"`
-	Base64Token string `json:"token"`
-	Token       string `json:"-"`
+// OtpPurpose says what a code the user sends from the account's WhatsApp is for.
+type OtpPurpose string
+
+const (
+	OtpPurposeLogin                   OtpPurpose = "login"
+	OtpPurposeUnlock                  OtpPurpose = "unlock"
+	OtpPurposePasswordReset           OtpPurpose = "password_reset"
+	OtpPurposeMobilePhoneConfirmation OtpPurpose = "mobile_phone_confirmation"
+)
+
+// OtpState is where a code the user sends from the account's WhatsApp stands, for a poll with its challenge.
+type OtpState int
+
+const (
+	// OtpStateMismatch: no code for that purpose and challenge (none asked, replaced by a newer one, or another's)
+	OtpStateMismatch OtpState = iota
+	OtpStateExpired
+	OtpStateWaiting
+	OtpStateConfirmed
+)
+
+// WhatsappCode is what the app needs while it waits for the user to send code from the account's WhatsApp: the
+// code, a wa.me link that opens WhatsApp with a message holding it, and the challenge to poll with until
+// expired_at.
+type WhatsappCode struct {
+	Code      string   `json:"code"`
+	Challenge string   `json:"challenge"`
+	Whatsapp  string   `json:"whatsapp"`
+	ExpiredAt NanoTime `json:"expired_at"`
 }
 
-func (q *UnlockRequest) Validate() error {
-	if q.Login = strings.TrimSpace(q.Login); q.Login == "" {
-		return errors.New("login: is required")
-	}
-	if q.Base64Token = strings.TrimSpace(q.Base64Token); q.Base64Token == "" {
-		return errors.New("token: is required")
-	}
-	token, err := helper.Base64Decode(q.Base64Token)
-	if err != nil {
-		return fmt.Errorf("token: %s", err.Error())
-	}
-	q.Token = token
-	return nil
-}
-
-// PasswordResetRequest asks for a password reset code for login.
-type PasswordResetRequest struct {
+// WhatsappCodeRequest asks for a code to send from the account's WhatsApp, for login.
+type WhatsappCodeRequest struct {
 	Login string `json:"login"`
 }
 
-func (q *PasswordResetRequest) Validate() error {
+func (q *WhatsappCodeRequest) Validate() error {
 	if q.Login = strings.TrimSpace(q.Login); q.Login == "" {
 		return errors.New("login: is required")
 	}
 	return nil
 }
 
-// PasswordReset sets a new password with the reset code; token and password are base64 like sign-in's.
+// WhatsappCodePoll asks whether the code of challenge arrived from the WhatsApp of login.
+type WhatsappCodePoll struct {
+	Login     string `json:"login"`
+	Challenge string `json:"challenge"`
+}
+
+func (q *WhatsappCodePoll) Validate() error {
+	if q.Login = strings.TrimSpace(q.Login); q.Login == "" {
+		return errors.New("login: is required")
+	}
+	if q.Challenge = strings.TrimSpace(q.Challenge); q.Challenge == "" {
+		return errors.New("challenge: is required")
+	}
+	return nil
+}
+
+// PasswordReset sets a new password once the code of challenge arrived; password is base64 like sign-in's.
 type PasswordReset struct {
 	Login          string `json:"login"`
-	Base64Token    string `json:"token"`
-	Token          string `json:"-"`
+	Challenge      string `json:"challenge"`
 	Base64Password string `json:"password"`
 	Password       string `json:"-"`
 }
@@ -386,11 +397,8 @@ func (q *PasswordReset) Validate() (err error) {
 	if q.Login = strings.TrimSpace(q.Login); q.Login == "" {
 		return errors.New("login: is required")
 	}
-	if q.Base64Token = strings.TrimSpace(q.Base64Token); q.Base64Token == "" {
-		return errors.New("token: is required")
-	}
-	if q.Token, err = helper.Base64Decode(q.Base64Token); err != nil {
-		return fmt.Errorf("token: %s", err.Error())
+	if q.Challenge = strings.TrimSpace(q.Challenge); q.Challenge == "" {
+		return errors.New("challenge: is required")
 	}
 	if q.Base64Password = strings.TrimSpace(q.Base64Password); q.Base64Password == "" {
 		return errors.New("password: is required")
@@ -470,20 +478,15 @@ func (q *UserAccount) Validate(passwordRequired, addressRequired bool) error {
 	return nil
 }
 
+// MobilePhoneConfirmation asks whether the code of challenge arrived from the signed-in buyer's WhatsApp.
 type MobilePhoneConfirmation struct {
-	Base64Token string `json:"token"`
-	Token       string `json:"-"`
+	Challenge string `json:"challenge"`
 }
 
 func (q *MobilePhoneConfirmation) Validate() error {
-	if q.Base64Token = strings.TrimSpace(q.Base64Token); q.Base64Token == "" {
-		return errors.New("token: is required")
+	if q.Challenge = strings.TrimSpace(q.Challenge); q.Challenge == "" {
+		return errors.New("challenge: is required")
 	}
-	token, err := helper.Base64Decode(q.Base64Token)
-	if err != nil {
-		return fmt.Errorf("token: %s", err.Error())
-	}
-	q.Token = token
 	return nil
 }
 

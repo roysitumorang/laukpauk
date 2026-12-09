@@ -65,6 +65,13 @@ type UserRepository interface {
 		tx pgx.Tx,
 		userID uuid.UUID,
 	) (*models.User, error)
+	ConfirmOtp(
+		ctx context.Context,
+		tx pgx.Tx,
+		mobilePhone,
+		otpSecret string,
+		confirmedAt models.NanoTime,
+	) (int64, error)
 }
 
 type userRepository struct {
@@ -113,8 +120,6 @@ func (q *userRepository) FindUsers(
 		, role
 		, status
 		, name
-		, mobile_phone_confirmation_sent_at
-		, mobile_phone_confirmation_token
 		, mobile_phone_confirmed_at
 		, mobile_phone
 		, username
@@ -123,8 +128,6 @@ func (q *userRepository) FindUsers(
 		, email_confirmed_at
 		, email
 		, encrypted_password
-		, password_reset_sent_at
-		, password_reset_token
 		, password_changed_at
 		, sign_in_count
 		, current_sign_in_at
@@ -132,10 +135,12 @@ func (q *userRepository) FindUsers(
 		, current_sign_in_ip
 		, last_sign_in_ip
 		, failed_attempts
-		, unlock_token
 		, locked_at
 		, otp_secret
 		, otp_expired_at
+		, otp_purpose
+		, otp_challenge
+		, otp_confirmed_at
 		, photo
 		, user_level
 		, referral_code
@@ -203,8 +208,6 @@ func (q *userRepository) FindUsers(
 			&user.Role,
 			&user.Status,
 			&user.Name,
-			&user.MobilePhoneConfirmationSentAt,
-			&user.MobilePhoneConfirmationToken,
 			&user.MobilePhoneConfirmedAt,
 			&user.MobilePhone,
 			&user.Username,
@@ -213,8 +216,6 @@ func (q *userRepository) FindUsers(
 			&user.EmailConfirmedAt,
 			&user.Email,
 			&user.EncryptedPassword,
-			&user.PasswordResetSentAt,
-			&user.PasswordResetToken,
 			&user.PasswordChangedAt,
 			&user.SignInCount,
 			&user.CurrentSignInAt,
@@ -222,10 +223,12 @@ func (q *userRepository) FindUsers(
 			&user.CurrentSignInIP,
 			&user.LastSignInIP,
 			&user.FailedAttempts,
-			&user.UnlockToken,
 			&user.LockedAt,
 			&user.OtpSecret,
 			&user.OtpExpiredAt,
+			&user.OtpPurpose,
+			&user.OtpChallenge,
+			&user.OtpConfirmedAt,
 			&user.Photo,
 			&user.UserLevel,
 			&user.ReferralCode,
@@ -275,8 +278,6 @@ func (q *userRepository) FindUser(
 			, role
 			, status
 			, name
-			, mobile_phone_confirmation_sent_at
-			, mobile_phone_confirmation_token
 			, mobile_phone_confirmed_at
 			, mobile_phone
 			, username
@@ -285,8 +286,6 @@ func (q *userRepository) FindUser(
 			, email_confirmed_at
 			, email
 			, encrypted_password
-			, password_reset_sent_at
-			, password_reset_token
 			, password_changed_at
 			, sign_in_count
 			, current_sign_in_at
@@ -294,10 +293,12 @@ func (q *userRepository) FindUser(
 			, current_sign_in_ip
 			, last_sign_in_ip
 			, failed_attempts
-			, unlock_token
 			, locked_at
 			, otp_secret
 			, otp_expired_at
+			, otp_purpose
+			, otp_challenge
+			, otp_confirmed_at
 			, photo
 			, user_level
 			, referral_code
@@ -321,8 +322,6 @@ func (q *userRepository) FindUser(
 		&response.Role,
 		&response.Status,
 		&response.Name,
-		&response.MobilePhoneConfirmationSentAt,
-		&response.MobilePhoneConfirmationToken,
 		&response.MobilePhoneConfirmedAt,
 		&response.MobilePhone,
 		&response.Username,
@@ -331,8 +330,6 @@ func (q *userRepository) FindUser(
 		&response.EmailConfirmedAt,
 		&response.Email,
 		&response.EncryptedPassword,
-		&response.PasswordResetSentAt,
-		&response.PasswordResetToken,
 		&response.PasswordChangedAt,
 		&response.SignInCount,
 		&response.CurrentSignInAt,
@@ -340,10 +337,12 @@ func (q *userRepository) FindUser(
 		&response.CurrentSignInIP,
 		&response.LastSignInIP,
 		&response.FailedAttempts,
-		&response.UnlockToken,
 		&response.LockedAt,
 		&response.OtpSecret,
 		&response.OtpExpiredAt,
+		&response.OtpPurpose,
+		&response.OtpChallenge,
+		&response.OtpConfirmedAt,
 		&response.Photo,
 		&response.UserLevel,
 		&response.ReferralCode,
@@ -480,12 +479,6 @@ func (q *userRepository) buildCondition(request *models.UserFilter, sb *strings.
 		_, _ = fmt.Fprintf(sb, "mobile_phone = $%d", len(params))
 		conds = append(conds, sb.String())
 	}
-	if request.PasswordResetToken != "" {
-		params = append(params, request.PasswordResetToken)
-		sb.Reset()
-		_, _ = fmt.Fprintf(sb, "password_reset_token = $%d", len(params))
-		conds = append(conds, sb.String())
-	}
 	if len(conds) > 0 {
 		sb.Reset()
 		_, _ = sb.WriteString("WHERE")
@@ -513,8 +506,6 @@ func (q *userRepository) CreateUser(
 			role
 			, status
 			, name
-			, mobile_phone_confirmation_sent_at
-			, mobile_phone_confirmation_token
 			, mobile_phone_confirmed_at
 			, mobile_phone
 			, username
@@ -523,8 +514,6 @@ func (q *userRepository) CreateUser(
 			, email_confirmed_at
 			, email
 			, encrypted_password
-			, password_reset_sent_at
-			, password_reset_token
 			, password_changed_at
 			, sign_in_count
 			, current_sign_in_at
@@ -532,10 +521,12 @@ func (q *userRepository) CreateUser(
 			, current_sign_in_ip
 			, last_sign_in_ip
 			, failed_attempts
-			, unlock_token
 			, locked_at
 			, otp_secret
 			, otp_expired_at
+			, otp_purpose
+			, otp_challenge
+			, otp_confirmed_at
 			, photo
 			, user_level
 			, referral_code
@@ -554,14 +545,12 @@ func (q *userRepository) CreateUser(
 			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10
 			, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20
 			, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30
-			, $31, $32, $33, $34, $35, $36, $37, $38, $39, $40
+			, $31, $32, $33, $34, $35, $36, $37, $38
 		)
 		RETURNING id
 			, role
 			, status
 			, name
-			, mobile_phone_confirmation_sent_at
-			, mobile_phone_confirmation_token
 			, mobile_phone_confirmed_at
 			, mobile_phone
 			, username
@@ -570,8 +559,6 @@ func (q *userRepository) CreateUser(
 			, email_confirmed_at
 			, email
 			, encrypted_password
-			, password_reset_sent_at
-			, password_reset_token
 			, password_changed_at
 			, sign_in_count
 			, current_sign_in_at
@@ -579,10 +566,12 @@ func (q *userRepository) CreateUser(
 			, current_sign_in_ip
 			, last_sign_in_ip
 			, failed_attempts
-			, unlock_token
 			, locked_at
 			, otp_secret
 			, otp_expired_at
+			, otp_purpose
+			, otp_challenge
+			, otp_confirmed_at
 			, photo
 			, user_level
 			, referral_code
@@ -600,8 +589,6 @@ func (q *userRepository) CreateUser(
 		request.Role,
 		request.Status,
 		request.Name,
-		request.MobilePhoneConfirmationSentAt,
-		request.MobilePhoneConfirmationToken,
 		request.MobilePhoneConfirmedAt,
 		request.MobilePhone,
 		request.Username,
@@ -610,8 +597,6 @@ func (q *userRepository) CreateUser(
 		request.EmailConfirmedAt,
 		request.Email,
 		request.EncryptedPassword,
-		request.PasswordResetSentAt,
-		request.PasswordResetToken,
 		request.PasswordChangedAt,
 		request.SignInCount,
 		request.CurrentSignInAt,
@@ -619,10 +604,12 @@ func (q *userRepository) CreateUser(
 		request.CurrentSignInIP,
 		request.LastSignInIP,
 		request.FailedAttempts,
-		request.UnlockToken,
 		request.LockedAt,
 		request.OtpSecret,
 		request.OtpExpiredAt,
+		request.OtpPurpose,
+		request.OtpChallenge,
+		request.OtpConfirmedAt,
 		request.Photo,
 		request.UserLevel,
 		request.ReferralCode,
@@ -642,8 +629,6 @@ func (q *userRepository) CreateUser(
 		&response.Role,
 		&response.Status,
 		&response.Name,
-		&response.MobilePhoneConfirmationSentAt,
-		&response.MobilePhoneConfirmationToken,
 		&response.MobilePhoneConfirmedAt,
 		&response.MobilePhone,
 		&response.Username,
@@ -652,8 +637,6 @@ func (q *userRepository) CreateUser(
 		&response.EmailConfirmedAt,
 		&response.Email,
 		&response.EncryptedPassword,
-		&response.PasswordResetSentAt,
-		&response.PasswordResetToken,
 		&response.PasswordChangedAt,
 		&response.SignInCount,
 		&response.CurrentSignInAt,
@@ -661,10 +644,12 @@ func (q *userRepository) CreateUser(
 		&response.CurrentSignInIP,
 		&response.LastSignInIP,
 		&response.FailedAttempts,
-		&response.UnlockToken,
 		&response.LockedAt,
 		&response.OtpSecret,
 		&response.OtpExpiredAt,
+		&response.OtpPurpose,
+		&response.OtpChallenge,
+		&response.OtpConfirmedAt,
 		&response.Photo,
 		&response.UserLevel,
 		&response.ReferralCode,
@@ -739,26 +724,6 @@ func (q *userRepository) UpdateUser(
 		}
 		_, _ = fmt.Fprintf(sb, " name = $%d", n)
 	}
-	if (response.MobilePhoneConfirmationSentAt != nil && request.MobilePhoneConfirmationSentAt == nil) ||
-		(response.MobilePhoneConfirmationSentAt == nil && request.MobilePhoneConfirmationSentAt != nil) ||
-		(response.MobilePhoneConfirmationSentAt != nil && request.MobilePhoneConfirmationSentAt != nil &&
-			!response.MobilePhoneConfirmationSentAt.Equal(request.MobilePhoneConfirmationSentAt.Time)) {
-		params = append(params, request.MobilePhoneConfirmationSentAt)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " mobile_phone_confirmation_sent_at = $%d", n)
-	}
-	if (response.MobilePhoneConfirmationToken != nil && request.MobilePhoneConfirmationToken == nil) ||
-		(response.MobilePhoneConfirmationToken == nil && request.MobilePhoneConfirmationToken != nil) ||
-		(response.MobilePhoneConfirmationToken != nil && request.MobilePhoneConfirmationToken != nil &&
-			*response.MobilePhoneConfirmationToken != *request.MobilePhoneConfirmationToken) {
-		params = append(params, request.MobilePhoneConfirmationToken)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " mobile_phone_confirmation_token = $%d", n)
-	}
 	if (response.MobilePhoneConfirmedAt != nil && request.MobilePhoneConfirmedAt == nil) ||
 		(response.MobilePhoneConfirmedAt == nil && request.MobilePhoneConfirmedAt != nil) ||
 		(response.MobilePhoneConfirmedAt != nil && request.MobilePhoneConfirmedAt != nil &&
@@ -830,26 +795,6 @@ func (q *userRepository) UpdateUser(
 		}
 		_, _ = fmt.Fprintf(sb, " encrypted_password = $%d", n)
 	}
-	if (response.PasswordResetSentAt != nil && request.PasswordResetSentAt == nil) ||
-		(response.PasswordResetSentAt == nil && request.PasswordResetSentAt != nil) ||
-		(response.PasswordResetSentAt != nil && request.PasswordResetSentAt != nil &&
-			!response.PasswordResetSentAt.Equal(request.PasswordResetSentAt.Time)) {
-		params = append(params, request.PasswordResetSentAt)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " password_reset_sent_at = $%d", n)
-	}
-	if (response.PasswordResetToken != nil && request.PasswordResetToken == nil) ||
-		(response.PasswordResetToken == nil && request.PasswordResetToken != nil) ||
-		(response.PasswordResetToken != nil && request.PasswordResetToken != nil &&
-			*response.PasswordResetToken != *request.PasswordResetToken) {
-		params = append(params, request.PasswordResetToken)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " password_reset_token = $%d", n)
-	}
 	if (response.PasswordChangedAt != nil && request.PasswordChangedAt == nil) ||
 		(response.PasswordChangedAt == nil && request.PasswordChangedAt != nil) ||
 		(response.PasswordChangedAt != nil && request.PasswordChangedAt != nil &&
@@ -914,16 +859,6 @@ func (q *userRepository) UpdateUser(
 		}
 		_, _ = fmt.Fprintf(sb, " failed_attempts = $%d", n)
 	}
-	if (response.UnlockToken != nil && request.UnlockToken == nil) ||
-		(response.UnlockToken == nil && request.UnlockToken != nil) ||
-		(response.UnlockToken != nil && request.UnlockToken != nil &&
-			*response.UnlockToken != *request.UnlockToken) {
-		params = append(params, request.UnlockToken)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " unlock_token = $%d", n)
-	}
 	if (response.LockedAt != nil && request.LockedAt == nil) ||
 		(response.LockedAt == nil && request.LockedAt != nil) ||
 		(response.LockedAt != nil && request.LockedAt != nil &&
@@ -953,6 +888,36 @@ func (q *userRepository) UpdateUser(
 			_, _ = sb.WriteString(",")
 		}
 		_, _ = fmt.Fprintf(sb, " otp_expired_at = $%d", n)
+	}
+	if (response.OtpPurpose != nil && request.OtpPurpose == nil) ||
+		(response.OtpPurpose == nil && request.OtpPurpose != nil) ||
+		(response.OtpPurpose != nil && request.OtpPurpose != nil &&
+			*response.OtpPurpose != *request.OtpPurpose) {
+		params = append(params, request.OtpPurpose)
+		if n = len(params); n > 1 {
+			_, _ = sb.WriteString(",")
+		}
+		_, _ = fmt.Fprintf(sb, " otp_purpose = $%d", n)
+	}
+	if (response.OtpChallenge != nil && request.OtpChallenge == nil) ||
+		(response.OtpChallenge == nil && request.OtpChallenge != nil) ||
+		(response.OtpChallenge != nil && request.OtpChallenge != nil &&
+			*response.OtpChallenge != *request.OtpChallenge) {
+		params = append(params, request.OtpChallenge)
+		if n = len(params); n > 1 {
+			_, _ = sb.WriteString(",")
+		}
+		_, _ = fmt.Fprintf(sb, " otp_challenge = $%d", n)
+	}
+	if (response.OtpConfirmedAt != nil && request.OtpConfirmedAt == nil) ||
+		(response.OtpConfirmedAt == nil && request.OtpConfirmedAt != nil) ||
+		(response.OtpConfirmedAt != nil && request.OtpConfirmedAt != nil &&
+			!response.OtpConfirmedAt.Equal(request.OtpConfirmedAt.Time)) {
+		params = append(params, request.OtpConfirmedAt)
+		if n = len(params); n > 1 {
+			_, _ = sb.WriteString(",")
+		}
+		_, _ = fmt.Fprintf(sb, " otp_confirmed_at = $%d", n)
 	}
 	if response.Photo != request.Photo {
 		params = append(params, request.Photo)
@@ -1029,8 +994,6 @@ func (q *userRepository) UpdateUser(
 			, role
 			, status
 			, name
-			, mobile_phone_confirmation_sent_at
-			, mobile_phone_confirmation_token
 			, mobile_phone_confirmed_at
 			, mobile_phone
 			, username
@@ -1039,8 +1002,6 @@ func (q *userRepository) UpdateUser(
 			, email_confirmed_at
 			, email
 			, encrypted_password
-			, password_reset_sent_at
-			, password_reset_token
 			, password_changed_at
 			, sign_in_count
 			, current_sign_in_at
@@ -1048,10 +1009,12 @@ func (q *userRepository) UpdateUser(
 			, current_sign_in_ip
 			, last_sign_in_ip
 			, failed_attempts
-			, unlock_token
 			, locked_at
 			, otp_secret
 			, otp_expired_at
+			, otp_purpose
+			, otp_challenge
+			, otp_confirmed_at
 			, photo
 			, user_level
 			, referral_code
@@ -1073,8 +1036,6 @@ func (q *userRepository) UpdateUser(
 		&response.Role,
 		&response.Status,
 		&response.Name,
-		&response.MobilePhoneConfirmationSentAt,
-		&response.MobilePhoneConfirmationToken,
 		&response.MobilePhoneConfirmedAt,
 		&response.MobilePhone,
 		&response.Username,
@@ -1083,8 +1044,6 @@ func (q *userRepository) UpdateUser(
 		&response.EmailConfirmedAt,
 		&response.Email,
 		&response.EncryptedPassword,
-		&response.PasswordResetSentAt,
-		&response.PasswordResetToken,
 		&response.PasswordChangedAt,
 		&response.SignInCount,
 		&response.CurrentSignInAt,
@@ -1092,10 +1051,12 @@ func (q *userRepository) UpdateUser(
 		&response.CurrentSignInIP,
 		&response.LastSignInIP,
 		&response.FailedAttempts,
-		&response.UnlockToken,
 		&response.LockedAt,
 		&response.OtpSecret,
 		&response.OtpExpiredAt,
+		&response.OtpPurpose,
+		&response.OtpChallenge,
+		&response.OtpConfirmedAt,
 		&response.Photo,
 		&response.UserLevel,
 		&response.ReferralCode,
@@ -1192,8 +1153,6 @@ func (q *userRepository) AddUserBalances(
 			, role
 			, status
 			, name
-			, mobile_phone_confirmation_sent_at
-			, mobile_phone_confirmation_token
 			, mobile_phone_confirmed_at
 			, mobile_phone
 			, username
@@ -1202,8 +1161,6 @@ func (q *userRepository) AddUserBalances(
 			, email_confirmed_at
 			, email
 			, encrypted_password
-			, password_reset_sent_at
-			, password_reset_token
 			, password_changed_at
 			, sign_in_count
 			, current_sign_in_at
@@ -1211,10 +1168,12 @@ func (q *userRepository) AddUserBalances(
 			, current_sign_in_ip
 			, last_sign_in_ip
 			, failed_attempts
-			, unlock_token
 			, locked_at
 			, otp_secret
 			, otp_expired_at
+			, otp_purpose
+			, otp_challenge
+			, otp_confirmed_at
 			, photo
 			, user_level
 			, referral_code
@@ -1236,8 +1195,6 @@ func (q *userRepository) AddUserBalances(
 		&response.Role,
 		&response.Status,
 		&response.Name,
-		&response.MobilePhoneConfirmationSentAt,
-		&response.MobilePhoneConfirmationToken,
 		&response.MobilePhoneConfirmedAt,
 		&response.MobilePhone,
 		&response.Username,
@@ -1246,8 +1203,6 @@ func (q *userRepository) AddUserBalances(
 		&response.EmailConfirmedAt,
 		&response.Email,
 		&response.EncryptedPassword,
-		&response.PasswordResetSentAt,
-		&response.PasswordResetToken,
 		&response.PasswordChangedAt,
 		&response.SignInCount,
 		&response.CurrentSignInAt,
@@ -1255,10 +1210,12 @@ func (q *userRepository) AddUserBalances(
 		&response.CurrentSignInIP,
 		&response.LastSignInIP,
 		&response.FailedAttempts,
-		&response.UnlockToken,
 		&response.LockedAt,
 		&response.OtpSecret,
 		&response.OtpExpiredAt,
+		&response.OtpPurpose,
+		&response.OtpChallenge,
+		&response.OtpConfirmedAt,
 		&response.Photo,
 		&response.UserLevel,
 		&response.ReferralCode,
@@ -1320,15 +1277,12 @@ func (q *userRepository) AddFailedAttempts(
 		ctx,
 		`UPDATE users SET
 			failed_attempts = CASE WHEN locked_at IS NOT NULL AND locked_at <= $2 THEN 1 ELSE failed_attempts + 1 END
-			, unlock_token = CASE WHEN locked_at IS NOT NULL AND locked_at <= $2 THEN NULL ELSE unlock_token END
 			, locked_at = CASE WHEN locked_at IS NOT NULL AND locked_at <= $2 THEN NULL ELSE locked_at END
 		WHERE id = $1
 		RETURNING id
 			, role
 			, status
 			, name
-			, mobile_phone_confirmation_sent_at
-			, mobile_phone_confirmation_token
 			, mobile_phone_confirmed_at
 			, mobile_phone
 			, username
@@ -1337,8 +1291,6 @@ func (q *userRepository) AddFailedAttempts(
 			, email_confirmed_at
 			, email
 			, encrypted_password
-			, password_reset_sent_at
-			, password_reset_token
 			, password_changed_at
 			, sign_in_count
 			, current_sign_in_at
@@ -1346,10 +1298,12 @@ func (q *userRepository) AddFailedAttempts(
 			, current_sign_in_ip
 			, last_sign_in_ip
 			, failed_attempts
-			, unlock_token
 			, locked_at
 			, otp_secret
 			, otp_expired_at
+			, otp_purpose
+			, otp_challenge
+			, otp_confirmed_at
 			, photo
 			, user_level
 			, referral_code
@@ -1371,8 +1325,6 @@ func (q *userRepository) AddFailedAttempts(
 		&response.Role,
 		&response.Status,
 		&response.Name,
-		&response.MobilePhoneConfirmationSentAt,
-		&response.MobilePhoneConfirmationToken,
 		&response.MobilePhoneConfirmedAt,
 		&response.MobilePhone,
 		&response.Username,
@@ -1381,8 +1333,6 @@ func (q *userRepository) AddFailedAttempts(
 		&response.EmailConfirmedAt,
 		&response.Email,
 		&response.EncryptedPassword,
-		&response.PasswordResetSentAt,
-		&response.PasswordResetToken,
 		&response.PasswordChangedAt,
 		&response.SignInCount,
 		&response.CurrentSignInAt,
@@ -1390,10 +1340,12 @@ func (q *userRepository) AddFailedAttempts(
 		&response.CurrentSignInIP,
 		&response.LastSignInIP,
 		&response.FailedAttempts,
-		&response.UnlockToken,
 		&response.LockedAt,
 		&response.OtpSecret,
 		&response.OtpExpiredAt,
+		&response.OtpPurpose,
+		&response.OtpChallenge,
+		&response.OtpConfirmedAt,
 		&response.Photo,
 		&response.UserLevel,
 		&response.ReferralCode,
@@ -1432,8 +1384,6 @@ func (q *userRepository) LockUser(
 			, role
 			, status
 			, name
-			, mobile_phone_confirmation_sent_at
-			, mobile_phone_confirmation_token
 			, mobile_phone_confirmed_at
 			, mobile_phone
 			, username
@@ -1442,8 +1392,6 @@ func (q *userRepository) LockUser(
 			, email_confirmed_at
 			, email
 			, encrypted_password
-			, password_reset_sent_at
-			, password_reset_token
 			, password_changed_at
 			, sign_in_count
 			, current_sign_in_at
@@ -1451,10 +1399,12 @@ func (q *userRepository) LockUser(
 			, current_sign_in_ip
 			, last_sign_in_ip
 			, failed_attempts
-			, unlock_token
 			, locked_at
 			, otp_secret
 			, otp_expired_at
+			, otp_purpose
+			, otp_challenge
+			, otp_confirmed_at
 			, photo
 			, user_level
 			, referral_code
@@ -1478,8 +1428,6 @@ func (q *userRepository) LockUser(
 		&response.Role,
 		&response.Status,
 		&response.Name,
-		&response.MobilePhoneConfirmationSentAt,
-		&response.MobilePhoneConfirmationToken,
 		&response.MobilePhoneConfirmedAt,
 		&response.MobilePhone,
 		&response.Username,
@@ -1488,8 +1436,6 @@ func (q *userRepository) LockUser(
 		&response.EmailConfirmedAt,
 		&response.Email,
 		&response.EncryptedPassword,
-		&response.PasswordResetSentAt,
-		&response.PasswordResetToken,
 		&response.PasswordChangedAt,
 		&response.SignInCount,
 		&response.CurrentSignInAt,
@@ -1497,10 +1443,12 @@ func (q *userRepository) LockUser(
 		&response.CurrentSignInIP,
 		&response.LastSignInIP,
 		&response.FailedAttempts,
-		&response.UnlockToken,
 		&response.LockedAt,
 		&response.OtpSecret,
 		&response.OtpExpiredAt,
+		&response.OtpPurpose,
+		&response.OtpChallenge,
+		&response.OtpConfirmedAt,
 		&response.Photo,
 		&response.UserLevel,
 		&response.ReferralCode,
@@ -1524,4 +1472,34 @@ func (q *userRepository) LockUser(
 		return nil, err
 	}
 	return &response, nil
+}
+
+// ConfirmOtp marks the waiting, unexpired code of the account with mobilePhone confirmed when its HMAC is otpSecret,
+// and answers how many accounts changed.
+func (q *userRepository) ConfirmOtp(
+	ctx context.Context,
+	tx pgx.Tx,
+	mobilePhone,
+	otpSecret string,
+	confirmedAt models.NanoTime,
+) (int64, error) {
+	ctxt := "UserRepository-ConfirmOtp"
+	result, err := tx.Exec(
+		ctx,
+		`UPDATE users SET
+			otp_confirmed_at = $3
+			, updated_at = $3
+		WHERE mobile_phone = $1
+			AND otp_secret = $2
+			AND otp_expired_at > $3
+			AND otp_confirmed_at IS NULL`,
+		mobilePhone,
+		otpSecret,
+		confirmedAt,
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

@@ -15,24 +15,16 @@ var MapMessageSortings = map[string]struct{}{
 }
 
 // MessageType says what a message is for. MessageTypeText goes out as WhatsApp text, and
-// MessageTypeAccountLocked with its approved template, since it starts a conversation; every other type carries a
-// code, kept encrypted in the body, and goes out as text worded per type.
+// MessageTypeAccountLocked with its approved template, since it starts a conversation. Codes aren't sent: users
+// send them from the account's WhatsApp.
 const (
-	MessageTypeMobilePhoneConfirmation MessageType = "mobile_phone_confirmation"
-	MessageTypeUnlock                  MessageType = "unlock"
-	MessageTypePasswordReset           MessageType = "password_reset"
-	MessageTypeLogin                   MessageType = "login"
-	MessageTypeAccountLocked           MessageType = "account_locked"
-	MessageTypeText                    MessageType = "text"
+	MessageTypeAccountLocked MessageType = "account_locked"
+	MessageTypeText          MessageType = "text"
 )
 
 var MapMessageTypes = map[MessageType]struct{}{
-	MessageTypeMobilePhoneConfirmation: {},
-	MessageTypeUnlock:                  {},
-	MessageTypePasswordReset:           {},
-	MessageTypeLogin:                   {},
-	MessageTypeAccountLocked:           {},
-	MessageTypeText:                    {},
+	MessageTypeAccountLocked: {},
+	MessageTypeText:          {},
 }
 
 const (

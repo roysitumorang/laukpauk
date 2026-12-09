@@ -41,10 +41,7 @@ var (
 	kafkaBrokers           []string
 	loginMaxFailedAttempts int
 	loginLockoutDuration,
-	passwordResetTokenAge,
-	passwordResetResendInterval,
-	loginOtpTokenAge,
-	loginOtpResendInterval,
+	whatsappCodeAge,
 	accessTokenAge time.Duration
 	shortUniqueIDs      *sqids.Sqids
 	privateKey          *rsa.PrivateKey
@@ -90,33 +87,12 @@ var (
 		if loginLockoutDuration, err = time.ParseDuration(envLoginLockoutDuration); err != nil {
 			return
 		}
-		envPasswordResetTokenAge, ok := os.LookupEnv("PASSWORD_RESET_TOKEN_AGE")
-		if !ok || envPasswordResetTokenAge == "" {
-			return errors.New("env PASSWORD_RESET_TOKEN_AGE is required")
+		envWhatsappCodeAge, ok := os.LookupEnv("WHATSAPP_CODE_AGE")
+		if !ok || envWhatsappCodeAge == "" {
+			return errors.New("env WHATSAPP_CODE_AGE is required")
 		}
-		if passwordResetTokenAge, err = time.ParseDuration(envPasswordResetTokenAge); err != nil || passwordResetTokenAge <= 0 {
-			return errors.New("env PASSWORD_RESET_TOKEN_AGE requires a positive duration")
-		}
-		envPasswordResetResendInterval, ok := os.LookupEnv("PASSWORD_RESET_RESEND_INTERVAL")
-		if !ok || envPasswordResetResendInterval == "" {
-			return errors.New("env PASSWORD_RESET_RESEND_INTERVAL is required")
-		}
-		if passwordResetResendInterval, err = time.ParseDuration(envPasswordResetResendInterval); err != nil || passwordResetResendInterval < 0 {
-			return errors.New("env PASSWORD_RESET_RESEND_INTERVAL requires a duration, min. 0")
-		}
-		envLoginOtpTokenAge, ok := os.LookupEnv("LOGIN_OTP_TOKEN_AGE")
-		if !ok || envLoginOtpTokenAge == "" {
-			return errors.New("env LOGIN_OTP_TOKEN_AGE is required")
-		}
-		if loginOtpTokenAge, err = time.ParseDuration(envLoginOtpTokenAge); err != nil || loginOtpTokenAge <= 0 {
-			return errors.New("env LOGIN_OTP_TOKEN_AGE requires a positive duration")
-		}
-		envLoginOtpResendInterval, ok := os.LookupEnv("LOGIN_OTP_RESEND_INTERVAL")
-		if !ok || envLoginOtpResendInterval == "" {
-			return errors.New("env LOGIN_OTP_RESEND_INTERVAL is required")
-		}
-		if loginOtpResendInterval, err = time.ParseDuration(envLoginOtpResendInterval); err != nil || loginOtpResendInterval < 0 {
-			return errors.New("env LOGIN_OTP_RESEND_INTERVAL requires a duration, min. 0")
+		if whatsappCodeAge, err = time.ParseDuration(envWhatsappCodeAge); err != nil || whatsappCodeAge <= 0 {
+			return errors.New("env WHATSAPP_CODE_AGE requires a positive duration")
 		}
 		envSqidsMinLength, ok := os.LookupEnv("SQIDS_MIN_LENGTH")
 		if !ok || envSqidsMinLength == "" {
@@ -289,20 +265,9 @@ func GetLoginLockoutDuration() time.Duration {
 	return loginLockoutDuration
 }
 
-func GetPasswordResetTokenAge() time.Duration {
-	return passwordResetTokenAge
-}
-
-func GetPasswordResetResendInterval() time.Duration {
-	return passwordResetResendInterval
-}
-
-func GetLoginOtpTokenAge() time.Duration {
-	return loginOtpTokenAge
-}
-
-func GetLoginOtpResendInterval() time.Duration {
-	return loginOtpResendInterval
+// GetWhatsappCodeAge is how long a code the user sends from the account's WhatsApp stays valid.
+func GetWhatsappCodeAge() time.Duration {
+	return whatsappCodeAge
 }
 
 func GetAccessTokenAge() time.Duration {
