@@ -66,6 +66,7 @@ func (q *settingRepository) FindSetting(
 			, bank_account_number
 			, bank_account_holder
 			, privacy_policy_url
+			, minimum_payout_amount
 			, payment_terms
 			, maximum_delivery_time
 			, transaction_auto_cancellation_enabled
@@ -103,6 +104,7 @@ func (q *settingRepository) FindSetting(
 		&response.BankAccountNumber,
 		&response.BankAccountHolder,
 		&response.PrivacyPolicyURL,
+		&response.MinimumPayoutAmount,
 		&response.PaymentTerms,
 		&response.MaximumDeliveryTime,
 		&response.TransactionAutoCancellationEnabled,
@@ -159,6 +161,7 @@ func (q *settingRepository) UpdateSetting(
 			, bank_account_number
 			, bank_account_holder
 			, privacy_policy_url
+			, minimum_payout_amount
 			, payment_terms
 			, maximum_delivery_time
 			, transaction_auto_cancellation_enabled
@@ -197,6 +200,7 @@ func (q *settingRepository) UpdateSetting(
 		&response.BankAccountNumber,
 		&response.BankAccountHolder,
 		&response.PrivacyPolicyURL,
+		&response.MinimumPayoutAmount,
 		&response.PaymentTerms,
 		&response.MaximumDeliveryTime,
 		&response.TransactionAutoCancellationEnabled,
@@ -356,6 +360,13 @@ func (q *settingRepository) UpdateSetting(
 		}
 		_, _ = fmt.Fprintf(sb, " privacy_policy_url = $%d", n)
 	}
+	if response.MinimumPayoutAmount != request.MinimumPayoutAmount {
+		params = append(params, request.MinimumPayoutAmount)
+		if n = len(params); n > 1 {
+			_, _ = sb.WriteString(",")
+		}
+		_, _ = fmt.Fprintf(sb, " minimum_payout_amount = $%d", n)
+	}
 	if response.PaymentTerms != request.PaymentTerms {
 		params = append(params, request.PaymentTerms)
 		if n = len(params); n > 1 {
@@ -489,6 +500,7 @@ func (q *settingRepository) UpdateSetting(
 			, bank_account_number
 			, bank_account_holder
 			, privacy_policy_url
+			, minimum_payout_amount
 			, payment_terms
 			, maximum_delivery_time
 			, transaction_auto_cancellation_enabled
@@ -527,6 +539,7 @@ func (q *settingRepository) UpdateSetting(
 		&response.BankAccountNumber,
 		&response.BankAccountHolder,
 		&response.PrivacyPolicyURL,
+		&response.MinimumPayoutAmount,
 		&response.PaymentTerms,
 		&response.MaximumDeliveryTime,
 		&response.TransactionAutoCancellationEnabled,
