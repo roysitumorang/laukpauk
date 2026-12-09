@@ -9,7 +9,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: roysitumorang/laukpauk-migration
-          ref: 6786fa7be22d2bfa473fe7f7ef0f3b797fb04a27
+          ref: af5938c824224bac1a907133abca3cd5a66caef0
       - run: sudo apt-get update >/dev/null && sudo apt-get install -y libwebp-dev >/dev/null
       - uses: actions/setup-go@v5
         with:
