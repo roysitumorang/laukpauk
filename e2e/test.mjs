@@ -2466,6 +2466,29 @@ await step('contents (seller app): a home section and its products', async () =>
   await apiAs(sellerToken, 'DELETE', `/v1/seller/contents/${sql(`SELECT id FROM contents WHERE title = 'Sayur Pilihan E2E' AND record_status = 0`)}`);
 });
 
+await step('invoices: the buyer and the seller open an order invoice page (API)', async () => {
+  const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
+  const sellerToken = await page.evaluate(() => JSON.parse(localStorage.getItem('laukpauk.seller.session')).token);
+  const token = (await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login: 'tamuref', password: Buffer.from('rahasia123').toString('base64') })).json.data.id_token;
+  const [mine, ref] = sql(`SELECT t.id, t.reference_number FROM transactions t JOIN users u ON u.id = t.user_id WHERE u.username = 'tamuref' ORDER BY (t.processed_at IS NOT NULL) DESC, t.created_at DESC LIMIT 1`).split('|');
+  const other = sql(`SELECT t.id FROM transactions t JOIN users u ON u.id = t.user_id WHERE u.username <> 'tamuref' LIMIT 1`);
+  const get = (tok, path) => page.evaluate(async ({ tok, path }) => {
+    const r = await fetch('http://localhost:19000' + path, { headers: { Authorization: `Bearer ${tok}` } });
+    return { status: r.status, type: r.headers.get('content-type'), body: await r.text() };
+  }, { tok, path });
+  const buyer = await get(token, `/v1/buyer/transactions/${mine}/invoice`);
+  const notMine = other ? await get(token, `/v1/buyer/transactions/${other}/invoice`) : { status: 404 };
+  const seller = await get(sellerToken, `/v1/seller/transactions/${mine}/invoice`);
+  const anonymous = await page.evaluate(async (path) => (await fetch('http://localhost:19000' + path)).status, `/v1/buyer/transactions/${mine}/invoice`);
+  console.log(`   invoice ${ref}: buyer ${buyer.status} ${buyer.type}, another buyer's ${notMine.status}, seller ${seller.status}, no token ${anonymous}`);
+  if (buyer.status !== 200 || !/text\/html/.test(buyer.type) || !buyer.body.includes(ref) || !buyer.body.includes('Total pembayaran')
+    || notMine.status !== 404 || seller.status !== 200 || seller.body !== buyer.body || anonymous !== 401) throw new Error('invoice pages');
+  const view = await browser.newPage({ viewport: { width: 820, height: 1100 } });
+  await view.setContent(buyer.body);
+  await view.screenshot({ path: 'shots/invoice.png', fullPage: true });
+  await view.close();
+});
+
 await step('signs out', async () => {
   await page.getByRole('button', { name: 'Keluar' }).click();
   await page.waitForURL(/#\/login/);
