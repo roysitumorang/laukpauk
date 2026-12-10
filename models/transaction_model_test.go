@@ -133,8 +133,8 @@ func TestRevisePromotionComesOffTheRevisedItems(t *testing.T) {
 		},
 	}
 	q.Revise()
-	if q.RevisedPaymentAmount != 0 || q.RefundAmount != 20000 {
-		t.Fatalf("RevisedPaymentAmount = %d, RefundAmount = %d, want 0 and 20000", q.RevisedPaymentAmount, q.RefundAmount)
+	if q.RevisedPaymentAmount != 0 || q.RevisionRefund != 20000 {
+		t.Fatalf("RevisedPaymentAmount = %d, RevisionRefund = %d, want 0 and 20000", q.RevisedPaymentAmount, q.RevisionRefund)
 	}
 }
 

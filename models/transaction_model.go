@@ -154,7 +154,9 @@ type Transaction struct {
 	RevisedShoppingCost             int64              `json:"revised_shopping_cost"`
 	RevisedDiscountedShoppingCost   int64              `json:"revised_discounted_shopping_cost"`
 	RevisedPaymentAmount            int64              `json:"revised_payment_amount"`
-	RefundAmount                    int64              `json:"refund_amount"`
+	RevisionRefund                  int64              `json:"revision_refund"`
+	CancellationRefund              int64              `json:"cancellation_refund"`
+	PointsRefund                    int64              `json:"points_refund"`
 	ShippedBy                       *uuid.UUID         `json:"shipped_by"`
 	ShippedAt                       *NanoTime          `json:"shipped_at"`
 	DeliveryActualCost              int64              `json:"delivery_actual_cost"`
@@ -356,7 +358,7 @@ func (q *Transaction) Revise() {
 		}
 	}
 	q.RevisedPaymentAmount = q.RevisedDiscountedShoppingCost + q.DiscountedDeliveryEstimatedCost
-	q.RefundAmount = q.PaymentAmount - q.RevisedPaymentAmount
+	q.RevisionRefund = q.PaymentAmount - q.RevisedPaymentAmount
 }
 
 // promotionDeduction is the promotion's discount taken off a shopping cost: at most that cost, 0 without a promotion.
