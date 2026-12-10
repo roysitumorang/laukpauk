@@ -32,7 +32,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 - [PushApi](#pushapi) (2)
 - [RecipeApi](#recipeapi) (3)
 - [SettingApi](#settingapi) (1)
-- [TransactionApi](#transactionapi) (5)
+- [TransactionApi](#transactionapi) (4)
 - [UserApi](#userapi) (9)
 - [VoucherApi](#voucherapi) (2)
 
@@ -95,7 +95,6 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 | GET | `data.links.next` of `buyer/transactions` | yes | `TransactionApi.buyerTransactionsPage` |
 | GET | `buyer/transactions/{id}` | yes | `TransactionApi.buyerTransaction` |
 | PUT | `buyer/transactions/{id}/receive` | yes | `TransactionApi.receive` |
-| POST | `Transaksi/belanjaUlang/{id}` | no | `TransactionApi.reorder` |
 | GET | `buyer/users/me` | yes | `UserApi.me` |
 | GET | `buyer/wallets` | yes | `UserApi.wallets` |
 | GET | `data.links.next` of `buyer/wallets` | yes | `UserApi.walletsPage` |
@@ -1850,7 +1849,9 @@ Response (`BuyerTransactionResponses.Page`):
         "created_at": "2026-11-25T21:00:00+07:00",
         "cancellation_reason": null,
         "revised_payment_amount": 45000,
-        "refund_amount": 5000,
+        "revision_refund": 5000,
+        "cancellation_refund": 0,
+        "points_refund": 0,
         "items": [
           {
             "id": "string",
@@ -1882,7 +1883,7 @@ The next page, requested as is when the list is scrolled to the end. Same respon
 
 App method: `TransactionApi.buyerTransaction`.
 
-"Detail Transaksi" and its "Daftar Belanjaan" (also opened from the order success screen), and Repeat Order ("Belanja Lagi"), which shows its `reference_number` and, for each item with a `product_variant_id`, the name, `quantity`, `stock_unit`, `subtotal` and `buyer_note`; "Masukkan ke keranjang" adds those items with `POST buyer/cart` ([laukpauk-mobile#85](https://github.com/roysitumorang/laukpauk-mobile/pull/85), [#86](https://github.com/roysitumorang/laukpauk-mobile/pull/86)). Detail Transaksi shows the status, `reference_number`, `payment_channel_name`, `buyer_note`, `delivery_street_address` (+ `delivery_street_address_note`), the delivery day and time, and the breakdown: items total (`shopping_cost`), the voucher on the shopping or delivery cost (`voucher_type`), points, wallet, delivery cost, `payment_amount`, and when different the revised total and `refund_amount`; while unpaid also `payment_virtual_account_number` and `payment_due_date`. Cancelled or withdrawn orders show `withdrawal_reason`. Each item shows its name, quantity and unit, `revised_subtotal` (struck through when `out_of_stock`), the revised quantity when it changed, and the buyer's and seller's notes. `404` shows "not found".
+"Detail Transaksi" and its "Daftar Belanjaan" (also opened from the order success screen), and Repeat Order ("Pesan Lagi" on a completed or cancelled order, in Pesanan Saya and Detail Transaksi; it replaced `Transaksi/belanjaUlang`, the cancelled order's "Belanja Ulang"), which shows its `reference_number` and, for each item with a `product_variant_id`, the name, `quantity`, `stock_unit`, `subtotal` and `buyer_note`; "Masukkan ke keranjang" adds those items with `POST buyer/cart` ([laukpauk-mobile#85](https://github.com/roysitumorang/laukpauk-mobile/pull/85), [#86](https://github.com/roysitumorang/laukpauk-mobile/pull/86)). Detail Transaksi shows the status, `reference_number`, `payment_channel_name`, `buyer_note`, `delivery_street_address` (+ `delivery_street_address_note`), the delivery day and time, and the breakdown: items total (`shopping_cost`), the voucher on the shopping or delivery cost (`voucher_type`), points, wallet, delivery cost, `payment_amount`, and when different the revised total and `revision_refund` ("Selisih Revisi ke Dompet": what the seller's revisions took off, credited to the wallet when the order completes); while unpaid also `payment_virtual_account_number` and `payment_due_date`. Cancelled orders show `cancellation_reason`, and what the cancellation gave back: `cancellation_refund` ("Dana dikembalikan ke dompet": the payment when paid, plus the wallet the order used) and `points_refund` ("Poin dikembalikan"), read only and summed from the order's own wallet and points history rows, so they match Histori Dompet and Histori Poin; the box is hidden when both are 0. Each item shows its name, quantity and unit, `revised_subtotal` (struck through when `out_of_stock`), the revised quantity when it changed, and the buyer's and seller's notes. `404` shows "not found".
 
 Request:
 
@@ -1919,32 +1920,6 @@ Content-Type: application/json
 ```
 
 Response (`BuyerTransactionResponses.One`): the transaction, as `GET buyer/transactions/{id}`, with `"sub_status": 6`, `"received_at"` and `"complaint": "Tahunya hancur"`; `message` is "complaint sent successfully" (or "transaction received successfully" without a complaint).
-
-### `POST Transaksi/belanjaUlang/{id}`
-
-App method: `TransactionApi.reorder`.
-
-Request:
-
-```http
-POST Transaksi/belanjaUlang/{id}
-Content-Type: application/json
-
-{
-  "dayDelivery": "Hari Pengantaran",
-  "jadwalDeliveryCode": "<jadwalDeliveryCode>",
-  "cartCode": "<cartCode>"
-}
-```
-
-Response (`TransaksiResponses.BelanjaUlang`):
-
-```json
-{
-  "statusBelanjaUlang": true,
-  "message": "string"
-}
-```
 
 ## UserApi
 
@@ -2005,7 +1980,7 @@ Histori Dompet: the signed-in buyer's wallet history, newest first. Every change
 |---|---|---|---|
 | 0 | payment: wallet spent on a transaction | Potongan Transaksi | negative |
 | 1 | cancellation refund: a cancelled transaction's `payment_amount` when it was paid, plus the wallet it spent | Pengembalian Dana | positive |
-| 2 | revision refund: a completed transaction's `refund_amount` | Pengembalian Revisi | positive |
+| 2 | revision refund: a completed transaction's `revision_refund` | Pengembalian Revisi | positive |
 | 3 | payout to the buyer's bank | Penarikan | negative |
 | 4 | a rejected payout given back | Penarikan Ditolak | positive |
 
