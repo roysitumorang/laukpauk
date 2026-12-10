@@ -2019,7 +2019,7 @@ Response (`BuyerTransactionResponses.One`): the transaction, as `GET buyer/trans
 
 App method: `UserApi.me`.
 
-The signed-in buyer, used by the Akun dashboard, Profil Saya, Kode Referal, the home wallet card (wallet and points), checkout (name, phone, address, wallet and points in one request) and the auth screens (phone number). The app reads `name`, `username`, `address`, `mobile_phone`, `mobile_phone_confirmed_at`, `photo` (a full URL, or a legacy file name in the user folder), `referral_code`, `created_at` (shown as "24 November 2026"), `wallet` (the dompet balance), `points` (the buyer's points) and `unread_notifications` (the bell badge: notifications sent to the buyer and not read yet); null is shown as 0. Replaces `User/getDetailUser`, `User/getTotalDompet` and `Point/getPoint`.
+The signed-in buyer, used by the Akun dashboard, Profil Saya, Kode Referal, the home wallet card (wallet and points), checkout (name, phone, address, wallet and points in one request) and the auth screens (phone number). The app reads `name`, `username`, `address`, `mobile_phone`, `mobile_phone_confirmed_at`, `photo` (a full URL), `referral_code`, `created_at` (shown as "24 November 2026"), `wallet` (the dompet balance), `points` (the buyer's points) and `unread_notifications` (the bell badge: notifications sent to the buyer and not read yet); null is shown as 0. Replaces `User/getDetailUser`, `User/getTotalDompet` and `Point/getPoint`.
 
 Request:
 
@@ -2050,7 +2050,7 @@ Response (`AccountResponses.Me`):
     "last_sign_in_ip": "string",
     "failed_attempts": 0,
     "locked_at": null,
-    "photo": "",
+    "photo": "https://sadia.id/images/buyer-default.png",
     "user_level": "string",
     "referral_code": "BUDI01",
     "referrer_id": null,
@@ -2301,7 +2301,7 @@ Response:
 
 App method: `UserApi.updateMe`.
 
-Profil Saya: "Simpan Perubahan Data Anda" sends `name` and `username` (the photo stays); "Simpan foto" sends them with the `photo` filename `POST buyer/photos/users` answered. An empty or missing `photo` keeps the current one, and the replaced photo is deleted. Answers `200` with the updated user in `data` (as `GET buyer/users/me`); `422 username: already exists`, shown as "Username itu sudah dipakai akun lain.", `422 photo: not found` for a photo the buyer didn't upload, `400` for a missing name or username, or a username with spaces or `@`.
+Profil Saya: "Simpan Perubahan Data Anda" sends `name` and `username` (the photo stays); "Simpan foto" sends them with the `photo` filename `POST buyer/photos/users` answered. An empty or missing `photo` keeps the current one, and the replaced photo is deleted. Answers `200` with the updated user in `data` (as `GET buyer/users/me`, `photo` a full URL; send the filename, never the URL); `422 username: already exists`, shown as "Username itu sudah dipakai akun lain.", `422 photo: not found` for a photo the buyer didn't upload, `400` for a missing name or username, or a username with spaces or `@`.
 
 Request:
 
