@@ -244,7 +244,9 @@ export async function renderTransaction({ id }, _query, isCurrent) {
             ${breakdownRow('Ongkos kirim', t.delivery_estimated_cost)}
             ${breakdownRow('Total dibayar', t.payment_amount, { strong: true })}
             ${revised && t.revised_payment_amount !== t.payment_amount ? breakdownRow('Total setelah revisi', t.revised_payment_amount, { strong: true }) : ''}
-            ${t.refund_amount ? breakdownRow('Dikembalikan ke pembeli', t.refund_amount) : ''}
+            ${t.revision_refund ? breakdownRow('Selisih revisi ke dompet pembeli', t.revision_refund) : ''}
+            ${t.cancellation_refund ? breakdownRow('Dikembalikan ke dompet pembeli', t.cancellation_refund) : ''}
+            ${t.points_refund ? html`<dt class="col-7">Poin dikembalikan</dt><dd class="col-5 mb-1">${number(t.points_refund)}</dd>` : ''}
           </dl>
           <p class="small text-secondary mb-0 mt-2">${t.payment_channel_name ? html`Pembayaran: ${t.payment_channel_name}` : ''}
             ${t.payment_status ? html` · ${t.payment_status}` : ''}</p></div>
