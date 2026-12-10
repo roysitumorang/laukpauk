@@ -135,6 +135,14 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 			externalApiCallTimeoutDuration,
 		)
 	}
+	if os.Getenv("KASERA_PAY_KEY") != "" {
+		paymentGateways[models.PaymentGatewayKasera] = externals.NewKaseraClient(
+			os.Getenv("KASERA_PAY_BASE_URL"),
+			os.Getenv("KASERA_PAY_KEY"),
+			os.Getenv("KASERA_PAY_WEBHOOK_SECRET"),
+			externalApiCallTimeoutDuration,
+		)
+	}
 	paymentGateway, ok := models.MapPaymentGateways[strings.ToLower(os.Getenv("PAYMENT_GATEWAY"))]
 	if !ok {
 		return nil, errors.New("env PAYMENT_GATEWAY: xendit, kasera or doku")
@@ -230,7 +238,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 	cartService := services.NewCartService(cartRepository)
 	transactionCounterService := services.NewTransactionCounterService(transactionCounterRepository)
 	deliveryAddressService := services.NewDeliveryAddressService(deliveryAddressRepository)
-	paymentChannelService := services.NewPaymentChannelService(paymentChannelRepository, paymentGateway)
+	paymentChannelService := services.NewPaymentChannelService(paymentChannelRepository, paymentGateway, paymentGateways)
 	bannerService := services.NewBannerService(bannerRepository)
 	notificationService := services.NewNotificationService(
 		notificationRepository,
