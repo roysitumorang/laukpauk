@@ -20,7 +20,7 @@ const (
 	WalletTransferTypePayment WalletTransferType = iota
 	// given back when a transaction is cancelled: its payment_amount when paid, and the wallet it used
 	WalletTransferTypeCancellationRefund
-	// the refund_amount of a completed transaction the seller revised
+	// the revision_refund of a completed transaction the seller revised
 	WalletTransferTypeRevisionRefund
 	// moved to the buyer's bank account on request, so the amount is negative
 	WalletTransferTypePayout

@@ -1043,6 +1043,14 @@ func (q *transactionService) refundBalances(ctx context.Context, tx pgx.Tx, tran
 			return err
 		}
 	}
+	// the transaction keeps what its cancellation gave back, as its ledger rows above add up to
+	transaction.CancellationRefund, transaction.PointsRefund = max(0, wallet), max(0, points)
+	update := *transaction
+	update.Items = nil // its items are unchanged
+	if _, err = q.transactionRepository.UpdateTransaction(ctx, tx, &update); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateTransaction")
+		return err
+	}
 	return nil
 }
 
@@ -1098,8 +1106,8 @@ func (q *transactionService) CompleteTransaction(
 		}
 	}
 	// what the seller's revisions took off goes to the buyer's wallet, whoever completes the transaction
-	if response.RefundAmount > 0 {
-		if _, err = q.userRepository.AddUserBalances(ctx, tx, response.UserID, 0, response.RefundAmount, now); err != nil {
+	if response.RevisionRefund > 0 {
+		if _, err = q.userRepository.AddUserBalances(ctx, tx, response.UserID, 0, response.RevisionRefund, now); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
 			return nil, err
 		}
@@ -1107,7 +1115,7 @@ func (q *transactionService) CompleteTransaction(
 			UserID:             response.UserID,
 			WalletTransferType: models.WalletTransferTypeRevisionRefund,
 			TransactionID:      &response.ID,
-			Amount:             response.RefundAmount,
+			Amount:             response.RevisionRefund,
 			Description:        helper.Sprintf("Pengembalian revisi transaksi %s", response.ReferenceNumber),
 			CreatedAt:          models.NanoTime{Time: now},
 		}); err != nil {
@@ -1270,8 +1278,8 @@ func (q *transactionService) AutoCompleteTransactions(ctx context.Context) error
 			}
 		}
 		// what the seller's revisions took off goes to the buyer's wallet, whoever completes the transaction
-		if response.RefundAmount > 0 {
-			if _, err = q.userRepository.AddUserBalances(ctx, tx, response.UserID, 0, response.RefundAmount, now); err != nil {
+		if response.RevisionRefund > 0 {
+			if _, err = q.userRepository.AddUserBalances(ctx, tx, response.UserID, 0, response.RevisionRefund, now); err != nil {
 				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
 				return err
 			}
@@ -1279,7 +1287,7 @@ func (q *transactionService) AutoCompleteTransactions(ctx context.Context) error
 				UserID:             response.UserID,
 				WalletTransferType: models.WalletTransferTypeRevisionRefund,
 				TransactionID:      &response.ID,
-				Amount:             response.RefundAmount,
+				Amount:             response.RevisionRefund,
 				Description:        helper.Sprintf("Pengembalian revisi transaksi %s", response.ReferenceNumber),
 				CreatedAt:          models.NanoTime{Time: now},
 			}); err != nil {

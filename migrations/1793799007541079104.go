@@ -79,7 +79,9 @@ func init() {
 					, revised_shopping_cost bigint NOT NULL
 					, revised_discounted_shopping_cost bigint NOT NULL
 					, revised_payment_amount bigint NOT NULL
-					, refund_amount bigint NOT NULL
+					, revision_refund bigint NOT NULL
+					, cancellation_refund bigint NOT NULL
+					, points_refund bigint NOT NULL
 					, shipped_by UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, shipped_at bigint
 					, delivery_actual_cost bigint NOT NULL
