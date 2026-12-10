@@ -313,7 +313,7 @@ func (q *userController) signIn(c fiber.Ctx, role, ctxt string) error {
 		SetData(models.SignInResponse{
 			IDToken:   tokenString,
 			ExpiredAt: jsonWebToken.ExpiredAt,
-			User:      response,
+			User:      buyerPhotoURL(c, response),
 		}).
 		JSON(c)
 }
@@ -483,7 +483,7 @@ func (q *userController) updateMe(c fiber.Ctx, role, ctxt string) (err error) {
 	}
 	return helper.NewResponse(fiber.StatusOK).
 		SetMessage("profile updated successfully").
-		SetData(response).
+		SetData(buyerPhotoURL(c, response)).
 		JSON(c)
 }
 
@@ -763,7 +763,7 @@ func (q *userController) V1BuyerSignUp(c fiber.Ctx) error {
 	}
 	// the mobile phone is confirmed with a code the buyer sends from it (mobile_phone/confirmation), once signed in
 	return helper.NewResponse(fiber.StatusCreated).
-		SetData(response).
+		SetData(buyerPhotoURL(c, response)).
 		JSON(c)
 }
 
@@ -911,7 +911,7 @@ func (q *userController) signInWhatsapp(c fiber.Ctx, role, ctxt string) error {
 		SetData(models.SignInResponse{
 			IDToken:   tokenString,
 			ExpiredAt: jsonWebToken.ExpiredAt,
-			User:      response,
+			User:      buyerPhotoURL(c, response),
 		}).
 		JSON(c)
 }
@@ -1237,7 +1237,7 @@ func (q *userController) resetPassword(c fiber.Ctx, role, ctxt string) error {
 func (q *userController) V1BuyerMe(c fiber.Ctx) error {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	return helper.NewResponse(fiber.StatusOK).
-		SetData(currentUser).
+		SetData(buyerPhotoURL(c, currentUser)).
 		JSON(c)
 }
 
@@ -1515,7 +1515,7 @@ func (q *userController) confirmMobilePhone(c fiber.Ctx, ctxt string) error {
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
-		SetData(response).
+		SetData(buyerPhotoURL(c, response)).
 		JSON(c)
 }
 
@@ -1713,7 +1713,7 @@ func (q *userController) confirmMobilePhoneChange(c fiber.Ctx, ctxt string) erro
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
-		SetData(response).
+		SetData(buyerPhotoURL(c, response)).
 		JSON(c)
 }
 
@@ -2372,4 +2372,15 @@ func (q *userController) V1SellerActivate(c fiber.Ctx) (err error) {
 		SetMessage("user activated successfully").
 		SetData(response).
 		JSON(c)
+}
+
+// buyerPhotoURL answers a buyer's own account with its photo as a full URL, as every other buyer endpoint sends
+// photos (Android loads them as they are). Sellers keep the bare filename: the seller app sends it back on save.
+func buyerPhotoURL(c fiber.Ctx, user *models.User) *models.User {
+	if user == nil || user.Role != models.RoleBuyer || user.Photo == "" {
+		return user
+	}
+	response := *user
+	response.Photo = user.PhotoPath(c.BaseURL())
+	return &response
 }
