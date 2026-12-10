@@ -2069,6 +2069,49 @@ await step('notifications: each transaction event notifies the buyer or every se
   if (typeof before !== 'number' || before < 1 || after !== before - 1 || counterOff() !== '0') throw new Error('reading did not take exactly one off');
 });
 
+await step('notifications (buyer): list, filters, read one and read all, in step with the profile counter (API)', async () => {
+  const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
+  const token = (await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login: 'tamuref', password: Buffer.from('rahasia123').toString('base64') })).json.data.id_token;
+  const sellerToken = await page.evaluate(() => JSON.parse(localStorage.getItem('laukpauk.seller.session')).token);
+  const buyer = sql(`SELECT id FROM users WHERE username = 'tamuref'`);
+  const me = async () => (await apiAs(token, 'GET', '/v1/buyer/users/me')).json?.data?.unread_notifications;
+  const list = async (query = '') => (await apiAs(token, 'GET', `/v1/buyer/notifications?limit=100${query}`)).json?.data;
+  // a seller's draft to the buyer never shows (nor counts) until it is sent
+  const draft = await apiAs(sellerToken, 'POST', '/v1/seller/notifications', { user_id: buyer, subject: 'Draf E2E', body: 'Belum dikirim' });
+  const draftID = draft.json?.data?.id;
+  const queued = Number(sql(`SELECT count(*) FROM notifications WHERE user_id = '${buyer}' AND queued_at IS NOT NULL`));
+  const all = await list();
+  const unreadBefore = await me();
+  const unread = await list('&unread=true');
+  const orders = await list('&notification_type=transaction');
+  const bogus = await apiAs(token, 'GET', '/v1/buyer/notifications?notification_type=bogus');
+  console.log(`   draft ${draft.status}; list ${all?.info?.total} of ${queued} queued; unread ${unread?.info?.total} (profile ${unreadBefore}); transaction ${orders?.info?.total}; bogus type ${bogus.status}`);
+  if (draft.status !== 201 && draft.status !== 200) throw new Error(`draft: ${draft.status} ${draft.json?.message}`);
+  if (all?.info?.total !== queued || all.rows.some((n) => n.id === draftID || n.user_id !== buyer || !n.queued_at)) throw new Error('the list is not the buyer\'s queued notifications');
+  if (unread?.info?.total !== unreadBefore || unread.rows.some((n) => n.read_at)) throw new Error('unread=true does not match the profile counter');
+  if (!orders?.rows?.length || orders.rows.some((n) => n.notification_type !== 'transaction') || bogus.status !== 422) throw new Error('the type filter is wrong');
+  if ((await apiAs(token, 'GET', `/v1/buyer/notifications/${draftID}`)).status !== 404) throw new Error('a draft is readable');
+  // reading one marks it read and takes one off; again, nothing; another user's is not found
+  const one = unread.rows[0];
+  const shown = await apiAs(token, 'GET', `/v1/buyer/notifications/${one.id}`);
+  const afterOne = await me();
+  const shownAgain = await apiAs(token, 'GET', `/v1/buyer/notifications/${one.id}`);
+  const afterAgain = await me();
+  const others = sql(`SELECT id FROM notifications WHERE user_id <> '${buyer}' AND queued_at IS NOT NULL LIMIT 1`);
+  const foreign = await apiAs(token, 'GET', `/v1/buyer/notifications/${others}`);
+  console.log(`   read one: ${shown.status} read_at ${Boolean(shown.json?.data?.read_at)}, profile ${unreadBefore} -> ${afterOne} -> ${afterAgain}; another user's ${foreign.status}`);
+  if (shown.status !== 200 || !shown.json?.data?.read_at || afterOne !== unreadBefore - 1 || shownAgain.status !== 200 || afterAgain !== afterOne || foreign.status !== 404) throw new Error('reading one is wrong');
+  // reading all takes the rest off
+  const readAll = await apiAs(token, 'PUT', '/v1/buyer/notifications/read');
+  const afterAll = await me();
+  const left = (await list('&unread=true'))?.info?.total;
+  console.log(`   read all: ${readAll.status} read ${readAll.json?.data?.read}, profile ${afterAll}, unread left ${left}`);
+  if (readAll.status !== 200 || readAll.json?.data?.read !== afterOne || afterAll !== 0 || left !== 0) throw new Error('reading all is wrong');
+  await apiAs(sellerToken, 'DELETE', `/v1/seller/notifications/${draftID}`);
+  const off = sql(`SELECT count(*) FROM users u WHERE u.unread_notifications <> (SELECT count(*) FROM notifications n WHERE n.user_id = u.id AND n.queued_at IS NOT NULL AND n.read_at IS NULL)`);
+  if (off !== '0') throw new Error('an unread_notifications counter is off its notifications');
+});
+
 await step('profile: the seller edits their own profile and photo', async () => {
   await closeToasts();
   await page.getByRole('button', { name: 'Profil' }).click();
