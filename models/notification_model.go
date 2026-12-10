@@ -27,6 +27,14 @@ const (
 	NotificationTypeWallet      NotificationType = "wallet"
 )
 
+var MapNotificationTypes = map[NotificationType]struct{}{
+	NotificationTypeOther:       {},
+	NotificationTypeTransaction: {},
+	NotificationTypeFeedback:    {},
+	NotificationTypeVoucher:     {},
+	NotificationTypeWallet:      {},
+}
+
 const TopicNotification Topic = "notification"
 const TopicNotificationEventSend TopicEvent = "send"
 

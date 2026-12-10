@@ -40,6 +40,12 @@ type NotificationRepository interface {
 		tx pgx.Tx,
 		request *models.Notification,
 	) (*models.Notification, error)
+	MarkNotificationsRead(
+		ctx context.Context,
+		tx pgx.Tx,
+		userID uuid.UUID,
+		readAt models.NanoTime,
+	) (int64, error)
 	DeleteNotification(
 		ctx context.Context,
 		tx pgx.Tx,
@@ -486,6 +492,31 @@ func (q *notificationRepository) UpdateNotification(
 		return nil, err
 	}
 	return response, nil
+}
+
+// MarkNotificationsRead marks every queued, unread notification of the user read at readAt, and returns how many
+// it marked.
+func (q *notificationRepository) MarkNotificationsRead(
+	ctx context.Context,
+	tx pgx.Tx,
+	userID uuid.UUID,
+	readAt models.NanoTime,
+) (int64, error) {
+	ctxt := "NotificationRepository-MarkNotificationsRead"
+	tag, err := tx.Exec(
+		ctx,
+		`UPDATE notifications SET read_at = $1
+		WHERE user_id = $2
+			AND queued_at IS NOT NULL
+			AND read_at IS NULL`,
+		readAt,
+		userID,
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+		return 0, err
+	}
+	return tag.RowsAffected(), nil
 }
 
 // DeleteNotification removes a notification; it is only used for drafts.
