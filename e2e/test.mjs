@@ -2252,7 +2252,11 @@ await step('checkout: line prices come from the variant, its discount only from 
     });
     if (created.status >= 300) throw new Error(`transaction: ${created.status} ${created.json?.message}`);
     const data = created.json.data.transaction ?? created.json.data;
-    await apiAs(token, 'PUT', `/v1/buyer/transactions/${data.id}/cancel`, { cancellation_reason: 'Uji harga E2E' });
+    await apiAs(token, 'PUT', `/v1/buyer/transactions/${data.id}/cancel`, { reason: 'Uji harga E2E' });
+    if (sql(`SELECT status FROM transactions WHERE id = '${data.id}'`) !== '8') {
+      const sellerToken = await page.evaluate(() => JSON.parse(localStorage.getItem('laukpauk.seller.session')).token);
+      await apiAs(sellerToken, 'PUT', `/v1/seller/transactions/${data.id}/cancel`);
+    }
     return data.items?.[0]?.subtotal ?? Number(sql(`SELECT subtotal FROM transaction_items WHERE transaction_id = '${data.id}'`));
   };
   const one = await order(1, 999999);
@@ -2323,7 +2327,7 @@ await step('promotions: a product promotion prices its items once per buyer, one
   if (line(secondId) !== `${onePrice}||0`) throw new Error('a second order got the promo price again');
   // a paid order's cancellation is asked by the buyer and approved by the seller
   for (const id of [secondId, firstId]) {
-    await apiAs(token, 'PUT', `/v1/buyer/transactions/${id}/cancel`, { cancellation_reason: 'Uji promo E2E' });
+    await apiAs(token, 'PUT', `/v1/buyer/transactions/${id}/cancel`, { reason: 'Uji promo E2E' });
     const asked = await apiAs(token, 'GET', `/v1/buyer/transactions/${id}`);
     let approved = null;
     if (sql(`SELECT status FROM transactions WHERE id = '${id}'`) !== '8') approved = await apiAs(sellerToken, 'PUT', `/v1/seller/transactions/${id}/cancel`);
