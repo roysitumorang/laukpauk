@@ -121,10 +121,10 @@ func init() {
 				DeliveryOriginLatitude:             latitude,
 				DeliveryCostPerKM:                  3_000,
 				DeliveryMaxDistanceKM:              15,
-				WhatsappPhoneNumber:                "+628116099887",
+				WhatsappPhoneNumber:                "+6285869316689",
 				PaymentTerms:                       models.Duration(24 * time.Hour),
 				MaximumDeliveryTime:                models.Duration(4 * time.Hour),
-				MinimumPayoutAmount:                50_000,
+				MinimumPayoutAmount:                10_000,
 				TransactionAutoCancellationEnabled: true,
 				TransactionAutoCancellationWindowMin: new(models.NanoTime{Time: time.Date(
 					now.Year(),
