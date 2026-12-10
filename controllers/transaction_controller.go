@@ -109,17 +109,7 @@ func (q *transactionController) V1BuyerCreate(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	messages := make([]models.TopicPayload, len(notificationIDs))
-	for i := range notificationIDs {
-		messages[i] = models.TopicPayload{
-			Topic: models.TopicNotification,
-			Event: models.TopicNotificationEventSend,
-			ID:    notificationIDs[i],
-		}
-	}
-	if err = q.kafkaClient.Publish(ctx, messages...); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrPublish")
-	}
+	q.transactionService.PublishNotifications(ctx, notificationIDs...)
 	return helper.NewResponse(fiber.StatusCreated).
 		SetMessage("transaction created successfully").
 		SetData(response).
@@ -217,11 +207,22 @@ func (q *transactionController) V1Pay(c fiber.Ctx) (err error) {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
 		}
 	}(ctx)
-	if _, err = q.transactionService.UpdateTransaction(ctx, tx, transaction); err != nil {
+	response, err := q.transactionService.UpdateTransaction(ctx, tx, transaction)
+	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateTransaction")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
 			JSON(c)
+	}
+	// the sellers hear of an order once it is paid
+	var notificationIDs []uuid.UUID
+	if response.Status == models.TransactionStatusPaid {
+		if notificationIDs, err = q.transactionService.NotifyTransaction(ctx, tx, response, models.TransactionEventPaid, response.UserID); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNotifyTransaction")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
@@ -229,6 +230,7 @@ func (q *transactionController) V1Pay(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	q.transactionService.PublishNotifications(ctx, notificationIDs...)
 	return helper.NewResponse(fiber.StatusNoContent).
 		SendStatus(c)
 }
@@ -353,12 +355,24 @@ func (q *transactionController) V1BuyerReceive(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	event := models.TransactionEventReceived
+	if response.SubStatus == models.TransactionSubStatusComplained {
+		event = models.TransactionEventComplained
+	}
+	notificationIDs, err := q.transactionService.NotifyTransaction(ctx, tx, response, event, currentUser.ID)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNotifyTransaction")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	q.transactionService.PublishNotifications(ctx, notificationIDs...)
 	return helper.NewResponse(fiber.StatusOK).
 		SetMessage(message).
 		SetData(response).
@@ -565,12 +579,20 @@ func (q *transactionController) V1SellerProcess(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	notificationIDs, err := q.transactionService.NotifyTransaction(ctx, tx, response, models.TransactionEventProcessed, currentUser.ID)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNotifyTransaction")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	q.transactionService.PublishNotifications(ctx, notificationIDs...)
 	return helper.NewResponse(fiber.StatusOK).
 		SetMessage("transaction processed successfully").
 		SetData(response).
@@ -641,12 +663,20 @@ func (q *transactionController) V1SellerShip(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	notificationIDs, err := q.transactionService.NotifyTransaction(ctx, tx, response, models.TransactionEventShipped, currentUser.ID)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNotifyTransaction")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	q.transactionService.PublishNotifications(ctx, notificationIDs...)
 	return helper.NewResponse(fiber.StatusOK).
 		SetMessage("transaction shipped successfully").
 		SetData(response).
