@@ -416,7 +416,9 @@ func (q *transactionService) CreateTransaction(
 			item.ProductName = productVariant.ProductName
 			item.ProductPhoto = productVariant.ProductPhoto
 			item.StockUnit = productVariant.StockUnit
+			// prices come from the variant only: discount_amount sent with the request is ignored
 			item.DiscountMinimumQuantity = productVariant.DiscountMinimumQuantity
+			item.DiscountAmount = productVariant.DiscountAmount
 			item.BasePrice = productVariant.BasePrice
 			item.SellingPrice = productVariant.SellingPrice
 			request.Items[i] = item
