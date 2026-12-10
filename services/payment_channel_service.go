@@ -24,14 +24,18 @@ type (
 
 	paymentChannelService struct {
 		paymentChannelRepository repositories.PaymentChannelRepository
+		// the gateway new orders are paid through: only its channels are offered
+		paymentGateway models.PaymentGateway
 	}
 )
 
 func NewPaymentChannelService(
 	paymentChannelRepository repositories.PaymentChannelRepository,
+	paymentGateway models.PaymentGateway,
 ) PaymentChannelService {
 	return &paymentChannelService{
 		paymentChannelRepository: paymentChannelRepository,
+		paymentGateway:           paymentGateway,
 	}
 }
 
@@ -40,6 +44,9 @@ func (q *paymentChannelService) FindPaymentChannels(
 	request *models.PaymentChannelFilter,
 ) ([]*models.PaymentChannel, *models.Pagination, error) {
 	ctxt := "PaymentChannelService-FindPaymentChannels"
+	if len(request.PaymentGateways) == 0 {
+		request.WithPaymentGateways(q.paymentGateway)
+	}
 	paymentChannels, total, pages, err := q.paymentChannelRepository.FindPaymentChannels(ctx, request)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPaymentChannels")

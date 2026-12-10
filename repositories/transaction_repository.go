@@ -27,6 +27,12 @@ type TransactionRepository interface {
 		ctx context.Context,
 		request *models.TransactionFilter,
 	) (*models.Transaction, error)
+	// LockTransaction reads a transaction like FindTransaction and locks it until tx ends.
+	LockTransaction(
+		ctx context.Context,
+		tx pgx.Tx,
+		request *models.TransactionFilter,
+	) (*models.Transaction, error)
 	CreateTransaction(
 		ctx context.Context,
 		tx pgx.Tx,
@@ -133,17 +139,20 @@ func (q *transactionRepository) FindTransactions(
 		, payment_due_date
 		, payment_channel_id
 		, payment_channel_name
-		, payment_request_id
-		, payment_token_id
-		, payment_virtual_account_number
-		, payment_virtual_account_expired_at
+		, payment_gateway
+		, payment_reference
+		, payment_type
+		, payment_code
+		, payment_url
+		, payment_instructions
 		, created_at
 		, updated_at
 		, cancelled_at
 		, payment_status
-		, payment_failure_code
-		, payment_captured_at
-		, payment_id
+		, payment_failure_reason
+		, payment_fee
+		, payment_notification_id
+		, payment_details
 		, paid_at
 		, cancellation_requested_at
 		, cancellation_reason
@@ -285,17 +294,20 @@ func (q *transactionRepository) FindTransactions(
 			&transaction.PaymentDueDate,
 			&transaction.PaymentChannelID,
 			&transaction.PaymentChannelName,
-			&transaction.PaymentRequestID,
-			&transaction.PaymentTokenID,
-			&transaction.PaymentVirtualAccountNumber,
-			&transaction.PaymentVirtualAccountExpiredAt,
+			&transaction.PaymentGateway,
+			&transaction.PaymentReference,
+			&transaction.PaymentType,
+			&transaction.PaymentCode,
+			&transaction.PaymentURL,
+			&transaction.PaymentInstructions,
 			&transaction.CreatedAt,
 			&transaction.UpdatedAt,
 			&transaction.CancelledAt,
 			&transaction.PaymentStatus,
-			&transaction.PaymentFailureCode,
-			&transaction.PaymentCapturedAt,
-			&transaction.PaymentID,
+			&transaction.PaymentFailureReason,
+			&transaction.PaymentFee,
+			&transaction.PaymentNotificationID,
+			&transaction.PaymentDetails,
 			&transaction.PaidAt,
 			&transaction.CancellationRequestedAt,
 			&transaction.CancellationReason,
@@ -389,6 +401,29 @@ func (q *transactionRepository) FindTransaction(
 	ctx context.Context,
 	request *models.TransactionFilter,
 ) (*models.Transaction, error) {
+	return q.findTransaction(ctx, q.dbRead, request, false)
+}
+
+func (q *transactionRepository) LockTransaction(
+	ctx context.Context,
+	tx pgx.Tx,
+	request *models.TransactionFilter,
+) (*models.Transaction, error) {
+	return q.findTransaction(ctx, tx, request, true)
+}
+
+// querier is a pool or a transaction.
+type querier interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+}
+
+func (q *transactionRepository) findTransaction(
+	ctx context.Context,
+	db querier,
+	request *models.TransactionFilter,
+	forUpdate bool,
+) (*models.Transaction, error) {
 	ctxt := "TransactionRepository-FindTransaction"
 	sb := pools.BuilderPool.Get()
 	defer func() {
@@ -443,17 +478,20 @@ func (q *transactionRepository) FindTransaction(
 			, payment_due_date
 			, payment_channel_id
 			, payment_channel_name
-			, payment_request_id
-			, payment_token_id
-			, payment_virtual_account_number
-			, payment_virtual_account_expired_at
+			, payment_gateway
+			, payment_reference
+			, payment_type
+			, payment_code
+			, payment_url
+			, payment_instructions
 			, created_at
 			, updated_at
 			, cancelled_at
 			, payment_status
-			, payment_failure_code
-			, payment_captured_at
-			, payment_id
+			, payment_failure_reason
+			, payment_fee
+			, payment_notification_id
+			, payment_details
 			, paid_at
 			, cancellation_requested_at
 			, cancellation_reason
@@ -476,9 +514,12 @@ func (q *transactionRepository) FindTransaction(
 		FROM transactions %s`,
 		condition,
 	)
+	if forUpdate {
+		_, _ = sb.WriteString(" FOR UPDATE")
+	}
 	query := sb.String()
 	var response models.Transaction
-	err := q.dbRead.QueryRow(ctx, query, params...).Scan(
+	err := db.QueryRow(ctx, query, params...).Scan(
 		&response.ID,
 		&response.ParentID,
 		&response.Reordered,
@@ -521,17 +562,20 @@ func (q *transactionRepository) FindTransaction(
 		&response.PaymentDueDate,
 		&response.PaymentChannelID,
 		&response.PaymentChannelName,
-		&response.PaymentRequestID,
-		&response.PaymentTokenID,
-		&response.PaymentVirtualAccountNumber,
-		&response.PaymentVirtualAccountExpiredAt,
+		&response.PaymentGateway,
+		&response.PaymentReference,
+		&response.PaymentType,
+		&response.PaymentCode,
+		&response.PaymentURL,
+		&response.PaymentInstructions,
 		&response.CreatedAt,
 		&response.UpdatedAt,
 		&response.CancelledAt,
 		&response.PaymentStatus,
-		&response.PaymentFailureCode,
-		&response.PaymentCapturedAt,
-		&response.PaymentID,
+		&response.PaymentFailureReason,
+		&response.PaymentFee,
+		&response.PaymentNotificationID,
+		&response.PaymentDetails,
 		&response.PaidAt,
 		&response.CancellationRequestedAt,
 		&response.CancellationReason,
@@ -559,7 +603,7 @@ func (q *transactionRepository) FindTransaction(
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
 		return nil, err
 	}
-	rows, err := q.dbRead.Query(
+	rows, err := db.Query(
 		ctx,
 		`SELECT
 			id
@@ -739,17 +783,20 @@ func (q *transactionRepository) CreateTransaction(
 			, payment_due_date
 			, payment_channel_id
 			, payment_channel_name
-			, payment_request_id
-			, payment_token_id
-			, payment_virtual_account_number
-			, payment_virtual_account_expired_at
+			, payment_gateway
+			, payment_reference
+			, payment_type
+			, payment_code
+			, payment_url
+			, payment_instructions
 			, created_at
 			, updated_at
 			, cancelled_at
 			, payment_status
-			, payment_failure_code
-			, payment_captured_at
-			, payment_id
+			, payment_failure_reason
+			, payment_fee
+			, payment_notification_id
+			, payment_details
 			, paid_at
 			, cancellation_requested_at
 			, cancellation_reason
@@ -860,17 +907,20 @@ func (q *transactionRepository) CreateTransaction(
 		&response.PaymentDueDate,
 		&response.PaymentChannelID,
 		&response.PaymentChannelName,
-		&response.PaymentRequestID,
-		&response.PaymentTokenID,
-		&response.PaymentVirtualAccountNumber,
-		&response.PaymentVirtualAccountExpiredAt,
+		&response.PaymentGateway,
+		&response.PaymentReference,
+		&response.PaymentType,
+		&response.PaymentCode,
+		&response.PaymentURL,
+		&response.PaymentInstructions,
 		&response.CreatedAt,
 		&response.UpdatedAt,
 		&response.CancelledAt,
 		&response.PaymentStatus,
-		&response.PaymentFailureCode,
-		&response.PaymentCapturedAt,
-		&response.PaymentID,
+		&response.PaymentFailureReason,
+		&response.PaymentFee,
+		&response.PaymentNotificationID,
+		&response.PaymentDetails,
 		&response.PaidAt,
 		&response.CancellationRequestedAt,
 		&response.CancellationReason,
@@ -1098,17 +1148,20 @@ func (q *transactionRepository) UpdateTransaction(
 			, payment_due_date
 			, payment_channel_id
 			, payment_channel_name
-			, payment_request_id
-			, payment_token_id
-			, payment_virtual_account_number
-			, payment_virtual_account_expired_at
+			, payment_gateway
+			, payment_reference
+			, payment_type
+			, payment_code
+			, payment_url
+			, payment_instructions
 			, created_at
 			, updated_at
 			, cancelled_at
 			, payment_status
-			, payment_failure_code
-			, payment_captured_at
-			, payment_id
+			, payment_failure_reason
+			, payment_fee
+			, payment_notification_id
+			, payment_details
 			, paid_at
 			, cancellation_requested_at
 			, cancellation_reason
@@ -1175,17 +1228,20 @@ func (q *transactionRepository) UpdateTransaction(
 		&response.PaymentDueDate,
 		&response.PaymentChannelID,
 		&response.PaymentChannelName,
-		&response.PaymentRequestID,
-		&response.PaymentTokenID,
-		&response.PaymentVirtualAccountNumber,
-		&response.PaymentVirtualAccountExpiredAt,
+		&response.PaymentGateway,
+		&response.PaymentReference,
+		&response.PaymentType,
+		&response.PaymentCode,
+		&response.PaymentURL,
+		&response.PaymentInstructions,
 		&response.CreatedAt,
 		&response.UpdatedAt,
 		&response.CancelledAt,
 		&response.PaymentStatus,
-		&response.PaymentFailureCode,
-		&response.PaymentCapturedAt,
-		&response.PaymentID,
+		&response.PaymentFailureReason,
+		&response.PaymentFee,
+		&response.PaymentNotificationID,
+		&response.PaymentDetails,
 		&response.PaidAt,
 		&response.CancellationRequestedAt,
 		&response.CancellationReason,
@@ -1240,26 +1296,26 @@ func (q *transactionRepository) UpdateTransaction(
 		}
 		_, _ = fmt.Fprintf(sb, " payment_due_date = $%d", n)
 	}
-	if response.PaymentStatus == nil && request.PaymentStatus != nil {
+	if request.PaymentStatus != nil && (response.PaymentStatus == nil || *response.PaymentStatus != *request.PaymentStatus) {
 		params = append(params, request.PaymentStatus)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
 		}
 		_, _ = fmt.Fprintf(sb, " payment_status = $%d", n)
 	}
-	if response.PaymentFailureCode == nil && request.PaymentFailureCode != nil {
-		params = append(params, request.PaymentFailureCode)
+	if response.PaymentFailureReason == nil && request.PaymentFailureReason != nil {
+		params = append(params, request.PaymentFailureReason)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
 		}
-		_, _ = fmt.Fprintf(sb, " payment_failure_code = $%d", n)
+		_, _ = fmt.Fprintf(sb, " payment_failure_reason = $%d", n)
 	}
-	if response.PaymentCapturedAt == nil && request.PaymentCapturedAt != nil {
-		params = append(params, request.PaymentCapturedAt)
+	if response.PaymentFee == nil && request.PaymentFee != nil {
+		params = append(params, request.PaymentFee)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
 		}
-		_, _ = fmt.Fprintf(sb, " payment_captured_at = $%d", n)
+		_, _ = fmt.Fprintf(sb, " payment_fee = $%d", n)
 	}
 	if response.PaymentChannelID == nil && request.PaymentChannelID != nil {
 		params = append(params, request.PaymentChannelID)
@@ -1275,33 +1331,47 @@ func (q *transactionRepository) UpdateTransaction(
 		}
 		_, _ = fmt.Fprintf(sb, " payment_channel_name = $%d", n)
 	}
-	if response.PaymentRequestID == nil && request.PaymentRequestID != nil {
-		params = append(params, request.PaymentRequestID)
+	if response.PaymentGateway == nil && request.PaymentGateway != nil {
+		params = append(params, request.PaymentGateway)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
 		}
-		_, _ = fmt.Fprintf(sb, " payment_request_id = $%d", n)
+		_, _ = fmt.Fprintf(sb, " payment_gateway = $%d", n)
 	}
-	if response.PaymentTokenID == nil && request.PaymentTokenID != nil {
-		params = append(params, request.PaymentTokenID)
+	if response.PaymentReference == nil && request.PaymentReference != nil {
+		params = append(params, request.PaymentReference)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
 		}
-		_, _ = fmt.Fprintf(sb, " payment_token_id = $%d", n)
+		_, _ = fmt.Fprintf(sb, " payment_reference = $%d", n)
 	}
-	if response.PaymentVirtualAccountNumber == nil && request.PaymentVirtualAccountNumber != nil {
-		params = append(params, request.PaymentVirtualAccountNumber)
+	if response.PaymentType == nil && request.PaymentType != nil {
+		params = append(params, request.PaymentType)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
 		}
-		_, _ = fmt.Fprintf(sb, " payment_virtual_account_number = $%d", n)
+		_, _ = fmt.Fprintf(sb, " payment_type = $%d", n)
 	}
-	if response.PaymentVirtualAccountExpiredAt == nil && request.PaymentVirtualAccountExpiredAt != nil {
-		params = append(params, request.PaymentVirtualAccountExpiredAt)
+	if response.PaymentCode == nil && request.PaymentCode != nil {
+		params = append(params, request.PaymentCode)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
 		}
-		_, _ = fmt.Fprintf(sb, " payment_virtual_account_expired_at = $%d", n)
+		_, _ = fmt.Fprintf(sb, " payment_code = $%d", n)
+	}
+	if response.PaymentURL == nil && request.PaymentURL != nil {
+		params = append(params, request.PaymentURL)
+		if n = len(params); n > 1 {
+			_, _ = sb.WriteString(",")
+		}
+		_, _ = fmt.Fprintf(sb, " payment_url = $%d", n)
+	}
+	if response.PaymentInstructions == nil && request.PaymentInstructions != nil {
+		params = append(params, request.PaymentInstructions)
+		if n = len(params); n > 1 {
+			_, _ = sb.WriteString(",")
+		}
+		_, _ = fmt.Fprintf(sb, " payment_instructions = $%d", n)
 	}
 	if response.CancelledAt == nil && request.CancelledAt != nil {
 		params = append(params, request.CancelledAt)
@@ -1310,12 +1380,19 @@ func (q *transactionRepository) UpdateTransaction(
 		}
 		_, _ = fmt.Fprintf(sb, " cancelled_at = $%d", n)
 	}
-	if response.PaymentID == nil && request.PaymentID != nil {
-		params = append(params, request.PaymentID)
+	if response.PaymentNotificationID == nil && request.PaymentNotificationID != nil {
+		params = append(params, request.PaymentNotificationID)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
 		}
-		_, _ = fmt.Fprintf(sb, " payment_id = $%d", n)
+		_, _ = fmt.Fprintf(sb, " payment_notification_id = $%d", n)
+	}
+	if response.PaymentDetails == nil && request.PaymentDetails != nil {
+		params = append(params, request.PaymentDetails)
+		if n = len(params); n > 1 {
+			_, _ = sb.WriteString(",")
+		}
+		_, _ = fmt.Fprintf(sb, " payment_details = $%d", n)
 	}
 	if response.PaidAt == nil && request.PaidAt != nil {
 		params = append(params, request.PaidAt)
@@ -1499,15 +1576,20 @@ func (q *transactionRepository) UpdateTransaction(
 				, payment_due_date
 				, payment_channel_id
 				, payment_channel_name
-				, payment_request_id
-				, payment_token_id
+				, payment_gateway
+				, payment_reference
+				, payment_type
+				, payment_code
+				, payment_url
+				, payment_instructions
 				, created_at
 				, updated_at
 				, cancelled_at
 				, payment_status
-				, payment_failure_code
-				, payment_captured_at
-				, payment_id
+				, payment_failure_reason
+				, payment_fee
+				, payment_notification_id
+				, payment_details
 				, paid_at
 				, cancellation_requested_at
 				, cancellation_reason
@@ -1572,15 +1654,20 @@ func (q *transactionRepository) UpdateTransaction(
 			&response.PaymentDueDate,
 			&response.PaymentChannelID,
 			&response.PaymentChannelName,
-			&response.PaymentRequestID,
-			&response.PaymentTokenID,
+			&response.PaymentGateway,
+			&response.PaymentReference,
+			&response.PaymentType,
+			&response.PaymentCode,
+			&response.PaymentURL,
+			&response.PaymentInstructions,
 			&response.CreatedAt,
 			&response.UpdatedAt,
 			&response.CancelledAt,
 			&response.PaymentStatus,
-			&response.PaymentFailureCode,
-			&response.PaymentCapturedAt,
-			&response.PaymentID,
+			&response.PaymentFailureReason,
+			&response.PaymentFee,
+			&response.PaymentNotificationID,
+			&response.PaymentDetails,
 			&response.PaidAt,
 			&response.CancellationRequestedAt,
 			&response.CancellationReason,
@@ -1961,11 +2048,11 @@ func (q *transactionRepository) buildCondition(request *models.TransactionFilter
 		_, _ = sb.WriteString(")")
 		conds = append(conds, sb.String())
 	}
-	if len(request.PaymentRequestIDs) > 0 {
+	if len(request.PaymentReferences) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("payment_request_id IN (")
-		for i, paymentRequestID := range request.PaymentRequestIDs {
-			params = append(params, paymentRequestID)
+		_, _ = sb.WriteString("payment_reference IN (")
+		for i, paymentReference := range request.PaymentReferences {
+			params = append(params, paymentReference)
 			if i > 0 {
 				_, _ = sb.WriteString(",")
 			}
@@ -1974,24 +2061,11 @@ func (q *transactionRepository) buildCondition(request *models.TransactionFilter
 		_, _ = sb.WriteString(")")
 		conds = append(conds, sb.String())
 	}
-	if len(request.PaymentTokenIDs) > 0 {
+	if len(request.PaymentNotificationIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("payment_token_id IN (")
-		for i, paymentTokenID := range request.PaymentTokenIDs {
-			params = append(params, paymentTokenID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
-		conds = append(conds, sb.String())
-	}
-	if len(request.PaymentIDs) > 0 {
-		sb.Reset()
-		_, _ = sb.WriteString("payment_id IN (")
-		for i, paymentID := range request.PaymentIDs {
-			params = append(params, paymentID)
+		_, _ = sb.WriteString("payment_notification_id IN (")
+		for i, paymentNotificationID := range request.PaymentNotificationIDs {
+			params = append(params, paymentNotificationID)
 			if i > 0 {
 				_, _ = sb.WriteString(",")
 			}

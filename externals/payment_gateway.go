@@ -1,0 +1,78 @@
+package externals
+
+import (
+	"context"
+	"crypto/subtle"
+	"errors"
+	"time"
+
+	"github.com/roysitumorang/laukpauk/models"
+)
+
+// PaymentGateway is what the backend needs from a payment gateway (Xendit, Kasera Pay, DOKU): ask an order's payment,
+// call it off, and read the gateway's notification of a payment. PAYMENT_GATEWAY picks the one new orders use; each
+// order then stays with its own (transactions.payment_gateway).
+type PaymentGateway interface {
+	Gateway() models.PaymentGateway
+	// Create asks the gateway for an order's payment through one of its channels.
+	Create(ctx context.Context, order PaymentOrder) (*Payment, error)
+	// Void calls off a payment that is still open, so it can't be paid any more; gateways without such a call let
+	// it expire.
+	Void(ctx context.Context, reference string) error
+	// Notification authenticates a webhook request (its headers and raw body) and reads it; nil, without an error,
+	// for a notification about nothing the backend acts on (e.g. a test ping).
+	Notification(ctx context.Context, header func(key string) string, body []byte) (*PaymentNotification, error)
+}
+
+// PaymentOrder is what a gateway is asked to collect for an order.
+type PaymentOrder struct {
+	// the order's id: the gateway's external / reference id, so its notifications name the order
+	OrderID         string
+	ReferenceNumber string
+	Amount          int64
+	ChannelCode     string
+	Description     string
+	ExpiresIn       time.Duration
+	CustomerName    string
+	CustomerPhone   string
+	DeliveryDate    time.Time
+}
+
+// Payment is what the gateway answered: how the buyer pays, and until when.
+type Payment struct {
+	Reference    string
+	Type         models.PaymentType
+	Code         *string
+	URL          *string
+	Instructions *models.PaymentInstructions
+	ExpiresAt    time.Time
+	// what only this gateway has (transactions.payment_details)
+	Details map[string]any
+}
+
+// PaymentNotification is a gateway's notification about an order's payment.
+type PaymentNotification struct {
+	// the notification's own id (transactions.payment_notification_id)
+	ID string
+	// the order's id, as sent in PaymentOrder.OrderID
+	OrderID       string
+	Reference     string
+	Amount        int64
+	Status        models.PaymentStatus
+	PaidAt        time.Time
+	Fee           *int64
+	FailureReason *string
+}
+
+var (
+	// ErrPaymentNotificationUnauthenticated: the request's token or signature is missing or wrong.
+	ErrPaymentNotificationUnauthenticated = errors.New("payment notification: not authenticated")
+	// ErrPaymentNotificationInvalid: the body can't be read as a notification.
+	ErrPaymentNotificationInvalid = errors.New("payment notification: invalid")
+)
+
+// secretsEqual compares a received secret with the configured one in constant time; an unconfigured secret never
+// matches.
+func secretsEqual(received, configured string) bool {
+	return configured != "" && subtle.ConstantTimeCompare([]byte(received), []byte(configured)) == 1
+}

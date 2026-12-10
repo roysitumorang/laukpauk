@@ -51,7 +51,6 @@ func (q *transactionController) Mount(r fiber.Router) {
 		Post("", buyerKeyAuth, q.V1BuyerCreate).
 		Get("/:id", buyerKeyAuth, q.V1BuyerShow).
 		Get("/:id/invoice", buyerKeyAuth, q.V1BuyerInvoice).
-		Post("/pay", q.V1Pay).
 		Put("/:id/cancel", buyerKeyAuth, q.V1BuyerCancel).
 		Put("/:id/receive", buyerKeyAuth, q.V1BuyerReceive)
 	sellerKeyAuth := middlewares.KeyAuthMiddleware(models.RoleSeller, q.userService, q.jsonWebTokenService)
@@ -154,92 +153,6 @@ func (q *transactionController) V1BuyerShow(c fiber.Ctx) (err error) {
 	return helper.NewResponse(fiber.StatusOK).
 		SetData(response).
 		JSON(c)
-}
-
-func (q *transactionController) V1Pay(c fiber.Ctx) (err error) {
-	ctx := c.Context()
-	ctxt := "TransactionController-V1Pay"
-	request, statusCode, err := sanitizers.ValidateTransactionPayment(ctx, c)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateTransactionPayment")
-		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	transactionID, err := uuid.Parse(request.PaymentCapture.Value.Data.ReferenceID)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	transaction, err := q.transactionService.FindTransaction(
-		ctx,
-		models.NewTransactionFilter().
-			WithTransactionIDs(transactionID).
-			WithTransactionStatuses(models.TransactionStatusPending),
-	)
-	if errors.Is(err, models.ErrTransactionNotFound) {
-		return helper.NewResponse(fiber.StatusNotFound).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindTransaction")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	if transaction.PaymentStatus = &request.PaymentCapture.Value.Data.Status; *transaction.PaymentStatus == "SUCCEEDED" {
-		transaction.Status = models.TransactionStatusPaid
-		transaction.SubStatus = models.TransactionStatusPaid
-		transaction.PaidAt = &request.PaymentCapture.Value.Data.Created
-	} else {
-		transaction.PaymentFailureCode = &request.PaymentFailure.Value.Data.FailureCode
-	}
-	transaction.PaymentCapturedAt = &request.PaymentCapture.Value.Data.Created
-	transaction.PaymentID = &request.PaymentCapture.Value.Data.PaymentID
-	tx, err := repositories.BeginTx(ctx)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	defer func(ctx context.Context) {
-		if err = tx.Rollback(ctx); errors.Is(err, pgx.ErrTxClosed) {
-			err = nil
-		}
-		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
-		}
-	}(ctx)
-	response, err := q.transactionService.UpdateTransaction(ctx, tx, transaction)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateTransaction")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	// the sellers hear of an order once it is paid
-	var notificationIDs []uuid.UUID
-	if response.Status == models.TransactionStatusPaid {
-		if notificationIDs, err = q.transactionService.NotifyTransaction(ctx, tx, response, models.TransactionEventPaid, response.UserID); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNotifyTransaction")
-			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
-				JSON(c)
-		}
-	}
-	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
-	q.transactionService.PublishNotifications(ctx, notificationIDs...)
-	return helper.NewResponse(fiber.StatusNoContent).
-		SendStatus(c)
 }
 
 func (q *transactionController) V1BuyerCancel(c fiber.Ctx) (err error) {
