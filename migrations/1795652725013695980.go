@@ -19,6 +19,7 @@ func init() {
 				`CREATE TABLE promotions (
 					id UUID NOT NULL PRIMARY KEY DEFAULT uuidv7()
 					, record_status smallint NOT NULL
+					, promotion_type smallint NOT NULL DEFAULT 0
 					, name text COLLATE "case_insensitive" NOT NULL
 					, code text COLLATE "case_insensitive" CONSTRAINT promotions_unique_code UNIQUE
 					, deleted_code text COLLATE "case_insensitive"
