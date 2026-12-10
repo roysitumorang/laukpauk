@@ -3,7 +3,7 @@ import { getId, getInstallations } from '../vendor/firebase/firebase-installatio
 import { getMessaging, isSupported, onMessage, onRegistered, register } from '../vendor/firebase/firebase-messaging.js';
 import { api } from './api.js';
 import { isSignedIn } from './auth.js';
-import { toast } from './ui.js';
+import { html, toast } from './ui.js';
 
 let app;
 let messaging;
@@ -26,9 +26,11 @@ export async function startPush() {
       app = initializeApp(firebase);
       messaging = getMessaging(app);
       onRegistered(messaging, saveTarget);
-      onMessage(messaging, ({ notification }) => {
+      // while the app is open: a toast, which opens the notification's page when it has a link (e.g. "/transactions/<id>")
+      onMessage(messaging, ({ notification, data }) => {
         const text = [notification?.title, notification?.body].filter(Boolean).join(': ');
-        if (text) toast(text, 'info');
+        if (!text) return;
+        toast(data?.link?.startsWith('/') ? html`<a class="link-light" href="#${data.link}">${text}</a>` : text, 'info');
       });
     }
     saveTarget(await getId(getInstallations(app)));
