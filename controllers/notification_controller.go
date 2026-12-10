@@ -847,6 +847,7 @@ func (q *notificationController) V1BuyerShow(c fiber.Ctx) (err error) {
 				SetMessage(err.Error()).
 				JSON(c)
 		}
+		q.publishBadge(ctx, currentUser.ID)
 	}
 	if notification.Photo != nil {
 		notification.Photo = new(notification.PhotoPath(c.BaseURL()))
@@ -886,8 +887,24 @@ func (q *notificationController) V1BuyerReadAll(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	if n > 0 {
+		q.publishBadge(ctx, currentUser.ID)
+	}
 	return helper.NewResponse(fiber.StatusOK).
 		SetMessage("notifications marked as read successfully").
 		SetData(map[string]int64{"read": n}).
 		JSON(c)
+}
+
+// publishBadge asks for a data-only push of the user's unread_notifications to their devices, after a committed
+// read; a failure is logged, the read stands.
+func (q *notificationController) publishBadge(ctx context.Context, userID uuid.UUID) {
+	ctxt := "NotificationController-publishBadge"
+	if err := q.kafkaClient.Publish(ctx, models.TopicPayload{
+		Topic: models.TopicNotification,
+		Event: models.TopicNotificationEventBadge,
+		ID:    userID,
+	}); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrPublish")
+	}
 }
