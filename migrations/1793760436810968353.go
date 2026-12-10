@@ -48,6 +48,7 @@ func init() {
 					, referrer_id UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, points bigint
 					, wallet bigint
+					, unread_notifications bigint NOT NULL DEFAULT 0
 					, created_by UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, created_at bigint NOT NULL
 					, updated_by UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
