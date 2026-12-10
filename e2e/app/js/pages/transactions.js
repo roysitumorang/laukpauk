@@ -252,7 +252,12 @@ export async function renderTransaction({ id }, _query, isCurrent) {
             ${t.points_refund ? html`<dt class="col-7">Poin dikembalikan</dt><dd class="col-5 mb-1">${number(t.points_refund)}</dd>` : ''}
           </dl>
           <p class="small text-secondary mb-0 mt-2">${t.payment_channel_name ? html`Pembayaran: ${t.payment_channel_name}` : ''}
-            ${t.payment_status ? html` · ${t.payment_status}` : ''}</p></div>
+            ${t.payment_status !== null && t.payment_status !== undefined ? html` · ${PAYMENT_STATUSES[t.payment_status] ?? t.payment_status}` : ''}
+            ${t.payment_gateway !== null && t.payment_gateway !== undefined ? html` · lewat ${PAYMENT_GATEWAYS[t.payment_gateway] ?? t.payment_gateway}` : ''}
+            ${t.payment_code && t.payment_type === 0 ? html`<br>Kode pembayaran: <span class="font-monospace">${t.payment_code}</span>` : ''}
+            ${t.paid_at ? html`<br>Dibayar ${dateTime(t.paid_at)}` : ''}
+            ${t.payment_fee ? html` · biaya gateway ${rupiah(t.payment_fee)}` : ''}
+            ${t.payment_failure_reason ? html`<br>Gagal: ${t.payment_failure_reason}` : ''}</p></div>
         </div>
       </div>
       <div class="col-lg-4">
@@ -284,6 +289,10 @@ export async function renderTransaction({ id }, _query, isCurrent) {
     });
   }
 }
+
+// transactions.payment_status and payment_gateway
+const PAYMENT_STATUSES = { 0: 'menunggu pembayaran', 1: 'lunas', 2: 'gagal', 3: 'kedaluwarsa', 4: 'dibatalkan' };
+const PAYMENT_GATEWAYS = { 0: 'Xendit', 1: 'Kasera Pay', 2: 'DOKU' };
 
 const ACTIONS = {
   // the order's invoice page, in a new tab: the request needs the session's token, so the page is fetched here and

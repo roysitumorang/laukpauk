@@ -2586,6 +2586,11 @@ await step('payments (Xendit): checkout asks the active gateway, its webhook is 
       row !== `1|1|1|py-e2e-1|t|${notified}` || Number(notified) < 1) {
       throw new Error('the Xendit webhook is not authenticated, checked or applied once');
     }
+    await page.goto(APP + `#/transactions/${order.id}`);
+    await page.getByText(order.reference_number).first().waitFor();
+    const shown = (await page.locator('body').innerText()).replace(/\s+/g, ' ');
+    console.log(`   seller page: ${/lunas · lewat Xendit/.test(shown) ? 'lunas · lewat Xendit' : shown.slice(0, 300)}`);
+    if (!/lunas · lewat Xendit/.test(shown) || !/Dibayar /.test(shown)) throw new Error('the seller page does not show the payment');
   } finally {
     xendit.close();
   }
