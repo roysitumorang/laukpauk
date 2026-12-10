@@ -30,3 +30,13 @@ CREATE TABLE resep_cara_buat (id INT PRIMARY KEY, idResep INT, langkah TEXT);
 INSERT INTO resep_cara_buat VALUES (1, 1, 'Rebus daging'), (2, 1, 'Masukkan sayur');
 CREATE TABLE resep_item (id INT PRIMARY KEY, idResep INT, idProduk INT, takaran VARCHAR(50), catatan TEXT);
 INSERT INTO resep_item VALUES (1, 1, 2, '1/2 kg', 'potong dadu'), (2, 1, 1, '2 ikat', ''), (3, 1, 3, 'secukupnya', 'iris tipis');
+CREATE TABLE konten (id INT PRIMARY KEY, page VARCHAR(50), namaDivisi VARCHAR(100), jenisItem VARCHAR(20), urutan INT, route VARCHAR(20) NULL, isShown TINYINT, createdBy INT NULL, createdAt DATETIME, updatedBy INT NULL, updatedAt DATETIME NULL);
+INSERT INTO konten VALUES (1, 'homepage', 'Pilihan Hari Ini', 'produk', 1, NULL, 1, 1, '2021-07-01 08:00:00', NULL, NULL),
+  (2, 'homepage', 'Resep Pilihan', 'banner', 0, 'resep', 1, 1, '2021-07-01 08:00:00', 1, '2021-07-02 08:00:00'),
+  (3, 'headersearch', 'Paket Hemat', 'banner', 0, 'paket', 0, 1, '2021-07-01 08:00:00', NULL, NULL),
+  (4, 'homepage', 'Promo Toko', 'banner', 2, 'promo', 1, 1, '2021-07-01 08:00:00', NULL, NULL),
+  (5, 'lainnya', 'Halaman Lain', 'produk', 0, NULL, 1, 1, '2021-07-01 08:00:00', NULL, NULL);
+CREATE TABLE konten_item (id INT PRIMARY KEY, idKonten INT, item VARCHAR(100), keterangan TEXT NULL, pilihan VARCHAR(20) NULL, idPenjual INT NULL, idPasarPenjual INT NULL);
+INSERT INTO konten_item VALUES (1, 1, '1', 'Segar', NULL, 1, NULL), (2, 1, '2', NULL, NULL, 1, NULL), (3, 1, '1', 'Lagi', NULL, 1, NULL), (4, 1, '4', 'Toko lain', NULL, 2, NULL),
+  (5, 2, 'resep1.png', 'Sop minggu ini', '1', NULL, NULL), (6, 2, 'hilang.png', 'Tanpa gambar', NULL, NULL, NULL),
+  (7, 3, 'paket1.png', 'Paket sop', '1', NULL, NULL), (8, 4, 'promo1.png', 'Diskon', '9', NULL, NULL), (9, 5, '1', 'Lain', NULL, 1, NULL);
