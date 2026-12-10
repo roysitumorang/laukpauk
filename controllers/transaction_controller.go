@@ -45,6 +45,7 @@ func (q *transactionController) Mount(r fiber.Router) {
 		Get("", buyerKeyAuth, q.V1BuyerIndex).
 		Post("", buyerKeyAuth, q.V1BuyerCreate).
 		Get("/:id", buyerKeyAuth, q.V1BuyerShow).
+		Get("/:id/invoice", buyerKeyAuth, q.V1BuyerInvoice).
 		Post("/pay", q.V1Pay).
 		Put("/:id/cancel", buyerKeyAuth, q.V1BuyerCancel).
 		Put("/:id/receive", buyerKeyAuth, q.V1BuyerReceive)
@@ -52,6 +53,7 @@ func (q *transactionController) Mount(r fiber.Router) {
 	r.Group("/v1/seller", sellerKeyAuth).
 		Get("", q.V1SellerIndex).
 		Get("/:id", q.V1SellerShow).
+		Get("/:id/invoice", q.V1SellerInvoice).
 		Put("/:id/cancel", q.V1SellerCancel).
 		Put("/:id/process", q.V1SellerProcess).
 		Put("/:id/ship", q.V1SellerShip).
@@ -721,4 +723,48 @@ func (q *transactionController) V1SellerComplete(c fiber.Ctx) (err error) {
 		SetMessage("transaction completed successfully").
 		SetData(response).
 		JSON(c)
+}
+
+// V1BuyerInvoice answers the invoice page (HTML) of one of the buyer's orders.
+func (q *transactionController) V1BuyerInvoice(c fiber.Ctx) error {
+	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
+	return q.invoice(c, "TransactionController-V1BuyerInvoice", &currentUser.ID)
+}
+
+// V1SellerInvoice answers the invoice page (HTML) of any order.
+func (q *transactionController) V1SellerInvoice(c fiber.Ctx) error {
+	return q.invoice(c, "TransactionController-V1SellerInvoice", nil)
+}
+
+// invoice answers the invoice page of the path's transaction, one of buyerID's when given.
+func (q *transactionController) invoice(c fiber.Ctx, ctxt string, buyerID *uuid.UUID) error {
+	ctx := c.Context()
+	transactionID, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return helper.NewResponse(fiber.StatusNotFound).
+			SetMessage(models.ErrTransactionNotFound.Error()).
+			JSON(c)
+	}
+	filter := models.NewTransactionFilter().WithTransactionIDs(transactionID)
+	if buyerID != nil {
+		filter.WithUserIDs(*buyerID)
+	}
+	transaction, err := q.transactionService.FindTransaction(ctx, filter)
+	if errors.Is(err, models.ErrTransactionNotFound) {
+		return helper.NewResponse(fiber.StatusNotFound).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err != nil {
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err = sendInvoice(c, transaction); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSendInvoice")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	return nil
 }
