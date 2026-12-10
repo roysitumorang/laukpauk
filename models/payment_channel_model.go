@@ -83,12 +83,14 @@ type (
 		PaymentType    PaymentType    `json:"payment_type"`
 		MinimumAmount  int64          `json:"-"`
 		MaximumAmount  int64          `json:"-"`
+		Active         bool           `json:"-"`
 		CreatedAt      NanoTime       `json:"-"`
 	}
 
 	PaymentChannelFilter struct {
 		PaymentChannelIDs []uuid.UUID
 		PaymentGateways   []PaymentGateway
+		ActiveOnly        bool
 		Amount            int64
 		Keyword,
 		PaginationURL string
@@ -114,6 +116,12 @@ func (q *PaymentChannelFilter) WithPaymentChannelIDs(paymentChannelIDs ...uuid.U
 
 func (q *PaymentChannelFilter) WithPaymentGateways(paymentGateways ...PaymentGateway) *PaymentChannelFilter {
 	q.PaymentGateways = paymentGateways
+	return q
+}
+
+// WithActiveOnly keeps the channels offered at checkout.
+func (q *PaymentChannelFilter) WithActiveOnly() *PaymentChannelFilter {
+	q.ActiveOnly = true
 	return q
 }
 
