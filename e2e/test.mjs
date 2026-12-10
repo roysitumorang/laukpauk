@@ -2003,8 +2003,9 @@ await step('payouts: a buyer asks, the seller rejects then transfers, and the wa
 await step('notifications: each transaction event notifies the buyer or every seller, linked to the transaction', async () => {
   const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
   const sellers = Number(sql(`SELECT count(*) FROM users WHERE role = 'seller' AND status = 'active'`));
-  // event -> who was notified, for the orders earlier steps took through every change
-  const rows = sql(`SELECT n.params->>'event', t.reference_number, count(*) FILTER (WHERE n.user_id = t.user_id), count(*) FILTER (WHERE u.role = 'seller'),
+  // event -> who was notified (the buyer; other sellers), for the orders earlier steps took through every change.
+  // E2E1 and E2E2 were seeded as orders of the seller bigben, so their buyer is a seller too.
+  const rows = sql(`SELECT n.params->>'event', t.reference_number, count(*) FILTER (WHERE n.user_id = t.user_id), count(*) FILTER (WHERE u.role = 'seller' AND n.user_id <> t.user_id),
       bool_and(n.link = 'transactions' AND n.link_id = t.id AND n.params->>'link' = '/transactions/' || t.id AND n.queued_at IS NOT NULL)
     FROM notifications n JOIN transactions t ON t.id = n.link_id JOIN users u ON u.id = n.user_id
     WHERE n.notification_type = 'transaction'
