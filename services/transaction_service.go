@@ -833,7 +833,8 @@ func (q *transactionService) CreateTransaction(
 			ctx,
 			models.NewPaymentChannelFilter().
 				WithPaymentChannelIDs(*request.PaymentChannelID).
-				WithPaymentGateways(q.paymentGateway),
+				WithPaymentGateways(q.paymentGateway).
+				WithActiveOnly(),
 		)
 		if errors.Is(err, models.ErrPaymentChannelNotFound) {
 			return nil, nil, errors.New("payment_channel_id: not found")
