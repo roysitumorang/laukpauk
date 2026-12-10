@@ -2112,33 +2112,6 @@ await step('notifications (buyer): list, filters, read one and read all, in step
   if (off !== '0') throw new Error('an unread_notifications counter is off its notifications');
 });
 
-await step('notifications (seller app): the bell shows the unread count; opening one goes to its order; read all clears it', async () => {
-  const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
-  const token = await page.evaluate(() => JSON.parse(localStorage.getItem('laukpauk.seller.session')).token);
-  const me = async () => (await apiAs(token, 'GET', '/v1/seller/users/me')).json?.data?.unread_notifications;
-  const badgeText = () => page.locator('#inboxBadge').textContent();
-  await page.goto(`${APP}#/inbox`);
-  await page.locator('h1', { hasText: 'Notifikasi Saya' }).waitFor();
-  const before = await me();
-  await page.waitForFunction((n) => document.querySelector('#inboxBadge')?.textContent === String(n), before > 99 ? '99+' : before);
-  // the first unread one with an order link: opening it marks it read and opens the order
-  const item = page.locator('#inbox .list-group-item-success').first();
-  await item.click();
-  await page.waitForFunction(() => location.hash.startsWith('#/transactions/'));
-  await page.waitForFunction((n) => document.querySelector('#inboxBadge')?.textContent === String(n), before - 1);
-  const afterOne = await me();
-  console.log(`   bell ${before} -> ${await badgeText()} (profile ${afterOne}), opened ${await page.evaluate(() => location.hash)}`);
-  if (afterOne !== before - 1) throw new Error('opening one did not take one off');
-  // "Tandai semua dibaca" clears the bell
-  await page.goto(`${APP}#/inbox`);
-  await page.locator('#readAll').click();
-  await page.waitForFunction(() => document.querySelector('#inboxBadge')?.classList.contains('d-none'));
-  const afterAll = await me();
-  const off = sql(`SELECT count(*) FROM users u WHERE u.unread_notifications <> (SELECT count(*) FROM notifications n WHERE n.user_id = u.id AND n.queued_at IS NOT NULL AND n.read_at IS NULL)`);
-  console.log(`   read all: profile ${afterAll}, bell hidden; counters off ${off}`);
-  if (afterAll !== 0 || off !== '0') throw new Error('reading all did not clear the bell');
-});
-
 await step('notifications (seller app): the bell badge, the inbox, opening one and reading all', async () => {
   const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
   const meID = await page.evaluate(() => JSON.parse(localStorage.getItem('laukpauk.seller.session')).user.id);
