@@ -2000,6 +2000,31 @@ await step('payouts: a buyer asks, the seller rejects then transfers, and the wa
   if (mismatches !== '0') throw new Error('a wallet does not match its rows');
 });
 
+await step('notifications: each transaction event notifies the buyer or every seller, linked to the transaction', async () => {
+  const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
+  const sellers = Number(sql(`SELECT count(*) FROM users WHERE role = 'seller' AND status = 'active'`));
+  // event -> who was notified, for the orders earlier steps took through every change
+  const rows = sql(`SELECT n.params->>'event', t.reference_number, count(*) FILTER (WHERE n.user_id = t.user_id), count(*) FILTER (WHERE u.role = 'seller'),
+      bool_and(n.link = 'transactions' AND n.link_id = t.id AND n.params->>'link' = '/transactions/' || t.id AND n.queued_at IS NOT NULL)
+    FROM notifications n JOIN transactions t ON t.id = n.link_id JOIN users u ON u.id = n.user_id
+    WHERE n.notification_type = 'transaction'
+    GROUP BY 1, 2 ORDER BY 2, 1`).split('\n');
+  console.log(`   ${sellers} sellers; ${rows.length} event rows:\n${rows.map((r) => `     ${r}`).join('\n')}`);
+  const has = (event, ref, buyer, seller) => rows.includes(`${event}|${ref}|${buyer}|${seller}|t`);
+  const expected = [
+    ['processed', 'LP26334001E2E1', 1, 0], ['shipped', 'LP26334001E2E1', 1, 0], ['completed', 'LP26334001E2E1', 1, 0],
+    ['received', 'LP26334101RCV1', 0, sellers], ['completed', 'LP26334101RCV1', 1, 0], ['auto_completed', 'LP26334101RCV1', 0, sellers],
+    ['complained', 'LP26334102RCV2', 0, sellers], ['cancelled', 'LP26334102RCV2', 1, 0],
+    ['auto_completed', 'LP26334103RCV3', 0, sellers],
+    ['cancelled', 'LP26334002E2E2', 1, 0],
+  ];
+  const missing = expected.filter(([e, r, b, s]) => !has(e, r, b, s));
+  if (missing.length) throw new Error(`missing notifications: ${JSON.stringify(missing)}`);
+  // a paid order notified the sellers (the referral order was paid by the wallet when created)
+  if (!rows.some((r) => r.startsWith('paid|') && r.endsWith(`|0|${sellers}|t`))) throw new Error('no paid notification');
+  if (!rows.some((r) => r.startsWith('cancellation_requested|'))) console.log('   (no pending cancellation request in this run)');
+});
+
 await step('profile: the seller edits their own profile and photo', async () => {
   await closeToasts();
   await page.getByRole('button', { name: 'Profil' }).click();

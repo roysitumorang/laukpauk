@@ -3,131 +3,31 @@ on:
   push:
     branches: [probe-uuid-api]
 jobs:
-  migration:
+  probe:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:18
-        env:
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: laukpauk
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 20
-      valkey:
-        image: valkey/valkey:8
-        ports: ["6379:6379"]
-      kafka:
-        image: apache/kafka:latest
-        ports: ["9092:9092"]
-      mariadb:
-        image: mariadb:10.6
-        env:
-          MARIADB_ROOT_PASSWORD: root
-          MARIADB_DATABASE: legacy
-        ports: ["3306:3306"]
-        options: >-
-          --health-cmd "healthcheck.sh --connect" --health-interval 5s --health-timeout 5s --health-retries 30
-    env:
-      DB_WRITE_URL: postgres://postgres:postgres@localhost:5432/laukpauk?sslmode=disable
     steps:
       - uses: actions/checkout@v4
         with:
-          path: probe-src
-      - uses: actions/checkout@v4
-        with:
-          ref: 0dd22a8e62923bd73b8a14f232ded53e33107795
-          path: backend
-      - run: sudo apt-get update >/dev/null && sudo apt-get install -y libwebp-dev postgresql-client mariadb-client >/dev/null
+          ref: dfea350d080fe35add548b48d631bd29e1269a84
+      - run: sudo apt-get update >/dev/null && sudo apt-get install -y libwebp-dev >/dev/null
       - uses: actions/setup-go@v5
         with:
-          go-version-file: backend/go.mod
-          cache-dependency-path: backend/go.sum
-      - name: build backend
-        working-directory: backend
-        run: |
-          go build -ldflags "-X github.com/roysitumorang/laukpauk/config.AppName=laukpauk" -o laukpauk . 2>&1 | sed 's/^/BUILD: /'
-      - name: configure backend
-        working-directory: backend
+          go-version-file: go.mod
+      - name: build
+        if: always()
         shell: bash
         run: |
-          openssl genrsa -out /tmp/key.pem 2048 2>/dev/null
-          openssl rsa -in /tmp/key.pem -pubout -out /tmp/pub.pem 2>/dev/null
-          mkdir -p images
-          cat > .env <<ENV
-          ENV=development
-          PORT=19000
-          DB_WRITE_URL=$DB_WRITE_URL
-          DB_READ_URL=$DB_WRITE_URL
-          DB_MAX_CONNECTIONS=10
-          REDIS_URL=redis://localhost:6379
-          TZ=Asia/Jakarta
-          SENTRY_ENABLED=false
-          SENTRY_DSN=
-          BASIC_AUTH_USERNAME=admin
-          BASIC_AUTH_PASSWORD={SHA256}$(printf admin | openssl dgst -sha256 -binary | base64)
-          ACCESS_TOKEN_AGE=24h
-          JWT_ISSUER=laukpauk
-          RSA_PRIVATE_KEY=$(base64 -w0 /tmp/key.pem)
-          RSA_PUBLIC_KEY=$(base64 -w0 /tmp/pub.pem)
-          KAFKA_BROKERS=localhost:9092
-          LOGIN_MAX_FAILED_ATTEMPTS=5
-          LOGIN_LOCKOUT_DURATION=1h
-          WHATSAPP_CODE_AGE=10m
-          SQIDS_MIN_LENGTH=6
-          PHOTO_DIRECTORY=images
-          SELLER_DEFAULT_PHOTO=seller-default.png
-          BUYER_DEFAULT_PHOTO=buyer-default.png
-          BANNER_DEFAULT_PHOTO=banner-default.png
-          PRODUCT_CATEGORY_DEFAULT_PHOTO=product-category-default.png
-          PRODUCT_DEFAULT_PHOTO=product-default.png
-          VOUCHER_DEFAULT_PHOTO=voucher-default.png
-          RECIPE_DEFAULT_PHOTO=recipe-default.png
-          EXTERNAL_API_CALL_TIMEOUT_DURATION=10s
-          WHATSAPP_BASE_URL=http://localhost:1
-          WHATSAPP_API_VERSION=v27.0
-          WHATSAPP_PHONE_NUMBER_ID=1
-          WHATSAPP_ACCESS_TOKEN=x
-          WHATSAPP_APP_SECRET=x
-          WHATSAPP_WEBHOOK_VERIFY_TOKEN=x
-          GOOGLE_APPLICATION_CREDENTIALS=
-          FIREBASE_PROJECT_ID=test
-          GOOGLE_API_KEY=x
-          ROUTES_API_ENDPOINT=http://localhost:1
-          DEFAULT_PASSWORD=c2VjcmV0LXBhc3N3b3Jk
-          XENDIT_BASE_URL=http://localhost:1
-          XENDIT_API_KEY=x
-          XENDIT_WEBHOOK_TOKEN=x
-          OTP_DURATION=5m
-          OTP_MAX_ATTEMPTS=3
-          ENCRYPTION_SECRET_KEY=0123456789abcdef0123456789abcdef
-          DOMAIN=http://localhost:19000
-          ENV
-      - name: backend migrations
-        working-directory: backend
-        shell: bash
-        run: |
-          for i in $(seq 1 30); do (echo > /dev/tcp/localhost/9092) 2>/dev/null && break; sleep 2; done
-          ./laukpauk migration run 2>&1 | tail -5 | cut -c1-400 | sed 's/^/MIGRATE: /'
-      - name: legacy database and photos
-        working-directory: probe-src/migcheck
-        shell: bash
-        run: |
-          mysql --skip-ssl -h127.0.0.1 -uroot -proot legacy < legacy.sql 2>&1 | sed 's/^/LEGACY: /'
-          mkdir -p photos/{admin,user,kategoriProduk,produk,paket,banner,resep}
-          python3 -c "import zlib,struct;w=h=8;raw=b''.join(b'\x00'+bytes([46,160,90])*w for _ in range(h));c=lambda t,d:struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)&0xffffffff);open('p.png','wb').write(b'\x89PNG\r\n\x1a\n'+c(b'IHDR',struct.pack('>IIBBBBB',w,h,8,2,0,0,0))+c(b'IDAT',zlib.compress(raw))+c(b'IEND',b''))"
-          for f in admin/admin-default.png user/user-default.png kategoriProduk/kategori-produk-default.png produk/produk-default.png paket/paket-default.png resep/resep-default.png banner/panen.png; do cp p.png photos/$f; done
-      - name: migration tool
-        working-directory: probe-src/migcheck/tool
+          go build -gcflags=all=-e ./... 2>&1 | sed 's/^/BUILD: /'
+          exit ${PIPESTATUS[0]}
+      - name: vet
+        if: always()
         shell: bash
         run: |
           go vet ./... 2>&1 | sed 's/^/VET: /'
-          go build -o tool . 2>&1 | sed 's/^/TOOLBUILD: /'
-          cat > .env <<ENV
-          MYSQL_DSN=root:root@tcp(127.0.0.1:3306)/legacy?parseTime=true
-          PG_DSN=$DB_WRITE_URL
-          TEMPORARY_PASSWORD=sementara123
-          PHOTO_DIRECTORY=$PWD/../photos
-          ENV
-          ./tool 2>&1 | cut -c1-500 | sed 's/^/TOOL: /'
-          psql "$DB_WRITE_URL" -At -F ' | ' -f ../assert.sql 2>&1 | sed 's/^/CHECK: /'
+          exit ${PIPESTATUS[0]}
+      - name: test
+        if: always()
+        shell: bash
+        run: |
+          go test -count=1 ./... 2>&1 | sed 's/^/TEST: /'
+          exit ${PIPESTATUS[0]}
