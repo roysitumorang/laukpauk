@@ -66,8 +66,8 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 | GET | `https://maps.googleapis.com/maps/api/geocode/json` | no | `DeliveryApi.reverseGeocode` |
 | GET | `https://maps.googleapis.com/maps/api/place/textsearch/json` | no | `DeliveryApi.searchPlaces` |
 | GET | `buyer/banners` | no | `HomeApi.getBanner` |
-| GET | `Konten/getKonten` | no | `HomeApi.getContent` |
-| GET | `Konten/getKontenItemFromThisKonten/{idKonten}` | no | `HomeApi.getContentItem` |
+| GET | `buyer/contents` | no | `HomeApi.getContents` |
+| GET | `buyer/contents/{id}` | no | `HomeApi.getContent` |
 | GET | `buyer/product_categories` | no | `HomeApi.getProductCategories` |
 | GET | `data.links.next` of `buyer/product_categories` | no | `HomeApi.getProductCategoriesPage` |
 | GET | `buyer/notifications` | yes | `NotificationApi.notifications` |
@@ -948,52 +948,208 @@ Response (`HomeResponses.Banners`):
 }
 ```
 
-### `GET Konten/getKonten`
+### `GET buyer/contents`
 
-App method: `HomeApi.getContent`.
+App method: `HomeApi.getContents`.
+
+The home screen's (`screen=0`) or search screen's (`screen=1`) visible sections, in `position` order, each with its newest items, in one request. This replaces `Konten/getKonten` plus one `Konten/getKontenItemFromThisKonten` per section. Query:
+- `screen`: 0 (the default) or 1; any other value answers `400 screen: not found`.
+- `limit`: items per section, default 8, at most 100. The app sends 8 on the home screen and 100 on the search screen.
+
+Out-of-stock products are left out, and so are sections left with no items. No JWT needed.
+
+A section's `content_type` is 0 for products (each item has its `product`, as in `GET buyer/products`) or 1 for banners. A banner item has a `photo` (a full image URL) and opens the section's `link` (products, recipes, promotions or vouchers) at its `link_id`; the app routes these to `produk`, `resep`, `promo` and `voucher`. A banner without a `link_id` opens nothing. `caption` is the item's text (legacy `keterangan`).
 
 Request:
 
 ```http
-GET Konten/getKonten?page=<page>
+GET buyer/contents?screen=0&limit=8
 ```
 
-Response (`HomeResponses.KontenList`):
+Response (`HomeResponses.ContentList`):
 
 ```json
 {
-  "dataKonten": [
+  "request_id": "4b5d08bd-deca-4edb-bb05-2375f66fd208",
+  "status_code": 200,
+  "status": "OK",
+  "message": "",
+  "data": [
     {
-      "id": "string",
-      "namaDivisi": "string",
-      "jenisItem": "string",
-      "route": "string"
+      "id": "01a26a0c-3a88-7b4c-a0e1-0c7f2d9e1b55",
+      "record_status": 0,
+      "screen": 0,
+      "content_type": 1,
+      "title": "Resep Pilihan",
+      "position": 0,
+      "link": "recipes",
+      "visible": true,
+      "created_by": "01a1f1a9-4f55-70b9-b339-24501657e0cc",
+      "created_at": "2026-12-10T16:46:57+07:00",
+      "updated_by": "01a1f1a9-4f55-70b9-b339-24501657e0cc",
+      "updated_at": "2026-12-10T16:46:57+07:00",
+      "deleted_by": null,
+      "deleted_at": null,
+      "deletion_reason": null,
+      "items": [
+        {
+          "id": "01a26a0c-3c44-7d01-8f6a-6b2e9e0c7b30",
+          "record_status": 0,
+          "content_id": "01a26a0c-3a88-7b4c-a0e1-0c7f2d9e1b55",
+          "product_id": null,
+          "photo": "https://sadia.id/images/fb0324a9-e1b1-4856-a3e2-13bc5b9a5e5a.webp",
+          "link_id": "01a1f1ab-1e2f-7a10-b4d4-3c9a8e7f6d01",
+          "caption": "Resep minggu ini",
+          "created_by": "01a1f1a9-4f55-70b9-b339-24501657e0cc",
+          "created_at": "2026-12-10T16:46:57+07:00",
+          "updated_by": "01a1f1a9-4f55-70b9-b339-24501657e0cc",
+          "updated_at": "2026-12-10T16:46:57+07:00",
+          "deleted_by": null,
+          "deleted_at": null,
+          "deletion_reason": null
+        }
+      ]
+    },
+    {
+      "id": "01a26a0c-3a90-7f12-9d3e-55c1b0a7e612",
+      "record_status": 0,
+      "screen": 0,
+      "content_type": 0,
+      "title": "Pilihan Hari Ini",
+      "position": 1,
+      "link": null,
+      "visible": true,
+      "created_by": "01a1f1a9-4f55-70b9-b339-24501657e0cc",
+      "created_at": "2026-12-10T16:46:57+07:00",
+      "updated_by": "01a1f1a9-4f55-70b9-b339-24501657e0cc",
+      "updated_at": "2026-12-10T16:46:57+07:00",
+      "deleted_by": null,
+      "deleted_at": null,
+      "deletion_reason": null,
+      "items": [
+        {
+          "id": "01a26a0c-3b1e-7c55-a3b2-1f0e8d6c4a21",
+          "record_status": 0,
+          "content_id": "01a26a0c-3a90-7f12-9d3e-55c1b0a7e612",
+          "product_id": "01a1f1aa-c5ff-73dc-9618-01b224bed65f",
+          "photo": null,
+          "link_id": null,
+          "caption": "Segar tiap pagi",
+          "product": {
+            "id": "01a1f1aa-c5ff-73dc-9618-01b224bed65f",
+            "record_status": 0,
+            "category_id": "01a1f1a9-ec59-7f0c-ab72-6be87c24cc24",
+            "category_name": "Sayur",
+            "product_type": 0,
+            "product_type_name": "satuan",
+            "name": "Bayam",
+            "photo": "https://sadia.id/images/01a1f1aa-ca1f-71b6-9944-975656e8022d.webp",
+            "description": "string",
+            "ready_stock": true,
+            "pinned": false,
+            "hits": 0,
+            "lowest_selling_price": 5000,
+            "created_by": "01a1f1a9-4f55-70b9-b339-24501657e0cc",
+            "created_at": "2021-11-25T10:15:48+07:00",
+            "updated_by": "01a1f1a9-4f55-70b9-b339-24501657e0cc",
+            "updated_at": "2021-11-25T10:15:48+07:00",
+            "deleted_by": null,
+            "deleted_at": null,
+            "deletion_reason": null
+          },
+          "created_by": "01a1f1a9-4f55-70b9-b339-24501657e0cc",
+          "created_at": "2026-12-10T16:46:57+07:00",
+          "updated_by": "01a1f1a9-4f55-70b9-b339-24501657e0cc",
+          "updated_at": "2026-12-10T16:46:57+07:00",
+          "deleted_by": null,
+          "deleted_at": null,
+          "deletion_reason": null
+        }
+      ]
     }
-  ]
+  ],
+  "app": "laukpauk"
 }
 ```
 
-### `GET Konten/getKontenItemFromThisKonten/{idKonten}`
+### `GET buyer/contents/{id}`
 
-App method: `HomeApi.getContentItem`.
+App method: `HomeApi.getContent`.
+
+A visible section with all its items ("Lihat Semua"), the same shape as one section of `GET buyer/contents`. An unknown or hidden section answers `404`. No JWT needed.
 
 Request:
 
 ```http
-GET Konten/getKontenItemFromThisKonten/{idKonten}?limit=<limit>
+GET buyer/contents/01a26a0c-3a90-7f12-9d3e-55c1b0a7e612
 ```
 
-Response (`HomeResponses.KontenItems`):
+Response (`HomeResponses.ContentOne`):
 
 ```json
 {
-  "kontenItem": [
-    {
-      "pilihan": "string",
-      "item": "string",
-      "keterangan": "string"
-    }
-  ]
+  "request_id": "b27c8250-ce5c-4afe-a32c-508412a56cd8",
+  "status_code": 200,
+  "status": "OK",
+  "message": "",
+  "data": {
+        "id": "01a26a0c-3a90-7f12-9d3e-55c1b0a7e612",
+        "record_status": 0,
+        "screen": 0,
+        "content_type": 0,
+        "title": "Pilihan Hari Ini",
+        "position": 1,
+        "link": null,
+        "visible": true,
+        "created_by": "01a1f1a9-4f55-70b9-b339-24501657e0cc",
+        "created_at": "2026-12-10T16:46:57+07:00",
+        "updated_by": "01a1f1a9-4f55-70b9-b339-24501657e0cc",
+        "updated_at": "2026-12-10T16:46:57+07:00",
+        "deleted_by": null,
+        "deleted_at": null,
+        "deletion_reason": null,
+        "items": [
+          {
+            "id": "01a26a0c-3b1e-7c55-a3b2-1f0e8d6c4a21",
+            "record_status": 0,
+            "content_id": "01a26a0c-3a90-7f12-9d3e-55c1b0a7e612",
+            "product_id": "01a1f1aa-c5ff-73dc-9618-01b224bed65f",
+            "photo": null,
+            "link_id": null,
+            "caption": "Segar tiap pagi",
+            "product": {
+              "id": "01a1f1aa-c5ff-73dc-9618-01b224bed65f",
+              "record_status": 0,
+              "category_id": "01a1f1a9-ec59-7f0c-ab72-6be87c24cc24",
+              "category_name": "Sayur",
+              "product_type": 0,
+              "product_type_name": "satuan",
+              "name": "Bayam",
+              "photo": "https://sadia.id/images/01a1f1aa-ca1f-71b6-9944-975656e8022d.webp",
+              "description": "string",
+              "ready_stock": true,
+              "pinned": false,
+              "hits": 0,
+              "lowest_selling_price": 5000,
+              "created_by": "01a1f1a9-4f55-70b9-b339-24501657e0cc",
+              "created_at": "2021-11-25T10:15:48+07:00",
+              "updated_by": "01a1f1a9-4f55-70b9-b339-24501657e0cc",
+              "updated_at": "2021-11-25T10:15:48+07:00",
+              "deleted_by": null,
+              "deleted_at": null,
+              "deletion_reason": null
+            },
+            "created_by": "01a1f1a9-4f55-70b9-b339-24501657e0cc",
+            "created_at": "2026-12-10T16:46:57+07:00",
+            "updated_by": "01a1f1a9-4f55-70b9-b339-24501657e0cc",
+            "updated_at": "2026-12-10T16:46:57+07:00",
+            "deleted_by": null,
+            "deleted_at": null,
+            "deletion_reason": null
+          }
+        ]
+      },
+  "app": "laukpauk"
 }
 ```
 
