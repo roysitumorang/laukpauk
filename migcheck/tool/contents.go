@@ -16,8 +16,8 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// legacy konten.page → contents.page
-var mapContentPages = map[string]int{
+// legacy konten.page → contents.screen
+var mapContentScreens = map[string]int{
 	"homepage":     0,
 	"headersearch": 1,
 }
@@ -146,7 +146,7 @@ func importContents(
 		return err
 	}
 	for _, content := range contents {
-		page, ok := mapContentPages[content.Page]
+		screen, ok := mapContentScreens[content.Page]
 		if !ok {
 			log(slog.LevelWarn, "content skipped: unknown page", "id", content.OldID, "page", content.Page)
 			continue
@@ -170,7 +170,7 @@ func importContents(
 			ctx,
 			`INSERT INTO contents (
 				record_status
-				, page
+				, screen
 				, content_type
 				, title
 				, position
@@ -183,7 +183,7 @@ func importContents(
 			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 			RETURNING id`,
 			recordStatusActive,
-			page,
+			screen,
 			contentType,
 			content.Title,
 			max(content.Position, 0),
