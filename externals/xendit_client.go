@@ -392,7 +392,7 @@ func (q *XenditClient) Create(ctx context.Context, order PaymentOrder) (*Payment
 }
 
 // Void cancels a payment request that is still open.
-func (q *XenditClient) Void(ctx context.Context, reference string) error {
+func (q *XenditClient) Void(ctx context.Context, reference, _ string) error {
 	_, err := q.CancelPaymentRequest(ctx, reference)
 	return err
 }
@@ -421,12 +421,12 @@ type XenditWebhook struct {
 // Notification checks the x-callback-token header against the account's webhook verification token, then reads a
 // payment.capture (paid), payment.failure (failed) or payment_request.expiry (expired) event; other events are not
 // acted on.
-func (q *XenditClient) Notification(_ context.Context, header func(key string) string, body []byte) (*PaymentNotification, error) {
-	if !secretsEqual(header("x-callback-token"), q.webhookToken) {
+func (q *XenditClient) Notification(_ context.Context, request PaymentWebhookRequest) (*PaymentNotification, error) {
+	if !secretsEqual(request.Header("x-callback-token"), q.webhookToken) {
 		return nil, ErrPaymentNotificationUnauthenticated
 	}
 	var webhook XenditWebhook
-	if err := json.Unmarshal(body, &webhook); err != nil || webhook.Event == "" {
+	if err := json.Unmarshal(request.Body, &webhook); err != nil || webhook.Event == "" {
 		return nil, ErrPaymentNotificationInvalid
 	}
 	notification := PaymentNotification{

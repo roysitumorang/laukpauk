@@ -18,10 +18,25 @@ type PaymentGateway interface {
 	Create(ctx context.Context, order PaymentOrder) (*Payment, error)
 	// Void calls off a payment that is still open, so it can't be paid any more; gateways without such a call let
 	// it expire.
-	Void(ctx context.Context, reference string) error
-	// Notification authenticates a webhook request (its headers and raw body) and reads it; nil, without an error,
-	// for a notification about nothing the backend acts on (e.g. a test ping).
-	Notification(ctx context.Context, header func(key string) string, body []byte) (*PaymentNotification, error)
+	Void(ctx context.Context, reference, orderID string) error
+	// Notification authenticates a webhook request and reads it; nil, without an error, for a notification about
+	// nothing the backend acts on (e.g. a test ping).
+	Notification(ctx context.Context, request PaymentWebhookRequest) (*PaymentNotification, error)
+}
+
+// PaymentWebhookRequest is a gateway's request to the backend, as received: some gateways sign the method and the
+// path (as the gateway called it, before any rewrite) besides the body.
+type PaymentWebhookRequest struct {
+	Method string
+	Path   string
+	Header func(key string) string
+	Body   []byte
+}
+
+// PaymentTokenIssuer is a gateway that first asks the backend for an access token, then sends its notifications
+// with it (DOKU SNAP): IssueToken answers that request's HTTP status and body.
+type PaymentTokenIssuer interface {
+	IssueToken(ctx context.Context, request PaymentWebhookRequest) (int, any)
 }
 
 // PaymentMethodLister is a gateway that lists its payment methods (Kasera's GET /v1/payment_methods), so its

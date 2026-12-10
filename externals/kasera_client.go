@@ -257,7 +257,7 @@ func kaseraPayment(transaction *KaseraTransaction) *Payment {
 }
 
 // Void does nothing: Kasera has no call to cancel a payment request, which expires at its expires_at.
-func (q *KaseraClient) Void(context.Context, string) error {
+func (q *KaseraClient) Void(context.Context, string, string) error {
 	return nil
 }
 
@@ -340,12 +340,12 @@ func (q *KaseraClient) verifySignature(header string, body []byte) bool {
 // Notification checks the Kasera-Signature-V1 header against the webhook signing secret, then reads the event:
 // payment.paid (paid), payment.failed (failed) or payment.expired (expired); test.ping and other events are not acted
 // on. The event id comes from the body, else the Kasera-Event-Id header.
-func (q *KaseraClient) Notification(_ context.Context, header func(key string) string, body []byte) (*PaymentNotification, error) {
-	if !q.verifySignature(header("Kasera-Signature-V1"), body) {
+func (q *KaseraClient) Notification(_ context.Context, request PaymentWebhookRequest) (*PaymentNotification, error) {
+	if !q.verifySignature(request.Header("Kasera-Signature-V1"), request.Body) {
 		return nil, ErrPaymentNotificationUnauthenticated
 	}
 	var webhook KaseraWebhook
-	if err := json.Unmarshal(body, &webhook); err != nil || webhook.Type == "" {
+	if err := json.Unmarshal(request.Body, &webhook); err != nil || webhook.Type == "" {
 		return nil, ErrPaymentNotificationInvalid
 	}
 	notification := PaymentNotification{
@@ -356,7 +356,7 @@ func (q *KaseraClient) Notification(_ context.Context, header func(key string) s
 		Fee:       webhook.Data.Fee,
 	}
 	if notification.ID == "" {
-		notification.ID = header("Kasera-Event-Id")
+		notification.ID = request.Header("Kasera-Event-Id")
 	}
 	switch webhook.Type {
 	case "payment.paid":

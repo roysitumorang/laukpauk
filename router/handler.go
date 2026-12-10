@@ -143,6 +143,20 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 			externalApiCallTimeoutDuration,
 		)
 	}
+	if os.Getenv("DOKU_CLIENT_ID") != "" {
+		dokuClient, err := externals.NewDokuClient(
+			os.Getenv("DOKU_BASE_URL"),
+			os.Getenv("DOKU_CLIENT_ID"),
+			os.Getenv("DOKU_SECRET_KEY"),
+			os.Getenv("DOKU_PRIVATE_KEY"),
+			os.Getenv("DOKU_PUBLIC_KEY"),
+			externalApiCallTimeoutDuration,
+		)
+		if err != nil {
+			return nil, err
+		}
+		paymentGateways[models.PaymentGatewayDoku] = dokuClient
+	}
 	paymentGateway, ok := models.MapPaymentGateways[strings.ToLower(os.Getenv("PAYMENT_GATEWAY"))]
 	if !ok {
 		return nil, errors.New("env PAYMENT_GATEWAY: xendit, kasera or doku")

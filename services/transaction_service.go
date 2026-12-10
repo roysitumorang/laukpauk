@@ -49,9 +49,14 @@ type TransactionService interface {
 	ReceivePayment(
 		ctx context.Context,
 		gateway models.PaymentGateway,
-		header func(key string) string,
-		body []byte,
+		request externals.PaymentWebhookRequest,
 	) error
+	// IssuePaymentToken answers a gateway's request for an access token (DOKU SNAP asks one before notifying).
+	IssuePaymentToken(
+		ctx context.Context,
+		gateway models.PaymentGateway,
+		request externals.PaymentWebhookRequest,
+	) (int, any)
 	AutoCancelOverdueTransactions(ctx context.Context) error
 	RequestCancellation(
 		ctx context.Context,
@@ -386,6 +391,19 @@ func (q *transactionService) PublishNotifications(ctx context.Context, notificat
 	}
 }
 
+// IssuePaymentToken lets the gateway answer its own token request; 404 for a gateway that asks none.
+func (q *transactionService) IssuePaymentToken(
+	ctx context.Context,
+	gatewayID models.PaymentGateway,
+	request externals.PaymentWebhookRequest,
+) (int, any) {
+	issuer, ok := q.paymentGateways[gatewayID].(externals.PaymentTokenIssuer)
+	if !ok {
+		return 404, map[string]string{"message": "payment gateway: issues no token"}
+	}
+	return issuer.IssueToken(ctx, request)
+}
+
 // ErrPaymentMismatch: a notification for an order that another gateway or another payment request handles, or for
 // another amount than the order's.
 var ErrPaymentMismatch = errors.New("payment notification: does not match the order")
@@ -397,15 +415,14 @@ var ErrPaymentMismatch = errors.New("payment notification: does not match the or
 func (q *transactionService) ReceivePayment(
 	ctx context.Context,
 	gatewayID models.PaymentGateway,
-	header func(key string) string,
-	body []byte,
+	request externals.PaymentWebhookRequest,
 ) error {
 	ctxt := "TransactionService-ReceivePayment"
 	gateway, ok := q.paymentGateways[gatewayID]
 	if !ok {
 		return externals.ErrPaymentNotificationUnauthenticated
 	}
-	notification, err := gateway.Notification(ctx, header, body)
+	notification, err := gateway.Notification(ctx, request)
 	if err != nil || notification == nil {
 		return err
 	}
@@ -1058,7 +1075,7 @@ func (q *transactionService) AutoCancelOverdueTransactions(ctx context.Context) 
 			transaction.PaymentDueDate != nil &&
 			transaction.PaymentDueDate.After(now) {
 			if gateway, ok := q.paymentGateways[*transaction.PaymentGateway]; ok {
-				if err = gateway.Void(ctx, *transaction.PaymentReference); err != nil {
+				if err = gateway.Void(ctx, *transaction.PaymentReference, transaction.ID.String()); err != nil {
 					helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrVoid")
 					return err
 				}
