@@ -192,6 +192,12 @@ type TransactionItem struct {
 	OutOfStock              bool       `json:"out_of_stock"`
 }
 
+// Discounted tells whether the variant's discount applies to quantity units: it has one, and quantity reaches its
+// minimum (no minimum: from 1 unit).
+func (q *TransactionItem) Discounted(quantity int64) bool {
+	return q.DiscountAmount > 0 && quantity >= max(1, q.DiscountMinimumQuantity)
+}
+
 func (q *Transaction) Validate() error {
 	if q.New() &&
 		(q.CartID == nil ||
@@ -241,9 +247,7 @@ func (q *Transaction) CalculateShoppingCost() {
 	for i, item := range q.Items {
 		if item.OutOfStock {
 			item.Subtotal = 0
-		} else if (item.DiscountMinimumQuantity > 0 &&
-			item.Quantity >= item.DiscountMinimumQuantity) ||
-			item.DiscountAmount > 0 {
+		} else if item.Discounted(item.Quantity) {
 			item.Subtotal = max(0, item.SellingPrice-item.DiscountAmount) * item.Quantity
 		} else {
 			item.Subtotal = item.SellingPrice * item.Quantity
@@ -311,9 +315,7 @@ func (q *Transaction) Revise() {
 	for i, item := range q.Items {
 		if item.OutOfStock {
 			item.RevisedSubtotal = 0
-		} else if (item.DiscountMinimumQuantity > 0 &&
-			item.RevisedQuantity >= item.DiscountMinimumQuantity) ||
-			item.DiscountAmount > 0 {
+		} else if item.Discounted(item.RevisedQuantity) {
 			item.RevisedSubtotal = max(0, item.SellingPrice-item.DiscountAmount) * item.RevisedQuantity
 		} else {
 			item.RevisedSubtotal = item.SellingPrice * item.RevisedQuantity
