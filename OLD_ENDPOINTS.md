@@ -1329,7 +1329,7 @@ Response (`BuyerNotification.ReadAll`):
 
 App method: `PaymentApi.buyerPaymentChannels`.
 
-The "Metode Pembayaran" sheet at checkout. `amount` is the total to pay (the checkout grand total); the backend lists only the channels whose minimum and maximum amount allow it, so the app shows every channel it gets. The channels are in `data` (`null` when none). Each row shows `name` (no logo for now); the list is loaded again when the total changes.
+The "Metode Pembayaran" sheet at checkout. `amount` is the total to pay (the checkout grand total); the backend lists only the channels of the payment gateway new orders go to (`PAYMENT_GATEWAY`: Xendit, Kasera Pay or DOKU) whose minimum and maximum amount allow it, so the app shows every channel it gets. `payment_type` says how a channel is paid: 0 a code to copy (a virtual account), 1 a QRIS code to scan, 2 a page to open. The channels are in `data` (`null` when none). Each row shows `name` (no logo for now); the list is loaded again when the total changes.
 
 Request:
 
@@ -1349,7 +1349,8 @@ Response (`PaymentChannelsResponse`):
     {
       "id": "string",
       "name": "BCA Virtual Account",
-      "channel_code": "BCA_VIRTUAL_ACCOUNT"
+      "channel_code": "BCA_VIRTUAL_ACCOUNT",
+      "payment_type": 0
     }
   ]
 }
@@ -1359,7 +1360,7 @@ Response (`PaymentChannelsResponse`):
 
 App method: `PaymentApi.createTransaction`.
 
-"Buat Pesanan" in the "Metode Pembayaran" sheet, after a channel is picked. The body (`PaymentRepository.transactionBody`): `cart_id` and `items[]` (`cart_item_id`, `buyer_note`) of `GET buyer/cart`; `recipient_name`, `recipient_mobile_phone` and `buyer_note` from the checkout form; `delivery_address_id` of the chosen delivery address; `delivery_datetime`, the chosen slot's `delivery_time` exactly as `GET buyer/delivery_plans/now` sent it; `points_discounted`, or `voucher_id` when a voucher is chosen; `promotion_id` when a valid promo code is entered; `wallet_discounted` and `wallet_amount` (`wallet` of `GET buyer/users/me`); `payment_channel_id`, the `id` of the picked channel. On `201` the order success screen shows `reference_number`, `payment_amount`, `payment_channel_name`, `payment_virtual_account_number` and `payment_due_date` ("Pesanan sudah lunas." when `payment_amount` is 0); an error shows `message` in a dialog.
+"Buat Pesanan" in the "Metode Pembayaran" sheet, after a channel is picked. The body (`PaymentRepository.transactionBody`): `cart_id` and `items[]` (`cart_item_id`, `buyer_note`) of `GET buyer/cart`; `recipient_name`, `recipient_mobile_phone` and `buyer_note` from the checkout form; `delivery_address_id` of the chosen delivery address; `delivery_datetime`, the chosen slot's `delivery_time` exactly as `GET buyer/delivery_plans/now` sent it; `points_discounted`, or `voucher_id` when a voucher is chosen; `promotion_id` when a valid promo code is entered; `wallet_discounted` and `wallet_amount` (`wallet` of `GET buyer/users/me`); `payment_channel_id`, the `id` of the picked channel. On `201` the order success screen shows `reference_number`, `payment_amount` and `payment_channel_name` ("Pesanan sudah lunas." when `payment_amount` is 0), then how to pay, the same for every payment gateway: by `payment_type` the `payment_code` with "Salin" (0, a virtual account or store code), a QRIS code drawn from `payment_code` (1), or "Bayar sekarang" opening `payment_url` (2, or whenever there is one); the gateway's steps (`payment_instructions`, numbered) and "Bayar sebelum" `payment_due_date`. Detail Transaksi shows the same while the order is pending. An error shows `message` in a dialog.
 
 Request:
 
@@ -1404,9 +1405,21 @@ Response (`TransactionResponses.Created`), the fields the app reads:
     "payment_amount": 54321,
     "payment_due_date": "2026-11-26T00:34:00+07:00",
     "payment_channel_id": "string",
-    "payment_channel_name": "BCA Virtual Account",
-    "payment_virtual_account_number": "1234567890",
-    "payment_virtual_account_expired_at": null
+    "payment_channel_name": "QRIS",
+    "payment_gateway": 1,
+    "payment_reference": "payreq_01a26b2c-7d3e-7f40-9a51-6b7c8d9e0f12",
+    "payment_type": 1,
+    "payment_code": "00020101021226680016ID.CO.QRIS.WWW0215ID10232583905810303UMI5204541153033605405543215802ID5909LAUK PAUK6005MEDAN6304B1C2",
+    "payment_url": "https://pay.kasera.id/c/ck_7f3a9b2c",
+    "payment_instructions": {
+      "title": "Cara bayar dengan QRIS",
+      "steps": [
+        "Buka aplikasi m-banking atau e-wallet.",
+        "Pindai kode QR.",
+        "Periksa nominal, lalu konfirmasi pembayaran."
+      ]
+    },
+    "payment_status": 0
   }
 }
 ```
@@ -1938,7 +1951,11 @@ Response (`BuyerTransactionResponses.Page`):
         "payment_amount": 50000,
         "payment_due_date": null,
         "payment_channel_name": "BCA Virtual Account",
-        "payment_virtual_account_number": null,
+        "payment_type": 0,
+        "payment_code": null,
+        "payment_url": null,
+        "payment_instructions": null,
+        "payment_status": 1,
         "created_at": "2026-11-25T21:00:00+07:00",
         "cancellation_reason": null,
         "revised_payment_amount": 45000,
