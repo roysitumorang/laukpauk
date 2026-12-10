@@ -2491,6 +2491,22 @@ await step('invoices: the buyer and the seller open an order invoice page (API)'
   await view.close();
 });
 
+await step('invoices (seller app): the order page opens its invoice in a new tab', async () => {
+  const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
+  const [id, ref] = sql(`SELECT t.id, t.reference_number FROM transactions t WHERE EXISTS (SELECT 1 FROM transaction_items i WHERE i.transaction_id = t.id) ORDER BY t.created_at DESC LIMIT 1`).split('|');
+  await page.goto(APP + `#/transactions/${id}`);
+  const [tab] = await Promise.all([
+    page.context().waitForEvent('page'),
+    page.getByRole('button', { name: 'Invoice' }).click(),
+  ]);
+  await tab.waitForFunction((r) => document.body && document.body.innerText.includes(r), ref);
+  const text = await tab.evaluate(() => document.body.innerText);
+  await tab.screenshot({ path: 'shots/invoice-seller-tab.png', fullPage: true });
+  await tab.close();
+  console.log(`   invoice tab: ${ref} ${text.includes('Total pembayaran') ? 'with totals' : 'no totals'}`);
+  if (!text.includes('Total pembayaran')) throw new Error('the invoice tab did not show the invoice');
+});
+
 await step('signs out', async () => {
   await page.getByRole('button', { name: 'Keluar' }).click();
   await page.waitForURL(/#\/login/);

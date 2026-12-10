@@ -42,8 +42,9 @@ function buildUrl(path, query) {
  *   json is sent as application/json; file is sent as the raw body with its own type.
  */
 // With withStatus, it answers { status, data }, for answers that differ by status alone (200 and 202 without data).
-export async function request(method, path, { query, json, file, auth = true, withStatus = false } = {}) {
-  const headers = { Accept: 'application/json', 'X-Request-Id': crypto.randomUUID() };
+// With text, it answers the body as text (an HTML page); errors are still the JSON envelope's.
+export async function request(method, path, { query, json, file, auth = true, withStatus = false, text = false } = {}) {
+  const headers = { Accept: text ? 'text/html, application/json' : 'application/json', 'X-Request-Id': crypto.randomUUID() };
   let body;
   if (file) {
     headers['Content-Type'] = file.type || 'application/octet-stream';
@@ -79,6 +80,7 @@ export async function request(method, path, { query, json, file, auth = true, wi
     }
     throw new ApiError(response.status, envelope?.message || response.statusText);
   }
+  if (text) return response.text();
   return withStatus ? { status: response.status, data: envelope?.data ?? null } : envelope?.data ?? null;
 }
 
@@ -87,6 +89,8 @@ const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
 
 export const api = {
   get: (path, query) => request('GET', path, { query }),
+  // An HTML page (e.g. an invoice), as text.
+  page: (path) => request('GET', path, { text: true }),
   // Paged lists. The app counts pages from 1, the API from 0.
   list: async (path, { page = 1, ...query } = {}) => {
     const data = await request('GET', path, { query: { ...query, page: Math.max(page, 1) - 1 } });

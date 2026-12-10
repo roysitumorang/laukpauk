@@ -206,7 +206,10 @@ export async function renderTransaction({ id }, _query, isCurrent) {
         <h1 class="h3 mb-1">${t.reference_number}</h1>
         <div>${statusBadges(t)}</div>
       </div>
-      <div class="d-flex gap-2">${actions}</div>
+      <div class="d-flex flex-wrap gap-2">
+        <button class="btn btn-outline-secondary" data-action="invoice" type="button"><i class="fa-solid fa-file-invoice me-1"></i>Invoice</button>
+        ${actions}
+      </div>
     </div>
     ${t.sub_status === STATUS.CANCELLATION_REQUESTED || t.cancellation_reason
       ? html`<div class="alert alert-warning"><strong>Alasan pembatalan:</strong> ${t.cancellation_reason || '–'}</div>` : ''}
@@ -283,6 +286,23 @@ export async function renderTransaction({ id }, _query, isCurrent) {
 }
 
 const ACTIONS = {
+  // the order's invoice page, in a new tab: the request needs the session's token, so the page is fetched here and
+  // written into a tab opened at once (opened after the request, it would be blocked as a popup)
+  async invoice(t, button) {
+    const tab = window.open('', '_blank');
+    const page = await runAction(button, () => api.page(`${PATH}/${t.id}/invoice`));
+    if (page === undefined) {
+      tab?.close();
+    } else if (!tab) {
+      toast('Izinkan pop-up untuk membuka invoice.', 'warning');
+    } else {
+      tab.document.open();
+      tab.document.write(page);
+      tab.document.close();
+    }
+    return false;
+  },
+
   async cancel(t, button) {
     // a buyer's cancellation request, or a complained order the seller cancels after talking to the buyer
     const complained = t.sub_status === STATUS.COMPLAINED;
