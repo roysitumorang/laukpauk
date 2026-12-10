@@ -38,6 +38,10 @@ var MapNotificationTypes = map[NotificationType]struct{}{
 const TopicNotification Topic = "notification"
 const TopicNotificationEventSend TopicEvent = "send"
 
+// TopicNotificationEventBadge (ID: a user) sends a buyer's devices a data-only push with their unread_notifications,
+// after it went down (a notification read on one device), so every device's badge follows.
+const TopicNotificationEventBadge TopicEvent = "badge"
+
 type Notification struct {
 	RowNo            int64             `json:"-"`
 	ID               uuid.UUID         `json:"id"`

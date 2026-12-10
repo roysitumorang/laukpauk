@@ -85,6 +85,24 @@ func NewFcmClient(
 	}
 }
 
+// newFcmRequest is a push with a notification, or a data-only one when there is no title and no body.
+func newFcmRequest(fid, title, body, image string, data map[string]string) FcmRequest {
+	request := FcmRequest{
+		Fid:  fid,
+		Data: data,
+	}
+	if title != "" || body != "" {
+		request.Notification = &FcmNotification{
+			Title: title,
+			Body:  body,
+			Image: image,
+		}
+	}
+	return request
+}
+
+// Send pushes a notification (title, body, image) with its data to a Firebase installation; with no title and no body
+// it is a data-only message, which the app handles without showing anything (e.g. a badge update).
 func (q *FcmClient) Send(ctx context.Context, fid, title, body, image string, data map[string]string) (*string, error) {
 	ctxt := "FcmClient-Send"
 	bearerToken, err := q.CreateOauth2Token(ctx)
@@ -99,15 +117,7 @@ func (q *FcmClient) Send(ctx context.Context, fid, title, body, image string, da
 	}()
 	sb.Reset()
 	_, _ = fmt.Fprintf(sb, "Bearer %s", bearerToken.AccessToken)
-	requestBody, err := json.Marshal(FcmRequest{
-		Fid: fid,
-		Notification: &FcmNotification{
-			Title: title,
-			Body:  body,
-			Image: image,
-		},
-		Data: data,
-	})
+	requestBody, err := json.Marshal(newFcmRequest(fid, title, body, image, data))
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrMarshal")
 		return nil, err
