@@ -2328,10 +2328,7 @@ await step('promotions: a product promotion prices its items once per buyer, one
   // a paid order's cancellation is asked by the buyer and approved by the seller
   for (const id of [secondId, firstId]) {
     await apiAs(token, 'PUT', `/v1/buyer/transactions/${id}/cancel`, { reason: 'Uji promo E2E' });
-    const asked = await apiAs(token, 'GET', `/v1/buyer/transactions/${id}`);
-    let approved = null;
-    if (sql(`SELECT status FROM transactions WHERE id = '${id}'`) !== '8') approved = await apiAs(sellerToken, 'PUT', `/v1/seller/transactions/${id}/cancel`);
-    console.log(`   cancel ${id}: asked status ${asked.json?.data?.status}/${asked.json?.data?.sub_status}, approved ${approved?.status} ${approved?.json?.message ?? ''}, now ${sql(`SELECT status || '/' || sub_status FROM transactions WHERE id = '${id}'`)}`);
+    if (sql(`SELECT status FROM transactions WHERE id = '${id}'`) !== '8') await apiAs(sellerToken, 'PUT', `/v1/seller/transactions/${id}/cancel`);
   }
   const soldAfterCancel = sold();
   const buyers = sql(`SELECT count(*) FROM promotion_item_buyers WHERE promotion_item_id = '${item.id}'`);
@@ -2341,10 +2338,11 @@ await step('promotions: a product promotion prices its items once per buyer, one
   const variant = (await apiAs(sellerToken, 'GET', `/v1/seller/product_variants/${variantId}`)).json.data;
   const repriced = await apiAs(sellerToken, 'PUT', `/v1/seller/product_variants/${variantId}`, { ...variant, selling_price: variant.selling_price + 500 });
   const synced = sql(`SELECT selling_price || '|' || promo_price FROM promotion_items WHERE id = '${item.id}'`);
-  const tooCheap = await apiAs(sellerToken, 'PUT', `/v1/seller/product_variants/${variantId}`, { ...variant, selling_price: 1000 });
+  // a variant discount that leaves a sale price of 1000, the item's promotion_discount
+  const tooCheap = await apiAs(sellerToken, 'PUT', `/v1/seller/product_variants/${variantId}`, { ...variant, discount_type: 0, discount_rate: variant.selling_price - 1000, discount_minimum_quantity: 0 });
   await apiAs(sellerToken, 'PUT', `/v1/seller/product_variants/${variantId}`, variant);
   console.log(`   variant +500: ${repriced.status} item ${synced}; at the discount: ${tooCheap.status} ${tooCheap.json?.message}`);
-  if (repriced.status !== 200 || synced !== `${variant.selling_price + 500}|${salePrice + 500 - 1000}` || tooCheap.status < 400) throw new Error('the variant change did not reach its promotion items');
+  if (repriced.status !== 200 || synced !== `${variant.selling_price + 500}|${salePrice + 500 - 1000}` || tooCheap.status < 400 || !/promotion_discount/.test(tooCheap.json?.message ?? '')) throw new Error('the variant change did not reach its promotion items');
   // deleting the promotions takes their items out
   for (const id of [promotionId, overlapping.id, later.id]) await apiAs(sellerToken, 'DELETE', `/v1/seller/promotions/${id}`);
   const left = sql(`SELECT count(*) FROM promotion_items WHERE record_status = 0 AND promotion_id IN ('${promotionId}', '${later.id}')`);
