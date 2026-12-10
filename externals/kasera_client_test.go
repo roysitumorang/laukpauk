@@ -20,6 +20,10 @@ func kaseraHeaders(values map[string]string) func(string) string {
 	return func(key string) string { return values[key] }
 }
 
+func kaseraWebhook(header func(string) string, body []byte) PaymentWebhookRequest {
+	return PaymentWebhookRequest{Method: "POST", Path: "/v1/payments/kasera", Header: header, Body: body}
+}
+
 func signedKasera(t time.Time, body []byte, secrets ...string) string {
 	ts := strconv.FormatInt(t.Unix(), 10)
 	header := "t=" + ts
@@ -46,12 +50,12 @@ func TestKaseraNotification(t *testing.T) {
 		"another body":           signedKasera(now, []byte(`{"id":"evt_1"}`), kaseraTestSecret),
 	}
 	for name, header := range refused {
-		if _, err := client.Notification(ctx, kaseraHeaders(map[string]string{"Kasera-Signature-V1": header}), paid); !errors.Is(err, ErrPaymentNotificationUnauthenticated) {
+		if _, err := client.Notification(ctx, kaseraWebhook(kaseraHeaders(map[string]string{"Kasera-Signature-V1": header}), paid)); !errors.Is(err, ErrPaymentNotificationUnauthenticated) {
 			t.Errorf("%s: err = %v, want unauthenticated", name, err)
 		}
 	}
 	unconfigured := NewKaseraClient("", "kp_test_x", "", time.Second)
-	if _, err := unconfigured.Notification(ctx, kaseraHeaders(map[string]string{"Kasera-Signature-V1": signedKasera(time.Now(), paid, "")}), paid); !errors.Is(err, ErrPaymentNotificationUnauthenticated) {
+	if _, err := unconfigured.Notification(ctx, kaseraWebhook(kaseraHeaders(map[string]string{"Kasera-Signature-V1": signedKasera(time.Now(), paid, "")}), paid)); !errors.Is(err, ErrPaymentNotificationUnauthenticated) {
 		t.Errorf("no signing secret configured: err = %v, want unauthenticated", err)
 	}
 	// during a secret rotation the header carries one v1 per secret
@@ -59,7 +63,7 @@ func TestKaseraNotification(t *testing.T) {
 		"signed":         signedKasera(now.Add(-4*time.Minute), paid, kaseraTestSecret),
 		"while rotating": signedKasera(now, paid, "whsec_old", kaseraTestSecret),
 	} {
-		n, err := client.Notification(ctx, kaseraHeaders(map[string]string{"Kasera-Signature-V1": header}), paid)
+		n, err := client.Notification(ctx, kaseraWebhook(kaseraHeaders(map[string]string{"Kasera-Signature-V1": header}), paid))
 		if err != nil || n == nil {
 			t.Fatalf("%s: %v %v", name, n, err)
 		}
@@ -70,16 +74,16 @@ func TestKaseraNotification(t *testing.T) {
 	}
 	// the event id from the header when the body has none
 	expired := []byte(`{"type":"payment.expired","data":{"payment_request_id":"payreq_1","amount":21000,"external_id":"o1"}}`)
-	n, err := client.Notification(ctx, kaseraHeaders(map[string]string{"Kasera-Signature-V1": signedKasera(now, expired, kaseraTestSecret), "Kasera-Event-Id": "evt_2"}), expired)
+	n, err := client.Notification(ctx, kaseraWebhook(kaseraHeaders(map[string]string{"Kasera-Signature-V1": signedKasera(now, expired, kaseraTestSecret), "Kasera-Event-Id": "evt_2"}), expired))
 	if err != nil || n.Status != models.PaymentStatusExpired || n.ID != "evt_2" {
 		t.Errorf("expired = %+v %v", n, err)
 	}
 	ping := []byte(`{"id":"evt_3","type":"test.ping","test":true}`)
-	if n, err = client.Notification(ctx, kaseraHeaders(map[string]string{"Kasera-Signature-V1": signedKasera(now, ping, kaseraTestSecret)}), ping); n != nil || err != nil {
+	if n, err = client.Notification(ctx, kaseraWebhook(kaseraHeaders(map[string]string{"Kasera-Signature-V1": signedKasera(now, ping, kaseraTestSecret)}), ping)); n != nil || err != nil {
 		t.Errorf("test.ping = %+v %v, want nothing", n, err)
 	}
 	broken := []byte(`not json`)
-	if _, err = client.Notification(ctx, kaseraHeaders(map[string]string{"Kasera-Signature-V1": signedKasera(now, broken, kaseraTestSecret)}), broken); !errors.Is(err, ErrPaymentNotificationInvalid) {
+	if _, err = client.Notification(ctx, kaseraWebhook(kaseraHeaders(map[string]string{"Kasera-Signature-V1": signedKasera(now, broken, kaseraTestSecret)}), broken)); !errors.Is(err, ErrPaymentNotificationInvalid) {
 		t.Errorf("not json: err = %v, want invalid", err)
 	}
 }
@@ -167,7 +171,7 @@ func TestKaseraErrorsAndPaymentMethods(t *testing.T) {
 		c.PaymentType != models.PaymentTypeCode || c.MinimumAmount != 10000 || c.MaximumAmount != 50000000 || channels[0].PaymentType != models.PaymentTypeQR {
 		t.Errorf("channels = %+v %+v", channels[0], channels[1])
 	}
-	if err = client.Void(context.Background(), "payreq_1"); err != nil {
+	if err = client.Void(context.Background(), "payreq_1", "o1"); err != nil {
 		t.Errorf("void = %v, want nothing (Kasera has no cancel)", err)
 	}
 }

@@ -3,6 +3,7 @@ package controllers
 import (
 	"errors"
 	"log/slog"
+	"strings"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/roysitumorang/laukpauk/externals"
@@ -24,6 +25,35 @@ func NewPaymentController(transactionService services.TransactionService) *payme
 
 func (q *paymentController) Mount(r fiber.Router) {
 	r.Post("/v1/:gateway", q.V1Notification)
+	r.Post("/v1/:gateway/token", q.V1Token)
+}
+
+// webhookRequest is the gateway's request as received: the path as the gateway called it (before the rewrite), which
+// DOKU signs.
+func webhookRequest(c fiber.Ctx) externals.PaymentWebhookRequest {
+	path := c.OriginalURL()
+	if i := strings.IndexByte(path, '?'); i >= 0 {
+		path = path[:i]
+	}
+	return externals.PaymentWebhookRequest{
+		Method: c.Method(),
+		Path:   path,
+		Header: func(key string) string { return c.Get(key) },
+		Body:   c.Body(),
+	}
+}
+
+// V1Token answers a gateway's request for an access token, in the gateway's own format (DOKU SNAP: POST
+// /v1/payments/doku/token, set as the token URL in DOKU's dashboard).
+func (q *paymentController) V1Token(c fiber.Ctx) error {
+	gateway, ok := models.MapPaymentGateways[c.Params("gateway")]
+	if !ok {
+		return helper.NewResponse(fiber.StatusNotFound).
+			SetMessage("payment gateway: not found").
+			JSON(c)
+	}
+	status, body := q.transactionService.IssuePaymentToken(c.Context(), gateway, webhookRequest(c))
+	return c.Status(status).JSON(body)
 }
 
 // V1Notification answers 200 once the notification is applied (or changes nothing), so the gateway stops sending
@@ -39,7 +69,7 @@ func (q *paymentController) V1Notification(c fiber.Ctx) error {
 			SetMessage("payment gateway: not found").
 			JSON(c)
 	}
-	err := q.transactionService.ReceivePayment(ctx, gateway, func(key string) string { return c.Get(key) }, c.Body())
+	err := q.transactionService.ReceivePayment(ctx, gateway, webhookRequest(c))
 	switch {
 	case err == nil:
 		return helper.NewResponse(fiber.StatusOK).
