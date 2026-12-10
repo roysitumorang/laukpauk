@@ -22,6 +22,24 @@ var MapTransactionSortings = map[string]struct{}{
 
 const TransactionReferenceNumberFormat = "LP%s%03d%s"
 
+// TransactionEvent is a change of a transaction someone is notified of: the buyer of what the seller (or the system)
+// did, every seller of what the buyer (or the system) did.
+type TransactionEvent string
+
+const (
+	// to the sellers
+	TransactionEventPaid                  TransactionEvent = "paid"
+	TransactionEventCancellationRequested TransactionEvent = "cancellation_requested"
+	TransactionEventReceived              TransactionEvent = "received"
+	TransactionEventComplained            TransactionEvent = "complained"
+	TransactionEventAutoCompleted         TransactionEvent = "auto_completed"
+	// to the buyer
+	TransactionEventProcessed TransactionEvent = "processed"
+	TransactionEventShipped   TransactionEvent = "shipped"
+	TransactionEventCompleted TransactionEvent = "completed"
+	TransactionEventCancelled TransactionEvent = "cancelled"
+)
+
 type TransactionStatus uint8
 
 const (

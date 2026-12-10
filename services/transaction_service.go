@@ -37,6 +37,14 @@ type TransactionService interface {
 		tx pgx.Tx,
 		request *models.Transaction,
 	) (*models.Transaction, error)
+	NotifyTransaction(
+		ctx context.Context,
+		tx pgx.Tx,
+		transaction *models.Transaction,
+		event models.TransactionEvent,
+		createdBy uuid.UUID,
+	) ([]uuid.UUID, error)
+	PublishNotifications(ctx context.Context, notificationIDs ...uuid.UUID)
 	AutoCancelOverdueTransactions(ctx context.Context) error
 	RequestCancellation(
 		ctx context.Context,
@@ -83,6 +91,7 @@ type transactionService struct {
 	userRepository               repositories.UserRepository
 	notificationRepository       repositories.NotificationRepository
 	xenditClient                 *externals.XenditClient
+	kafkaClient                  *externals.KafkaClient
 }
 
 func NewTransactionService(
@@ -104,6 +113,7 @@ func NewTransactionService(
 	userRepository repositories.UserRepository,
 	notificationRepository repositories.NotificationRepository,
 	xenditClient *externals.XenditClient,
+	kafkaClient *externals.KafkaClient,
 ) TransactionService {
 	return &transactionService{
 		transactionRepository:        transactionRepository,
@@ -124,6 +134,130 @@ func NewTransactionService(
 		userRepository:               userRepository,
 		notificationRepository:       notificationRepository,
 		xenditClient:                 xenditClient,
+		kafkaClient:                  kafkaClient,
+	}
+}
+
+// NotifyTransaction saves, in the database transaction of the change, the notifications of a transaction event: to
+// the buyer, or to every active seller (the push goes to those with a push target). They link to the transaction
+// app-neutrally (link "transactions" and its ID; the push carries "/transactions/<id>"). Their IDs go to
+// PublishNotifications after the commit.
+func (q *transactionService) NotifyTransaction(
+	ctx context.Context,
+	tx pgx.Tx,
+	transaction *models.Transaction,
+	event models.TransactionEvent,
+	createdBy uuid.UUID,
+) ([]uuid.UUID, error) {
+	ctxt := "TransactionService-NotifyTransaction"
+	var subject, body string
+	recipientIDs := []uuid.UUID{transaction.UserID}
+	switch event {
+	case models.TransactionEventProcessed:
+		subject = "Pesanan diproses"
+		body = helper.Sprintf("Pesanan %s sedang disiapkan penjual.", transaction.ReferenceNumber)
+	case models.TransactionEventShipped:
+		subject = "Pesanan dikirim"
+		body = helper.Sprintf("Pesanan %s sedang dalam perjalanan.", transaction.ReferenceNumber)
+	case models.TransactionEventCompleted:
+		subject = "Pesanan selesai"
+		body = helper.Sprintf("Pesanan %s selesai. Terima kasih sudah berbelanja!", transaction.ReferenceNumber)
+	case models.TransactionEventCancelled:
+		subject = "Pesanan dibatalkan"
+		body = helper.Sprintf("Pesanan %s dibatalkan.", transaction.ReferenceNumber)
+		if transaction.PaidAt != nil {
+			body = helper.Sprintf("Pesanan %s dibatalkan. Pembayaran Anda dikembalikan ke dompet.", transaction.ReferenceNumber)
+		}
+	default:
+		switch event {
+		case models.TransactionEventPaid:
+			subject = "Pesanan baru"
+			body = helper.Sprintf("Pesanan %s sudah dibayar dan siap diproses.", transaction.ReferenceNumber)
+		case models.TransactionEventCancellationRequested:
+			subject = "Permintaan pembatalan"
+			body = helper.Sprintf("Pembeli meminta pembatalan pesanan %s.", transaction.ReferenceNumber)
+			if transaction.CancellationReason != nil {
+				body = helper.Sprintf("Pembeli meminta pembatalan pesanan %s: %s", transaction.ReferenceNumber, *transaction.CancellationReason)
+			}
+		case models.TransactionEventReceived:
+			subject = "Pesanan diterima"
+			body = helper.Sprintf("Pembeli sudah menerima pesanan %s.", transaction.ReferenceNumber)
+		case models.TransactionEventComplained:
+			subject = "Komplain pesanan"
+			body = helper.Sprintf("Pembeli mengomplain pesanan %s. Hubungi pembeli.", transaction.ReferenceNumber)
+			if transaction.Complaint != nil {
+				body = helper.Sprintf("Pembeli mengomplain pesanan %s: %s. Hubungi pembeli.", transaction.ReferenceNumber, *transaction.Complaint)
+			}
+		case models.TransactionEventAutoCompleted:
+			subject = "Pesanan selesai otomatis"
+			body = helper.Sprintf("Pesanan %s selesai otomatis.", transaction.ReferenceNumber)
+		default:
+			return nil, nil
+		}
+		sellers, _, _, err := q.userRepository.FindUsers(
+			ctx,
+			models.NewUserFilter().
+				WithRoles(models.RoleSeller).
+				WithStatuses(models.UserStatusActive),
+		)
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUsers")
+			return nil, err
+		}
+		recipientIDs = make([]uuid.UUID, len(sellers))
+		for i, seller := range sellers {
+			recipientIDs[i] = seller.ID
+		}
+	}
+	now := models.NanoTime{Time: time.Now()}
+	notificationIDs := make([]uuid.UUID, 0, len(recipientIDs))
+	for _, recipientID := range recipientIDs {
+		notification, err := q.notificationRepository.CreateNotification(
+			ctx,
+			tx,
+			&models.Notification{
+				UserID:           recipientID,
+				NotificationType: models.NotificationTypeTransaction,
+				Link:             new("transactions"),
+				LinkID:           &transaction.ID,
+				Subject:          subject,
+				Body:             body,
+				Params: map[string]string{
+					"id":    transaction.ID.String(),
+					"event": string(event),
+					"link":  helper.Sprintf("/transactions/%s", transaction.ID.String()),
+				},
+				CreatedBy: createdBy,
+				CreatedAt: now,
+				QueuedAt:  new(now),
+			},
+		)
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateNotification")
+			return nil, err
+		}
+		notificationIDs = append(notificationIDs, notification.ID)
+	}
+	return notificationIDs, nil
+}
+
+// PublishNotifications asks for the pushes of committed notifications (the notification topic's send event); a
+// failure is logged, the change stands.
+func (q *transactionService) PublishNotifications(ctx context.Context, notificationIDs ...uuid.UUID) {
+	ctxt := "TransactionService-PublishNotifications"
+	if len(notificationIDs) == 0 {
+		return
+	}
+	messages := make([]models.TopicPayload, len(notificationIDs))
+	for i := range notificationIDs {
+		messages[i] = models.TopicPayload{
+			Topic: models.TopicNotification,
+			Event: models.TopicNotificationEventSend,
+			ID:    notificationIDs[i],
+		}
+	}
+	if err := q.kafkaClient.Publish(ctx, messages...); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrPublish")
 	}
 }
 
@@ -437,16 +571,6 @@ func (q *transactionService) CreateTransaction(
 			request.VoucherType = nil
 		}
 	}
-	sellers, _, _, err := q.userRepository.FindUsers(
-		ctx,
-		models.NewUserFilter().
-			WithRoles(models.RoleSeller).
-			WithStatuses(models.UserStatusActive),
-	)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUsers")
-		return nil, nil, err
-	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
@@ -624,31 +748,12 @@ func (q *transactionService) CreateTransaction(
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSaveCart")
 		return nil, nil, err
 	}
-	notificationIDs := make([]uuid.UUID, len(sellers))
-	for i, seller := range sellers {
-		notification, err := q.notificationRepository.CreateNotification(
-			ctx,
-			tx,
-			&models.Notification{
-				UserID:           seller.ID,
-				NotificationType: models.NotificationTypeTransaction,
-				Link:             new(helper.Sprintf("/v1/seller/transactions/%s", response.ID.String())),
-				LinkID:           &response.ID,
-				Subject:          "New Order",
-				Body:             helper.Sprintf(`New Order Reference No "%s"`, response.ReferenceNumber),
-				Params: map[string]string{
-					"id": response.ID.String(),
-				},
-				CreatedBy: buyer.ID,
-				CreatedAt: response.CreatedAt,
-				QueuedAt:  new(response.CreatedAt),
-			},
-		)
-		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateNotification")
+	var notificationIDs []uuid.UUID
+	if response.Status == models.TransactionStatusPaid {
+		if notificationIDs, err = q.NotifyTransaction(ctx, tx, response, models.TransactionEventPaid, buyer.ID); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNotifyTransaction")
 			return nil, nil, err
 		}
-		notificationIDs[i] = notification.ID
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
@@ -699,6 +804,7 @@ func (q *transactionService) AutoCancelOverdueTransactions(ctx context.Context) 
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
 		}
 	}(ctx)
+	var notificationIDs []uuid.UUID
 	for _, transaction := range transactions {
 		transaction.Status = models.TransactionStatusCancelled
 		transaction.SubStatus = models.TransactionStatusCancelled
@@ -711,6 +817,12 @@ func (q *transactionService) AutoCancelOverdueTransactions(ctx context.Context) 
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRefundBalances")
 			return err
 		}
+		ids, err := q.NotifyTransaction(ctx, tx, transaction, models.TransactionEventCancelled, transaction.UserID)
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNotifyTransaction")
+			return err
+		}
+		notificationIDs = append(notificationIDs, ids...)
 		if transaction.PaymentRequestID != nil &&
 			transaction.PaymentDueDate != nil &&
 			transaction.PaymentDueDate.After(now) {
@@ -724,6 +836,7 @@ func (q *transactionService) AutoCancelOverdueTransactions(ctx context.Context) 
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return err
 	}
+	q.PublishNotifications(ctx, notificationIDs...)
 	return nil
 }
 
@@ -771,16 +884,24 @@ func (q *transactionService) RequestCancellation(
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateTransaction")
 		return nil, err
 	}
+	event := models.TransactionEventCancellationRequested
 	if response.Status == models.TransactionStatusCancelled {
+		event = models.TransactionEventCancelled
 		if err = q.refundBalances(ctx, tx, response, time.Now()); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRefundBalances")
 			return nil, err
 		}
 	}
+	notificationIDs, err := q.NotifyTransaction(ctx, tx, response, event, response.UserID)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNotifyTransaction")
+		return nil, err
+	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return nil, err
 	}
+	q.PublishNotifications(ctx, notificationIDs...)
 	return response, nil
 }
 
@@ -808,9 +929,18 @@ func (q *transactionService) CancelTransaction(
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateTransaction")
 		return nil, err
 	}
+	var notificationIDs []uuid.UUID
 	if response.Status == models.TransactionStatusCancelled {
 		if err = q.refundBalances(ctx, tx, response, time.Now()); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRefundBalances")
+			return nil, err
+		}
+		createdBy := response.UserID
+		if response.CancelledBy != nil {
+			createdBy = *response.CancelledBy
+		}
+		if notificationIDs, err = q.NotifyTransaction(ctx, tx, response, models.TransactionEventCancelled, createdBy); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNotifyTransaction")
 			return nil, err
 		}
 	}
@@ -818,6 +948,7 @@ func (q *transactionService) CancelTransaction(
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return nil, err
 	}
+	q.PublishNotifications(ctx, notificationIDs...)
 	return response, nil
 }
 
@@ -1028,10 +1159,20 @@ func (q *transactionService) CompleteTransaction(
 			return nil, err
 		}
 	}
+	createdBy := response.UserID
+	if response.CompletedBy != nil {
+		createdBy = *response.CompletedBy
+	}
+	notificationIDs, err := q.NotifyTransaction(ctx, tx, response, models.TransactionEventCompleted, createdBy)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNotifyTransaction")
+		return nil, err
+	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return nil, err
 	}
+	q.PublishNotifications(ctx, notificationIDs...)
 	return response, nil
 }
 
@@ -1098,6 +1239,7 @@ func (q *transactionService) AutoCompleteTransactions(ctx context.Context) error
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
 		}
 	}(ctx)
+	var notificationIDs []uuid.UUID
 	for _, transaction := range transactions {
 		// a complained transaction waits for the seller, who completes or cancels it after talking to the buyer
 		if transaction.SubStatus == models.TransactionSubStatusComplained ||
@@ -1111,6 +1253,14 @@ func (q *transactionService) AutoCompleteTransactions(ctx context.Context) error
 		if err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateTransaction")
 			return err
+		}
+		for _, event := range []models.TransactionEvent{models.TransactionEventCompleted, models.TransactionEventAutoCompleted} {
+			ids, err := q.NotifyTransaction(ctx, tx, response, event, response.UserID)
+			if err != nil {
+				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNotifyTransaction")
+				return err
+			}
+			notificationIDs = append(notificationIDs, ids...)
 		}
 		if buyer, ok := mapBuyers[response.UserID]; ok && buyer.ReferrerID == nil && response.ReferrerID != nil {
 			buyer.ReferrerID = response.ReferrerID
@@ -1186,6 +1336,7 @@ func (q *transactionService) AutoCompleteTransactions(ctx context.Context) error
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return err
 	}
+	q.PublishNotifications(ctx, notificationIDs...)
 	return nil
 }
 

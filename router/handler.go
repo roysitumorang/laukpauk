@@ -204,6 +204,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		userRepository,
 		notificationRepository,
 		xenditClient,
+		kafkaClient,
 	)
 	jsonWebTokenService := services.NewJsonWebTokenService(jsonWebTokenRepository)
 	notificationTargetService := services.NewNotificationTargetService(notificationTargetRepository)
