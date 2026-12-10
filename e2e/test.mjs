@@ -2423,7 +2423,7 @@ await step('contents: the seller builds home sections, buyers see visible ones w
   console.log(`   buyer home: ${titles.join(', ')}; products ${pick?.items?.map((i) => i.product?.name).join(', ')}; banner ${slide?.photo}`);
   if (titles.indexOf('Banner E2E') < 0 || titles.indexOf('Banner E2E') > titles.indexOf('Pilihan E2E') || titles.includes('Tersembunyi E2E')) throw new Error('buyer sections: order or visibility');
   if (pick.items.length !== 1 || pick.items[0].product?.id !== inStock || !/^http.*\.webp$/.test(slide?.photo ?? '') || slide.link_id !== recipe) throw new Error('buyer items');
-  const search = (await apiAs(token, 'GET', '/v1/buyer/contents?screen=1')).json?.data ?? [];
+  const search = (await apiAs(null, 'GET', '/v1/buyer/contents?screen=1')).json?.data ?? [];
   const hiddenShow = await apiAs(token, 'GET', `/v1/buyer/contents/${hidden.id}`);
   const moved = await apiAs(sellerToken, 'PUT', `/v1/seller/contents/${products.id}`, { screen: 1, content_type: 0, title: 'Pilihan E2E', position: 1, visible: true });
   const del = await apiAs(sellerToken, 'DELETE', `/v1/seller/contents/${banners.id}/items/${banner.json.data.id}`);
