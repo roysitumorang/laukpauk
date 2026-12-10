@@ -15,6 +15,8 @@ import { renderDeliveryPlans } from './pages/delivery-plans.js';
 import { renderRecipes } from './pages/recipes.js';
 import { renderRecipeDetail } from './pages/recipe-detail.js';
 import { renderNotifications } from './pages/notifications.js';
+import { renderInbox } from './pages/inbox.js';
+import { setBadge, watchBadge } from './badge.js';
 import { renderBuyerPoints } from './pages/buyer-points.js';
 import { renderPayouts } from './pages/payouts.js';
 import { ownPasswordForm, ownProfileForm, renderUsers } from './pages/users.js';
@@ -69,6 +71,7 @@ guard((path) => {
   if (signedIn && !pushStarted) {
     pushStarted = true;
     startPush();
+    watchBadge();
   }
   document.getElementById('app').focus({ preventScroll: true });
   return true;
@@ -92,6 +95,7 @@ route('/delivery-plans', renderDeliveryPlans);
 route('/recipes', renderRecipes);
 route('/recipes/:id', renderRecipeDetail);
 route('/notifications', renderNotifications);
+route('/inbox', renderInbox);
 route('/buyer-points', renderBuyerPoints);
 route('/payouts', renderPayouts);
 route('/users', renderUsers);
@@ -119,6 +123,7 @@ $('#editProfile').addEventListener('click', async () => {
 $('#changePassword').addEventListener('click', async () => {
   if (!(await ownPasswordForm())) return;
   clearSession();
+  setBadge(0);
   pushStarted = false;
   navigate('/login');
   toast('Kata sandi Anda diganti. Silakan masuk lagi dengan kata sandi baru.');
@@ -130,6 +135,7 @@ $('#signOut').addEventListener('click', async () => {
     new Promise((resolve) => setTimeout(resolve, 3000)),
   ]);
   clearSession();
+  setBadge(0);
   pushStarted = false;
   navigate('/login');
 });

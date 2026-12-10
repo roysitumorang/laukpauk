@@ -49,6 +49,10 @@
           <li class="nav-item"><a class="nav-link" data-nav="settings" href="#/settings"><i class="fa-solid fa-gear me-1"></i>Pengaturan</a></li>
         </ul>
         <div class="d-flex align-items-center gap-3 text-white">
+          <a class="btn btn-outline-light btn-sm position-relative" id="inboxLink" data-nav="inbox" href="#/inbox" aria-label="Notifikasi">
+            <i class="fa-solid fa-bell"></i>
+            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none" id="inboxBadge">0</span>
+          </a>
           <span id="currentUser" class="small"><i class="fa-solid fa-circle-user me-1"></i><span></span></span>
           <button class="btn btn-outline-light btn-sm" id="editProfile" type="button"><i class="fa-solid fa-user-pen me-1"></i>Profil</button>
           <a class="btn btn-outline-light btn-sm" href="#/mobile_phone"><i class="fa-solid fa-mobile-screen me-1"></i>Nomor HP</a>

@@ -3,6 +3,7 @@ import { getId, getInstallations } from '../vendor/firebase/firebase-installatio
 import { getMessaging, isSupported, onMessage, onRegistered, register } from '../vendor/firebase/firebase-messaging.js';
 import { api } from './api.js';
 import { isSignedIn } from './auth.js';
+import { setBadge } from './badge.js';
 import { html, toast } from './ui.js';
 
 let app;
@@ -28,6 +29,8 @@ export async function startPush() {
       onRegistered(messaging, saveTarget);
       // while the app is open: a toast, which opens the notification's page when it has a link (e.g. "/transactions/<id>")
       onMessage(messaging, ({ notification, data }) => {
+        // every backend push carries the seller's unread_notifications: the bell badge follows
+        if (data?.unread_notifications !== undefined) setBadge(data.unread_notifications);
         const text = [notification?.title, notification?.body].filter(Boolean).join(': ');
         if (!text) return;
         toast(data?.link?.startsWith('/') ? html`<a class="link-light" href="#${data.link}">${text}</a>` : text, 'info');
