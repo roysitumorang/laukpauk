@@ -2112,6 +2112,33 @@ await step('notifications (buyer): list, filters, read one and read all, in step
   if (off !== '0') throw new Error('an unread_notifications counter is off its notifications');
 });
 
+await step('notifications (seller app): the bell badge, the inbox, opening one and reading all', async () => {
+  const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
+  const meID = await page.evaluate(() => JSON.parse(localStorage.getItem('laukpauk.seller.session')).user.id);
+  const unread = () => Number(sql(`SELECT unread_notifications FROM users WHERE id = '${meID}'`));
+  const start = unread();
+  // the badge is read from the profile when the tab gets the focus back
+  await page.goto(`${APP}#/transactions`);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  const badge = page.locator('#inboxBadge');
+  await page.waitForFunction((n) => document.querySelector('#inboxBadge')?.textContent === String(n), start);
+  // opening an unread one goes to its order and takes one off
+  await page.goto(`${APP}#/inbox?unread=true`);
+  const first = page.locator('#inbox [data-id]').first();
+  await first.waitFor();
+  await first.click();
+  await page.waitForURL(/#\/transactions\//);
+  await page.waitForFunction((n) => document.querySelector('#inboxBadge')?.textContent === String(n), start - 1);
+  const afterOne = unread();
+  // "Tandai semua dibaca" clears it
+  await page.goto(`${APP}#/inbox`);
+  await page.locator('#readAll').click();
+  await page.waitForFunction(() => document.querySelector('#inboxBadge')?.classList.contains('d-none'));
+  const afterAll = unread();
+  console.log(`   seller badge ${start} -> ${afterOne} -> ${afterAll} (hidden ${await badge.evaluate((b) => b.classList.contains('d-none'))})`);
+  if (afterOne !== start - 1 || afterAll !== 0) throw new Error('the seller badge did not follow');
+});
+
 await step('profile: the seller edits their own profile and photo', async () => {
   await closeToasts();
   await page.getByRole('button', { name: 'Profil' }).click();
