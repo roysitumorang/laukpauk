@@ -46,6 +46,12 @@ type UserRepository interface {
 		wallet int64,
 		now time.Time,
 	) (*models.User, error)
+	AddUnreadNotifications(
+		ctx context.Context,
+		tx pgx.Tx,
+		userID uuid.UUID,
+		n int64,
+	) error
 	ReplacePhoto(
 		ctx context.Context,
 		tx pgx.Tx,
@@ -150,6 +156,7 @@ func (q *userRepository) FindUsers(
 		, referrer_id
 		, points
 		, wallet
+		, unread_notifications
 		, created_by
 		, created_at
 		, updated_by
@@ -234,6 +241,7 @@ func (q *userRepository) FindUsers(
 			&user.ReferrerID,
 			&user.Points,
 			&user.Wallet,
+			&user.UnreadNotifications,
 			&user.CreatedBy,
 			&user.CreatedAt,
 			&user.UpdatedBy,
@@ -300,6 +308,7 @@ func (q *userRepository) FindUser(
 			, referrer_id
 			, points
 			, wallet
+			, unread_notifications
 			, created_by
 			, created_at
 			, updated_by
@@ -340,6 +349,7 @@ func (q *userRepository) FindUser(
 		&response.ReferrerID,
 		&response.Points,
 		&response.Wallet,
+		&response.UnreadNotifications,
 		&response.CreatedBy,
 		&response.CreatedAt,
 		&response.UpdatedBy,
@@ -554,6 +564,7 @@ func (q *userRepository) CreateUser(
 			, referrer_id
 			, points
 			, wallet
+			, unread_notifications
 			, created_by
 			, created_at
 			, updated_by
@@ -624,6 +635,7 @@ func (q *userRepository) CreateUser(
 		&response.ReferrerID,
 		&response.Points,
 		&response.Wallet,
+		&response.UnreadNotifications,
 		&response.CreatedBy,
 		&response.CreatedAt,
 		&response.UpdatedBy,
@@ -956,6 +968,7 @@ func (q *userRepository) UpdateUser(
 			, referrer_id
 			, points
 			, wallet
+			, unread_notifications
 			, created_by
 			, created_at
 			, updated_by
@@ -994,6 +1007,7 @@ func (q *userRepository) UpdateUser(
 		&response.ReferrerID,
 		&response.Points,
 		&response.Wallet,
+		&response.UnreadNotifications,
 		&response.CreatedBy,
 		&response.CreatedAt,
 		&response.UpdatedBy,
@@ -1097,6 +1111,7 @@ func (q *userRepository) AddUserBalances(
 			, referrer_id
 			, points
 			, wallet
+			, unread_notifications
 			, created_by
 			, created_at
 			, updated_by
@@ -1135,6 +1150,7 @@ func (q *userRepository) AddUserBalances(
 		&response.ReferrerID,
 		&response.Points,
 		&response.Wallet,
+		&response.UnreadNotifications,
 		&response.CreatedBy,
 		&response.CreatedAt,
 		&response.UpdatedBy,
@@ -1148,6 +1164,29 @@ func (q *userRepository) AddUserBalances(
 		return nil, err
 	}
 	return response, nil
+}
+
+// AddUnreadNotifications adds n (negative to take off) to the user's unread notifications, in the database, so
+// concurrent changes add up.
+func (q *userRepository) AddUnreadNotifications(
+	ctx context.Context,
+	tx pgx.Tx,
+	userID uuid.UUID,
+	n int64,
+) error {
+	ctxt := "UserRepository-AddUnreadNotifications"
+	if n == 0 {
+		return nil
+	}
+	tag, err := tx.Exec(ctx, "UPDATE users SET unread_notifications = unread_notifications + $1 WHERE id = $2", n, userID)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return models.ErrUserNotFound
+	}
+	return nil
 }
 
 func (q *userRepository) ReplacePhoto(
@@ -1219,6 +1258,7 @@ func (q *userRepository) AddFailedAttempts(
 			, referrer_id
 			, points
 			, wallet
+			, unread_notifications
 			, created_by
 			, created_at
 			, updated_by
@@ -1257,6 +1297,7 @@ func (q *userRepository) AddFailedAttempts(
 		&response.ReferrerID,
 		&response.Points,
 		&response.Wallet,
+		&response.UnreadNotifications,
 		&response.CreatedBy,
 		&response.CreatedAt,
 		&response.UpdatedBy,
@@ -1325,6 +1366,7 @@ func (q *userRepository) SaveSignIn(
 			, referrer_id
 			, points
 			, wallet
+			, unread_notifications
 			, created_by
 			, created_at
 			, updated_by
@@ -1364,6 +1406,7 @@ func (q *userRepository) SaveSignIn(
 		&response.ReferrerID,
 		&response.Points,
 		&response.Wallet,
+		&response.UnreadNotifications,
 		&response.CreatedBy,
 		&response.CreatedAt,
 		&response.UpdatedBy,
@@ -1419,6 +1462,7 @@ func (q *userRepository) LockUser(
 			, referrer_id
 			, points
 			, wallet
+			, unread_notifications
 			, created_by
 			, created_at
 			, updated_by
@@ -1459,6 +1503,7 @@ func (q *userRepository) LockUser(
 		&response.ReferrerID,
 		&response.Points,
 		&response.Wallet,
+		&response.UnreadNotifications,
 		&response.CreatedBy,
 		&response.CreatedAt,
 		&response.UpdatedBy,

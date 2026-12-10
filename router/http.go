@@ -176,6 +176,8 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 				{From: "/v1/buyer/point_spending_caps", To: "/point_spending_caps/v1/buyer"},
 				{From: "/v1/buyer/points", To: "/points/v1/buyer"},
 				{From: "/v1/buyer/wallets", To: "/wallets/v1/buyer"},
+				{From: "/v1/buyer/notifications", To: "/notifications/v1/buyer"},
+				{From: "/v1/buyer/notifications/*", To: "/notifications/v1/buyer/$1"},
 				{From: "/v1/buyer/payouts", To: "/payouts/v1/buyer"},
 				{From: "/v1/buyer/payouts/*", To: "/payouts/v1/buyer/$1"},
 				{From: "/v1/buyer/photos/*", To: "/photos/v1/buyer/$1"},

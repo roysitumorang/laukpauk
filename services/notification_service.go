@@ -38,6 +38,11 @@ type NotificationService interface {
 		tx pgx.Tx,
 		notificationID uuid.UUID,
 	) error
+	MarkNotificationsRead(
+		ctx context.Context,
+		tx pgx.Tx,
+		userID uuid.UUID,
+	) (int64, error)
 	ConsumeMessage(
 		ctx context.Context,
 		topic models.Topic,
@@ -48,6 +53,7 @@ type NotificationService interface {
 type notificationService struct {
 	notificationRepository       repositories.NotificationRepository
 	notificationTargetRepository repositories.NotificationTargetRepository
+	userRepository               repositories.UserRepository
 	kafkaClient                  *externals.KafkaClient
 	fcmClient                    *externals.FcmClient
 }
@@ -55,12 +61,14 @@ type notificationService struct {
 func NewNotificationService(
 	notificationRepository repositories.NotificationRepository,
 	notificationTargetRepository repositories.NotificationTargetRepository,
+	userRepository repositories.UserRepository,
 	kafkaClient *externals.KafkaClient,
 	fcmClient *externals.FcmClient,
 ) NotificationService {
 	return &notificationService{
 		notificationRepository:       notificationRepository,
 		notificationTargetRepository: notificationTargetRepository,
+		userRepository:               userRepository,
 		kafkaClient:                  kafkaClient,
 		fcmClient:                    fcmClient,
 	}
@@ -119,6 +127,10 @@ func (q *notificationService) CreateNotification(
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateNotification")
 		return nil, err
 	}
+	if err = q.userRepository.AddUnreadNotifications(ctx, tx, response.UserID, unread(response)); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUnreadNotifications")
+		return nil, err
+	}
 	return response, nil
 }
 
@@ -128,9 +140,19 @@ func (q *notificationService) UpdateNotification(
 	request *models.Notification,
 ) (*models.Notification, error) {
 	ctxt := "NotificationService-UpdateNotification"
+	// locked first, so a concurrent change of the same notification (two reads) counts once
+	current, err := q.notificationRepository.LockNotification(ctx, tx, request.ID)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockNotification")
+		return nil, err
+	}
 	response, err := q.notificationRepository.UpdateNotification(ctx, tx, request)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateNotification")
+		return nil, err
+	}
+	if err = q.userRepository.AddUnreadNotifications(ctx, tx, response.UserID, unread(response)-unread(current)); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUnreadNotifications")
 		return nil, err
 	}
 	return response, nil
@@ -142,9 +164,17 @@ func (q *notificationService) DeleteNotification(
 	notificationID uuid.UUID,
 ) error {
 	ctxt := "NotificationService-DeleteNotification"
-	err := q.notificationRepository.DeleteNotification(ctx, tx, notificationID)
+	current, err := q.notificationRepository.LockNotification(ctx, tx, notificationID)
 	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockNotification")
+		return err
+	}
+	if err = q.notificationRepository.DeleteNotification(ctx, tx, notificationID); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteNotification")
+		return err
+	}
+	if err = q.userRepository.AddUnreadNotifications(ctx, tx, current.UserID, -unread(current)); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUnreadNotifications")
 	}
 	return err
 }
@@ -228,4 +258,32 @@ func (q *notificationService) ConsumeMessage(
 		}
 	}
 	return nil
+}
+
+// unread is 1 for a notification its user can see (queued) and has not read: what users.unread_notifications counts.
+func unread(notification *models.Notification) int64 {
+	if notification.QueuedAt != nil && notification.ReadAt == nil {
+		return 1
+	}
+	return 0
+}
+
+// MarkNotificationsRead marks all of the user's queued, unread notifications read, and takes as many off their
+// unread_notifications.
+func (q *notificationService) MarkNotificationsRead(
+	ctx context.Context,
+	tx pgx.Tx,
+	userID uuid.UUID,
+) (int64, error) {
+	ctxt := "NotificationService-MarkNotificationsRead"
+	n, err := q.notificationRepository.MarkNotificationsRead(ctx, tx, userID, models.NanoTime{Time: time.Now()})
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrMarkNotificationsRead")
+		return 0, err
+	}
+	if err = q.userRepository.AddUnreadNotifications(ctx, tx, userID, -n); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUnreadNotifications")
+		return 0, err
+	}
+	return n, nil
 }

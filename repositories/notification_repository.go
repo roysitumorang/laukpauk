@@ -30,11 +30,22 @@ type NotificationRepository interface {
 		tx pgx.Tx,
 		request *models.Notification,
 	) (*models.Notification, error)
+	LockNotification(
+		ctx context.Context,
+		tx pgx.Tx,
+		notificationID uuid.UUID,
+	) (*models.Notification, error)
 	UpdateNotification(
 		ctx context.Context,
 		tx pgx.Tx,
 		request *models.Notification,
 	) (*models.Notification, error)
+	MarkNotificationsRead(
+		ctx context.Context,
+		tx pgx.Tx,
+		userID uuid.UUID,
+		readAt models.NanoTime,
+	) (int64, error)
 	DeleteNotification(
 		ctx context.Context,
 		tx pgx.Tx,
@@ -305,12 +316,13 @@ func (q *notificationRepository) CreateNotification(
 	return &response, nil
 }
 
-func (q *notificationRepository) UpdateNotification(
+// LockNotification reads a notification and locks it for an update in tx.
+func (q *notificationRepository) LockNotification(
 	ctx context.Context,
 	tx pgx.Tx,
-	request *models.Notification,
+	notificationID uuid.UUID,
 ) (*models.Notification, error) {
-	ctxt := "NotificationRepository-UpdateNotification"
+	ctxt := "NotificationRepository-LockNotification"
 	var response models.Notification
 	err := tx.QueryRow(
 		ctx,
@@ -332,7 +344,7 @@ func (q *notificationRepository) UpdateNotification(
 		FROM notifications
 		WHERE id = $1
 		FOR NO KEY UPDATE`,
-		request.ID,
+		notificationID,
 	).Scan(
 		&response.ID,
 		&response.UserID,
@@ -354,6 +366,19 @@ func (q *notificationRepository) UpdateNotification(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		return nil, err
+	}
+	return &response, nil
+}
+
+func (q *notificationRepository) UpdateNotification(
+	ctx context.Context,
+	tx pgx.Tx,
+	request *models.Notification,
+) (*models.Notification, error) {
+	ctxt := "NotificationRepository-UpdateNotification"
+	response, err := q.LockNotification(ctx, tx, request.ID)
+	if err != nil {
 		return nil, err
 	}
 	var params []any
@@ -425,7 +450,7 @@ func (q *notificationRepository) UpdateNotification(
 		_, _ = fmt.Fprintf(sb, " read_at = $%d", n)
 	}
 	if len(params) == 0 {
-		return &response, nil
+		return response, nil
 	}
 	params = append(params, request.ID)
 	_, _ = fmt.Fprintf(
@@ -466,7 +491,32 @@ func (q *notificationRepository) UpdateNotification(
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
 		return nil, err
 	}
-	return &response, nil
+	return response, nil
+}
+
+// MarkNotificationsRead marks every queued, unread notification of the user read at readAt, and returns how many
+// it marked.
+func (q *notificationRepository) MarkNotificationsRead(
+	ctx context.Context,
+	tx pgx.Tx,
+	userID uuid.UUID,
+	readAt models.NanoTime,
+) (int64, error) {
+	ctxt := "NotificationRepository-MarkNotificationsRead"
+	tag, err := tx.Exec(
+		ctx,
+		`UPDATE notifications SET read_at = $1
+		WHERE user_id = $2
+			AND queued_at IS NOT NULL
+			AND read_at IS NULL`,
+		readAt,
+		userID,
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+		return 0, err
+	}
+	return tag.RowsAffected(), nil
 }
 
 // DeleteNotification removes a notification; it is only used for drafts.
