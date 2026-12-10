@@ -161,11 +161,13 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 	recipeItemRepository := repositories.NewRecipeItemRepository(dbRead, dbWrite)
 	pointEarningRepository := repositories.NewPointEarningRepository(dbRead, dbWrite)
 	promotionRepository := repositories.NewPromotionRepository(dbRead, dbWrite)
+	promotionItemRepository := repositories.NewPromotionItemRepository(dbRead, dbWrite)
+	promotionItemBuyerRepository := repositories.NewPromotionItemBuyerRepository(dbRead, dbWrite)
 	photoRepository := repositories.NewPhotoRepository(dbRead, dbWrite)
 	userService := services.NewUserService(userRepository)
 	productCategoryService := services.NewProductCategoryService(productCategoryRepository)
 	productService := services.NewProductService(productRepository)
-	productVariantService := services.NewProductVariantService(productVariantRepository, productRepository)
+	productVariantService := services.NewProductVariantService(productVariantRepository, productRepository, promotionItemRepository)
 	messageService := services.NewMessageService(
 		messageRepository,
 		kafkaClient,
@@ -203,6 +205,8 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		paymentChannelRepository,
 		userRepository,
 		notificationRepository,
+		promotionItemRepository,
+		promotionItemBuyerRepository,
 		xenditClient,
 		kafkaClient,
 	)
@@ -224,7 +228,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 	recipeGuideService := services.NewRecipeGuideService(recipeGuideRepository)
 	recipeItemService := services.NewRecipeItemService(recipeItemRepository)
 	pointEarningService := services.NewPointEarningService(pointEarningRepository)
-	promotionService := services.NewPromotionService(promotionRepository)
+	promotionService := services.NewPromotionService(promotionRepository, promotionItemRepository, productVariantRepository, promotionItemBuyerRepository)
 	photoService := services.NewPhotoService(photoRepository)
 	return &Service{
 		DbWrite:                   dbWrite,
