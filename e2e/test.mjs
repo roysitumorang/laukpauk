@@ -2628,6 +2628,34 @@ await step('payments (Kasera active): channels synced, checkout asks Kasera, its
     const oldRow = sql(`SELECT status, payment_gateway, payment_notification_id FROM transactions WHERE id = '${old.id}'`);
     console.log(`   older Xendit order: through Kasera's webhook ${viaKasera}, Xendit's ${viaXendit}; row ${oldRow}`);
     if (viaKasera === 200 || viaXendit !== 200 || oldRow !== '1|0|py-e2e-old') throw new Error('an older Xendit order is not paid through Xendit\'s webhook');
+    // DOKU (configured, not active): its token request is checked against DOKU's key, then the notification against
+    // that token and the secret key, signed over the path DOKU calls (before the router's rewrite)
+    {
+      const { createSign, createHash } = await import('node:crypto');
+      const { readFileSync } = await import('node:fs');
+      const d = await order(channels.find((c) => c.channel_code === 'qris').id);
+      sql(`UPDATE transactions SET payment_gateway = 2, payment_reference = '   190080000000042' WHERE id = '${d.id}'`);
+      const ts = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 19) + '+07:00';
+      const rsa = (file) => createSign('RSA-SHA256').update(`BRN-E2E|${ts}`).sign(readFileSync(file), 'base64');
+      const ask = (signature) => fetch('http://localhost:19000/v1/payments/doku/token', { method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CLIENT-KEY': 'BRN-E2E', 'X-TIMESTAMP': ts, 'X-SIGNATURE': signature },
+        body: '{"grantType":"client_credentials"}' });
+      const forgedToken = (await ask(rsa('/tmp/doku_merchant.pem'))).status;
+      const tokenResponse = await ask(rsa('/tmp/doku.pem'));
+      const tokenBody = await tokenResponse.json();
+      const body = JSON.stringify({ partnerServiceId: '   19008', customerNo: '0000000042', virtualAccountNo: '   190080000000042', trxId: d.id,
+        paymentRequestId: 'pr-e2e-doku', paidAmount: { value: `${d.payment_amount}.00`, currency: 'IDR' }, trxDateTime: ts }, null, 2);
+      const digest = createHash('sha256').update(JSON.stringify(JSON.parse(body))).digest('hex');
+      const notify = (path, token = tokenBody.accessToken) => fetch('http://localhost:19000/v1/payments/doku', { method: 'POST', body,
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, 'X-TIMESTAMP': ts, 'X-EXTERNAL-ID': '418075533589',
+          'X-SIGNATURE': createHmac('sha512', 'doku-e2e-secret').update(`POST:${path}:${token}:${digest}:${ts}`).digest('base64') } }).then((r) => r.status);
+      const dokuResults = { forgedToken, token: `${tokenResponse.status} ${tokenBody.responseCode}`, noToken: await notify('/v1/payments/doku', 'x.y'),
+        rewrittenPath: await notify('/payments/v1/doku'), paid: await notify('/v1/payments/doku') };
+      const dokuRow = sql(`SELECT status, payment_gateway, payment_status, payment_notification_id FROM transactions WHERE id = '${d.id}'`);
+      console.log(`   doku: ${JSON.stringify(dokuResults)}; row ${dokuRow}`);
+      if (forgedToken !== 401 || dokuResults.token !== '200 2007300' || dokuResults.noToken !== 401 || dokuResults.rewrittenPath !== 401 ||
+        dokuResults.paid !== 200 || dokuRow !== '1|2|1|pr-e2e-doku') throw new Error('DOKU\'s token and notification are not checked or applied');
+    }
     await page.goto(APP + `#/transactions/${o.id}`);
     await page.getByText(o.reference_number).first().waitFor();
     const shown = (await page.locator('body').innerText()).replace(/\s+/g, ' ');
