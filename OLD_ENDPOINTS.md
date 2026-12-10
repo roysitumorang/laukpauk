@@ -25,7 +25,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 - [CheckoutApi](#checkoutapi) (1)
 - [DeliveryApi](#deliveryapi) (3)
 - [HomeApi](#homeapi) (5)
-- [NotificationApi](#notificationapi) (7)
+- [NotificationApi](#notificationapi) (4)
 - [PaymentApi](#paymentapi) (2)
 - [ProductApi](#productapi) (4)
 - [PromoApi](#promoapi) (2)
@@ -36,7 +36,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 - [UserApi](#userapi) (9)
 - [VoucherApi](#voucherapi) (2)
 
-61 endpoint definitions in total.
+58 endpoint definitions in total.
 
 ## Index
 
@@ -70,13 +70,10 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 | GET | `Konten/getKontenItemFromThisKonten/{idKonten}` | no | `HomeApi.getContentItem` |
 | GET | `buyer/product_categories` | no | `HomeApi.getProductCategories` |
 | GET | `data.links.next` of `buyer/product_categories` | no | `HomeApi.getProductCategoriesPage` |
-| GET | `User/getNotifikasi` | yes | `NotificationApi.getNotification` |
-| GET | `User/getNotifikasiKhusus` | yes | `NotificationApi.getSpecialNotification` |
-| GET | `User/getNotifikasiKhusus/{idUser}` | yes | `NotificationApi.getSpecialNotification` |
-| GET | `User/getJumlahNotifikasi` | yes | `NotificationApi.getNotificationCount` |
-| GET | `User/getJumlahNotifikasiKhusus` | yes | `NotificationApi.getSpecialNotificationCount` |
-| GET | `Notifikasi/getNotifikasi/{idNotifikasi}` | yes | `NotificationApi.getNotificationDetail` |
-| POST | `Notifikasi/setAs` | yes | `NotificationApi.setAs` |
+| GET | `buyer/notifications` | yes | `NotificationApi.notifications` |
+| GET | `data.links.next` of `buyer/notifications` | yes | `NotificationApi.notificationsPage` |
+| GET | `buyer/notifications/{id}` | yes | `NotificationApi.notification` |
+| PUT | `buyer/notifications/read` | yes | `NotificationApi.readAll` |
 | GET | `buyer/payment_channels` | yes | `PaymentApi.buyerPaymentChannels` |
 | POST | `buyer/transactions` | yes | `PaymentApi.createTransaction` |
 | GET | `buyer/products` | no | `ProductApi.buyerProducts` |
@@ -1059,181 +1056,112 @@ GET https://sadia.id/v1/buyer/product_categories?limit=100&page=2
 
 ## NotificationApi
 
-### `GET User/getNotifikasi`
+The buyer's notifications: order updates (`notification_type` `transaction`, sent when an order is processed, shipped, completed or cancelled) and messages a seller wrote to the buyer. They replace `User/getNotifikasi`, `User/getNotifikasiKhusus` (and `/{idUser}`), `User/getJumlahNotifikasi`, `User/getJumlahNotifikasiKhusus`, `Notifikasi/getNotifikasi/{idNotifikasi}` and `Notifikasi/setAs`: the Notifikasi screen is one list instead of the "Info" and "Notifikasi" tabs. The bell badge is `unread_notifications` of `GET buyer/users/me`, a counter the backend keeps in step with the notifications, so there is no count call.
 
-App method: `NotificationApi.getNotification`.
+### `GET buyer/notifications`
 
-Request:
+App method: `NotificationApi.notifications`.
 
-```http
-GET User/getNotifikasi
-Authorization: Bearer <JWT>
-```
-
-Response (`NotifikasiResponses.InfoList`):
-
-```json
-{
-  "notifikasi": [
-    {
-      "idNotifikasi": "string",
-      "judul": "string",
-      "pesan": "string",
-      "foto": "string",
-      "isRead": true,
-      "createdAt": "string"
-    }
-  ]
-}
-```
-
-### `GET User/getNotifikasiKhusus`
-
-App method: `NotificationApi.getSpecialNotification`.
+The Notifikasi screen: the buyer's notifications, newest first (a seller's drafts never show). Query: `limit` (the app sends 100); `unread=true` leaves the read ones out; `notification_type` (`transaction`, `wallet`, `voucher`, `feedback`, `other`; repeatable) narrows the list, another value answers `422 notification_type: not found`. The app requests `data.links.next` until it is empty and shows each row's `photo` (a full URL, or the app icon when null), `subject`, the start of `body` and `created_at`; unread ones (`read_at` null) are tinted, and "Tandai semua dibaca" shows while any is. Tapping one opens it (`GET buyer/notifications/{id}`), then its `params.link`: `/transactions/<id>` opens that order's Detail Transaksi, the same as a tapped push; one without a link opens its own detail (picture, subject, body, time).
 
 Request:
 
 ```http
-GET User/getNotifikasiKhusus
+GET buyer/notifications?limit=100
 Authorization: Bearer <JWT>
 ```
 
-Response (`NotifikasiResponses.KhususList`):
+Response (`BuyerNotification.Envelope`):
 
 ```json
 {
-  "notifikasi": [
-    {
-      "id": "string",
-      "judul": "string",
-      "isi": "string",
-      "routeName": "string",
-      "routeParams": "string",
-      "isRead": true,
-      "jenisNotifikasi": "string",
-      "waktu": "string"
-    }
-  ]
-}
-```
-
-### `GET User/getNotifikasiKhusus/{idUser}`
-
-App method: `NotificationApi.getSpecialNotification`.
-
-Request:
-
-```http
-GET User/getNotifikasiKhusus/{idUser}
-Authorization: Bearer <JWT>
-```
-
-Response (`NotifikasiResponses.KhususList`):
-
-```json
-{
-  "notifikasi": [
-    {
-      "id": "string",
-      "judul": "string",
-      "isi": "string",
-      "routeName": "string",
-      "routeParams": "string",
-      "isRead": true,
-      "jenisNotifikasi": "string",
-      "waktu": "string"
-    }
-  ]
-}
-```
-
-### `GET User/getJumlahNotifikasi`
-
-App method: `NotificationApi.getNotificationCount`.
-
-Request:
-
-```http
-GET User/getJumlahNotifikasi?status=<status>
-Authorization: Bearer <JWT>
-```
-
-Response (`NotifikasiResponses.Count`):
-
-```json
-{
-  "jumlahNotifikasi": 0
-}
-```
-
-### `GET User/getJumlahNotifikasiKhusus`
-
-App method: `NotificationApi.getSpecialNotificationCount`.
-
-Request:
-
-```http
-GET User/getJumlahNotifikasiKhusus?status=<status>
-Authorization: Bearer <JWT>
-```
-
-Response (`NotifikasiResponses.Count`):
-
-```json
-{
-  "jumlahNotifikasi": 0
-}
-```
-
-### `GET Notifikasi/getNotifikasi/{idNotifikasi}`
-
-App method: `NotificationApi.getNotificationDetail`.
-
-Request:
-
-```http
-GET Notifikasi/getNotifikasi/{idNotifikasi}
-Authorization: Bearer <JWT>
-```
-
-Response (`NotifikasiResponses.Detail`):
-
-```json
-{
-  "notifikasi": {
-    "idNotifikasi": "string",
-    "judul": "string",
-    "pesan": "string",
-    "foto": "string",
-    "isRead": true,
-    "createdAt": "string"
+  "status_code": 200,
+  "status": "OK",
+  "message": "",
+  "data": {
+    "links": {
+      "first": "https://sadia.id/v1/buyer/notifications?limit=100&page=1",
+      "previous": "",
+      "current": "https://sadia.id/v1/buyer/notifications?limit=100&page=1",
+      "next": "",
+      "last": "https://sadia.id/v1/buyer/notifications?limit=100&page=1"
+    },
+    "info": {
+      "limit": 100,
+      "page": 1,
+      "pages": 1,
+      "total": 1
+    },
+    "rows": [
+      {
+        "id": "string",
+        "user_id": "string",
+        "notification_type": "transaction",
+        "link": "transactions",
+        "link_id": "string",
+        "subject": "Pesanan dikirim",
+        "body": "Pesanan LP26334201ABCD sedang dikirim.",
+        "photo": null,
+        "params": {
+          "id": "string",
+          "event": "shipped",
+          "link": "/transactions/<id>"
+        },
+        "created_by": "string",
+        "created_at": "2026-12-10T09:00:00+07:00",
+        "queued_at": "2026-12-10T09:00:00+07:00",
+        "sent_at": "2026-12-10T09:00:01+07:00",
+        "read_at": null
+      }
+    ]
   }
 }
 ```
 
-### `POST Notifikasi/setAs`
+### `GET` `data.links.next` of `buyer/notifications`
 
-App method: `NotificationApi.setAs`.
+App method: `NotificationApi.notificationsPage`.
+
+The next page, requested as is while `data.links.next` isn't empty. Same response as `GET buyer/notifications`.
+
+### `GET buyer/notifications/{id}`
+
+App method: `NotificationApi.notification`.
+
+One of the buyer's notifications; the backend marks it read (taking one off `unread_notifications`), and reading it again changes nothing. A notification that isn't the buyer's, or a draft, answers `404`. The app then reloads the list and the badge.
 
 Request:
 
 ```http
-POST Notifikasi/setAs
+GET buyer/notifications/{id}
 Authorization: Bearer <JWT>
-Content-Type: application/json
-
-{
-  "idNotifikasiItem": "<idNotifikasiItem>",
-  "setAs": "<setAs>",
-  "jenisNotifikasi": "<jenisNotifikasi>"
-}
 ```
 
-Response (`NotifikasiResponses.SetAs`):
+Response (`BuyerNotification.Single`): one row of `GET buyer/notifications` in `data`, with `read_at` set.
+
+### `PUT buyer/notifications/read`
+
+App method: `NotificationApi.readAll`.
+
+"Tandai semua dibaca": marks every unread notification of the buyer read; `unread_notifications` goes down by as many (to 0). `data.read` is how many it marked.
+
+Request:
+
+```http
+PUT buyer/notifications/read
+Authorization: Bearer <JWT>
+```
+
+Response (`BuyerNotification.ReadAll`):
 
 ```json
 {
-  "statusSetAs": true
+  "status_code": 200,
+  "status": "OK",
+  "message": "notifications marked as read successfully",
+  "data": {
+    "read": 4
+  }
 }
 ```
 
@@ -1927,7 +1855,7 @@ Response (`BuyerTransactionResponses.One`): the transaction, as `GET buyer/trans
 
 App method: `UserApi.me`.
 
-The signed-in buyer, used by the Akun dashboard, Profil Saya, Kode Referal, the home wallet card (wallet and points), checkout (name, phone, address, wallet and points in one request) and the auth screens (phone number). The app reads `name`, `username`, `address`, `mobile_phone`, `mobile_phone_confirmed_at`, `photo` (a full URL, or a legacy file name in the user folder), `referral_code`, `created_at` (shown as "24 November 2026"), `wallet` (the dompet balance) and `points` (the buyer's points); null is shown as 0. Replaces `User/getDetailUser`, `User/getTotalDompet` and `Point/getPoint`.
+The signed-in buyer, used by the Akun dashboard, Profil Saya, Kode Referal, the home wallet card (wallet and points), checkout (name, phone, address, wallet and points in one request) and the auth screens (phone number). The app reads `name`, `username`, `address`, `mobile_phone`, `mobile_phone_confirmed_at`, `photo` (a full URL, or a legacy file name in the user folder), `referral_code`, `created_at` (shown as "24 November 2026"), `wallet` (the dompet balance), `points` (the buyer's points) and `unread_notifications` (the bell badge: notifications sent to the buyer and not read yet); null is shown as 0. Replaces `User/getDetailUser`, `User/getTotalDompet` and `Point/getPoint`.
 
 Request:
 
@@ -1964,6 +1892,7 @@ Response (`AccountResponses.Me`):
     "referrer_id": null,
     "points": 10,
     "wallet": 25000,
+    "unread_notifications": 2,
     "created_at": "2026-11-19T10:00:00+07:00"
   },
   "app": "laukpauk"
