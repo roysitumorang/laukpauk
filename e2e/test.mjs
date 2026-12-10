@@ -2543,7 +2543,10 @@ await step('payments (Kasera active): channels synced, checkout asks Kasera, its
     // payment_channel sync: Kasera's methods become its channels, one it no longer has is turned off
     sql(`INSERT INTO payment_channels (payment_gateway, name, channel_code, payment_type, minimum_amount, maximum_amount, created_at)
       VALUES (1, 'BNI Lama', 'va_bni_old', 0, 1, 1000000, ${Date.now() * 1e6}) ON CONFLICT DO NOTHING`);
-    const synced = execFileSync('./laukpauk', ['payment_channel', 'sync'], { cwd: '../../backend' }).toString();
+    // not execFileSync: that would block this process, and with it the fake Kasera API the command calls
+    const { execFile } = await import('node:child_process');
+    const synced = await new Promise((resolve) => execFile('./laukpauk', ['payment_channel', 'sync'], { cwd: '../../backend' },
+      (err, stdout, stderr) => resolve(`${stdout}${stderr}${err ? ` (${err.message})` : ''}`)));
     const kaseraChannels = sql(`SELECT string_agg(channel_code || ':' || payment_type || ':' || active, ',' ORDER BY channel_code) FROM payment_channels WHERE payment_gateway = 1`);
     console.log(`   sync: ${/payment channels synced/.test(synced) ? 'done' : synced.slice(-200)}; kasera channels ${kaseraChannels}`);
     if (kaseraChannels !== 'qris:1:true,va_bca:0:true,va_bni_old:0:false') throw new Error('payment_channel sync did not save Kasera\'s methods');
