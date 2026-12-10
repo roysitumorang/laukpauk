@@ -38,6 +38,11 @@ type NotificationService interface {
 		tx pgx.Tx,
 		notificationID uuid.UUID,
 	) error
+	MarkNotificationsRead(
+		ctx context.Context,
+		tx pgx.Tx,
+		userID uuid.UUID,
+	) (int64, error)
 	ConsumeMessage(
 		ctx context.Context,
 		topic models.Topic,
@@ -261,4 +266,24 @@ func unread(notification *models.Notification) int64 {
 		return 1
 	}
 	return 0
+}
+
+// MarkNotificationsRead marks all of the user's queued, unread notifications read, and takes as many off their
+// unread_notifications.
+func (q *notificationService) MarkNotificationsRead(
+	ctx context.Context,
+	tx pgx.Tx,
+	userID uuid.UUID,
+) (int64, error) {
+	ctxt := "NotificationService-MarkNotificationsRead"
+	n, err := q.notificationRepository.MarkNotificationsRead(ctx, tx, userID, models.NanoTime{Time: time.Now()})
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrMarkNotificationsRead")
+		return 0, err
+	}
+	if err = q.userRepository.AddUnreadNotifications(ctx, tx, userID, -n); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUnreadNotifications")
+		return 0, err
+	}
+	return n, nil
 }

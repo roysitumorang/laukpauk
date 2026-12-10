@@ -2,6 +2,7 @@ package sanitizers
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/url"
 	"strconv"
@@ -23,6 +24,22 @@ func FindNotifications(ctx context.Context, c fiber.Ctx) (*models.NotificationFi
 	}
 	urlValues := originalURL.Query()
 	response.WithPaginationURL(helper.Sprintf("%s%s", c.BaseURL(), originalURL.Path))
+	// notification_type (repeatable) narrows the list; unread=true leaves the read ones out
+	if notificationTypes := urlValues["notification_type"]; len(notificationTypes) > 0 {
+		var filter []models.NotificationType
+		for _, value := range notificationTypes {
+			notificationType := models.NotificationType(strings.TrimSpace(value))
+			if _, ok := models.MapNotificationTypes[notificationType]; !ok {
+				helper.Log(ctx, slog.LevelError, "notification_type: not found", ctxt, "ErrNotificationType")
+				return response, errors.New("notification_type: not found")
+			}
+			filter = append(filter, notificationType)
+		}
+		response.WithNotificationTypes(filter...)
+	}
+	if c.Query("unread") == "true" {
+		response.WithReadAtBlank(new(true))
+	}
 	if keyword := strings.TrimSpace(c.Query("q")); keyword != "" {
 		urlValues.Set("q", keyword)
 		response.WithKeyword(keyword)

@@ -56,6 +56,11 @@ func (q *notificationController) Mount(r fiber.Router) {
 		Put("/:id/send", q.V1SellerSend).
 		Delete("/:id", q.V1SellerDelete).
 		Post("/:id/read", q.V1SellerRead)
+	buyerKeyAuth := middlewares.KeyAuthMiddleware(models.RoleBuyer, q.userService, q.jsonWebTokenService)
+	r.Group("/v1/buyer", buyerKeyAuth).
+		Get("", q.V1BuyerIndex).
+		Put("/read", q.V1BuyerReadAll).
+		Get("/:id", q.V1BuyerShow)
 }
 
 func (q *notificationController) V1SellerIndex(c fiber.Ctx) (err error) {
@@ -747,5 +752,142 @@ func (q *notificationController) V1SellerRead(c fiber.Ctx) (err error) {
 	return helper.NewResponse(fiber.StatusOK).
 		SetMessage("notification marked as read successfully").
 		SetData(saved).
+		JSON(c)
+}
+
+// V1BuyerIndex lists the buyer's notifications (queued ones: drafts never show), newest first. unread=true leaves
+// the read ones out; notification_type (repeatable) narrows the list. The unread count is the profile's
+// unread_notifications.
+func (q *notificationController) V1BuyerIndex(c fiber.Ctx) (err error) {
+	ctx := c.Context()
+	ctxt := "NotificationController-V1BuyerIndex"
+	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
+	request, err := sanitizers.FindNotifications(ctx, c)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindNotifications")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	request.WithUserIDs(currentUser.ID).
+		WithQueuedAtBlank(new(false))
+	rows, pagination, err := q.notificationService.FindNotifications(ctx, request)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindNotifications")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	pagination.Rows = make([]any, len(rows))
+	for i := range rows {
+		if rows[i].Photo != nil {
+			rows[i].Photo = new(rows[i].PhotoPath(c.BaseURL()))
+		}
+		pagination.Rows[i] = rows[i]
+	}
+	return helper.NewResponse(fiber.StatusOK).
+		SetData(pagination).
+		JSON(c)
+}
+
+// V1BuyerShow returns one of the buyer's notifications and marks it read (taking it off unread_notifications);
+// reading it again changes nothing.
+func (q *notificationController) V1BuyerShow(c fiber.Ctx) (err error) {
+	ctx := c.Context()
+	ctxt := "NotificationController-V1BuyerShow"
+	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
+	notificationID, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+		return helper.NewResponse(fiber.StatusNotFound).
+			SetMessage(models.ErrNotificationNotFound.Error()).
+			JSON(c)
+	}
+	notification, err := q.notificationService.FindNotification(
+		ctx,
+		models.NewNotificationFilter().
+			WithUserIDs(currentUser.ID).
+			WithNotificationIDs(notificationID).
+			WithQueuedAtBlank(new(false)),
+	)
+	if err != nil && !errors.Is(err, models.ErrNotificationNotFound) {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindNotification")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if notification == nil {
+		return helper.NewResponse(fiber.StatusNotFound).
+			SetMessage(models.ErrNotificationNotFound.Error()).
+			JSON(c)
+	}
+	if notification.ReadAt == nil {
+		notification.ReadAt = new(models.NanoTime{Time: time.Now()})
+		tx, err := repositories.BeginTx(ctx)
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+		defer func(ctx context.Context) {
+			if err := tx.Rollback(ctx); err != nil && !errors.Is(err, pgx.ErrTxClosed) {
+				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
+			}
+		}(ctx)
+		if notification, err = q.notificationService.UpdateNotification(ctx, tx, notification); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateNotification")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+		if err = tx.Commit(ctx); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+	}
+	if notification.Photo != nil {
+		notification.Photo = new(notification.PhotoPath(c.BaseURL()))
+	}
+	return helper.NewResponse(fiber.StatusOK).
+		SetData(notification).
+		JSON(c)
+}
+
+// V1BuyerReadAll marks all of the buyer's notifications read; unread_notifications goes down by as many.
+func (q *notificationController) V1BuyerReadAll(c fiber.Ctx) (err error) {
+	ctx := c.Context()
+	ctxt := "NotificationController-V1BuyerReadAll"
+	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
+	tx, err := repositories.BeginTx(ctx)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	defer func(ctx context.Context) {
+		if err := tx.Rollback(ctx); err != nil && !errors.Is(err, pgx.ErrTxClosed) {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
+		}
+	}(ctx)
+	n, err := q.notificationService.MarkNotificationsRead(ctx, tx, currentUser.ID)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrMarkNotificationsRead")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err = tx.Commit(ctx); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	return helper.NewResponse(fiber.StatusOK).
+		SetMessage("notifications marked as read successfully").
+		SetData(map[string]int64{"read": n}).
 		JSON(c)
 }
