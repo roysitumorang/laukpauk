@@ -2385,6 +2385,55 @@ await step('promotions (seller app): a product promotion and its items', async (
   await apiAs(sellerToken, 'DELETE', `/v1/seller/promotions/${promotionId}`);
 });
 
+await step('contents: the seller builds home sections, buyers see visible ones with available products (API)', async () => {
+  const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
+  const sellerToken = await page.evaluate(() => JSON.parse(localStorage.getItem('laukpauk.seller.session')).token);
+  const token = (await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login: 'tamuref', password: Buffer.from('rahasia123').toString('base64') })).json.data.id_token;
+  const bad = await apiAs(sellerToken, 'POST', '/v1/seller/contents', { page: 0, content_type: 1, title: 'Tanpa tautan', position: 0, visible: true });
+  const products = (await apiAs(sellerToken, 'POST', '/v1/seller/contents', { page: 0, content_type: 0, title: 'Pilihan E2E', position: 1, visible: true })).json?.data;
+  const banners = (await apiAs(sellerToken, 'POST', '/v1/seller/contents', { page: 0, content_type: 1, title: 'Banner E2E', position: 0, link: 'recipes', visible: true })).json?.data;
+  const hidden = (await apiAs(sellerToken, 'POST', '/v1/seller/contents', { page: 0, content_type: 0, title: 'Tersembunyi E2E', position: 2, visible: false })).json?.data;
+  console.log(`   banners without link ${bad.status}; created ${products?.id ? 'products' : '-'} ${banners?.id ? 'banners' : '-'} ${hidden?.id ? 'hidden' : '-'}`);
+  if (bad.status !== 400 && bad.status !== 422 || !products?.id || !banners?.id || !hidden?.id) throw new Error('content sections');
+  const [inStock, outOfStock] = [
+    sql(`SELECT id FROM products WHERE record_status = 0 AND ready_stock ORDER BY id LIMIT 1`),
+    sql(`SELECT id FROM products WHERE record_status = 0 ORDER BY id DESC LIMIT 1`),
+  ];
+  const add = (id, body) => apiAs(sellerToken, 'POST', `/v1/seller/contents/${id}/items`, body);
+  const first = await add(products.id, { product_id: inStock, caption: 'Segar' });
+  const dup = await add(products.id, { product_id: inStock, caption: 'Lagi' });
+  const second = outOfStock !== inStock ? await add(products.id, { product_id: outOfStock, caption: 'Habis' }) : null;
+  if (second) sql(`UPDATE products SET ready_stock = false WHERE id = '${outOfStock}'`);
+  await add(hidden.id, { product_id: inStock, caption: 'Tersembunyi' });
+  const photo = await page.evaluate(async ({ photoB64, token }) => {
+    const png = Uint8Array.from(atob(photoB64), (c) => c.charCodeAt(0));
+    const res = await fetch('http://localhost:19000/v1/seller/photos/content_items', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'image/png' }, body: png });
+    return (await res.json()).data?.filename;
+  }, { photoB64: readPhoto(PHOTO).toString('base64'), token: sellerToken });
+  const recipe = sql(`SELECT id FROM recipes WHERE record_status = 0 LIMIT 1`) || null;
+  const noPhoto = await add(banners.id, { caption: 'Tanpa foto' });
+  const banner = await add(banners.id, { photo, link_id: recipe, caption: 'Resep minggu ini' });
+  const linked = sql(`SELECT table_id = '${banner.json?.data?.id}' FROM photos WHERE filename = '${photo}'`);
+  console.log(`   items: product ${first.status}, again ${dup.status}, banner without photo ${noPhoto.status}, banner ${banner.status} (photo linked ${linked})`);
+  if (first.status !== 201 || dup.status !== 409 || noPhoto.status === 201 || banner.status !== 201 || linked !== 't') throw new Error('content items');
+  const home = (await apiAs(token, 'GET', '/v1/buyer/contents?page=0')).json?.data ?? [];
+  const titles = home.map((c) => c.title);
+  const pick = home.find((c) => c.id === products.id);
+  const slide = home.find((c) => c.id === banners.id)?.items?.[0];
+  console.log(`   buyer home: ${titles.join(', ')}; products ${pick?.items?.map((i) => i.product?.name).join(', ')}; banner ${slide?.photo}`);
+  if (titles.indexOf('Banner E2E') < 0 || titles.indexOf('Banner E2E') > titles.indexOf('Pilihan E2E') || titles.includes('Tersembunyi E2E')) throw new Error('buyer sections: order or visibility');
+  if (pick.items.length !== 1 || pick.items[0].product?.id !== inStock || !/^http.*\.webp$/.test(slide?.photo ?? '') || slide.link_id !== recipe) throw new Error('buyer items');
+  const search = (await apiAs(token, 'GET', '/v1/buyer/contents?page=1')).json?.data ?? [];
+  const hiddenShow = await apiAs(token, 'GET', `/v1/buyer/contents/${hidden.id}`);
+  const moved = await apiAs(sellerToken, 'PUT', `/v1/seller/contents/${products.id}`, { page: 1, content_type: 0, title: 'Pilihan E2E', position: 1, visible: true });
+  const del = await apiAs(sellerToken, 'DELETE', `/v1/seller/contents/${banners.id}/items/${banner.json.data.id}`);
+  const after = (await apiAs(sellerToken, 'GET', `/v1/seller/contents/${banners.id}`)).json?.data;
+  console.log(`   search page sections ${search.filter((c) => /E2E/.test(c.title)).length}; hidden for buyers ${hiddenShow.status}; page change ${moved.status}; item deleted ${del.status} -> ${after?.items?.length ?? 0} left`);
+  if (search.some((c) => /E2E/.test(c.title)) || hiddenShow.status !== 404 || moved.status !== 422 || del.status !== 204 || (after?.items?.length ?? 0) !== 0) throw new Error('contents: page, visibility or delete');
+  if (second) sql(`UPDATE products SET ready_stock = true WHERE id = '${outOfStock}'`);
+  for (const c of [products, banners, hidden]) await apiAs(sellerToken, 'DELETE', `/v1/seller/contents/${c.id}`);
+});
+
 await step('signs out', async () => {
   await page.getByRole('button', { name: 'Keluar' }).click();
   await page.waitForURL(/#\/login/);
