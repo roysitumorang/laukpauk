@@ -80,8 +80,8 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 | GET | `buyer/products?product_category_id={id}` | no | `ProductApi.buyerProductsInCategory` |
 | GET | `data.next` of `buyer/products` | no | `ProductApi.buyerProductsPage` |
 | GET | `buyer/products/{id}` | no | `ProductApi.buyerProduct` |
-| GET | `Promo/getPromoAroundOfThisLatLong` | yes | `PromoApi.getPromoAroundOfThisLatLong` |
-| GET | `Promo/getPromoItem/{idPromoItem}` | no | `PromoApi.getPromoItem` |
+| GET | `buyer/promotions` | yes | `PromoApi.promotions` |
+| GET | `buyer/promotions/{id}` | yes | `PromoApi.promotion` |
 | POST | `buyer/notification_targets` | yes | `PushApi.saveNotificationTarget` |
 | DELETE | `buyer/notification_targets/{fid}` | yes | `PushApi.deleteNotificationTarget` |
 | GET | `buyer/recipes` | no | `RecipeApi.buyerRecipes` |
@@ -756,7 +756,7 @@ Response (`CartResponses.BuyerCartEnvelope`): same as `GET buyer/cart`, plus `"s
 
 App method: `CheckoutApi.buyerPromotion`.
 
-The checkout's "Kode Promo" field. Each edit (trimmed) checks the code, and only the latest answer counts. A code outside `^[a-zA-Z0-9-]+$` is rejected without a request. The code matches exactly (case-sensitive); the path also accepts a promotion id.
+The checkout's "Kode Promo" field. Each edit (trimmed) checks the code, and only the latest answer counts. A code outside `^[a-zA-Z0-9-]+$` is rejected without a request. The code matches exactly (case-sensitive) and only code promotions (`promotion_type` 0) answer to a code; the path also accepts a promotion id.
 
 - **Valid (200):** the promotion is active, within its dates and under the buyer's `quota_per_buyer`. Its `discount`, a flat amount, comes off the shopping cost (at most what is left after the shopping voucher and category discount). The amount shows as "Potongan Kode Promo", and the order sends `id` as `promotion_id`.
 - **Not valid (404 `promotion not found`):** shows "Kode promo tidak berlaku". Any other error shows `message`.
@@ -778,6 +778,7 @@ Response (`BuyerPromotionResponses.One`):
   "data": {
     "id": "string",
     "record_status": 1,
+    "promotion_type": 0,
     "name": "string",
     "code": "HEMAT-10",
     "deleted_code": null,
@@ -1410,79 +1411,86 @@ Response (`ProductResponses.BuyerProductDetail`):
 
 ## PromoApi
 
-### `GET Promo/getPromoAroundOfThisLatLong`
+The Promo tab: product promotions (`promotion_type` 1), whose items are product variants priced below their sale price for the promotion's dates. They replace `Promo/getPromoAroundOfThisLatLong` and `Promo/getPromoItem/{idPromoItem}`. An item's `promo_price` is its `sale_price` less `promotion_discount`. A buyer gets it in one order, for at most `max_quantity_per_buyer` units; `total_quantity` is how many units the promotion offers in all (`sold_quantity` taken so far). Checkout applies it by itself to the variant in the cart: a line holding more than `max_quantity_per_buyer` units is refused (422), and once bought, later orders are at the normal price. A variant is in one promotion at a time.
 
-App method: `PromoApi.getPromoAroundOfThisLatLong`.
+### `GET buyer/promotions`
+
+App method: `PromoApi.promotions`.
+
+The Promo grid: the product promotions running now (codes are never listed), each with its items that still have units and ready stock. The app shows every item as a card: `product_photo` (a full URL), `product_name` and `stock_unit`, `selling_price` struck through, `promo_price`, and "Maks. N per pembeli", or "Sudah dibeli" when `bought`. Tapping a card opens `GET buyer/promotions/{id}` with that item; "Beli" opens the product's buy sheet.
 
 Request:
 
 ```http
-GET Promo/getPromoAroundOfThisLatLong?latitude=<latitude>&longitude=<longitude>&jadwalDeliveryCode=<jadwalDeliveryCode>
+GET buyer/promotions
 Authorization: Bearer <JWT>
 ```
 
-Response (`PromoResponses.ProdukPromoList`):
+Response (`BuyerPromotionResponses.Many`):
 
 ```json
 {
-  "produkPromo": [
+  "status_code": 200,
+  "status": "OK",
+  "message": "",
+  "data": [
     {
-      "idPromo": "string",
-      "idPromoItem": "string",
-      "idProduk": "string",
-      "idHargaProduk": "string",
-      "namaProduk": "string",
-      "keteranganSingkat": "string",
-      "fotoProduk": "string",
-      "maxOrder": "string",
-      "hargaProduk": "string",
-      "diskonProduk": "string",
-      "diskonPromo": "string"
+      "id": "string",
+      "record_status": 0,
+      "promotion_type": 1,
+      "name": "Promo Gajian Desember",
+      "code": null,
+      "description": "Potongan harga selama periode gajian.",
+      "discount": 0,
+      "quota_per_buyer": 0,
+      "effective_start_date": "2026-12-10T00:00:00+07:00",
+      "effective_end_date": "2026-12-17T23:59:59.999999999+07:00",
+      "usages": 0,
+      "items": [
+        {
+          "id": "string",
+          "record_status": 0,
+          "promotion_id": "string",
+          "product_category_name": "Daging & Unggas",
+          "product_id": "string",
+          "product_name": "Ayam Potong Segar",
+          "product_photo": "https://sadia.id/photos/ayam-potong.jpg",
+          "product_ready_stock": true,
+          "product_variant_id": "string",
+          "stock_unit": "1 kg",
+          "selling_price": 42000,
+          "discount_amount": 2000,
+          "sale_price": 40000,
+          "promotion_discount": 5000,
+          "promo_price": 35000,
+          "description": "Selama persediaan masih ada",
+          "max_quantity_per_buyer": 2,
+          "total_quantity": 50,
+          "sold_quantity": 12,
+          "effective_start_date": "2026-12-10T00:00:00+07:00",
+          "effective_end_date": "2026-12-17T23:59:59.999999999+07:00",
+          "bought": false
+        }
+      ]
     }
   ]
 }
 ```
 
-### `GET Promo/getPromoItem/{idPromoItem}`
+### `GET buyer/promotions/{id}`
 
-App method: `PromoApi.getPromoItem`.
+App method: `PromoApi.promotion`.
+
+The promo detail: one product promotion running now, with its available items (the same as one entry of `GET buyer/promotions`). The app shows the tapped item, or the first one when opened from a banner's `promo`: photo, product and category, `promo_price` for the unit ("Khusus 1 kg"), the promotion's `name` and `description`, and the item's `description` as its note. An ended or unknown promotion answers `404 promotion not found`.
 
 Request:
 
 ```http
-GET Promo/getPromoItem/{idPromoItem}?select=<select>
+GET buyer/promotions/{id}
+Authorization: Bearer <JWT>
 ```
 
-Response (`PromoResponses.Detail`):
-
-```json
-{
-  "promoItem": {
-    "idPromo": "string",
-    "statusPromo": "string",
-    "catatan": "string",
-    "diskon": "string",
-    "detailPromo": {
-      "nama": "string",
-      "status": "string",
-      "deskripsi": "string"
-    },
-    "detailProduk": {
-      "id": "string",
-      "nama": "string",
-      "foto": "string",
-      "namaKategoriProduk": "string",
-      "keterangan": "string"
-    },
-    "detailSatuan": {
-      "id": "string",
-      "nama": "string",
-      "harga": "string",
-      "diskon": "string"
-    }
-  }
-}
-```
+Response (`BuyerPromotionResponses.One`): one promotion of `GET buyer/promotions` in `data`.
 
 ## PushApi
 
