@@ -51,6 +51,7 @@ func (q *notificationController) Mount(r fiber.Router) {
 		Get("", q.V1SellerIndex).
 		Get("/outbox", q.V1SellerOutbox).
 		Post("", q.V1SellerCreate).
+		Put("/read", q.V1ReadAll).
 		Get("/:id", q.V1SellerShow).
 		Put("/:id", q.V1SellerUpdate).
 		Put("/:id/send", q.V1SellerSend).
@@ -59,7 +60,7 @@ func (q *notificationController) Mount(r fiber.Router) {
 	buyerKeyAuth := middlewares.KeyAuthMiddleware(models.RoleBuyer, q.userService, q.jsonWebTokenService)
 	r.Group("/v1/buyer", buyerKeyAuth).
 		Get("", q.V1BuyerIndex).
-		Put("/read", q.V1BuyerReadAll).
+		Put("/read", q.V1ReadAll).
 		Get("/:id", q.V1BuyerShow)
 }
 
@@ -857,10 +858,11 @@ func (q *notificationController) V1BuyerShow(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
-// V1BuyerReadAll marks all of the buyer's notifications read; unread_notifications goes down by as many.
-func (q *notificationController) V1BuyerReadAll(c fiber.Ctx) (err error) {
+// V1ReadAll marks all of the signed-in user's (buyer or seller) notifications read; unread_notifications goes down
+// by as many.
+func (q *notificationController) V1ReadAll(c fiber.Ctx) (err error) {
 	ctx := c.Context()
-	ctxt := "NotificationController-V1BuyerReadAll"
+	ctxt := "NotificationController-V1ReadAll"
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
