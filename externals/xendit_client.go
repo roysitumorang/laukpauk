@@ -10,6 +10,7 @@ import (
 
 	"github.com/goccy/go-json/v2"
 	"github.com/roysitumorang/laukpauk/helper"
+	"github.com/roysitumorang/laukpauk/models"
 	"github.com/roysitumorang/laukpauk/pools"
 	"github.com/valyala/fasthttp"
 )
@@ -17,7 +18,8 @@ import (
 type (
 	XenditClient struct {
 		baseURL,
-		apiKey string
+		apiKey,
+		webhookToken string
 		client *fasthttp.Client
 	}
 
@@ -30,7 +32,8 @@ type (
 		CaptureMethod      string `json:"capture_method"`
 		ChannelCode        string `json:"channel_code"`
 		ChannelProperties  struct {
-			DisplayName string `json:"display_name"`
+			DisplayName string     `json:"display_name,omitempty"`
+			ExpiresAt   *time.Time `json:"expires_at,omitempty"`
 			CardDetails struct {
 				CVN                   string `json:"cvn"`
 				CardNumber            string `json:"card_number"`
@@ -138,7 +141,8 @@ type (
 
 func NewXenditClient(
 	baseURL,
-	apiKey string,
+	apiKey,
+	webhookToken string,
 	timeout time.Duration,
 ) *XenditClient {
 	sb := pools.BufferPool.Get()
@@ -149,8 +153,9 @@ func NewXenditClient(
 	sb.Reset()
 	_, _ = fmt.Fprintf(sb, "%s:", apiKey)
 	return &XenditClient{
-		baseURL: baseURL,
-		apiKey:  base64.StdEncoding.EncodeToString(sb.Bytes()),
+		baseURL:      baseURL,
+		apiKey:       base64.StdEncoding.EncodeToString(sb.Bytes()),
+		webhookToken: webhookToken,
 		client: &fasthttp.Client{
 			ReadTimeout:  timeout,
 			WriteTimeout: timeout,
@@ -176,6 +181,30 @@ func (q *XenditClient) CreatePaymentRequest(
 	virtualAccountExpiredAt *time.Time,
 	err error,
 ) {
+	request := XenditPaymentRequestRequest{
+		ReferenceID:        referenceID,
+		PaymentChannelType: "PAY",
+		Country:            country,
+		Currency:           currency,
+		RequestAmount:      requestAmount,
+		CaptureMethod:      "AUTOMATIC",
+		ChannelCode:        channelCode,
+		Description:        description,
+	}
+	request.ChannelProperties.DisplayName = displayName
+	response, err := q.createPaymentRequest(ctx, request)
+	if err != nil {
+		return "", nil, nil, nil, err
+	}
+	if len(response.Actions) > 0 {
+		virtualAccountNumber = &response.Actions[0].Value
+	}
+	virtualAccountExpiredAt = &response.ChannelProperties.ExpiresAt
+	return response.PaymentRequestID, response.PaymentTokenID, virtualAccountNumber, virtualAccountExpiredAt, nil
+}
+
+// createPaymentRequest is POST /v3/payment_requests.
+func (q *XenditClient) createPaymentRequest(ctx context.Context, request XenditPaymentRequestRequest) (*XenditPaymentRequestResponse, error) {
 	ctxt := "XenditConsumer-CreatePaymentRequest"
 	sb := pools.BuilderPool.Get()
 	defer func() {
@@ -195,44 +224,30 @@ func (q *XenditClient) CreatePaymentRequest(
 	req.Header.SetContentType("application/json")
 	req.Header.Set("accept", "application/json")
 	req.Header.Set("api-version", "2024-11-11")
-	req.Header.Set("for-user-id ", buyerID)
+	// the same order never asks twice: a retry gets the first answer
+	req.Header.Set("idempotency-key", request.ReferenceID)
 	sb.Reset()
 	_, _ = fmt.Fprintf(sb, "Basic %s", q.apiKey)
 	req.Header.Set("Authorization", sb.String())
-	request := XenditPaymentRequestRequest{
-		ReferenceID:        referenceID,
-		PaymentChannelType: "PAY",
-		Country:            country,
-		Currency:           currency,
-		RequestAmount:      requestAmount,
-		CaptureMethod:      "AUTOMATIC",
-		ChannelCode:        channelCode,
-		Description:        description,
-	}
-	request.ChannelProperties.DisplayName = displayName
 	requestBody, err := json.Marshal(request)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrMarshal")
-		return "", nil, nil, nil, err
+		return nil, err
 	}
 	req.SetBodyRaw(requestBody)
 	if err = q.client.Do(req, resp); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDo")
-		return "", nil, nil, nil, err
+		return nil, err
 	}
 	var response XenditPaymentRequestResponse
 	if err = json.Unmarshal(resp.Body(), &response); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUnmarshal")
-		return "", nil, nil, nil, err
+		return nil, err
 	}
-	if resp.StatusCode() != fasthttp.StatusCreated {
-		return "", nil, nil, nil, fmt.Errorf("%s: %s", response.ErrorCode, response.Message)
+	if resp.StatusCode() != fasthttp.StatusCreated && resp.StatusCode() != fasthttp.StatusOK {
+		return nil, fmt.Errorf("%s: %s", response.ErrorCode, response.Message)
 	}
-	if len(response.Actions) > 0 {
-		virtualAccountNumber = &response.Actions[0].Value
-	}
-	virtualAccountExpiredAt = &response.ChannelProperties.ExpiresAt
-	return response.PaymentRequestID, response.PaymentTokenID, virtualAccountNumber, virtualAccountExpiredAt, nil
+	return &response, nil
 }
 
 func (q *XenditClient) CancelPaymentRequest(
@@ -273,7 +288,7 @@ func (q *XenditClient) CancelPaymentRequest(
 	if resp.StatusCode() != fasthttp.StatusOK {
 		return false, fmt.Errorf("%s: %s", response.ErrorCode, response.Message)
 	}
-	if response.Status != "SUCCEEDED" {
+	if response.Status != "CANCELED" {
 		return false, errors.New(response.FailureCode)
 	}
 	return true, nil
@@ -321,4 +336,131 @@ func (q *XenditClient) CancelPayment(
 		return false, errors.New(response.FailureCode)
 	}
 	return true, nil
+}
+
+// Gateway is Xendit.
+func (q *XenditClient) Gateway() models.PaymentGateway {
+	return models.PaymentGatewayXendit
+}
+
+// Create asks a payment request (Payments API v3) through the order's channel: a virtual account number or a QRIS
+// string to show, or a page to open, valid until the order's payment deadline.
+func (q *XenditClient) Create(ctx context.Context, order PaymentOrder) (*Payment, error) {
+	expiresAt := time.Now().Add(order.ExpiresIn).UTC().Truncate(time.Second)
+	request := XenditPaymentRequestRequest{
+		ReferenceID:        order.OrderID,
+		PaymentChannelType: "PAY",
+		Country:            "ID",
+		Currency:           "IDR",
+		RequestAmount:      order.Amount,
+		CaptureMethod:      "AUTOMATIC",
+		ChannelCode:        order.ChannelCode,
+		Description:        order.Description,
+	}
+	request.ChannelProperties.DisplayName = order.CustomerName
+	request.ChannelProperties.ExpiresAt = &expiresAt
+	response, err := q.createPaymentRequest(ctx, request)
+	if err != nil {
+		return nil, err
+	}
+	payment := Payment{
+		Reference: response.PaymentRequestID,
+		ExpiresAt: expiresAt,
+		Details:   map[string]any{"channel_code": response.ChannelCode},
+	}
+	if !response.ChannelProperties.ExpiresAt.IsZero() {
+		payment.ExpiresAt = response.ChannelProperties.ExpiresAt
+	}
+	if response.PaymentTokenID != nil {
+		payment.Details["payment_token_id"] = *response.PaymentTokenID
+	}
+	for _, action := range response.Actions {
+		value := action.Value
+		switch action.Descriptor {
+		case "QR_STRING":
+			payment.Type, payment.Code = models.PaymentTypeQR, &value
+		case "VIRTUAL_ACCOUNT_NUMBER", "PAYMENT_CODE":
+			payment.Type, payment.Code = models.PaymentTypeCode, &value
+		case "WEB_URL", "DEEPLINK_URL":
+			payment.URL = &value
+			if payment.Code == nil {
+				payment.Type = models.PaymentTypeRedirect
+			}
+		}
+	}
+	return &payment, nil
+}
+
+// Void cancels a payment request that is still open.
+func (q *XenditClient) Void(ctx context.Context, reference string) error {
+	_, err := q.CancelPaymentRequest(ctx, reference)
+	return err
+}
+
+// XenditWebhook is the body of a Payments API notification (the x-callback-token header authenticates it).
+type XenditWebhook struct {
+	Event      string    `json:"event"`
+	BusinessID string    `json:"business_id"`
+	Created    time.Time `json:"created"`
+	Data       struct {
+		PaymentID        string    `json:"payment_id"`
+		PaymentRequestID string    `json:"payment_request_id"`
+		ReferenceID      string    `json:"reference_id"`
+		Status           string    `json:"status"`
+		RequestAmount    int64     `json:"request_amount"`
+		FailureCode      string    `json:"failure_code"`
+		Created          time.Time `json:"created"`
+		Updated          time.Time `json:"updated"`
+		Captures         []struct {
+			CaptureTimestamp time.Time `json:"capture_timestamp"`
+			CaptureAmount    int64     `json:"capture_amount"`
+		} `json:"captures"`
+	} `json:"data"`
+}
+
+// Notification checks the x-callback-token header against the account's webhook verification token, then reads a
+// payment.capture (paid), payment.failure (failed) or payment_request.expiry (expired) event; other events are not
+// acted on.
+func (q *XenditClient) Notification(_ context.Context, header func(key string) string, body []byte) (*PaymentNotification, error) {
+	if !secretsEqual(header("x-callback-token"), q.webhookToken) {
+		return nil, ErrPaymentNotificationUnauthenticated
+	}
+	var webhook XenditWebhook
+	if err := json.Unmarshal(body, &webhook); err != nil || webhook.Event == "" {
+		return nil, ErrPaymentNotificationInvalid
+	}
+	notification := PaymentNotification{
+		OrderID:   webhook.Data.ReferenceID,
+		Reference: webhook.Data.PaymentRequestID,
+		Amount:    webhook.Data.RequestAmount,
+	}
+	switch webhook.Event {
+	case "payment.capture":
+		if webhook.Data.Status != "SUCCEEDED" {
+			return nil, nil
+		}
+		notification.ID = webhook.Data.PaymentID
+		notification.Status = models.PaymentStatusPaid
+		notification.PaidAt = webhook.Data.Updated
+		if len(webhook.Data.Captures) > 0 {
+			notification.PaidAt = webhook.Data.Captures[0].CaptureTimestamp
+			notification.Amount = webhook.Data.Captures[0].CaptureAmount
+		}
+	case "payment.failure":
+		notification.ID = webhook.Data.PaymentID
+		notification.Status = models.PaymentStatusFailed
+		notification.FailureReason = &webhook.Data.FailureCode
+	case "payment_request.expiry":
+		notification.ID = webhook.Event + ":" + webhook.Data.PaymentRequestID
+		notification.Status = models.PaymentStatusExpired
+	default:
+		return nil, nil
+	}
+	if notification.PaidAt.IsZero() {
+		notification.PaidAt = webhook.Created
+	}
+	if notification.OrderID == "" || notification.Reference == "" {
+		return nil, ErrPaymentNotificationInvalid
+	}
+	return &notification, nil
 }
