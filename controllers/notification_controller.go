@@ -51,6 +51,7 @@ func (q *notificationController) Mount(r fiber.Router) {
 		Get("", q.V1SellerIndex).
 		Get("/outbox", q.V1SellerOutbox).
 		Post("", q.V1SellerCreate).
+		Put("/read", q.V1ReadAll).
 		Get("/:id", q.V1SellerShow).
 		Put("/:id", q.V1SellerUpdate).
 		Put("/:id/send", q.V1SellerSend).
@@ -59,7 +60,7 @@ func (q *notificationController) Mount(r fiber.Router) {
 	buyerKeyAuth := middlewares.KeyAuthMiddleware(models.RoleBuyer, q.userService, q.jsonWebTokenService)
 	r.Group("/v1/buyer", buyerKeyAuth).
 		Get("", q.V1BuyerIndex).
-		Put("/read", q.V1BuyerReadAll).
+		Put("/read", q.V1ReadAll).
 		Get("/:id", q.V1BuyerShow)
 }
 
@@ -847,6 +848,7 @@ func (q *notificationController) V1BuyerShow(c fiber.Ctx) (err error) {
 				SetMessage(err.Error()).
 				JSON(c)
 		}
+		q.publishBadge(ctx, currentUser.ID)
 	}
 	if notification.Photo != nil {
 		notification.Photo = new(notification.PhotoPath(c.BaseURL()))
@@ -856,10 +858,11 @@ func (q *notificationController) V1BuyerShow(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
-// V1BuyerReadAll marks all of the buyer's notifications read; unread_notifications goes down by as many.
-func (q *notificationController) V1BuyerReadAll(c fiber.Ctx) (err error) {
+// V1ReadAll marks all of the signed-in user's (buyer or seller) notifications read; unread_notifications goes down
+// by as many.
+func (q *notificationController) V1ReadAll(c fiber.Ctx) (err error) {
 	ctx := c.Context()
-	ctxt := "NotificationController-V1BuyerReadAll"
+	ctxt := "NotificationController-V1ReadAll"
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
@@ -886,8 +889,24 @@ func (q *notificationController) V1BuyerReadAll(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	if n > 0 {
+		q.publishBadge(ctx, currentUser.ID)
+	}
 	return helper.NewResponse(fiber.StatusOK).
 		SetMessage("notifications marked as read successfully").
 		SetData(map[string]int64{"read": n}).
 		JSON(c)
+}
+
+// publishBadge asks for a data-only push of the user's unread_notifications to their devices, after a committed
+// read; a failure is logged, the read stands.
+func (q *notificationController) publishBadge(ctx context.Context, userID uuid.UUID) {
+	ctxt := "NotificationController-publishBadge"
+	if err := q.kafkaClient.Publish(ctx, models.TopicPayload{
+		Topic: models.TopicNotification,
+		Event: models.TopicNotificationEventBadge,
+		ID:    userID,
+	}); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrPublish")
+	}
 }

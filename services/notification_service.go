@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
+	"strconv"
 	"time"
 	"uuid"
 
@@ -221,6 +223,15 @@ func (q *notificationService) ConsumeMessage(
 		if notification.Photo != nil {
 			photo = *notification.Photo
 		}
+		// the recipient's badge count rides along, so the apps set it without asking for the profile
+		data := make(map[string]string, len(notification.Params)+1)
+		maps.Copy(data, notification.Params)
+		user, err := q.userRepository.FindUser(ctx, models.NewUserFilter().WithUserIDs(notification.UserID))
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+			return err
+		}
+		data["unread_notifications"] = strconv.FormatInt(user.UnreadNotifications, 10)
 		for _, notificationTarget := range notificationTargets {
 			if _, err = q.fcmClient.Send(
 				ctx,
@@ -228,7 +239,7 @@ func (q *notificationService) ConsumeMessage(
 				notification.Subject,
 				notification.Body,
 				photo,
-				notification.Params,
+				data,
 			); err != nil {
 				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSend")
 				return err
@@ -255,6 +266,39 @@ func (q *notificationService) ConsumeMessage(
 		if err = tx.Commit(ctx); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 			return err
+		}
+	case models.TopicNotificationEventBadge:
+		user, err := q.userRepository.FindUser(ctx, models.NewUserFilter().WithUserIDs(message.ID))
+		if errors.Is(err, models.ErrUserNotFound) {
+			return nil
+		}
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+			return err
+		}
+		// buyers only: the Android app handles a data-only push in the background. The seller app is a web app,
+		// where a push must show a notification; it reads the profile again when its tab gets the focus.
+		if user.Role != models.RoleBuyer {
+			return nil
+		}
+		notificationTargets, _, _, err := q.notificationTargetRepository.FindNotificationTargets(
+			ctx,
+			models.NewNotificationTargetFilter().
+				WithUserIDs(user.ID),
+		)
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindNotificationTargets")
+			return err
+		}
+		data := map[string]string{
+			"type":                 "badge",
+			"unread_notifications": strconv.FormatInt(user.UnreadNotifications, 10),
+		}
+		for _, notificationTarget := range notificationTargets {
+			if _, err = q.fcmClient.Send(ctx, notificationTarget.FirebaseInstallationID, "", "", "", data); err != nil {
+				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSend")
+				return err
+			}
 		}
 	}
 	return nil
