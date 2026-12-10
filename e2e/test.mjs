@@ -2434,6 +2434,34 @@ await step('contents: the seller builds home sections, buyers see visible ones w
   for (const c of [products, banners, hidden]) await apiAs(sellerToken, 'DELETE', `/v1/seller/contents/${c.id}`);
 });
 
+await step('contents (seller app): a home section and its products', async () => {
+  const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
+  await page.goto(APP + '#/contents');
+  await page.getByRole('button', { name: 'Tambah bagian' }).click();
+  await modal().locator('#contentTitle').fill('Sayur Pilihan E2E');
+  await modal().locator('#f-position').fill('3');
+  const linkHidden = await modal().locator('#contentLinkBlock').isHidden();
+  await modal().locator('#contentType').selectOption('1');
+  const linkShown = await modal().locator('#contentLinkBlock').isVisible();
+  await modal().locator('#contentType').selectOption('0');
+  await modal().getByRole('button', { name: 'Simpan' }).click();
+  await page.getByRole('link', { name: 'Sayur Pilihan E2E' }).click();
+  await page.waitForURL(/#\/contents\/[0-9a-f-]+$/);
+  await page.getByRole('button', { name: 'Tambah produk' }).click();
+  const select = modal().locator('#itemProduct');
+  await select.locator('option:nth-child(2)').waitFor({ state: 'attached' });
+  await select.selectOption({ index: 1 });
+  await modal().locator('#itemCaption').fill('Segar tiap pagi');
+  await modal().getByRole('button', { name: 'Simpan' }).click();
+  await page.locator('#contentItems tbody tr').first().waitFor();
+  await shot('contents-detail');
+  const saved = sql(`SELECT c.screen || '|' || c.content_type || '|' || c.position || '|' || c.visible || '|' || i.caption FROM contents c JOIN content_items i ON i.content_id = c.id AND i.record_status = 0 WHERE c.title = 'Sayur Pilihan E2E' AND c.record_status = 0`);
+  console.log(`   link field hidden for products ${linkHidden}, shown for banners ${linkShown}; saved ${saved}`);
+  if (!linkHidden || !linkShown || saved !== '0|0|3|true|Segar tiap pagi') throw new Error('the section or its product was not saved from the forms');
+  const sellerToken = await page.evaluate(() => JSON.parse(localStorage.getItem('laukpauk.seller.session')).token);
+  await apiAs(sellerToken, 'DELETE', `/v1/seller/contents/${sql(`SELECT id FROM contents WHERE title = 'Sayur Pilihan E2E' AND record_status = 0`)}`);
+});
+
 await step('signs out', async () => {
   await page.getByRole('button', { name: 'Keluar' }).click();
   await page.waitForURL(/#\/login/);

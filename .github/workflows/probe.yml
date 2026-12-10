@@ -3,7 +3,7 @@ on:
   push:
     branches: [probe-uuid-api]
 jobs:
-  migration:
+  e2e:
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -20,14 +20,6 @@ jobs:
       kafka:
         image: apache/kafka:latest
         ports: ["9092:9092"]
-      mariadb:
-        image: mariadb:10.6
-        env:
-          MARIADB_ROOT_PASSWORD: root
-          MARIADB_DATABASE: legacy
-        ports: ["3306:3306"]
-        options: >-
-          --health-cmd "healthcheck.sh --connect" --health-interval 5s --health-timeout 5s --health-retries 30
     env:
       DB_WRITE_URL: postgres://postgres:postgres@localhost:5432/laukpauk?sslmode=disable
     steps:
@@ -38,11 +30,14 @@ jobs:
         with:
           ref: 8784be017eb1dc89de0af2064105e754669a47c8
           path: backend
-      - run: sudo apt-get update >/dev/null && sudo apt-get install -y libwebp-dev postgresql-client mariadb-client >/dev/null
+      - run: sudo apt-get update >/dev/null && sudo apt-get install -y libwebp-dev postgresql-client >/dev/null
       - uses: actions/setup-go@v5
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: build backend
         working-directory: backend
         run: |
@@ -103,31 +98,33 @@ jobs:
           ENCRYPTION_SECRET_KEY=0123456789abcdef0123456789abcdef
           DOMAIN=http://localhost:19000
           ENV
-      - name: backend migrations
+      - name: start backend
         working-directory: backend
         shell: bash
         run: |
           for i in $(seq 1 30); do (echo > /dev/tcp/localhost/9092) 2>/dev/null && break; sleep 2; done
-          ./laukpauk migration run 2>&1 | tail -5 | cut -c1-400 | sed 's/^/MIGRATE: /'
-      - name: legacy database and photos
-        working-directory: probe-src/migcheck
+          nohup ./laukpauk run > /tmp/backend.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:19000/ping >/dev/null && break; sleep 2; done
+          curl -s http://localhost:19000/ping | sed 's/^/PING: /' || true
+          tail -c 3000 /tmp/backend.log | sed 's/^/BACKEND: /'
+      - name: install playwright
+        working-directory: probe-src/e2e
+        run: |
+          npm init -y >/dev/null && npm i playwright@latest >/dev/null 2>&1 && npx playwright install --with-deps chromium >/dev/null 2>&1
+          npx playwright --version | sed 's/^/TEST: /'
+      - name: e2e
+        working-directory: probe-src/e2e
         shell: bash
         run: |
-          mysql --skip-ssl -h127.0.0.1 -uroot -proot legacy < legacy.sql 2>&1 | sed 's/^/LEGACY: /'
-          mkdir -p photos/{admin,user,kategoriProduk,produk,paket,banner,resep,kontenItem}
-          python3 -c "import zlib,struct;w=h=8;raw=b''.join(b'\x00'+bytes([46,160,90])*w for _ in range(h));c=lambda t,d:struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)&0xffffffff);open('p.png','wb').write(b'\x89PNG\r\n\x1a\n'+c(b'IHDR',struct.pack('>IIBBBBB',w,h,8,2,0,0,0))+c(b'IDAT',zlib.compress(raw))+c(b'IEND',b''))"
-          for f in admin/admin-default.png user/user-default.png kategoriProduk/kategori-produk-default.png produk/produk-default.png paket/paket-default.png resep/resep-default.png banner/panen.png kontenItem/resep1.png kontenItem/paket1.png kontenItem/promo1.png; do cp p.png photos/$f; done
-      - name: migration tool
-        working-directory: probe-src/migcheck/tool
-        shell: bash
-        run: |
-          go vet ./... 2>&1 | sed 's/^/VET: /'
-          go build -o tool . 2>&1 | sed 's/^/TOOLBUILD: /'
-          cat > .env <<ENV
-          MYSQL_DSN=root:root@tcp(127.0.0.1:3306)/legacy?parseTime=true
-          PG_DSN=$DB_WRITE_URL
-          TEMPORARY_PASSWORD=sementara123
-          PHOTO_DIRECTORY=$PWD/../photos
-          ENV
-          ./tool 2>&1 | cut -c1-500 | sed 's/^/TOOL: /'
-          psql "$DB_WRITE_URL" -At -F ' | ' -f ../assert.sql 2>&1 | sed 's/^/CHECK: /'
+          python3 -m http.server 8080 -d app > /tmp/static.log 2>&1 &
+          python3 -c "import zlib,struct;w=h=64;raw=b''.join(b'\x00'+bytes([46,160,90])*w for _ in range(h));c=lambda t,d:struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)&0xffffffff);open('photo.png','wb').write(b'\x89PNG\r\n\x1a\n'+c(b'IHDR',struct.pack('>IIBBBBB',w,h,8,2,0,0,0))+c(b'IDAT',zlib.compress(raw))+c(b'IEND',b''))"
+          sleep 1
+          PHOTO_FILE=$PWD/photo.png node test.mjs 2>&1 | sed 's/^/TEST: /'
+          status=${PIPESTATUS[0]}
+          grep -iE "error|panic" /tmp/backend.log | grep -v '"level":"INFO"' | tail -40 | cut -c1-400 | sed 's/^/BACKEND: /'
+          exit $status
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: probe-src/e2e/shots
