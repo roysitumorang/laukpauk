@@ -91,6 +91,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 | GET | `buyer/transactions` | yes | `TransactionApi.buyerTransactions` |
 | GET | `data.links.next` of `buyer/transactions` | yes | `TransactionApi.buyerTransactionsPage` |
 | GET | `buyer/transactions/{id}` | yes | `TransactionApi.buyerTransaction` |
+| GET | `buyer/transactions/{id}/invoice` | yes | `TransactionApi.invoice` |
 | PUT | `buyer/transactions/{id}/receive` | yes | `TransactionApi.receive` |
 | GET | `buyer/users/me` | yes | `UserApi.me` |
 | GET | `buyer/wallets` | yes | `UserApi.wallets` |
@@ -1985,6 +1986,30 @@ Authorization: Bearer <JWT>
 ```
 
 Response (`BuyerTransactionResponses.One`): one transaction, the same attributes as a row of `GET buyer/transactions`, in `data`.
+
+### `GET buyer/transactions/{id}/invoice`
+
+App method: `TransactionApi.invoice`.
+
+The invoice of one of the buyer's orders, as an HTML page (`Content-Type: text/html; charset=utf-8`). It replaces the legacy web invoice `BASE_URL/transaksi/invoice/<id>`, which "Lihat Invoice" on Detail Transaksi used to open in the browser. The request needs the JWT, so the app fetches the page and shows it in a WebView. "Cetak" (and the page's own "Cetak / simpan PDF" button) prints it or saves it as PDF.
+
+The page shows:
+- order number, date and status
+- recipient, delivery time and address, payment method and status, buyer note, cancellation reason or complaint
+- items with quantity, unit price and subtotal; once the order is processed, changed quantities and out-of-stock items
+- the amounts as ordered (shopping, delivery, promo code, points or voucher, dompet), adding up to the payment
+- the totals after checking with the revision refund, and cancellation refunds
+
+Another buyer's order answers `404 transaction not found` (JSON, like the other errors). Sellers have the same page at `GET /v1/seller/transactions/{id}/invoice` (seller app: "Invoice" on the order page).
+
+Request:
+
+```http
+GET buyer/transactions/01a1f1ab-2c3d-7e4f-8a9b-0c1d2e3f4a5b/invoice
+Authorization: Bearer <JWT>
+```
+
+Response: `200`, an HTML document (`<!DOCTYPE html>…<title>Invoice LP26344005KJEP</title>…`).
 
 ### `PUT buyer/transactions/{id}/receive`
 
