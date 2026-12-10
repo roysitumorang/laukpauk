@@ -90,6 +90,8 @@ type transactionService struct {
 	paymentChannelRepository     repositories.PaymentChannelRepository
 	userRepository               repositories.UserRepository
 	notificationRepository       repositories.NotificationRepository
+	promotionItemRepository      repositories.PromotionItemRepository
+	promotionItemBuyerRepository repositories.PromotionItemBuyerRepository
 	xenditClient                 *externals.XenditClient
 	kafkaClient                  *externals.KafkaClient
 }
@@ -112,6 +114,8 @@ func NewTransactionService(
 	paymentChannelRepository repositories.PaymentChannelRepository,
 	userRepository repositories.UserRepository,
 	notificationRepository repositories.NotificationRepository,
+	promotionItemRepository repositories.PromotionItemRepository,
+	promotionItemBuyerRepository repositories.PromotionItemBuyerRepository,
 	xenditClient *externals.XenditClient,
 	kafkaClient *externals.KafkaClient,
 ) TransactionService {
@@ -133,9 +137,114 @@ func NewTransactionService(
 		paymentChannelRepository:     paymentChannelRepository,
 		userRepository:               userRepository,
 		notificationRepository:       notificationRepository,
+		promotionItemRepository:      promotionItemRepository,
+		promotionItemBuyerRepository: promotionItemBuyerRepository,
 		xenditClient:                 xenditClient,
 		kafkaClient:                  kafkaClient,
 	}
+}
+
+// applyPromotionItems prices at promo_price the lines whose variant is in a product promotion running at now, with
+// units left and not bought by the buyer before; such a line may hold at most max_quantity_per_buyer units.
+func (q *transactionService) applyPromotionItems(ctx context.Context, buyerID uuid.UUID, now time.Time, items []*models.TransactionItem) error {
+	ctxt := "TransactionService-applyPromotionItems"
+	productVariantIDs := make([]uuid.UUID, len(items))
+	for i, item := range items {
+		productVariantIDs[i] = item.ProductVariantID
+	}
+	promotionItems, _, _, err := q.promotionItemRepository.FindPromotionItems(
+		ctx,
+		models.NewPromotionItemFilter().
+			WithProductVariantIDs(productVariantIDs...).
+			WithRecordStatuses(models.RecordStatusActive).
+			WithActiveAt(now).
+			WithAvailable(true),
+	)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPromotionItems")
+		return err
+	}
+	if len(promotionItems) == 0 {
+		return nil
+	}
+	promotionItemIDs := make([]uuid.UUID, len(promotionItems))
+	// one at a time per variant (promotion_items_no_overlap)
+	mapPromotionItems := make(map[uuid.UUID]*models.PromotionItem, len(promotionItems))
+	for i, promotionItem := range promotionItems {
+		promotionItemIDs[i] = promotionItem.ID
+		mapPromotionItems[promotionItem.ProductVariantID] = promotionItem
+	}
+	bought, err := q.promotionItemBuyerRepository.FindBoughtPromotionItemIDs(ctx, buyerID, promotionItemIDs...)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindBoughtPromotionItemIDs")
+		return err
+	}
+	for i, item := range items {
+		promotionItem, ok := mapPromotionItems[item.ProductVariantID]
+		if !ok {
+			continue
+		}
+		if _, ok = bought[promotionItem.ID]; ok {
+			continue
+		}
+		if item.Quantity > promotionItem.MaxQuantityPerBuyer {
+			return fmt.Errorf("items[%d].quantity: maximum %d at the promo price", i, promotionItem.MaxQuantityPerBuyer)
+		}
+		if item.Quantity > promotionItem.AvailableQuantity() {
+			return fmt.Errorf("items[%d].quantity: only %d left at the promo price", i, promotionItem.AvailableQuantity())
+		}
+		item.PromotionItemID = &promotionItem.ID
+		item.PromotionDiscount = promotionItem.PromotionDiscount
+	}
+	return nil
+}
+
+// reservePromotionItems takes a new transaction's promo lines off their items' units (never past total_quantity)
+// and records that the buyer bought them, in the transaction's database transaction.
+func (q *transactionService) reservePromotionItems(ctx context.Context, tx pgx.Tx, transaction *models.Transaction, now time.Time) error {
+	ctxt := "TransactionService-reservePromotionItems"
+	for _, item := range transaction.Items {
+		if item.PromotionItemID == nil {
+			continue
+		}
+		if err := q.promotionItemRepository.AddSoldQuantity(ctx, tx, *item.PromotionItemID, item.Quantity); err != nil {
+			if !errors.Is(err, models.ErrPromotionItemSoldOut) {
+				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddSoldQuantity")
+			}
+			return err
+		}
+		if err := q.promotionItemBuyerRepository.CreatePromotionItemBuyer(ctx, tx, &models.PromotionItemBuyer{
+			PromotionItemID: *item.PromotionItemID,
+			UserID:          transaction.UserID,
+			TransactionID:   transaction.ID,
+			Quantity:        item.Quantity,
+			CreatedAt:       models.NanoTime{Time: now},
+		}); err != nil {
+			if !errors.Is(err, models.ErrPromotionItemAlreadyBought) {
+				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreatePromotionItemBuyer")
+			}
+			return err
+		}
+	}
+	return nil
+}
+
+// releasePromotionItems gives a cancelled transaction's promo units back to their items, and lets the buyer buy
+// them again.
+func (q *transactionService) releasePromotionItems(ctx context.Context, tx pgx.Tx, transactionID uuid.UUID) error {
+	ctxt := "TransactionService-releasePromotionItems"
+	buyers, err := q.promotionItemBuyerRepository.DeletePromotionItemBuyers(ctx, tx, transactionID)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeletePromotionItemBuyers")
+		return err
+	}
+	for _, buyer := range buyers {
+		if err = q.promotionItemRepository.AddSoldQuantity(ctx, tx, buyer.PromotionItemID, -buyer.Quantity); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddSoldQuantity")
+			return err
+		}
+	}
+	return nil
 }
 
 // NotifyTransaction saves, in the database transaction of the change, the notifications of a transaction event: to
@@ -421,7 +530,12 @@ func (q *transactionService) CreateTransaction(
 			item.DiscountAmount = productVariant.DiscountAmount
 			item.BasePrice = productVariant.BasePrice
 			item.SellingPrice = productVariant.SellingPrice
+			item.PromotionItemID = nil
+			item.PromotionDiscount = 0
 			request.Items[i] = item
+		}
+		if err = q.applyPromotionItems(ctx, buyer.ID, now, request.Items); err != nil {
+			return nil, nil, err
 		}
 	}
 	request.CalculateShoppingCost()
@@ -674,6 +788,9 @@ func (q *transactionService) CreateTransaction(
 	response, err := q.transactionRepository.CreateTransaction(ctx, tx, request)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateTransaction")
+		return nil, nil, err
+	}
+	if err = q.reservePromotionItems(ctx, tx, response, now); err != nil {
 		return nil, nil, err
 	}
 	if request.PaymentAmount > 0 {
@@ -964,6 +1081,10 @@ func (q *transactionService) CancelTransaction(
 // wallet_discount afterwards doesn't matter. The refund is recorded in the buyer's histories, and given only once.
 func (q *transactionService) refundBalances(ctx context.Context, tx pgx.Tx, transaction *models.Transaction, now time.Time) error {
 	ctxt := "TransactionService-refundBalances"
+	// its promo units go back to their items (once: the purchase rows are deleted)
+	if err := q.releasePromotionItems(ctx, tx, transaction.ID); err != nil {
+		return err
+	}
 	_, walletRefunds, err := q.walletRepository.SumWalletAmounts(
 		ctx,
 		tx,

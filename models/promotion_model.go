@@ -14,40 +14,68 @@ import (
 var ErrPromotionNotFound = errors.New("promotion not found")
 var ErrUniquePromotionCodeViolation = errors.New("code: already exists")
 var PromotionCodeRegex = coregex.MustCompile("^[a-zA-Z0-9-]+$")
+
+// PromotionType: a code the buyer types at checkout for an order discount, or product promotions: items priced
+// below their variants, shown to buyers in the Promo tab, without a code.
+type PromotionType uint8
+
+const (
+	PromotionTypeCode PromotionType = iota
+	PromotionTypeProduct
+)
+
+var MapPromotionTypes = map[PromotionType]struct{}{
+	PromotionTypeCode:    {},
+	PromotionTypeProduct: {},
+}
+
 var MapPromotionSortings = map[string]struct{}{
 	SortingFieldID: {},
 }
 
 type Promotion struct {
-	RowNo              int64        `json:"-"`
-	ID                 uuid.UUID    `json:"id"`
-	RecordStatus       RecordStatus `json:"record_status"`
-	Name               string       `json:"name"`
-	Code               *string      `json:"code"`
-	DeletedCode        *string      `json:"deleted_code"`
-	Description        string       `json:"description"`
-	Discount           int64        `json:"discount"`
-	QuotaPerBuyer      int64        `json:"quota_per_buyer"`
-	EffectiveStartDate NanoTime     `json:"effective_start_date"`
-	EffectiveEndDate   NanoTime     `json:"effective_end_date"`
-	CreatedBy          uuid.UUID    `json:"created_by"`
-	CreatedAt          NanoTime     `json:"created_at"`
-	UpdatedBy          uuid.UUID    `json:"updated_by"`
-	UpdatedAt          NanoTime     `json:"updated_at"`
-	DeletedBy          *uuid.UUID   `json:"deleted_by"`
-	DeletedAt          *NanoTime    `json:"deleted_at"`
-	DeletionReason     *string      `json:"deletion_reason"`
-	Usages             int64        `json:"usages"`
+	RowNo              int64         `json:"-"`
+	ID                 uuid.UUID     `json:"id"`
+	RecordStatus       RecordStatus  `json:"record_status"`
+	PromotionType      PromotionType `json:"promotion_type"`
+	Name               string        `json:"name"`
+	Code               *string       `json:"code"`
+	DeletedCode        *string       `json:"deleted_code"`
+	Description        string        `json:"description"`
+	Discount           int64         `json:"discount"`
+	QuotaPerBuyer      int64         `json:"quota_per_buyer"`
+	EffectiveStartDate NanoTime      `json:"effective_start_date"`
+	EffectiveEndDate   NanoTime      `json:"effective_end_date"`
+	CreatedBy          uuid.UUID     `json:"created_by"`
+	CreatedAt          NanoTime      `json:"created_at"`
+	UpdatedBy          uuid.UUID     `json:"updated_by"`
+	UpdatedAt          NanoTime      `json:"updated_at"`
+	DeletedBy          *uuid.UUID    `json:"deleted_by"`
+	DeletedAt          *NanoTime     `json:"deleted_at"`
+	DeletionReason     *string       `json:"deletion_reason"`
+	Usages             int64         `json:"usages"`
+	// a product promotion's items, filled in by the endpoints that show them; not stored here
+	Items []*PromotionItem `json:"items,omitempty"`
 }
 
 func (q *Promotion) Validate() (err error) {
 	if q.Name = strings.TrimSpace(q.Name); q.Name == "" {
 		return errors.New("name: is required")
 	}
+	if _, ok := MapPromotionTypes[q.PromotionType]; !ok {
+		return errors.New("promotion_type: not found")
+	}
 	if q.Code != nil {
 		if *q.Code = strings.TrimSpace(*q.Code); *q.Code == "" {
 			q.Code = nil
 		}
+	}
+	if q.PromotionType == PromotionTypeProduct {
+		// no code and no order discount: its items carry the discounts
+		q.Code = nil
+		q.Discount = 0
+		q.QuotaPerBuyer = 0
+		return q.validateDates()
 	}
 	if q.Code == nil {
 		return errors.New("code: is required")
@@ -62,6 +90,11 @@ func (q *Promotion) Validate() (err error) {
 	if q.QuotaPerBuyer < 1 {
 		return errors.New("quota_per_buyer: is required")
 	}
+	return q.validateDates()
+}
+
+// validateDates makes the dates whole days (start 00:00, end 23:59:59.999999999) and checks their order.
+func (q *Promotion) validateDates() error {
 	q.EffectiveStartDate = NanoTime{Time: time.Date(
 		q.EffectiveStartDate.Year(),
 		q.EffectiveStartDate.Month(),
@@ -97,6 +130,7 @@ type PromotionFilter struct {
 	PromotionIDs,
 	ExcludedPromotionIDs []uuid.UUID
 	RecordStatuses      []RecordStatus
+	PromotionTypes      []PromotionType
 	Codes               []string
 	TransactionDatetime NanoTime
 	Keyword,
@@ -127,6 +161,11 @@ func (q *PromotionFilter) WithExcludedPromotionIDs(excludedPromotionIDs ...uuid.
 
 func (q *PromotionFilter) WithRecordStatuses(recordStatuses ...RecordStatus) *PromotionFilter {
 	q.RecordStatuses = recordStatuses
+	return q
+}
+
+func (q *PromotionFilter) WithPromotionTypes(promotionTypes ...PromotionType) *PromotionFilter {
+	q.PromotionTypes = promotionTypes
 	return q
 }
 

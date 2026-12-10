@@ -190,6 +190,23 @@ type TransactionItem struct {
 	RevisedSubtotal         int64      `json:"revised_subtotal"`
 	RevisionNote            string     `json:"revision_note"`
 	OutOfStock              bool       `json:"out_of_stock"`
+	// bought at a promotion item's price: promo_price = selling_price - discount_amount - promotion_discount for
+	// every unit (set by checkout only, never from the request)
+	PromotionItemID   *uuid.UUID `json:"promotion_item_id"`
+	PromotionDiscount int64      `json:"promotion_discount"`
+}
+
+// UnitPrice is what one unit costs when quantity units are bought: the promotion item's promo price, else the
+// variant's discounted price from its minimum quantity, else its selling price.
+func (q *TransactionItem) UnitPrice(quantity int64) int64 {
+	switch {
+	case q.PromotionItemID != nil:
+		return max(0, q.SellingPrice-q.DiscountAmount-q.PromotionDiscount)
+	case q.Discounted(quantity):
+		return max(0, q.SellingPrice-q.DiscountAmount)
+	default:
+		return q.SellingPrice
+	}
 }
 
 // Discounted tells whether the variant's discount applies to quantity units: it has one, and quantity reaches its
@@ -247,10 +264,8 @@ func (q *Transaction) CalculateShoppingCost() {
 	for i, item := range q.Items {
 		if item.OutOfStock {
 			item.Subtotal = 0
-		} else if item.Discounted(item.Quantity) {
-			item.Subtotal = max(0, item.SellingPrice-item.DiscountAmount) * item.Quantity
 		} else {
-			item.Subtotal = item.SellingPrice * item.Quantity
+			item.Subtotal = item.UnitPrice(item.Quantity) * item.Quantity
 		}
 		item.RevisedQuantity = item.Quantity
 		item.RevisedSubtotal = item.Subtotal
@@ -315,10 +330,8 @@ func (q *Transaction) Revise() {
 	for i, item := range q.Items {
 		if item.OutOfStock {
 			item.RevisedSubtotal = 0
-		} else if item.Discounted(item.RevisedQuantity) {
-			item.RevisedSubtotal = max(0, item.SellingPrice-item.DiscountAmount) * item.RevisedQuantity
 		} else {
-			item.RevisedSubtotal = item.SellingPrice * item.RevisedQuantity
+			item.RevisedSubtotal = item.UnitPrice(item.RevisedQuantity) * item.RevisedQuantity
 		}
 		q.RevisedShoppingCost += item.RevisedSubtotal
 		q.Items[i] = item
