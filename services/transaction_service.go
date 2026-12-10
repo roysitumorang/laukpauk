@@ -236,6 +236,11 @@ func (q *transactionService) NotifyTransaction(
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateNotification")
 			return nil, err
 		}
+		// queued and unread: one more on the recipient's badge
+		if err = q.userRepository.AddUnreadNotifications(ctx, tx, recipientID, 1); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUnreadNotifications")
+			return nil, err
+		}
 		notificationIDs = append(notificationIDs, notification.ID)
 	}
 	return notificationIDs, nil
