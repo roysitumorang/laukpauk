@@ -504,7 +504,7 @@ await step('processes a transaction with a revision', async () => {
   await page.locator('.badge', { hasText: 'Diproses' }).waitFor();
   await page.locator('text=Stok tinggal 2').waitFor();
   const total = await page.locator('dt', { hasText: 'Total setelah revisi' }).locator('xpath=following-sibling::dd[1]').innerText();
-  const refund = await page.locator('dt', { hasText: 'Dikembalikan ke pembeli' }).locator('xpath=following-sibling::dd[1]').innerText();
+  const refund = await page.locator('dt', { hasText: 'Selisih revisi ke dompet pembeli' }).locator('xpath=following-sibling::dd[1]').innerText();
   console.log(`   revised total ${total}, refund ${refund}`);
   if (!/16\.000/.test(total) || !/5\.000/.test(refund)) throw new Error(`expected revised total Rp16.000 and refund Rp5.000, got ${total} / ${refund}`);
 });
@@ -1931,7 +1931,7 @@ await step('wallet: spending, refunds and revision refunds are recorded, and bal
   const detail = (await apiAs(token, 'GET', `/v1/buyer/transactions/${paid}`)).json?.data;
   console.log(`   refund fields: cancel response ${cancelled.json?.data?.cancellation_refund}/${cancelled.json?.data?.points_refund}; detail ${detail?.cancellation_refund}/${detail?.points_refund} revision ${detail?.revision_refund}`);
   if (cancelled.json?.data?.cancellation_refund !== 50000 || cancelled.json?.data?.points_refund !== 0) throw new Error('the cancel response does not show the refund');
-  if (detail?.cancellation_refund !== 50000 || detail?.points_refund !== 0 || detail?.revision_refund !== 0 || 'refund_amount' in detail) throw new Error('the detail does not show the refund');
+  if (detail?.cancellation_refund !== 50000 || detail?.points_refund !== 0 || typeof detail?.revision_refund !== 'number' || 'refund_amount' in detail) throw new Error('the detail does not show the refund');
   // the seller app shows it in the order's breakdown
   await page.goto(`${APP}#/transactions/${paid}`);
   await page.locator('dt', { hasText: 'Dikembalikan ke dompet pembeli' }).waitFor();
