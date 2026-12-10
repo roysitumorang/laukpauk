@@ -147,6 +147,10 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 				{From: "/v1/seller/users/*/*", To: "/users/v1/seller/$1/$2"},
 				{From: "/v1/seller/setting", To: "/setting/v1/seller"},
 				{From: "/v1/seller/promotions", To: "/promotions/v1/seller"},
+				{From: "/v1/seller/contents", To: "/contents/v1/seller"},
+				{From: "/v1/seller/contents/*", To: "/contents/v1/seller/$1"},
+				{From: "/v1/seller/contents/*/*", To: "/contents/v1/seller/$1/$2"},
+				{From: "/v1/seller/contents/*/*/*", To: "/contents/v1/seller/$1/$2/$3"},
 				{From: "/v1/seller/promotions/*", To: "/promotions/v1/seller/$1"},
 				{From: "/v1/seller/promotions/*/*", To: "/promotions/v1/seller/$1/$2"},
 				{From: "/v1/seller/promotions/*/*/*", To: "/promotions/v1/seller/$1/$2/$3"},
@@ -187,6 +191,8 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 				{From: "/v1/buyer/recipes", To: "/recipes/v1/buyer"},
 				{From: "/v1/buyer/recipes/*", To: "/recipes/v1/buyer/$1"},
 				{From: "/v1/buyer/promotions", To: "/promotions/v1/buyer"},
+				{From: "/v1/buyer/contents", To: "/contents/v1/buyer"},
+				{From: "/v1/buyer/contents/*", To: "/contents/v1/buyer/$1"},
 				{From: "/v1/buyer/promotions/*", To: "/promotions/v1/buyer/$1"},
 			},
 		}),
@@ -407,6 +413,12 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 		q.UserService,
 		q.TransactionService,
 	).Mount(app.Group("/promotions"))
+	controllers.NewContentController(
+		q.ContentService,
+		q.PhotoService,
+		q.UserService,
+		q.JsonWebTokenService,
+	).Mount(app.Group("/contents"))
 	controllers.NewWhatsappController(
 		q.WhatsappClient,
 		q.MessageService,
