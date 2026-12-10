@@ -2555,13 +2555,15 @@ await step('payments (Kasera active): channels synced, checkout asks Kasera, its
     console.log(`   channels offered: ${channels.map((c) => `${c.channel_code}(${c.payment_type})`).join(', ')}`);
     const bca = channels.find((c) => c.channel_code === 'va_bca');
     if (!bca || channels.length !== 2 || !channels.some((c) => c.channel_code === 'qris')) throw new Error('only Kasera\'s active channels are offered');
-    const [variantId] = sql(`SELECT v.id FROM product_variants v JOIN products p ON p.id = v.product_id
-      WHERE v.record_status = 0 AND p.record_status = 0 AND p.ready_stock AND v.sale_price > 5000
+    const [variantId, price] = sql(`SELECT v.id, v.sale_price FROM product_variants v JOIN products p ON p.id = v.product_id
+      WHERE v.record_status = 0 AND p.record_status = 0 AND p.ready_stock AND v.sale_price > 1000
         AND NOT EXISTS (SELECT 1 FROM promotion_items i WHERE i.product_variant_id = v.id AND i.record_status = 0)
-      ORDER BY v.sale_price LIMIT 1`).split('|');
+      ORDER BY v.sale_price DESC LIMIT 1`).split('|');
+    // over the virtual account's minimum (Rp10.000)
+    const quantity = Math.max(1, Math.ceil(20000 / Number(price)));
     const addressId = sql(`SELECT a.id FROM delivery_addresses a JOIN users u ON u.id = a.user_id WHERE u.username = 'tamuref' AND a.record_status = 0 LIMIT 1`);
     const order = async (channelId) => {
-      const cart = await apiAs(token, 'POST', '/v1/buyer/cart', { items: [{ product_variant_id: variantId, quantity: 3, note: '' }] });
+      const cart = await apiAs(token, 'POST', '/v1/buyer/cart', { items: [{ product_variant_id: variantId, quantity, note: '' }] });
       const plan = await apiAs(token, 'GET', '/v1/buyer/delivery_plans/now');
       const deliveryTime = (plan.json?.data?.delivery_times ?? []).find((t) => new Date(t) > new Date());
       const created = await apiAs(token, 'POST', '/v1/buyer/transactions', {
