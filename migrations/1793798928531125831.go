@@ -15,7 +15,8 @@ func init() {
 		Up: func(ctx context.Context, tx pgx.Tx) (err error) {
 			ctxt := "Migration-Up"
 			// payment_channels: the ways to pay at each payment gateway (payment_gateway: 0 xendit, 1 kasera, 2 doku),
-			// channel_code being that gateway's code; payment_type: 0 code to copy, 1 QR code, 2 page to open
+			// channel_code being that gateway's code; payment_type: 0 code to copy, 1 QR code, 2 page to open; active:
+			// offered at checkout (`payment_channel sync` turns off the methods a gateway no longer has)
 			if _, err = tx.Exec(
 				ctx,
 				`CREATE TABLE payment_channels (
@@ -26,6 +27,7 @@ func init() {
 					, payment_type smallint NOT NULL
 					, minimum_amount bigint NOT NULL
 					, maximum_amount bigint NOT NULL
+					, active boolean NOT NULL DEFAULT true
 					, created_at bigint NOT NULL
 					, CONSTRAINT payment_channels_unique_gateway_channel_code UNIQUE (payment_gateway, channel_code)
 				);`,
@@ -55,7 +57,7 @@ func init() {
 				return
 			}
 			now := time.Now().UnixNano()
-			// Kasera's virtual accounts are added once its payment methods are known (GET /v1/payment_methods)
+			// Kasera's other methods (virtual accounts) come from `payment_channel sync` (GET /v1/payment_methods)
 			params := [][]any{
 				{0, "BCA Virtual Account", "BCA_VIRTUAL_ACCOUNT", 0, 10_000, 50_000_000_000, now},
 				{0, "BNI Virtual Account", "BNI_VIRTUAL_ACCOUNT", 0, 1, 50_000_000_000, now},

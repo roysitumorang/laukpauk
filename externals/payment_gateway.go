@@ -24,6 +24,12 @@ type PaymentGateway interface {
 	Notification(ctx context.Context, header func(key string) string, body []byte) (*PaymentNotification, error)
 }
 
+// PaymentMethodLister is a gateway that lists its payment methods (Kasera's GET /v1/payment_methods), so its
+// payment_channels can be kept in step with them (`payment_channel sync`).
+type PaymentMethodLister interface {
+	PaymentMethods(ctx context.Context) ([]*models.PaymentChannel, error)
+}
+
 // PaymentOrder is what a gateway is asked to collect for an order.
 type PaymentOrder struct {
 	// the order's id: the gateway's external / reference id, so its notifications name the order

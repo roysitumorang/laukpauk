@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"time"
 
 	"github.com/govalues/decimal"
 	"github.com/jackc/pgx/v5"
@@ -24,6 +25,13 @@ type PaymentChannelRepository interface {
 		ctx context.Context,
 		request *models.PaymentChannelFilter,
 	) (*models.PaymentChannel, error)
+	// SyncPaymentChannels saves a gateway's channels as it lists them (new ones added, the others updated and
+	// active) and turns off that gateway's channels it no longer lists; they stay for the orders paid through them.
+	SyncPaymentChannels(
+		ctx context.Context,
+		gateway models.PaymentGateway,
+		channels []*models.PaymentChannel,
+	) error
 }
 
 type paymentChannelRepository struct {
@@ -75,6 +83,7 @@ func (q *paymentChannelRepository) FindPaymentChannels(
 		, payment_type
 		, minimum_amount
 		, maximum_amount
+		, active
 		, created_at`,
 	)
 	sb.Reset()
@@ -132,6 +141,7 @@ func (q *paymentChannelRepository) FindPaymentChannels(
 			&paymentChannel.PaymentType,
 			&paymentChannel.MinimumAmount,
 			&paymentChannel.MaximumAmount,
+			&paymentChannel.Active,
 			&paymentChannel.CreatedAt,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
@@ -171,6 +181,7 @@ func (q *paymentChannelRepository) FindPaymentChannel(
 			, payment_type
 			, minimum_amount
 			, maximum_amount
+			, active
 			, created_at
 		FROM payment_channels %s`,
 		condition,
@@ -185,6 +196,7 @@ func (q *paymentChannelRepository) FindPaymentChannel(
 		&response.PaymentType,
 		&response.MinimumAmount,
 		&response.MaximumAmount,
+		&response.Active,
 		&response.CreatedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -225,6 +237,9 @@ func (q *paymentChannelRepository) buildCondition(request *models.PaymentChannel
 		_, _ = sb.WriteString(")")
 		conds = append(conds, sb.String())
 	}
+	if request.ActiveOnly {
+		conds = append(conds, "active")
+	}
 	if request.Amount > 0 {
 		params = append(params, request.Amount)
 		sb.Reset()
@@ -251,4 +266,71 @@ func (q *paymentChannelRepository) buildCondition(request *models.PaymentChannel
 		condition = sb.String()
 	}
 	return
+}
+
+func (q *paymentChannelRepository) SyncPaymentChannels(
+	ctx context.Context,
+	gateway models.PaymentGateway,
+	channels []*models.PaymentChannel,
+) error {
+	ctxt := "PaymentChannelRepository-SyncPaymentChannels"
+	tx, err := q.dbWrite.Begin(ctx)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrBegin")
+		return err
+	}
+	defer func() {
+		if err := tx.Rollback(ctx); err != nil && !errors.Is(err, pgx.ErrTxClosed) {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrRollback")
+		}
+	}()
+	now := time.Now().UnixNano()
+	codes := make([]string, len(channels))
+	for i, channel := range channels {
+		codes[i] = channel.ChannelCode
+		if _, err = tx.Exec(
+			ctx,
+			`INSERT INTO payment_channels (
+				payment_gateway
+				, name
+				, channel_code
+				, payment_type
+				, minimum_amount
+				, maximum_amount
+				, active
+				, created_at
+			) VALUES ($1, $2, $3, $4, $5, $6, true, $7)
+			ON CONFLICT (payment_gateway, channel_code) DO UPDATE SET
+				name = EXCLUDED.name
+				, payment_type = EXCLUDED.payment_type
+				, minimum_amount = EXCLUDED.minimum_amount
+				, maximum_amount = EXCLUDED.maximum_amount
+				, active = true`,
+			int16(gateway),
+			channel.Name,
+			channel.ChannelCode,
+			int16(channel.PaymentType),
+			channel.MinimumAmount,
+			channel.MaximumAmount,
+			now,
+		); err != nil {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrInsert")
+			return err
+		}
+	}
+	if _, err = tx.Exec(
+		ctx,
+		`UPDATE payment_channels SET active = false
+		WHERE payment_gateway = $1 AND active AND NOT (channel_code = ANY($2))`,
+		int16(gateway),
+		codes,
+	); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrUpdate")
+		return err
+	}
+	if err = tx.Commit(ctx); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCommit")
+		return err
+	}
+	return nil
 }
