@@ -189,6 +189,7 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 				{From: "/v1/buyer/photos/*", To: "/photos/v1/buyer/$1"},
 				{From: "/v1/buyer/payment_channels", To: "/payment_channels/v1/buyer"},
 				{From: "/v1/payments/*", To: "/payments/v1/$1"},
+				{From: "/v1/payments/*/*", To: "/payments/v1/$1/$2"},
 				{From: "/v1/buyer/recipes", To: "/recipes/v1/buyer"},
 				{From: "/v1/buyer/recipes/*", To: "/recipes/v1/buyer/$1"},
 				{From: "/v1/buyer/promotions", To: "/promotions/v1/buyer"},

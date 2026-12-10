@@ -30,15 +30,15 @@ func TestXenditNotification(t *testing.T) {
 		"status":"SUCCEEDED","request_amount":21000,"created":"2026-12-10T11:59:00Z","updated":"2026-12-10T12:00:00Z",
 		"captures":[{"capture_timestamp":"2026-12-10T12:00:00Z","capture_amount":21000}]}}`)
 	for name, token := range map[string]string{"no token": "", "wrong token": "guess"} {
-		if _, err := client.Notification(ctx, xenditHeader(token), capture); !errors.Is(err, ErrPaymentNotificationUnauthenticated) {
+		if _, err := client.Notification(ctx, PaymentWebhookRequest{Method: "POST", Header: xenditHeader(token), Body: capture}); !errors.Is(err, ErrPaymentNotificationUnauthenticated) {
 			t.Errorf("%s: err = %v, want unauthenticated", name, err)
 		}
 	}
 	unconfigured := NewXenditClient("", "key", "", time.Second)
-	if _, err := unconfigured.Notification(ctx, xenditHeader(""), capture); !errors.Is(err, ErrPaymentNotificationUnauthenticated) {
+	if _, err := unconfigured.Notification(ctx, PaymentWebhookRequest{Method: "POST", Header: xenditHeader(""), Body: capture}); !errors.Is(err, ErrPaymentNotificationUnauthenticated) {
 		t.Errorf("no webhook token configured: err = %v, want unauthenticated", err)
 	}
-	n, err := client.Notification(ctx, xenditHeader("secret-token"), capture)
+	n, err := client.Notification(ctx, PaymentWebhookRequest{Method: "POST", Header: xenditHeader("secret-token"), Body: capture})
 	if err != nil || n == nil {
 		t.Fatalf("capture: %v %v", n, err)
 	}
@@ -48,14 +48,14 @@ func TestXenditNotification(t *testing.T) {
 	}
 	failure := []byte(`{"event":"payment.failure","created":"2026-12-10T12:00:01Z","data":{"payment_id":"py-2",
 		"payment_request_id":"pr-1","reference_id":"o1","status":"FAILED","request_amount":21000,"failure_code":"INSUFFICIENT_BALANCE"}}`)
-	if n, err = client.Notification(ctx, xenditHeader("secret-token"), failure); err != nil || n.Status != models.PaymentStatusFailed ||
+	if n, err = client.Notification(ctx, PaymentWebhookRequest{Method: "POST", Header: xenditHeader("secret-token"), Body: failure}); err != nil || n.Status != models.PaymentStatusFailed ||
 		n.FailureReason == nil || *n.FailureReason != "INSUFFICIENT_BALANCE" {
 		t.Errorf("failure = %+v %v", n, err)
 	}
-	if n, err = client.Notification(ctx, xenditHeader("secret-token"), []byte(`{"event":"payment_token.activation","data":{}}`)); n != nil || err != nil {
+	if n, err = client.Notification(ctx, PaymentWebhookRequest{Method: "POST", Header: xenditHeader("secret-token"), Body: []byte(`{"event":"payment_token.activation","data":{}}`)}); n != nil || err != nil {
 		t.Errorf("another event = %+v %v, want nothing", n, err)
 	}
-	if _, err = client.Notification(ctx, xenditHeader("secret-token"), []byte(`{"paymentCapture":{}}`)); !errors.Is(err, ErrPaymentNotificationInvalid) {
+	if _, err = client.Notification(ctx, PaymentWebhookRequest{Method: "POST", Header: xenditHeader("secret-token"), Body: []byte(`{"paymentCapture":{}}`)}); !errors.Is(err, ErrPaymentNotificationInvalid) {
 		t.Errorf("not an event: err = %v, want invalid", err)
 	}
 }
