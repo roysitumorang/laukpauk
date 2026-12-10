@@ -2049,6 +2049,24 @@ await step('notifications: each transaction event notifies the buyer or every se
   // a paid order notified the sellers (the referral order was paid by the wallet when created)
   if (!rows.some((r) => r.startsWith('paid|') && r.endsWith(`|0|${sellers}|t`))) throw new Error('no paid notification');
   if (!rows.some((r) => r.startsWith('cancellation_requested|'))) console.log('   (no pending cancellation request in this run)');
+
+  // every user's badge counter equals their queued, unread notifications
+  const counterOff = () => sql(`SELECT count(*) FROM users u WHERE u.unread_notifications <> (SELECT count(*) FROM notifications n WHERE n.user_id = u.id AND n.queued_at IS NOT NULL AND n.read_at IS NULL)`);
+  const off = counterOff();
+  const counts = sql(`SELECT string_agg(name || ':' || unread_notifications, ' ' ORDER BY name) FROM users WHERE unread_notifications <> 0`);
+  console.log(`   unread counters: ${off} off (${counts})`);
+  if (off !== '0') throw new Error('an unread_notifications counter is off its notifications');
+  // the seller's profile carries it; reading one notification takes one off, reading it again nothing
+  const token = await page.evaluate(() => JSON.parse(localStorage.getItem('laukpauk.seller.session')).token);
+  const me = async () => (await apiAs(token, 'GET', '/v1/seller/users/me')).json?.data?.unread_notifications;
+  const before = await me();
+  const meID = (await apiAs(token, 'GET', '/v1/seller/users/me')).json?.data?.id;
+  const unreadID = sql(`SELECT id FROM notifications WHERE user_id = '${meID}' AND queued_at IS NOT NULL AND read_at IS NULL ORDER BY created_at LIMIT 1`);
+  const first = await apiAs(token, 'POST', `/v1/seller/notifications/${unreadID}/read`);
+  const again = await apiAs(token, 'POST', `/v1/seller/notifications/${unreadID}/read`);
+  const after = await me();
+  console.log(`   seller badge ${before} -> ${after} (read ${first.status}, again ${again.status})`);
+  if (typeof before !== 'number' || before < 1 || after !== before - 1 || counterOff() !== '0') throw new Error('reading did not take exactly one off');
 });
 
 await step('profile: the seller edits their own profile and photo', async () => {
