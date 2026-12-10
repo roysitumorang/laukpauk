@@ -2374,13 +2374,11 @@ func (q *userController) V1SellerActivate(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
-// buyerPhotoURL answers a buyer's own account with its photo as a full URL, as every other buyer endpoint sends
-// photos (Android loads them as they are). Sellers keep the bare filename: the seller app sends it back on save.
+// buyerPhotoURL sets a buyer's own account photo to a full URL, as every other buyer endpoint sends photos (Android
+// loads them as they are), and returns the user. Sellers keep the bare filename: the seller app sends it back on save.
 func buyerPhotoURL(c fiber.Ctx, user *models.User) *models.User {
-	if user == nil || user.Role != models.RoleBuyer || user.Photo == "" {
-		return user
+	if user != nil && user.Role == models.RoleBuyer && user.Photo != "" {
+		user.Photo = user.PhotoPath(c.BaseURL())
 	}
-	response := *user
-	response.Photo = user.PhotoPath(c.BaseURL())
-	return &response
+	return user
 }
