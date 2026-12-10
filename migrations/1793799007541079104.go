@@ -59,17 +59,20 @@ func init() {
 					, payment_due_date bigint
 					, payment_channel_id UUID REFERENCES payment_channels (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, payment_channel_name text
-					, payment_request_id text COLLATE "case_insensitive" CONSTRAINT transactions_unique_payment_request_id UNIQUE
-					, payment_token_id text COLLATE "case_insensitive" CONSTRAINT transactions_unique_payment_token_id UNIQUE
-					, payment_virtual_account_number text
-					, payment_virtual_account_expired_at bigint
+					, payment_gateway smallint
+					, payment_reference text COLLATE "case_insensitive"
+					, payment_type smallint
+					, payment_code text
+					, payment_url text
+					, payment_instructions jsonb
 					, created_at bigint NOT NULL
 					, updated_at bigint NOT NULL
 					, cancelled_at bigint
-					, payment_status text
-					, payment_failure_code text
-					, payment_captured_at bigint
-					, payment_id text COLLATE "case_insensitive" CONSTRAINT transactions_unique_payment_id UNIQUE
+					, payment_status smallint
+					, payment_failure_reason text
+					, payment_fee bigint
+					, payment_notification_id text COLLATE "case_insensitive"
+					, payment_details jsonb
 					, paid_at bigint
 					, cancellation_requested_at bigint
 					, cancellation_reason text
@@ -173,21 +176,22 @@ func init() {
 			}
 			if _, err = tx.Exec(
 				ctx,
-				`CREATE INDEX transactions_payment_request_id_idx ON transactions (payment_request_id);`,
+				// a payment reference and a notification are unique within their gateway
+				`CREATE UNIQUE INDEX transactions_payment_gateway_reference_idx ON transactions (payment_gateway, payment_reference);`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 				return
 			}
 			if _, err = tx.Exec(
 				ctx,
-				`CREATE INDEX transactions_payment_token_id_idx ON transactions (payment_token_id);`,
+				`CREATE UNIQUE INDEX transactions_payment_gateway_notification_id_idx ON transactions (payment_gateway, payment_notification_id);`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 				return
 			}
 			if _, err = tx.Exec(
 				ctx,
-				`CREATE INDEX transactions_payment_id_idx ON transactions (payment_id);`,
+				`CREATE INDEX transactions_payment_status_idx ON transactions (payment_status);`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 				return

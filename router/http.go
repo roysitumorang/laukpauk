@@ -188,6 +188,7 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 				{From: "/v1/buyer/payouts/*", To: "/payouts/v1/buyer/$1"},
 				{From: "/v1/buyer/photos/*", To: "/photos/v1/buyer/$1"},
 				{From: "/v1/buyer/payment_channels", To: "/payment_channels/v1/buyer"},
+				{From: "/v1/payments/*", To: "/payments/v1/$1"},
 				{From: "/v1/buyer/recipes", To: "/recipes/v1/buyer"},
 				{From: "/v1/buyer/recipes/*", To: "/recipes/v1/buyer/$1"},
 				{From: "/v1/buyer/promotions", To: "/promotions/v1/buyer"},
@@ -354,6 +355,9 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 		q.RecipeService,
 		q.RecipeItemService,
 	).Mount(app.Group("/setting"))
+	controllers.NewPaymentController(
+		q.TransactionService,
+	).Mount(app.Group("/payments"))
 	controllers.NewPaymentChannelController(
 		q.UserService,
 		q.PaymentChannelService,

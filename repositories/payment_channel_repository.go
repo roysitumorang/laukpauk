@@ -69,17 +69,12 @@ func (q *paymentChannelRepository) FindPaymentChannels(
 		query,
 		"COUNT(1)",
 		`id
-		, business_id
+		, payment_gateway
 		, name
 		, channel_code
-		, country
-		, currency
+		, payment_type
 		, minimum_amount
 		, maximum_amount
-		, payment_request_expiry
-		, refund
-		, channel_type
-		, channel_category
 		, created_at`,
 	)
 	sb.Reset()
@@ -131,17 +126,12 @@ func (q *paymentChannelRepository) FindPaymentChannels(
 		var paymentChannel models.PaymentChannel
 		if err = rows.Scan(
 			&paymentChannel.ID,
-			&paymentChannel.BusinessID,
+			&paymentChannel.PaymentGateway,
 			&paymentChannel.Name,
 			&paymentChannel.ChannelCode,
-			&paymentChannel.Country,
-			&paymentChannel.Currency,
+			&paymentChannel.PaymentType,
 			&paymentChannel.MinimumAmount,
 			&paymentChannel.MaximumAmount,
-			&paymentChannel.PaymentRequestExpiry,
-			&paymentChannel.Refund,
-			&paymentChannel.ChannelType,
-			&paymentChannel.ChannelCategory,
 			&paymentChannel.CreatedAt,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
@@ -175,17 +165,12 @@ func (q *paymentChannelRepository) FindPaymentChannel(
 		sb,
 		`SELECT
 			id
-			, business_id
+			, payment_gateway
 			, name
 			, channel_code
-			, country
-			, currency
+			, payment_type
 			, minimum_amount
 			, maximum_amount
-			, payment_request_expiry
-			, refund
-			, channel_type
-			, channel_category
 			, created_at
 		FROM payment_channels %s`,
 		condition,
@@ -194,17 +179,12 @@ func (q *paymentChannelRepository) FindPaymentChannel(
 	var response models.PaymentChannel
 	err := q.dbRead.QueryRow(ctx, query, params...).Scan(
 		&response.ID,
-		&response.BusinessID,
+		&response.PaymentGateway,
 		&response.Name,
 		&response.ChannelCode,
-		&response.Country,
-		&response.Currency,
+		&response.PaymentType,
 		&response.MinimumAmount,
 		&response.MaximumAmount,
-		&response.PaymentRequestExpiry,
-		&response.Refund,
-		&response.ChannelType,
-		&response.ChannelCategory,
 		&response.CreatedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -224,6 +204,19 @@ func (q *paymentChannelRepository) buildCondition(request *models.PaymentChannel
 		_, _ = sb.WriteString("id IN (")
 		for i, paymentChannelID := range request.PaymentChannelIDs {
 			params = append(params, paymentChannelID)
+			if i > 0 {
+				_, _ = sb.WriteString(",")
+			}
+			_, _ = fmt.Fprintf(sb, "$%d", len(params))
+		}
+		_, _ = sb.WriteString(")")
+		conds = append(conds, sb.String())
+	}
+	if len(request.PaymentGateways) > 0 {
+		sb.Reset()
+		_, _ = sb.WriteString("payment_gateway IN (")
+		for i, paymentGateway := range request.PaymentGateways {
+			params = append(params, int16(paymentGateway))
 			if i > 0 {
 				_, _ = sb.WriteString(",")
 			}

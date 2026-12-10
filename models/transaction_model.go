@@ -91,80 +91,86 @@ func (q TransactionStatus) Equal(v TransactionStatus) bool {
 }
 
 type Transaction struct {
-	RowNo                           int64              `json:"-"`
-	ID                              uuid.UUID          `json:"id"`
-	ParentID                        *uuid.UUID         `json:"parent_id"`
-	Reordered                       bool               `json:"reordered"`
-	UserID                          uuid.UUID          `json:"user_id"`
-	CartID                          *uuid.UUID         `json:"cart_id"`
-	ReferenceNumber                 string             `json:"reference_number"`
-	Status                          TransactionStatus  `json:"status"`
-	SubStatus                       TransactionStatus  `json:"sub_status"`
-	RecipientName                   string             `json:"recipient_name"`
-	RecipientMobilePhone            string             `json:"recipient_mobile_phone"`
-	BuyerNote                       string             `json:"buyer_note"`
-	ShoppingCost                    int64              `json:"shopping_cost"`
-	ReferrerID                      *uuid.UUID         `json:"referrer_id"`
-	ReferralCode                    *string            `json:"referral_code"`
-	ReferrerPoints                  int64              `json:"referrer_points"`
-	RefereePoints                   int64              `json:"referee_points"`
-	VoucherID                       *uuid.UUID         `json:"voucher_id"`
-	VoucherType                     *VoucherType       `json:"voucher_type"`
-	VoucherDiscount                 int64              `json:"voucher_discount"`
-	PromotionID                     *uuid.UUID         `json:"promotion_id"`
-	PromotionCode                   *string            `json:"promotion_code"`
-	PromotionDiscount               int64              `json:"promotion_discount"`
-	PointsDiscounted                bool               `json:"points_discounted"`
-	PointsDiscount                  int64              `json:"points_discount"`
-	WalletDiscounted                bool               `json:"wallet_discounted"`
-	WalletAmount                    int64              `json:"wallet_amount"`
-	WalletDiscount                  int64              `json:"wallet_discount"`
-	DiscountedShoppingCost          int64              `json:"discounted_shopping_cost"`
-	DeliveryEstimatedCost           int64              `json:"delivery_estimated_cost"`
-	DiscountedDeliveryEstimatedCost int64              `json:"discounted_delivery_estimated_cost"`
-	DeliveryAddressID               uuid.UUID          `json:"delivery_address_id"`
-	DeliveryDestinationLatitude     decimal.Decimal    `json:"delivery_destination_latitude"`
-	DeliveryDestinationLongitude    decimal.Decimal    `json:"delivery_destination_longitude"`
-	DeliveryDistanceKM              int64              `json:"delivery_distance_km"`
-	DeliveryStreetAddress           string             `json:"delivery_street_address"`
-	DeliveryStreetAddressNote       string             `json:"delivery_street_address_note"`
-	DeliveryInstruction             string             `json:"delivery_instruction"`
-	DeliveryDatetime                NanoTime           `json:"delivery_datetime"`
-	PaymentAmount                   int64              `json:"payment_amount"`
-	PaymentDueDate                  *NanoTime          `json:"payment_due_date"`
-	PaymentChannelID                *uuid.UUID         `json:"payment_channel_id"`
-	PaymentRequestID                *string            `json:"payment_request_id"`
-	PaymentTokenID                  *string            `json:"payment_token_id"`
-	PaymentChannelName              *string            `json:"payment_channel_name"`
-	PaymentVirtualAccountNumber     *string            `json:"payment_virtual_account_number"`
-	PaymentVirtualAccountExpiredAt  *NanoTime          `json:"payment_virtual_account_expired_at"`
-	CreatedAt                       NanoTime           `json:"created_at"`
-	UpdatedAt                       NanoTime           `json:"updated_at"`
-	CancelledAt                     *NanoTime          `json:"cancelled_at"`
-	PaymentStatus                   *string            `json:"payment_status"`
-	PaymentFailureCode              *string            `json:"payment_failure_code"`
-	PaymentCapturedAt               *NanoTime          `json:"payment_captured_at"`
-	PaymentID                       *string            `json:"payment_id"`
-	PaidAt                          *NanoTime          `json:"paid_at"`
-	CancellationRequestedAt         *NanoTime          `json:"cancellation_requested_at"`
-	CancellationReason              *string            `json:"cancellation_reason"`
-	CancelledBy                     *uuid.UUID         `json:"cancelled_by"`
-	ProcessedBy                     *uuid.UUID         `json:"processed_by"`
-	ProcessedAt                     *NanoTime          `json:"processed_at"`
-	RevisedShoppingCost             int64              `json:"revised_shopping_cost"`
-	RevisedDiscountedShoppingCost   int64              `json:"revised_discounted_shopping_cost"`
-	RevisedPaymentAmount            int64              `json:"revised_payment_amount"`
-	RevisionRefund                  int64              `json:"revision_refund"`
-	CancellationRefund              int64              `json:"cancellation_refund"`
-	PointsRefund                    int64              `json:"points_refund"`
-	ShippedBy                       *uuid.UUID         `json:"shipped_by"`
-	ShippedAt                       *NanoTime          `json:"shipped_at"`
-	DeliveryActualCost              int64              `json:"delivery_actual_cost"`
-	ReceivedAt                      *NanoTime          `json:"received_at"`
-	Complaint                       *string            `json:"complaint"`
-	CompletedBy                     *uuid.UUID         `json:"completed_by"`
-	CompletedAt                     *NanoTime          `json:"completed_at"`
-	Items                           []*TransactionItem `json:"items"`
+	RowNo                           int64             `json:"-"`
+	ID                              uuid.UUID         `json:"id"`
+	ParentID                        *uuid.UUID        `json:"parent_id"`
+	Reordered                       bool              `json:"reordered"`
+	UserID                          uuid.UUID         `json:"user_id"`
+	CartID                          *uuid.UUID        `json:"cart_id"`
+	ReferenceNumber                 string            `json:"reference_number"`
+	Status                          TransactionStatus `json:"status"`
+	SubStatus                       TransactionStatus `json:"sub_status"`
+	RecipientName                   string            `json:"recipient_name"`
+	RecipientMobilePhone            string            `json:"recipient_mobile_phone"`
+	BuyerNote                       string            `json:"buyer_note"`
+	ShoppingCost                    int64             `json:"shopping_cost"`
+	ReferrerID                      *uuid.UUID        `json:"referrer_id"`
+	ReferralCode                    *string           `json:"referral_code"`
+	ReferrerPoints                  int64             `json:"referrer_points"`
+	RefereePoints                   int64             `json:"referee_points"`
+	VoucherID                       *uuid.UUID        `json:"voucher_id"`
+	VoucherType                     *VoucherType      `json:"voucher_type"`
+	VoucherDiscount                 int64             `json:"voucher_discount"`
+	PromotionID                     *uuid.UUID        `json:"promotion_id"`
+	PromotionCode                   *string           `json:"promotion_code"`
+	PromotionDiscount               int64             `json:"promotion_discount"`
+	PointsDiscounted                bool              `json:"points_discounted"`
+	PointsDiscount                  int64             `json:"points_discount"`
+	WalletDiscounted                bool              `json:"wallet_discounted"`
+	WalletAmount                    int64             `json:"wallet_amount"`
+	WalletDiscount                  int64             `json:"wallet_discount"`
+	DiscountedShoppingCost          int64             `json:"discounted_shopping_cost"`
+	DeliveryEstimatedCost           int64             `json:"delivery_estimated_cost"`
+	DiscountedDeliveryEstimatedCost int64             `json:"discounted_delivery_estimated_cost"`
+	DeliveryAddressID               uuid.UUID         `json:"delivery_address_id"`
+	DeliveryDestinationLatitude     decimal.Decimal   `json:"delivery_destination_latitude"`
+	DeliveryDestinationLongitude    decimal.Decimal   `json:"delivery_destination_longitude"`
+	DeliveryDistanceKM              int64             `json:"delivery_distance_km"`
+	DeliveryStreetAddress           string            `json:"delivery_street_address"`
+	DeliveryStreetAddressNote       string            `json:"delivery_street_address_note"`
+	DeliveryInstruction             string            `json:"delivery_instruction"`
+	DeliveryDatetime                NanoTime          `json:"delivery_datetime"`
+	PaymentAmount                   int64             `json:"payment_amount"`
+	PaymentDueDate                  *NanoTime         `json:"payment_due_date"`
+	PaymentChannelID                *uuid.UUID        `json:"payment_channel_id"`
+	PaymentChannelName              *string           `json:"payment_channel_name"`
+	// the payment at its gateway: paid through PaymentGateway with the reference it gave; PaymentType decides
+	// whether the buyer copies PaymentCode, scans it as a QR code, or opens PaymentURL
+	PaymentGateway       *PaymentGateway      `json:"payment_gateway"`
+	PaymentReference     *string              `json:"payment_reference"`
+	PaymentType          *PaymentType         `json:"payment_type"`
+	PaymentCode          *string              `json:"payment_code"`
+	PaymentURL           *string              `json:"payment_url"`
+	PaymentInstructions  *PaymentInstructions `json:"payment_instructions"`
+	CreatedAt            NanoTime             `json:"created_at"`
+	UpdatedAt            NanoTime             `json:"updated_at"`
+	CancelledAt          *NanoTime            `json:"cancelled_at"`
+	PaymentStatus        *PaymentStatus       `json:"payment_status"`
+	PaymentFailureReason *string              `json:"payment_failure_reason"`
+	PaymentFee           *int64               `json:"payment_fee"`
+	// the gateway's notification that marked the order paid
+	PaymentNotificationID         *string            `json:"payment_notification_id"`
+	PaymentDetails                map[string]any     `json:"-"`
+	PaidAt                        *NanoTime          `json:"paid_at"`
+	CancellationRequestedAt       *NanoTime          `json:"cancellation_requested_at"`
+	CancellationReason            *string            `json:"cancellation_reason"`
+	CancelledBy                   *uuid.UUID         `json:"cancelled_by"`
+	ProcessedBy                   *uuid.UUID         `json:"processed_by"`
+	ProcessedAt                   *NanoTime          `json:"processed_at"`
+	RevisedShoppingCost           int64              `json:"revised_shopping_cost"`
+	RevisedDiscountedShoppingCost int64              `json:"revised_discounted_shopping_cost"`
+	RevisedPaymentAmount          int64              `json:"revised_payment_amount"`
+	RevisionRefund                int64              `json:"revision_refund"`
+	CancellationRefund            int64              `json:"cancellation_refund"`
+	PointsRefund                  int64              `json:"points_refund"`
+	ShippedBy                     *uuid.UUID         `json:"shipped_by"`
+	ShippedAt                     *NanoTime          `json:"shipped_at"`
+	DeliveryActualCost            int64              `json:"delivery_actual_cost"`
+	ReceivedAt                    *NanoTime          `json:"received_at"`
+	Complaint                     *string            `json:"complaint"`
+	CompletedBy                   *uuid.UUID         `json:"completed_by"`
+	CompletedAt                   *NanoTime          `json:"completed_at"`
+	Items                         []*TransactionItem `json:"items"`
 }
 
 type TransactionItem struct {
@@ -395,9 +401,8 @@ type TransactionFilter struct {
 	CartIDs,
 	ReferrerIDs,
 	VoucherIDs []uuid.UUID
-	PaymentRequestIDs,
-	PaymentTokenIDs,
-	PaymentIDs []string
+	PaymentReferences,
+	PaymentNotificationIDs []string
 	CreatedAtStart,
 	CreatedAtEnd,
 	PaymentDueDate,
@@ -452,18 +457,13 @@ func (q *TransactionFilter) WithVoucherIDs(voucherIDs ...uuid.UUID) *Transaction
 	return q
 }
 
-func (q *TransactionFilter) WithPaymentRequestIDs(paymentRequestIDs ...string) *TransactionFilter {
-	q.PaymentRequestIDs = paymentRequestIDs
+func (q *TransactionFilter) WithPaymentReferences(paymentReferences ...string) *TransactionFilter {
+	q.PaymentReferences = paymentReferences
 	return q
 }
 
-func (q *TransactionFilter) WithPaymentTokenIDs(paymentTokenIDs ...string) *TransactionFilter {
-	q.PaymentTokenIDs = paymentTokenIDs
-	return q
-}
-
-func (q *TransactionFilter) WithPaymentIDs(paymentIDs ...string) *TransactionFilter {
-	q.PaymentIDs = paymentIDs
+func (q *TransactionFilter) WithPaymentNotificationIDs(paymentNotificationIDs ...string) *TransactionFilter {
+	q.PaymentNotificationIDs = paymentNotificationIDs
 	return q
 }
 
@@ -539,38 +539,6 @@ func (q *TransactionFilter) WithPage(page int64) *TransactionFilter {
 func (q *TransactionFilter) WithUrlValues(urlValues url.Values) *TransactionFilter {
 	q.UrlValues = urlValues
 	return q
-}
-
-type TransactionPaymentWebhookNotification struct {
-	PaymentCapture       TransactionPaymentEvent `json:"paymentCapture"`
-	PaymentAuthorization TransactionPaymentEvent `json:"paymentAuthorization"`
-	PaymentFailure       TransactionPaymentEvent `json:"paymentFailure"`
-}
-
-type TransactionPaymentEvent struct {
-	Value struct {
-		Event      string   `json:"event"`
-		BusinessID string   `json:"business_id"`
-		Created    NanoTime `json:"created"`
-		Data       struct {
-			PaymentID         string         `json:"payment_id"`
-			BusinessID        string         `json:"business_id"`
-			Status            string         `json:"status"`
-			PaymentRequestID  string         `json:"payment_request_id"`
-			RequestAmount     int64          `json:"request_amount"`
-			CustomerID        string         `json:"customer_id"`
-			ChannelCode       string         `json:"channel_code"`
-			Country           string         `json:"country"`
-			Currency          string         `json:"currency"`
-			ReferenceID       string         `json:"reference_id"`
-			Description       string         `json:"description"`
-			FailureCode       string         `json:"failure_code"`
-			ChannelProperties map[string]any `json:"channel_properties"`
-			ChannelType       string         `json:"type"`
-			Created           NanoTime       `json:"created"`
-			Updated           NanoTime       `json:"updated"`
-		} `json:"data"`
-	} `json:"value"`
 }
 
 type TransactionCancellation struct {

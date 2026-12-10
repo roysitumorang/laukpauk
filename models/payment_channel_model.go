@@ -9,6 +9,57 @@ import (
 	"github.com/roysitumorang/laukpauk/helper"
 )
 
+// PaymentGateway is the payment gateway an order is paid through; PAYMENT_GATEWAY picks the one new orders use.
+type PaymentGateway uint8
+
+const (
+	PaymentGatewayXendit PaymentGateway = iota
+	PaymentGatewayKasera
+	PaymentGatewayDoku
+)
+
+var MapPaymentGateways = map[string]PaymentGateway{
+	"xendit": PaymentGatewayXendit,
+	"kasera": PaymentGatewayKasera,
+	"doku":   PaymentGatewayDoku,
+}
+
+func (q PaymentGateway) String() string {
+	for name, gateway := range MapPaymentGateways {
+		if gateway == q {
+			return name
+		}
+	}
+	return ""
+}
+
+// PaymentType is how a buyer pays: a code to copy (a virtual account or a store payment code), a QR code to scan
+// (QRIS), or a page to open.
+type PaymentType uint8
+
+const (
+	PaymentTypeCode PaymentType = iota
+	PaymentTypeQR
+	PaymentTypeRedirect
+)
+
+// PaymentStatus is a payment's status at its gateway, the same for every gateway.
+type PaymentStatus uint8
+
+const (
+	PaymentStatusPending PaymentStatus = iota
+	PaymentStatusPaid
+	PaymentStatusFailed
+	PaymentStatusExpired
+	PaymentStatusCancelled
+)
+
+// PaymentInstructions are the steps a gateway gives to pay (Kasera's instructions), shown as they are.
+type PaymentInstructions struct {
+	Title string   `json:"title"`
+	Steps []string `json:"steps"`
+}
+
 var (
 	ErrPaymentChannelNotFound = errors.New("payment channel not found")
 	MapPaymentChannelSortings = map[string]struct{}{
@@ -22,25 +73,22 @@ const (
 )
 
 type (
+	// PaymentChannel is a way to pay at one gateway: channel_code is that gateway's code for it.
 	PaymentChannel struct {
-		RowNo                int64     `json:"-"`
-		ID                   uuid.UUID `json:"id"`
-		BusinessID           string    `json:"-"`
-		Name                 string    `json:"name"`
-		ChannelCode          string    `json:"channel_code"`
-		Country              string    `json:"-"`
-		Currency             string    `json:"-"`
-		MinimumAmount        int64     `json:"-"`
-		MaximumAmount        int64     `json:"-"`
-		PaymentRequestExpiry float64   `json:"-"`
-		Refund               bool      `json:"-"`
-		ChannelType          string    `json:"-"`
-		ChannelCategory      string    `json:"-"`
-		CreatedAt            NanoTime  `json:"-"`
+		RowNo          int64          `json:"-"`
+		ID             uuid.UUID      `json:"id"`
+		PaymentGateway PaymentGateway `json:"-"`
+		Name           string         `json:"name"`
+		ChannelCode    string         `json:"channel_code"`
+		PaymentType    PaymentType    `json:"payment_type"`
+		MinimumAmount  int64          `json:"-"`
+		MaximumAmount  int64          `json:"-"`
+		CreatedAt      NanoTime       `json:"-"`
 	}
 
 	PaymentChannelFilter struct {
 		PaymentChannelIDs []uuid.UUID
+		PaymentGateways   []PaymentGateway
 		Amount            int64
 		Keyword,
 		PaginationURL string
@@ -61,6 +109,11 @@ func NewPaymentChannelFilter() *PaymentChannelFilter {
 
 func (q *PaymentChannelFilter) WithPaymentChannelIDs(paymentChannelIDs ...uuid.UUID) *PaymentChannelFilter {
 	q.PaymentChannelIDs = paymentChannelIDs
+	return q
+}
+
+func (q *PaymentChannelFilter) WithPaymentGateways(paymentGateways ...PaymentGateway) *PaymentChannelFilter {
+	q.PaymentGateways = paymentGateways
 	return q
 }
 

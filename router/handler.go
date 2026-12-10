@@ -30,7 +30,6 @@ type Service struct {
 	FcmClient                 *externals.FcmClient
 	WhatsappClient            *externals.WhatsappClient
 	RoutesApiClient           *externals.RoutesApiClient
-	XenditClient              *externals.XenditClient
 	Storage                   fiber.Storage
 	UserService               services.UserService
 	ProductCategoryService    services.ProductCategoryService
@@ -126,11 +125,23 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		os.Getenv("GOOGLE_API_KEY"),
 		externalApiCallTimeoutDuration,
 	)
-	xenditClient := externals.NewXenditClient(
-		os.Getenv("XENDIT_BASE_URL"),
-		os.Getenv("XENDIT_API_KEY"),
-		externalApiCallTimeoutDuration,
-	)
+	// every payment gateway with credentials; PAYMENT_GATEWAY picks the one new orders are paid through
+	paymentGateways := map[models.PaymentGateway]externals.PaymentGateway{}
+	if os.Getenv("XENDIT_API_KEY") != "" {
+		paymentGateways[models.PaymentGatewayXendit] = externals.NewXenditClient(
+			os.Getenv("XENDIT_BASE_URL"),
+			os.Getenv("XENDIT_API_KEY"),
+			os.Getenv("XENDIT_WEBHOOK_TOKEN"),
+			externalApiCallTimeoutDuration,
+		)
+	}
+	paymentGateway, ok := models.MapPaymentGateways[strings.ToLower(os.Getenv("PAYMENT_GATEWAY"))]
+	if !ok {
+		return nil, errors.New("env PAYMENT_GATEWAY: xendit, kasera or doku")
+	}
+	if _, ok = paymentGateways[paymentGateway]; !ok {
+		return nil, fmt.Errorf("env PAYMENT_GATEWAY: %s has no credentials", paymentGateway)
+	}
 	storage := valkey.New(valkey.Config{
 		URL: os.Getenv("REDIS_URL"),
 	})
@@ -210,7 +221,8 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		notificationRepository,
 		promotionItemRepository,
 		promotionItemBuyerRepository,
-		xenditClient,
+		paymentGateways,
+		paymentGateway,
 		kafkaClient,
 	)
 	jsonWebTokenService := services.NewJsonWebTokenService(jsonWebTokenRepository)
@@ -218,7 +230,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 	cartService := services.NewCartService(cartRepository)
 	transactionCounterService := services.NewTransactionCounterService(transactionCounterRepository)
 	deliveryAddressService := services.NewDeliveryAddressService(deliveryAddressRepository)
-	paymentChannelService := services.NewPaymentChannelService(paymentChannelRepository)
+	paymentChannelService := services.NewPaymentChannelService(paymentChannelRepository, paymentGateway)
 	bannerService := services.NewBannerService(bannerRepository)
 	notificationService := services.NewNotificationService(
 		notificationRepository,
@@ -240,7 +252,6 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		FcmClient:                 fcmClient,
 		WhatsappClient:            whatsappClient,
 		RoutesApiClient:           routesApiClient,
-		XenditClient:              xenditClient,
 		Storage:                   storage,
 		UserService:               userService,
 		ProductCategoryService:    productCategoryService,
