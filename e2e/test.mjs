@@ -2507,92 +2507,129 @@ await step('invoices (seller app): the order page opens its invoice in a new tab
   if (!text.includes('Total pembayaran')) throw new Error('the invoice tab did not show the invoice');
 });
 
-await step('payments (Xendit): checkout asks the active gateway, its webhook is authenticated, checked and applied once (API)', async () => {
+await step('payments (Kasera active): channels synced, checkout asks Kasera, its signed webhook is checked and applied once; Xendit still pays older orders (API + UI)', async () => {
   const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
   const { createServer } = await import('node:http');
-  // a fake Xendit Payments API (XENDIT_BASE_URL)
+  const { createHmac } = await import('node:crypto');
+  // a fake Kasera Pay API (KASERA_PAY_BASE_URL)
   const asked = [];
-  const xendit = createServer((req, res) => {
+  const kasera = createServer((req, res) => {
     let body = '';
     req.on('data', (chunk) => { body += chunk; });
     req.on('end', () => {
       const request = body ? JSON.parse(body) : {};
-      asked.push({ path: req.url, request, idempotencyKey: req.headers['idempotency-key'] });
-      res.writeHead(201, { 'Content-Type': 'application/json' });
+      asked.push({ method: req.method, path: req.url, request, idempotencyKey: req.headers['idempotency-key'], authorization: req.headers.authorization });
+      res.setHeader('Content-Type', 'application/json');
+      if (req.url === '/v1/payment_methods') {
+        res.end(JSON.stringify({ data: [
+          { code: 'qris', display_name: 'QRIS', type: 'qr', min_amount: 1, max_amount: 10000000, required_customer_fields: [] },
+          { code: 'va_bca', display_name: 'BCA Virtual Account', type: 'payment_code', min_amount: 10000, max_amount: 50000000, required_customer_fields: [] },
+        ] }));
+        return;
+      }
+      const method = request.payment_methods?.[0];
+      res.writeHead(201);
       res.end(JSON.stringify({
-        payment_request_id: `pr-e2e-${asked.length}`, reference_id: request.reference_id, status: 'REQUIRES_ACTION', channel_code: request.channel_code,
-        channel_properties: { expires_at: new Date(Date.now() + 3600e3).toISOString() },
-        actions: [{ type: 'PRESENT_TO_CUSTOMER', descriptor: 'QR_STRING', value: '00020101021226E2E' }],
+        id: `payreq_e2e_${asked.length}`, status: 'pending', currency: 'IDR', amount: request.amount, fee: 0, net: request.amount,
+        checkout_url: `https://pay.kasera.id/c/ck_e2e_${asked.length}`, payment_method: method, livemode: false,
+        expires_at: new Date(Date.now() + request.expires_in_minutes * 60e3).toISOString(),
+        payment: method === 'qris' ? { type: 'qr', qr_string: '00020101021226KASERAE2E' } : { type: 'payment_code', payment_code: '8808000012345', bank: 'bca' },
+        instructions: { title: 'Cara bayar', steps: ['Buka m-banking', 'Bayar ke kode di atas'] },
       }));
     });
   });
-  await new Promise((resolve) => xendit.listen(18999, resolve));
+  await new Promise((resolve) => kasera.listen(18998, resolve));
   try {
+    // payment_channel sync: Kasera's methods become its channels, one it no longer has is turned off
+    sql(`INSERT INTO payment_channels (payment_gateway, name, channel_code, payment_type, minimum_amount, maximum_amount, created_at)
+      VALUES (1, 'BNI Lama', 'va_bni_old', 0, 1, 1000000, ${Date.now() * 1e6}) ON CONFLICT DO NOTHING`);
+    const synced = execFileSync('./laukpauk', ['payment_channel', 'sync'], { cwd: '../../backend' }).toString();
+    const kaseraChannels = sql(`SELECT string_agg(channel_code || ':' || payment_type || ':' || active, ',' ORDER BY channel_code) FROM payment_channels WHERE payment_gateway = 1`);
+    console.log(`   sync: ${/payment channels synced/.test(synced) ? 'done' : synced.slice(-200)}; kasera channels ${kaseraChannels}`);
+    if (kaseraChannels !== 'qris:1:true,va_bca:0:true,va_bni_old:0:false') throw new Error('payment_channel sync did not save Kasera\'s methods');
     const token = (await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login: 'tamuref', password: Buffer.from('rahasia123').toString('base64') })).json.data.id_token;
     const channels = (await apiAs(token, 'GET', '/v1/buyer/payment_channels?amount=50000')).json?.data ?? [];
-    const qris = channels.find((c) => c.channel_code === 'QRIS');
     console.log(`   channels offered: ${channels.map((c) => `${c.channel_code}(${c.payment_type})`).join(', ')}`);
-    if (!qris || qris.payment_type !== 1 || channels.some((c) => c.channel_code === 'qris')) throw new Error('only the active gateway\'s channels are offered');
+    const bca = channels.find((c) => c.channel_code === 'va_bca');
+    if (!bca || channels.length !== 2 || !channels.some((c) => c.channel_code === 'qris')) throw new Error('only Kasera\'s active channels are offered');
     const [variantId] = sql(`SELECT v.id FROM product_variants v JOIN products p ON p.id = v.product_id
-      WHERE v.record_status = 0 AND p.record_status = 0 AND p.ready_stock AND v.sale_price > 1000
+      WHERE v.record_status = 0 AND p.record_status = 0 AND p.ready_stock AND v.sale_price > 5000
         AND NOT EXISTS (SELECT 1 FROM promotion_items i WHERE i.product_variant_id = v.id AND i.record_status = 0)
       ORDER BY v.sale_price LIMIT 1`).split('|');
-    const cart = await apiAs(token, 'POST', '/v1/buyer/cart', { items: [{ product_variant_id: variantId, quantity: 2, note: '' }] });
     const addressId = sql(`SELECT a.id FROM delivery_addresses a JOIN users u ON u.id = a.user_id WHERE u.username = 'tamuref' AND a.record_status = 0 LIMIT 1`);
-    const plan = await apiAs(token, 'GET', '/v1/buyer/delivery_plans/now');
-    const deliveryTime = (plan.json?.data?.delivery_times ?? []).find((t) => new Date(t) > new Date());
-    const created = await apiAs(token, 'POST', '/v1/buyer/transactions', {
-      cart_id: cart.json.data.id, items: cart.json.data.items.map((i) => ({ cart_item_id: i.id, buyer_note: '' })),
-      recipient_name: 'Tamu Referal', recipient_mobile_phone: '081299990099', buyer_note: '',
-      delivery_address_id: addressId, delivery_datetime: deliveryTime, payment_channel_id: qris.id,
-      points_discounted: false, wallet_discounted: false, wallet_amount: 0,
-    });
-    if (created.status >= 300) throw new Error(`transaction: ${created.status} ${created.json?.message}`);
-    const order = created.json.data;
-    const call = asked.find((a) => a.path === '/v3/payment_requests');
-    console.log(`   order ${order.reference_number}: ${order.payment_amount}, gateway ${order.payment_gateway}, ${order.payment_reference}, type ${order.payment_type}, code ${order.payment_code}, status ${order.payment_status}, due ${order.payment_due_date}`);
-    if (order.status !== 0 || order.payment_gateway !== 0 || order.payment_type !== 1 || order.payment_code !== '00020101021226E2E' ||
-      order.payment_status !== 0 || !order.payment_reference?.startsWith('pr-e2e-') || !order.payment_due_date ||
-      call?.request.reference_id !== order.id || call?.request.request_amount !== order.payment_amount || call?.idempotencyKey !== order.id) {
-      throw new Error('the order was not asked of Xendit or its payment not saved');
+    const order = async (channelId) => {
+      const cart = await apiAs(token, 'POST', '/v1/buyer/cart', { items: [{ product_variant_id: variantId, quantity: 3, note: '' }] });
+      const plan = await apiAs(token, 'GET', '/v1/buyer/delivery_plans/now');
+      const deliveryTime = (plan.json?.data?.delivery_times ?? []).find((t) => new Date(t) > new Date());
+      const created = await apiAs(token, 'POST', '/v1/buyer/transactions', {
+        cart_id: cart.json.data.id, items: cart.json.data.items.map((i) => ({ cart_item_id: i.id, buyer_note: '' })),
+        recipient_name: 'Tamu Referal', recipient_mobile_phone: '081299990099', buyer_note: '',
+        delivery_address_id: addressId, delivery_datetime: deliveryTime, payment_channel_id: channelId,
+        points_discounted: false, wallet_discounted: false, wallet_amount: 0,
+      });
+      if (created.status >= 300) throw new Error(`transaction: ${created.status} ${created.json?.message}`);
+      return created.json.data;
+    };
+    const o = await order(bca.id);
+    const call = asked.find((a) => a.method === 'POST' && a.request.external_id === o.id);
+    console.log(`   order ${o.reference_number}: ${o.payment_amount}, gateway ${o.payment_gateway}, ${o.payment_reference}, type ${o.payment_type}, code ${o.payment_code}, steps ${o.payment_instructions?.steps?.length}, due ${o.payment_due_date}`);
+    if (o.status !== 0 || o.payment_gateway !== 1 || o.payment_type !== 0 || o.payment_code !== '8808000012345' || o.payment_status !== 0 ||
+      o.payment_instructions?.steps?.length !== 2 || !o.payment_reference?.startsWith('payreq_e2e_') ||
+      call?.path !== '/v1/transactions' || call.idempotencyKey !== o.id || call.authorization !== 'Bearer kp_test_e2e' ||
+      call.request.amount !== o.payment_amount || call.request.merchant_ref !== o.reference_number || call.request.payment_methods?.[0] !== 'va_bca' ||
+      call.request.customer?.phone !== '+6281299990099' || call.request.delivery_terms_shown !== true || !/^\d{4}-\d{2}-\d{2}$/.test(call.request.delivery_date ?? '')) {
+      throw new Error(`the order was not asked of Kasera or its payment not saved: ${JSON.stringify(call?.request)}`);
     }
-    const event = (amount, paymentId = 'py-e2e-1') => ({
-      event: 'payment.capture', business_id: 'b-e2e', created: new Date().toISOString(),
-      data: { payment_id: paymentId, payment_request_id: order.payment_reference, reference_id: order.id, status: 'SUCCEEDED', request_amount: amount,
-        created: new Date().toISOString(), updated: new Date().toISOString(), captures: [{ capture_timestamp: new Date().toISOString(), capture_amount: amount }] },
+    const event = (amount, id = 'evt_e2e_1') => JSON.stringify({
+      id, type: 'payment.paid', livemode: false, created_at: new Date().toISOString(),
+      data: { payment_request_id: o.payment_reference, amount, fee: 4000, net: amount - 4000, currency: 'IDR', paid_at: new Date().toISOString(), external_id: o.id, merchant_ref: o.reference_number },
     });
+    const sign = (body, secret = 'whsec_e2e_secret', seconds = Math.floor(Date.now() / 1000)) =>
+      `t=${seconds},v1=${createHmac('sha256', secret).update(`${seconds}.${body}`).digest('hex')}`;
     const post = (path, body, headers = {}) => page.evaluate(async ({ path, body, headers }) => {
-      const r = await fetch('http://localhost:19000' + path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
+      const r = await fetch('http://localhost:19000' + path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body });
       return r.status;
     }, { path, body, headers });
-    const ok = { 'x-callback-token': 'e2e-xendit-token' };
+    const paidBody = event(o.payment_amount);
     const results = {
-      noToken: await post('/v1/payments/xendit', event(order.payment_amount)),
-      wrongToken: await post('/v1/payments/xendit', event(order.payment_amount), { 'x-callback-token': 'guess' }),
-      wrongAmount: await post('/v1/payments/xendit', event(order.payment_amount - 1), ok),
-      otherGateway: await post('/v1/payments/kasera', event(order.payment_amount), ok),
-      unknownGateway: await post('/v1/payments/stripe', event(order.payment_amount), ok),
-      oldWebhook: await post('/v1/buyer/transactions/pay', { paymentCapture: { value: { data: { reference_id: order.id, status: 'SUCCEEDED' } } } }),
+      unsigned: await post('/v1/payments/kasera', paidBody),
+      wrongSecret: await post('/v1/payments/kasera', paidBody, { 'Kasera-Signature-V1': sign(paidBody, 'whsec_guess') }),
+      replayed: await post('/v1/payments/kasera', paidBody, { 'Kasera-Signature-V1': sign(paidBody, undefined, Math.floor(Date.now() / 1000) - 600) }),
+      wrongAmount: await post('/v1/payments/kasera', event(o.payment_amount - 1), { 'Kasera-Signature-V1': sign(event(o.payment_amount - 1)) }),
+      throughXendit: await post('/v1/payments/xendit', JSON.stringify({ event: 'payment.capture', created: new Date().toISOString(),
+        data: { payment_id: 'py-x', payment_request_id: o.payment_reference, reference_id: o.id, status: 'SUCCEEDED', request_amount: o.payment_amount } }),
+      { 'x-callback-token': 'e2e-xendit-token' }),
     };
-    const stillPending = sql(`SELECT status FROM transactions WHERE id = '${order.id}'`);
-    const paid = await post('/v1/payments/xendit', event(order.payment_amount), ok);
-    const notified = sql(`SELECT count(*) FROM notifications WHERE link = 'transactions' AND link_id = '${order.id}'`);
-    const again = await post('/v1/payments/xendit', event(order.payment_amount, 'py-e2e-2'), ok);
-    const row = sql(`SELECT status, sub_status, payment_status, payment_notification_id, paid_at IS NOT NULL,
-      (SELECT count(*) FROM notifications WHERE link = 'transactions' AND link_id = '${order.id}') FROM transactions WHERE id = '${order.id}'`);
-    console.log(`   webhook: ${JSON.stringify(results)}; still pending ${stillPending}; paid ${paid} (notifications ${notified}); again ${again}; row ${row}`);
-    if (results.noToken !== 401 || results.wrongToken !== 401 || results.wrongAmount !== 422 || results.otherGateway !== 401 ||
-      results.unknownGateway !== 404 || ![404, 405].includes(results.oldWebhook) || stillPending !== '0' || paid !== 200 || again !== 200 ||
-      row !== `1|1|1|py-e2e-1|t|${notified}` || Number(notified) < 1) {
-      throw new Error('the Xendit webhook is not authenticated, checked or applied once');
+    const stillPending = sql(`SELECT status FROM transactions WHERE id = '${o.id}'`);
+    const paid = await post('/v1/payments/kasera', paidBody, { 'Kasera-Signature-V1': sign(paidBody) });
+    const notified = sql(`SELECT count(*) FROM notifications WHERE link = 'transactions' AND link_id = '${o.id}'`);
+    const againBody = event(o.payment_amount, 'evt_e2e_2');
+    const again = await post('/v1/payments/kasera', againBody, { 'Kasera-Signature-V1': sign(againBody) });
+    const row = sql(`SELECT status, payment_status, payment_notification_id, payment_fee, paid_at IS NOT NULL,
+      (SELECT count(*) FROM notifications WHERE link = 'transactions' AND link_id = '${o.id}') FROM transactions WHERE id = '${o.id}'`);
+    console.log(`   kasera webhook: ${JSON.stringify(results)}; still pending ${stillPending}; paid ${paid} (notifications ${notified}); again ${again}; row ${row}`);
+    if (results.unsigned !== 401 || results.wrongSecret !== 401 || results.replayed !== 401 || results.wrongAmount !== 422 || results.throughXendit !== 422 ||
+      stillPending !== '0' || paid !== 200 || again !== 200 || row !== `1|1|evt_e2e_1|4000|t|${notified}` || Number(notified) < 1) {
+      throw new Error('the Kasera webhook is not authenticated, checked or applied once');
     }
-    await page.goto(APP + `#/transactions/${order.id}`);
-    await page.getByText(order.reference_number).first().waitFor();
+    // an order placed through Xendit before the switch still gets paid through Xendit's webhook
+    const old = await order(channels.find((c) => c.channel_code === 'qris').id);
+    sql(`UPDATE transactions SET payment_gateway = 0, payment_reference = 'pr-e2e-old' WHERE id = '${old.id}'`);
+    const capture = JSON.stringify({ event: 'payment.capture', business_id: 'b-e2e', created: new Date().toISOString(),
+      data: { payment_id: 'py-e2e-old', payment_request_id: 'pr-e2e-old', reference_id: old.id, status: 'SUCCEEDED', request_amount: old.payment_amount,
+        captures: [{ capture_timestamp: new Date().toISOString(), capture_amount: old.payment_amount }] } });
+    const viaKasera = await post('/v1/payments/kasera', capture, { 'Kasera-Signature-V1': sign(capture) });
+    const viaXendit = await post('/v1/payments/xendit', capture, { 'x-callback-token': 'e2e-xendit-token' });
+    const oldRow = sql(`SELECT status, payment_gateway, payment_notification_id FROM transactions WHERE id = '${old.id}'`);
+    console.log(`   older Xendit order: through Kasera's webhook ${viaKasera}, Xendit's ${viaXendit}; row ${oldRow}`);
+    if (viaKasera === 200 || viaXendit !== 200 || oldRow !== '1|0|py-e2e-old') throw new Error('an older Xendit order is not paid through Xendit\'s webhook');
+    await page.goto(APP + `#/transactions/${o.id}`);
+    await page.getByText(o.reference_number).first().waitFor();
     const shown = (await page.locator('body').innerText()).replace(/\s+/g, ' ');
-    console.log(`   seller page: ${/lunas · lewat Xendit/.test(shown) ? 'lunas · lewat Xendit' : shown.slice(0, 300)}`);
-    if (!/lunas · lewat Xendit/.test(shown) || !/Dibayar /.test(shown)) throw new Error('the seller page does not show the payment');
+    console.log(`   seller page: ${/lunas · lewat Kasera Pay/.test(shown) ? 'lunas · lewat Kasera Pay' : shown.slice(0, 300)}`);
+    if (!/lunas · lewat Kasera Pay/.test(shown) || !/biaya gateway/.test(shown)) throw new Error('the seller page does not show the Kasera payment');
   } finally {
-    xendit.close();
+    kasera.close();
   }
 });
 
