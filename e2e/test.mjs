@@ -1775,8 +1775,9 @@ await step('referral: the referee gets referee_points when the transaction compl
     SELECT id, 2, 100000000, 'Saldo awal E2E', ${Date.now() * 1e6} FROM users WHERE username = 'tamuref'`);
   sql(`INSERT INTO points (record_status, point_type, user_id, amount, description, created_at, updated_at)
     SELECT 0, 1, id, 1000, 'Poin awal E2E', ${Date.now() * 1e6}, ${Date.now() * 1e6} FROM users WHERE username = 'tamuref'`);
-  const [variantId, price] = sql(`SELECT v.id, v.selling_price FROM product_variants v JOIN products p ON p.id = v.product_id
-    WHERE v.record_status = 0 AND p.record_status = 0 AND p.ready_stock AND v.selling_price > 0 ORDER BY v.selling_price DESC LIMIT 1`).split('|');
+  // sized by the discounted price, which checkout charges once the variant's discount applies
+  const [variantId, price] = sql(`SELECT v.id, v.sale_price FROM product_variants v JOIN products p ON p.id = v.product_id
+    WHERE v.record_status = 0 AND p.record_status = 0 AND p.ready_stock AND v.sale_price > 0 ORDER BY v.selling_price DESC LIMIT 1`).split('|');
   const quantity = Math.ceil((setting.referral_points_minimum_shopping_cost + 1) / Number(price));
   const cart = await apiAs(token, 'POST', '/v1/buyer/cart', { items: [{ product_variant_id: variantId, quantity, note: '' }] });
   if (cart.status >= 300) throw new Error(`cart: ${cart.status} ${cart.json?.message}`);
