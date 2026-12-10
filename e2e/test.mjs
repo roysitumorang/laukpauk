@@ -2321,8 +2321,11 @@ await step('promotions: a product promotion prices its items once per buyer, one
   console.log(`   orders: 3 units ${tooMany.status} (${tooMany.json?.message}); 2 units ${first.status} line ${line(firstId)}, sold ${soldAfterFirst}, bought ${boughtNow}; again 1 unit line ${line(secondId)}`);
   if (tooMany.status !== 422 || first.status >= 300 || line(firstId) !== `${(salePrice - 1000) * 2}|${item.id}|1000` || soldAfterFirst !== 2 || boughtNow !== true) throw new Error('the promo price was not applied once');
   if (line(secondId) !== `${onePrice}||0`) throw new Error('a second order got the promo price again');
-  await apiAs(token, 'PUT', `/v1/buyer/transactions/${secondId}/cancel`, { cancellation_reason: 'Uji promo E2E' });
-  await apiAs(token, 'PUT', `/v1/buyer/transactions/${firstId}/cancel`, { cancellation_reason: 'Uji promo E2E' });
+  // a paid order's cancellation is asked by the buyer and approved by the seller
+  for (const id of [secondId, firstId]) {
+    await apiAs(token, 'PUT', `/v1/buyer/transactions/${id}/cancel`, { cancellation_reason: 'Uji promo E2E' });
+    if (sql(`SELECT status FROM transactions WHERE id = '${id}'`) !== '8') await apiAs(sellerToken, 'PUT', `/v1/seller/transactions/${id}/cancel`);
+  }
   const soldAfterCancel = sold();
   const buyers = sql(`SELECT count(*) FROM promotion_item_buyers WHERE promotion_item_id = '${item.id}'`);
   console.log(`   cancelled: sold ${soldAfterCancel}, buyer rows ${buyers}`);
