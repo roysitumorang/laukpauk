@@ -2172,20 +2172,24 @@ await step('profile: a buyer edits their own profile and photo (API)', async () 
   const other = await upload('products');
   if (other.status !== 422 || other.json?.message !== 'table_name: invalid') throw new Error(`buyer upload to products: ${other.status}`);
   const saved = await apiAs(token, 'PUT', '/v1/buyer/users/me', { name: 'Tamu Baru', username: 'tamuref', photo: first.json.data.filename });
-  if (saved.status !== 200 || saved.json?.data?.name !== 'Tamu Baru' || saved.json?.data?.photo !== first.json.data.filename) throw new Error(`buyer profile: ${saved.status} ${saved.json?.message}`);
+  if (saved.status !== 200 || saved.json?.data?.name !== 'Tamu Baru' || saved.json?.data?.photo !== `http://localhost:19000/images/${first.json.data.filename}`) throw new Error(`buyer profile: ${saved.status} ${saved.json?.message}`);
   const second = await upload('users');
   const replaced = await apiAs(token, 'PUT', '/v1/buyer/users/me', { name: 'Tamu Baru', username: 'tamuref', photo: second.json.data.filename });
   const statuses = sql(`SELECT string_agg(record_status::text, ',' ORDER BY created_at) FROM photos WHERE filename IN ('${first.json.data.filename}', '${second.json.data.filename}')`);
   console.log(`   buyer photos: ${replaced.status}, record_status of first,second ${statuses}`);
   if (replaced.status !== 200 || statuses !== '1,0') throw new Error('the replaced buyer photo was not deleted');
+  const me = (await apiAs(token, 'GET', '/v1/buyer/users/me')).json?.data?.photo;
+  const signIn = (await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login: 'tamuref', password: Buffer.from('rahasia123').toString('base64') })).json?.data?.user?.photo;
+  console.log(`   buyer photo URLs: me ${me}; sign_in ${signIn}`);
+  if (me !== `http://localhost:19000/images/${second.json.data.filename}` || signIn !== me) throw new Error('buyer photo is not a full URL');
   // a photo the buyer didn't upload, a taken username, and a profile without a photo keeping it
   const sellerPhoto = sql(`SELECT photo FROM users WHERE username = 'bigben'`);
   const stolen = await apiAs(token, 'PUT', '/v1/buyer/users/me', { name: 'Tamu Baru', username: 'tamuref', photo: sellerPhoto });
   const taken = await apiAs(token, 'PUT', '/v1/buyer/users/me', { name: 'Tamu Baru', username: 'rina' });
   const kept = await apiAs(token, 'PUT', '/v1/buyer/users/me', { name: 'Tamu Referal', username: 'tamuref' });
-  console.log(`   buyer profile refusals: ${stolen.status} ${stolen.json?.message}; ${taken.status} ${taken.json?.message}; kept photo ${kept.json?.data?.photo === second.json.data.filename}`);
+  console.log(`   buyer profile refusals: ${stolen.status} ${stolen.json?.message}; ${taken.status} ${taken.json?.message}; kept photo ${kept.json?.data?.photo}`);
   if (stolen.status !== 422 || stolen.json?.message !== 'photo: not found' || taken.status !== 422 || taken.json?.message !== 'username: already exists'
-    || kept.status !== 200 || kept.json?.data?.photo !== second.json.data.filename) throw new Error('buyer profile refusals');
+    || kept.status !== 200 || kept.json?.data?.photo !== `http://localhost:19000/images/${second.json.data.filename}`) throw new Error('buyer profile refusals');
 });
 
 await step('cart: skip_unavailable leaves out a variant that is gone or out of stock (API)', async () => {
