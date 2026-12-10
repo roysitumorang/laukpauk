@@ -216,6 +216,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 	notificationService := services.NewNotificationService(
 		notificationRepository,
 		notificationTargetRepository,
+		userRepository,
 		kafkaClient,
 		fcmClient,
 	)

@@ -73,22 +73,24 @@ type User struct {
 	OtpExpiredAt           *NanoTime `json:"-"`
 	// a code the user sends from the account's WhatsApp: what it is for, the HMAC of the challenge the app polls
 	// with, and when the webhook received it
-	OtpPurpose         *OtpPurpose `json:"-"`
-	OtpChallenge       *string     `json:"-"`
-	OtpConfirmedAt     *NanoTime   `json:"-"`
-	Photo              string      `json:"photo"`
-	UserLevel          string      `json:"user_level"`
-	ReferralCode       *string     `json:"referral_code"`
-	ReferrerID         *uuid.UUID  `json:"referrer_id"`
-	Points             *int64      `json:"points"`
-	Wallet             *int64      `json:"wallet"`
-	CreatedBy          *uuid.UUID  `json:"-"`
-	CreatedAt          NanoTime    `json:"created_at"`
-	UpdatedBy          *uuid.UUID  `json:"-"`
-	UpdatedAt          NanoTime    `json:"-"`
-	DeactivatedBy      *uuid.UUID  `json:"-"`
-	DeactivatedAt      *NanoTime   `json:"-"`
-	DeactivationReason *string     `json:"-"`
+	OtpPurpose     *OtpPurpose `json:"-"`
+	OtpChallenge   *string     `json:"-"`
+	OtpConfirmedAt *NanoTime   `json:"-"`
+	Photo          string      `json:"photo"`
+	UserLevel      string      `json:"user_level"`
+	ReferralCode   *string     `json:"referral_code"`
+	ReferrerID     *uuid.UUID  `json:"referrer_id"`
+	Points         *int64      `json:"points"`
+	Wallet         *int64      `json:"wallet"`
+	// notifications queued to the user and not read yet, kept in step with them (the badge)
+	UnreadNotifications int64      `json:"unread_notifications"`
+	CreatedBy           *uuid.UUID `json:"-"`
+	CreatedAt           NanoTime   `json:"created_at"`
+	UpdatedBy           *uuid.UUID `json:"-"`
+	UpdatedAt           NanoTime   `json:"-"`
+	DeactivatedBy       *uuid.UUID `json:"-"`
+	DeactivatedAt       *NanoTime  `json:"-"`
+	DeactivationReason  *string    `json:"-"`
 }
 
 func (q *User) Validate() error {
