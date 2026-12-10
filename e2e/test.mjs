@@ -2349,6 +2349,42 @@ await step('promotions: a product promotion prices its items once per buyer, one
   if (left !== '0') throw new Error('deleting a promotion left its items');
 });
 
+await step('promotions (seller app): a product promotion and its items', async () => {
+  const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
+  const sellerToken = await page.evaluate(() => JSON.parse(localStorage.getItem('laukpauk.seller.session')).token);
+  await page.goto(`${APP}#/promotions?type=product`);
+  await page.getByRole('button', { name: 'Tambah promo produk' }).click();
+  const today = new Date().toISOString().slice(0, 10);
+  const week = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+  await modal().locator('#promoName').fill('Promo Akhir Pekan E2E');
+  await modal().locator('#promoStartDate').fill(today);
+  await modal().locator('#promoEndDate').fill(week);
+  await modal().getByRole('button', { name: 'Simpan' }).click();
+  await page.locator('tr', { hasText: 'Promo Akhir Pekan E2E' }).getByRole('link', { name: 'Atur produk' }).click();
+  await page.locator('h1', { hasText: 'Promo Akhir Pekan E2E' }).waitFor();
+  // a product whose variant sells above Rp 1.500
+  const [productId, variantId] = sql(`SELECT v.product_id, v.id FROM product_variants v JOIN products p ON p.id = v.product_id
+    WHERE v.record_status = 0 AND p.record_status = 0 AND v.sale_price > 1500 ORDER BY v.sale_price LIMIT 1`).split('|');
+  await page.getByRole('button', { name: 'Tambah produk' }).click();
+  await modal().locator('#itemProduct option').nth(1).waitFor({ state: 'attached' });
+  await modal().locator('#itemProduct').selectOption(productId);
+  await modal().locator(`#itemVariant option[value="${variantId}"]`).waitFor({ state: 'attached' });
+  await modal().locator('#itemVariant').selectOption(variantId);
+  await modal().locator('#itemDiscount').fill('500');
+  const hint = await modal().locator('#itemPromoPrice').textContent();
+  await modal().locator('#itemMax').fill('2');
+  await modal().locator('#itemTotal').fill('5');
+  await modal().getByRole('button', { name: 'Simpan' }).click();
+  const row = page.locator('#promotionItems tbody tr').first();
+  await row.waitFor();
+  const text = (await row.textContent()).replace(/\s+/g, ' ');
+  const saved = sql(`SELECT promo_price || '|' || max_quantity_per_buyer || '|' || total_quantity FROM promotion_items WHERE product_variant_id = '${variantId}' AND record_status = 0`);
+  console.log(`   item row: ${text.trim()} (hint "${hint}"); saved ${saved}`);
+  if (!/0 \/ 5/.test(text) || !saved.endsWith('|2|5')) throw new Error('the promotion item was not saved from the form');
+  const promotionId = sql(`SELECT id FROM promotions WHERE name = 'Promo Akhir Pekan E2E'`);
+  await apiAs(sellerToken, 'DELETE', `/v1/seller/promotions/${promotionId}`);
+});
+
 await step('signs out', async () => {
   await page.getByRole('button', { name: 'Keluar' }).click();
   await page.waitForURL(/#\/login/);
