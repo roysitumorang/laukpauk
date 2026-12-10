@@ -2263,6 +2263,81 @@ await step('checkout: line prices come from the variant, its discount only from 
   if (two !== (Number(price) - 1000) * 2) throw new Error('the variant discount was not applied from its minimum quantity');
 });
 
+await step('promotions: a product promotion prices its items once per buyer, one promotion per variant at a time (API)', async () => {
+  const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
+  const sellerToken = await page.evaluate(() => JSON.parse(localStorage.getItem('laukpauk.seller.session')).token);
+  const token = (await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login: 'tamuref', password: Buffer.from('rahasia123').toString('base64') })).json.data.id_token;
+  const buyer = sql(`SELECT id FROM users WHERE username = 'tamuref'`);
+  const day = (n) => new Date(Date.now() + n * 86400000).toISOString();
+  const promo = async (name, from, to) => apiAs(sellerToken, 'POST', '/v1/seller/promotions', { promotion_type: 1, name, description: 'Uji promo E2E', effective_start_date: day(from), effective_end_date: day(to) });
+  const running = await promo('Promo Gajian E2E', 0, 7);
+  if (running.status !== 201 || running.json.data.code !== null || running.json.data.promotion_type !== 1) throw new Error(`product promotion: ${running.status} ${running.json?.message}`);
+  const promotionId = running.json.data.id;
+  const [variantId, salePrice] = sql(`SELECT v.id, v.sale_price FROM product_variants v JOIN products p ON p.id = v.product_id
+    WHERE v.record_status = 0 AND p.record_status = 0 AND p.ready_stock AND v.discount_amount = 0 AND v.sale_price > 3000 ORDER BY v.sale_price DESC LIMIT 1`).split('|').map((x, i) => (i ? Number(x) : x));
+  const itemBody = { product_variant_id: variantId, promotion_discount: 1000, max_quantity_per_buyer: 2, total_quantity: 3, description: 'Maks. 2 per pembeli' };
+  const tooHigh = await apiAs(sellerToken, 'POST', `/v1/seller/promotions/${promotionId}/items`, { ...itemBody, promotion_discount: salePrice });
+  const added = await apiAs(sellerToken, 'POST', `/v1/seller/promotions/${promotionId}/items`, itemBody);
+  const item = added.json?.data;
+  console.log(`   item: ${added.status} promo_price ${item?.promo_price} (sale ${salePrice}); discount = sale price ${tooHigh.status}`);
+  if (added.status !== 201 || item.promo_price !== salePrice - 1000 || tooHigh.status !== 422) throw new Error(`promotion item: ${added.status} ${added.json?.message}`);
+  // the same variant: refused in an overlapping promotion, fine in a later one, until that one is moved onto this one's dates
+  const overlapping = (await promo('Promo Bentrok E2E', 3, 10)).json.data;
+  const clash = await apiAs(sellerToken, 'POST', `/v1/seller/promotions/${overlapping.id}/items`, itemBody);
+  const later = (await promo('Promo Depan E2E', 20, 25)).json.data;
+  const laterItem = await apiAs(sellerToken, 'POST', `/v1/seller/promotions/${later.id}/items`, itemBody);
+  const moved = await apiAs(sellerToken, 'PUT', `/v1/seller/promotions/${later.id}`, { name: later.name, description: later.description, effective_start_date: day(5), effective_end_date: day(25) });
+  console.log(`   same variant: overlapping ${clash.status}, later ${laterItem.status}, later moved onto it ${moved.status}`);
+  if (clash.status !== 409 || laterItem.status !== 201 || moved.status !== 409) throw new Error('one promotion per variant at a time is not enforced');
+  // buyers see product promotions only (never codes), with their items
+  const list = (await apiAs(token, 'GET', '/v1/buyer/promotions')).json?.data ?? [];
+  const shown = list.find((p) => p.id === promotionId);
+  const detail = (await apiAs(token, 'GET', `/v1/buyer/promotions/${promotionId}`)).json?.data;
+  console.log(`   buyer list: ${list.length} promotions (codes ${list.filter((p) => p.promotion_type !== 1).length}); ours with ${shown?.items?.length} item(s), bought ${shown?.items?.[0]?.bought}; detail items ${detail?.items?.length}`);
+  if (!shown || list.some((p) => p.promotion_type !== 1 || p.code) || shown.items[0].id !== item.id || shown.items[0].bought !== false || !shown.items[0].product_photo.startsWith('http') || detail?.items?.length !== 1) throw new Error('the buyer promotions are wrong');
+  // checkout: at most max_quantity_per_buyer at the promo price, once per buyer; cancelling gives it back
+  const addressId = sql(`SELECT id FROM delivery_addresses WHERE user_id = '${buyer}' LIMIT 1`);
+  const deliveryTime = ((await apiAs(token, 'GET', '/v1/buyer/delivery_plans/now')).json?.data?.delivery_times ?? []).find((t) => new Date(t) > new Date());
+  const order = async (quantity) => {
+    const cart = await apiAs(token, 'POST', '/v1/buyer/cart', { items: [{ product_variant_id: variantId, quantity, note: '' }] });
+    return apiAs(token, 'POST', '/v1/buyer/transactions', {
+      cart_id: cart.json.data.id, items: cart.json.data.items.map((i) => ({ cart_item_id: i.id, buyer_note: '', promotion_discount: 999999 })),
+      recipient_name: 'Tamu Referal', recipient_mobile_phone: '081299990099', buyer_note: '',
+      delivery_address_id: addressId, delivery_datetime: deliveryTime, wallet_discounted: true, wallet_amount: 100000000,
+    });
+  };
+  const line = (id) => sql(`SELECT subtotal, COALESCE(promotion_item_id::text, ''), promotion_discount FROM transaction_items WHERE transaction_id = '${id}'`);
+  const sold = () => Number(sql(`SELECT sold_quantity FROM promotion_items WHERE id = '${item.id}'`));
+  const tooMany = await order(3);
+  const first = await order(2);
+  const firstId = (first.json.data.transaction ?? first.json.data).id;
+  const soldAfterFirst = sold();
+  const boughtNow = (await apiAs(token, 'GET', '/v1/buyer/promotions')).json.data.find((p) => p.id === promotionId)?.items?.[0]?.bought;
+  const second = await order(1);
+  const secondId = (second.json.data.transaction ?? second.json.data).id;
+  console.log(`   orders: 3 units ${tooMany.status} (${tooMany.json?.message}); 2 units ${first.status} line ${line(firstId)}, sold ${soldAfterFirst}, bought ${boughtNow}; again 1 unit line ${line(secondId)}`);
+  if (tooMany.status !== 422 || first.status >= 300 || line(firstId) !== `${(salePrice - 1000) * 2}|${item.id}|1000` || soldAfterFirst !== 2 || boughtNow !== true) throw new Error('the promo price was not applied once');
+  if (line(secondId) !== `${salePrice}||0`) throw new Error('a second order got the promo price again');
+  await apiAs(token, 'PUT', `/v1/buyer/transactions/${secondId}/cancel`, { cancellation_reason: 'Uji promo E2E' });
+  await apiAs(token, 'PUT', `/v1/buyer/transactions/${firstId}/cancel`, { cancellation_reason: 'Uji promo E2E' });
+  const soldAfterCancel = sold();
+  const buyers = sql(`SELECT count(*) FROM promotion_item_buyers WHERE promotion_item_id = '${item.id}'`);
+  console.log(`   cancelled: sold ${soldAfterCancel}, buyer rows ${buyers}`);
+  if (soldAfterCancel !== 0 || buyers !== '0') throw new Error('cancelling did not give the promo units back');
+  // the variant's price change reaches its items; a price at or below promotion_discount is refused
+  const variant = (await apiAs(sellerToken, 'GET', `/v1/seller/product_variants/${variantId}`)).json.data;
+  const repriced = await apiAs(sellerToken, 'PUT', `/v1/seller/product_variants/${variantId}`, { ...variant, selling_price: variant.selling_price + 500 });
+  const synced = sql(`SELECT selling_price || '|' || promo_price FROM promotion_items WHERE id = '${item.id}'`);
+  const tooCheap = await apiAs(sellerToken, 'PUT', `/v1/seller/product_variants/${variantId}`, { ...variant, selling_price: 1000 });
+  await apiAs(sellerToken, 'PUT', `/v1/seller/product_variants/${variantId}`, variant);
+  console.log(`   variant +500: ${repriced.status} item ${synced}; at the discount: ${tooCheap.status} ${tooCheap.json?.message}`);
+  if (repriced.status !== 200 || synced !== `${variant.selling_price + 500}|${salePrice + 500 - 1000}` || tooCheap.status < 400) throw new Error('the variant change did not reach its promotion items');
+  // deleting the promotions takes their items out
+  for (const id of [promotionId, overlapping.id, later.id]) await apiAs(sellerToken, 'DELETE', `/v1/seller/promotions/${id}`);
+  const left = sql(`SELECT count(*) FROM promotion_items WHERE record_status = 0 AND promotion_id IN ('${promotionId}', '${later.id}')`);
+  if (left !== '0') throw new Error('deleting a promotion left its items');
+});
+
 await step('signs out', async () => {
   await page.getByRole('button', { name: 'Keluar' }).click();
   await page.waitForURL(/#\/login/);
