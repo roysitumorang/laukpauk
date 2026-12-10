@@ -45,6 +45,13 @@ type TransactionService interface {
 		createdBy uuid.UUID,
 	) ([]uuid.UUID, error)
 	PublishNotifications(ctx context.Context, notificationIDs ...uuid.UUID)
+	// ReceivePayment reads a payment gateway's webhook request and applies it to its order.
+	ReceivePayment(
+		ctx context.Context,
+		gateway models.PaymentGateway,
+		header func(key string) string,
+		body []byte,
+	) error
 	AutoCancelOverdueTransactions(ctx context.Context) error
 	RequestCancellation(
 		ctx context.Context,
@@ -92,8 +99,10 @@ type transactionService struct {
 	notificationRepository       repositories.NotificationRepository
 	promotionItemRepository      repositories.PromotionItemRepository
 	promotionItemBuyerRepository repositories.PromotionItemBuyerRepository
-	xenditClient                 *externals.XenditClient
-	kafkaClient                  *externals.KafkaClient
+	// every gateway an order can be paid through, and the one new orders use (PAYMENT_GATEWAY)
+	paymentGateways map[models.PaymentGateway]externals.PaymentGateway
+	paymentGateway  models.PaymentGateway
+	kafkaClient     *externals.KafkaClient
 }
 
 func NewTransactionService(
@@ -116,7 +125,8 @@ func NewTransactionService(
 	notificationRepository repositories.NotificationRepository,
 	promotionItemRepository repositories.PromotionItemRepository,
 	promotionItemBuyerRepository repositories.PromotionItemBuyerRepository,
-	xenditClient *externals.XenditClient,
+	paymentGateways map[models.PaymentGateway]externals.PaymentGateway,
+	paymentGateway models.PaymentGateway,
 	kafkaClient *externals.KafkaClient,
 ) TransactionService {
 	return &transactionService{
@@ -139,7 +149,8 @@ func NewTransactionService(
 		notificationRepository:       notificationRepository,
 		promotionItemRepository:      promotionItemRepository,
 		promotionItemBuyerRepository: promotionItemBuyerRepository,
-		xenditClient:                 xenditClient,
+		paymentGateways:              paymentGateways,
+		paymentGateway:               paymentGateway,
 		kafkaClient:                  kafkaClient,
 	}
 }
@@ -373,6 +384,95 @@ func (q *transactionService) PublishNotifications(ctx context.Context, notificat
 	if err := q.kafkaClient.Publish(ctx, messages...); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrPublish")
 	}
+}
+
+// ErrPaymentMismatch: a notification for an order that another gateway or another payment request handles, or for
+// another amount than the order's.
+var ErrPaymentMismatch = errors.New("payment notification: does not match the order")
+
+// ReceivePayment authenticates and reads a gateway's notification, then applies it to the order it names: a payment
+// of the order's amount marks a pending order paid (the sellers hear of it); a failed or expired payment is recorded
+// and the order waits for its deadline. A notification for an order that is no longer pending changes nothing, so
+// repeated deliveries are harmless.
+func (q *transactionService) ReceivePayment(
+	ctx context.Context,
+	gatewayID models.PaymentGateway,
+	header func(key string) string,
+	body []byte,
+) error {
+	ctxt := "TransactionService-ReceivePayment"
+	gateway, ok := q.paymentGateways[gatewayID]
+	if !ok {
+		return externals.ErrPaymentNotificationUnauthenticated
+	}
+	notification, err := gateway.Notification(ctx, header, body)
+	if err != nil || notification == nil {
+		return err
+	}
+	transactionID, err := uuid.Parse(notification.OrderID)
+	if err != nil {
+		return models.ErrTransactionNotFound
+	}
+	tx, err := repositories.BeginTx(ctx)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		return err
+	}
+	defer func(ctx context.Context) {
+		if err := tx.Rollback(ctx); err != nil && !errors.Is(err, pgx.ErrTxClosed) {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
+		}
+	}(ctx)
+	// locked until this transaction ends, so two deliveries of one notification apply once
+	transaction, err := q.transactionRepository.LockTransaction(ctx, tx, models.NewTransactionFilter().WithTransactionIDs(transactionID))
+	if err != nil {
+		return err
+	}
+	if transaction.PaymentGateway == nil || *transaction.PaymentGateway != gatewayID ||
+		transaction.PaymentReference == nil || (notification.Reference != "" && *transaction.PaymentReference != notification.Reference) {
+		helper.Log(ctx, slog.LevelWarn, ErrPaymentMismatch.Error(), ctxt, "ErrPaymentMismatch")
+		return ErrPaymentMismatch
+	}
+	if transaction.Status != models.TransactionStatusPending {
+		return nil
+	}
+	var notificationIDs []uuid.UUID
+	switch notification.Status {
+	case models.PaymentStatusPaid:
+		if notification.Amount != transaction.PaymentAmount {
+			helper.Log(ctx, slog.LevelWarn, ErrPaymentMismatch.Error(), ctxt, "ErrPaymentAmount")
+			return ErrPaymentMismatch
+		}
+		transaction.Status = models.TransactionStatusPaid
+		transaction.SubStatus = models.TransactionStatusPaid
+		transaction.PaidAt = new(models.NanoTime{Time: notification.PaidAt.In(time.Local)})
+		transaction.PaymentNotificationID = &notification.ID
+		transaction.PaymentFee = notification.Fee
+	case models.PaymentStatusFailed, models.PaymentStatusExpired:
+		transaction.PaymentFailureReason = notification.FailureReason
+	default:
+		return nil
+	}
+	transaction.PaymentStatus = &notification.Status
+	transaction.UpdatedAt = models.NanoTime{Time: time.Now()}
+	response, err := q.transactionRepository.UpdateTransaction(ctx, tx, transaction)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateTransaction")
+		return err
+	}
+	// the sellers hear of an order once it is paid
+	if response.Status == models.TransactionStatusPaid {
+		if notificationIDs, err = q.NotifyTransaction(ctx, tx, response, models.TransactionEventPaid, response.UserID); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNotifyTransaction")
+			return err
+		}
+	}
+	if err = tx.Commit(ctx); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		return err
+	}
+	q.PublishNotifications(ctx, notificationIDs...)
+	return nil
 }
 
 func (q *transactionService) FindTransactions(
@@ -732,7 +832,8 @@ func (q *transactionService) CreateTransaction(
 		paymentChannel, err = q.paymentChannelRepository.FindPaymentChannel(
 			ctx,
 			models.NewPaymentChannelFilter().
-				WithPaymentChannelIDs(*request.PaymentChannelID),
+				WithPaymentChannelIDs(*request.PaymentChannelID).
+				WithPaymentGateways(q.paymentGateway),
 		)
 		if errors.Is(err, models.ErrPaymentChannelNotFound) {
 			return nil, nil, errors.New("payment_channel_id: not found")
@@ -794,35 +895,37 @@ func (q *transactionService) CreateTransaction(
 		return nil, nil, err
 	}
 	if request.PaymentAmount > 0 {
-		paymentRequestID, paymentTokenID, virtualAccountNumber, virtualAccountExpiredAt, err := q.xenditClient.CreatePaymentRequest(
-			ctx,
-			response.UserID.String(),
-			response.ID.String(),
-			helper.Sprintf("Transaksi %s", response.ReferenceNumber),
-			paymentChannel.Country,
-			paymentChannel.Currency,
-			request.PaymentAmount,
-			"AUTOMATIC",
-			paymentChannel.ChannelCode,
-			helper.Sprintf("Pembayaran Transaksi %s", response.ReferenceNumber),
-		)
+		gateway, ok := q.paymentGateways[q.paymentGateway]
+		if !ok {
+			return nil, nil, fmt.Errorf("payment gateway %s: not configured", q.paymentGateway)
+		}
+		payment, err := gateway.Create(ctx, externals.PaymentOrder{
+			OrderID:         response.ID.String(),
+			ReferenceNumber: response.ReferenceNumber,
+			Amount:          request.PaymentAmount,
+			ChannelCode:     paymentChannel.ChannelCode,
+			Description:     helper.Sprintf("Pembayaran Transaksi %s", response.ReferenceNumber),
+			ExpiresIn:       time.Duration(setting.PaymentTerms),
+			CustomerName:    response.RecipientName,
+			CustomerPhone:   response.RecipientMobilePhone,
+			DeliveryDate:    response.DeliveryDatetime.Time,
+		})
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreatePaymentRequest")
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreatePayment")
 			return nil, nil, err
 		}
-		duration := setting.PaymentTerms
-		if virtualAccountExpiredAt != nil {
-			duration = models.Duration(virtualAccountExpiredAt.Sub(response.CreatedAt.Time) - time.Second)
-		}
-		response.PaymentDueDate = new(models.NanoTime{Time: now.Add(time.Duration(duration))})
+		pending := models.PaymentStatusPending
+		response.PaymentDueDate = new(models.NanoTime{Time: payment.ExpiresAt.In(time.Local)})
 		response.PaymentChannelID = request.PaymentChannelID
 		response.PaymentChannelName = &paymentChannel.Name
-		response.PaymentRequestID = &paymentRequestID
-		response.PaymentTokenID = paymentTokenID
-		response.PaymentVirtualAccountNumber = virtualAccountNumber
-		if virtualAccountExpiredAt != nil {
-			response.PaymentVirtualAccountExpiredAt = new(models.NanoTime{Time: *virtualAccountExpiredAt})
-		}
+		response.PaymentGateway = &q.paymentGateway
+		response.PaymentReference = &payment.Reference
+		response.PaymentType = &payment.Type
+		response.PaymentCode = payment.Code
+		response.PaymentURL = payment.URL
+		response.PaymentInstructions = payment.Instructions
+		response.PaymentStatus = &pending
+		response.PaymentDetails = payment.Details
 		if response, err = q.transactionRepository.UpdateTransaction(ctx, tx, response); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateTransaction")
 			return nil, nil, err
@@ -933,6 +1036,9 @@ func (q *transactionService) AutoCancelOverdueTransactions(ctx context.Context) 
 		transaction.Status = models.TransactionStatusCancelled
 		transaction.SubStatus = models.TransactionStatusCancelled
 		transaction.CancelledAt = new(models.NanoTime{Time: now})
+		if transaction.PaymentStatus != nil && *transaction.PaymentStatus == models.PaymentStatusPending {
+			transaction.PaymentStatus = new(models.PaymentStatusExpired)
+		}
 		if _, err = q.transactionRepository.UpdateTransaction(ctx, tx, transaction); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateTransaction")
 			return err
@@ -947,12 +1053,14 @@ func (q *transactionService) AutoCancelOverdueTransactions(ctx context.Context) 
 			return err
 		}
 		notificationIDs = append(notificationIDs, ids...)
-		if transaction.PaymentRequestID != nil &&
+		if transaction.PaymentGateway != nil && transaction.PaymentReference != nil &&
 			transaction.PaymentDueDate != nil &&
 			transaction.PaymentDueDate.After(now) {
-			if _, err = q.xenditClient.CancelPaymentRequest(ctx, *transaction.PaymentRequestID); err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCancelPaymentRequest")
-				return err
+			if gateway, ok := q.paymentGateways[*transaction.PaymentGateway]; ok {
+				if err = gateway.Void(ctx, *transaction.PaymentReference); err != nil {
+					helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrVoid")
+					return err
+				}
 			}
 		}
 	}
