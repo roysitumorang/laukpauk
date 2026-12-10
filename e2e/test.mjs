@@ -2228,6 +2228,40 @@ await step('cart: skip_unavailable leaves out a variant that is gone or out of s
   if (plain.status !== 200 || 'skipped_product_variant_ids' in plain.json.data) throw new Error('a plain save lists skipped variants');
 });
 
+await step('checkout: line prices come from the variant, its discount only from its minimum quantity (API)', async () => {
+  const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
+  const token = (await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login: 'tamuref', password: Buffer.from('rahasia123').toString('base64') })).json.data.id_token;
+  const buyer = sql(`SELECT id FROM users WHERE username = 'tamuref'`);
+  // a variant with Rp 1.000 off from 2 units
+  const [variantId, price, before] = sql(`SELECT v.id, v.selling_price, v.discount_type || ',' || v.discount_rate || ',' || v.discount_minimum_quantity || ',' || v.discount_amount || ',' || v.sale_price
+    FROM product_variants v JOIN products p ON p.id = v.product_id
+    WHERE v.record_status = 0 AND p.record_status = 0 AND p.ready_stock AND v.selling_price > 2000 ORDER BY v.selling_price LIMIT 1`).split('|');
+  sql(`UPDATE product_variants SET discount_type = 0, discount_rate = 1000, discount_minimum_quantity = 2, discount_amount = 1000, sale_price = selling_price - 1000 WHERE id = '${variantId}'`);
+  const addressId = sql(`SELECT id FROM delivery_addresses WHERE user_id = '${buyer}' LIMIT 1`);
+  const plan = await apiAs(token, 'GET', '/v1/buyer/delivery_plans/now');
+  const deliveryTime = (plan.json?.data?.delivery_times ?? []).find((t) => new Date(t) > new Date());
+  const order = async (quantity, injected) => {
+    const cart = await apiAs(token, 'POST', '/v1/buyer/cart', { items: [{ product_variant_id: variantId, quantity, note: '' }] });
+    if (cart.status >= 300) throw new Error(`cart: ${cart.status} ${cart.json?.message}`);
+    const created = await apiAs(token, 'POST', '/v1/buyer/transactions', {
+      cart_id: cart.json.data.id,
+      items: cart.json.data.items.map((i) => ({ cart_item_id: i.id, buyer_note: '', ...(injected ? { discount_amount: injected, selling_price: 1 } : {}) })),
+      recipient_name: 'Tamu Referal', recipient_mobile_phone: '081299990099', buyer_note: '',
+      delivery_address_id: addressId, delivery_datetime: deliveryTime, wallet_discounted: true, wallet_amount: 100000000,
+    });
+    if (created.status >= 300) throw new Error(`transaction: ${created.status} ${created.json?.message}`);
+    const data = created.json.data.transaction ?? created.json.data;
+    await apiAs(token, 'PUT', `/v1/buyer/transactions/${data.id}/cancel`, { cancellation_reason: 'Uji harga E2E' });
+    return data.items?.[0]?.subtotal ?? Number(sql(`SELECT subtotal FROM transaction_items WHERE transaction_id = '${data.id}'`));
+  };
+  const one = await order(1, 999999);
+  const two = await order(2);
+  sql(`UPDATE product_variants SET (discount_type, discount_rate, discount_minimum_quantity, discount_amount, sale_price) = (${before}) WHERE id = '${variantId}'`);
+  console.log(`   price ${price}: 1 unit with discount_amount 999999 sent -> ${one}; 2 units -> ${two}`);
+  if (one !== Number(price)) throw new Error('a discount sent with the request, or one below its minimum quantity, was applied');
+  if (two !== (Number(price) - 1000) * 2) throw new Error('the variant discount was not applied from its minimum quantity');
+});
+
 await step('signs out', async () => {
   await page.getByRole('button', { name: 'Keluar' }).click();
   await page.waitForURL(/#\/login/);
