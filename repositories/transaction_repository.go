@@ -153,7 +153,10 @@ func (q *transactionRepository) FindTransactions(
 		, revised_shopping_cost
 		, revised_discounted_shopping_cost
 		, revised_payment_amount
-		, refund_amount
+		, revision_refund
+		-- the ledger rows of its cancellation: wallets cancellation_refund (1), points refund (3)
+		, (SELECT COALESCE(SUM(w.amount), 0) FROM wallets w WHERE w.transaction_id = transactions.id AND w.wallet_transfer_type = 1) cancellation_refund
+		, (SELECT COALESCE(SUM(p.amount), 0) FROM points p WHERE p.transaction_id = transactions.id AND p.point_type = 3) points_refund
 		, shipped_by
 		, shipped_at
 		, delivery_actual_cost
@@ -301,7 +304,9 @@ func (q *transactionRepository) FindTransactions(
 			&transaction.RevisedShoppingCost,
 			&transaction.RevisedDiscountedShoppingCost,
 			&transaction.RevisedPaymentAmount,
-			&transaction.RefundAmount,
+			&transaction.RevisionRefund,
+			&transaction.CancellationRefund,
+			&transaction.PointsRefund,
 			&transaction.ShippedBy,
 			&transaction.ShippedAt,
 			&transaction.DeliveryActualCost,
@@ -455,7 +460,10 @@ func (q *transactionRepository) FindTransaction(
 			, revised_shopping_cost
 			, revised_discounted_shopping_cost
 			, revised_payment_amount
-			, refund_amount
+			, revision_refund
+			-- the ledger rows of its cancellation: wallets cancellation_refund (1), points refund (3)
+			, (SELECT COALESCE(SUM(w.amount), 0) FROM wallets w WHERE w.transaction_id = transactions.id AND w.wallet_transfer_type = 1) cancellation_refund
+			, (SELECT COALESCE(SUM(p.amount), 0) FROM points p WHERE p.transaction_id = transactions.id AND p.point_type = 3) points_refund
 			, shipped_by
 			, shipped_at
 			, delivery_actual_cost
@@ -531,7 +539,9 @@ func (q *transactionRepository) FindTransaction(
 		&response.RevisedShoppingCost,
 		&response.RevisedDiscountedShoppingCost,
 		&response.RevisedPaymentAmount,
-		&response.RefundAmount,
+		&response.RevisionRefund,
+		&response.CancellationRefund,
+		&response.PointsRefund,
 		&response.ShippedBy,
 		&response.ShippedAt,
 		&response.DeliveryActualCost,
@@ -670,7 +680,7 @@ func (q *transactionRepository) CreateTransaction(
 			, revised_shopping_cost
 			, revised_discounted_shopping_cost
 			, revised_payment_amount
-			, refund_amount
+			, revision_refund
 			, delivery_actual_cost
 		) VALUES (
 			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10
@@ -741,7 +751,7 @@ func (q *transactionRepository) CreateTransaction(
 			, revised_shopping_cost
 			, revised_discounted_shopping_cost
 			, revised_payment_amount
-			, refund_amount
+			, revision_refund
 			, shipped_by
 			, shipped_at
 			, delivery_actual_cost
@@ -793,7 +803,7 @@ func (q *transactionRepository) CreateTransaction(
 		request.RevisedShoppingCost,
 		request.RevisedDiscountedShoppingCost,
 		request.RevisedPaymentAmount,
-		request.RefundAmount,
+		request.RevisionRefund,
 		request.DeliveryActualCost,
 	).Scan(
 		&response.ID,
@@ -858,7 +868,7 @@ func (q *transactionRepository) CreateTransaction(
 		&response.RevisedShoppingCost,
 		&response.RevisedDiscountedShoppingCost,
 		&response.RevisedPaymentAmount,
-		&response.RefundAmount,
+		&response.RevisionRefund,
 		&response.ShippedBy,
 		&response.ShippedAt,
 		&response.DeliveryActualCost,
@@ -1086,7 +1096,7 @@ func (q *transactionRepository) UpdateTransaction(
 			, revised_shopping_cost
 			, revised_discounted_shopping_cost
 			, revised_payment_amount
-			, refund_amount
+			, revision_refund
 			, shipped_by
 			, shipped_at
 			, delivery_actual_cost
@@ -1161,7 +1171,7 @@ func (q *transactionRepository) UpdateTransaction(
 		&response.RevisedShoppingCost,
 		&response.RevisedDiscountedShoppingCost,
 		&response.RevisedPaymentAmount,
-		&response.RefundAmount,
+		&response.RevisionRefund,
 		&response.ShippedBy,
 		&response.ShippedAt,
 		&response.DeliveryActualCost,
@@ -1344,12 +1354,12 @@ func (q *transactionRepository) UpdateTransaction(
 		}
 		_, _ = fmt.Fprintf(sb, " revised_payment_amount = $%d", n)
 	}
-	if response.RefundAmount != request.RefundAmount {
-		params = append(params, request.RefundAmount)
+	if response.RevisionRefund != request.RevisionRefund {
+		params = append(params, request.RevisionRefund)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
 		}
-		_, _ = fmt.Fprintf(sb, " refund_amount = $%d", n)
+		_, _ = fmt.Fprintf(sb, " revision_refund = $%d", n)
 	}
 	if response.ShippedBy == nil && request.ShippedBy != nil {
 		params = append(params, request.ShippedBy)
@@ -1467,7 +1477,7 @@ func (q *transactionRepository) UpdateTransaction(
 				, revised_shopping_cost
 				, revised_discounted_shopping_cost
 				, revised_payment_amount
-				, refund_amount
+				, revision_refund
 				, shipped_by
 				, shipped_at
 				, delivery_actual_cost
@@ -1538,7 +1548,7 @@ func (q *transactionRepository) UpdateTransaction(
 			&response.RevisedShoppingCost,
 			&response.RevisedDiscountedShoppingCost,
 			&response.RevisedPaymentAmount,
-			&response.RefundAmount,
+			&response.RevisionRefund,
 			&response.ShippedBy,
 			&response.ShippedAt,
 			&response.DeliveryActualCost,

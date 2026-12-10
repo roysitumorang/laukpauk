@@ -957,7 +957,7 @@ func (q *transactionService) CancelTransaction(
 // wallet_discount afterwards doesn't matter. The refund is recorded in the buyer's histories, and given only once.
 func (q *transactionService) refundBalances(ctx context.Context, tx pgx.Tx, transaction *models.Transaction, now time.Time) error {
 	ctxt := "TransactionService-refundBalances"
-	_, walletRefunds, err := q.walletRepository.SumWalletAmounts(
+	walletRefunded, walletRefunds, err := q.walletRepository.SumWalletAmounts(
 		ctx,
 		tx,
 		models.NewWalletFilter().
@@ -968,7 +968,7 @@ func (q *transactionService) refundBalances(ctx context.Context, tx pgx.Tx, tran
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSumWalletAmounts")
 		return err
 	}
-	_, pointRefunds, err := q.pointRepository.SumPointAmounts(
+	pointsRefunded, pointRefunds, err := q.pointRepository.SumPointAmounts(
 		ctx,
 		tx,
 		models.NewPointFilter().
@@ -980,6 +980,7 @@ func (q *transactionService) refundBalances(ctx context.Context, tx pgx.Tx, tran
 		return err
 	}
 	if walletRefunds > 0 || pointRefunds > 0 {
+		transaction.CancellationRefund, transaction.PointsRefund = walletRefunded, pointsRefunded
 		return nil
 	}
 	walletSpent, _, err := q.walletRepository.SumWalletAmounts(
@@ -1011,6 +1012,8 @@ func (q *transactionService) refundBalances(ctx context.Context, tx pgx.Tx, tran
 	if wallet <= 0 && points <= 0 {
 		return nil
 	}
+	// what the response shows, as the transaction's ledger rows will add up to
+	transaction.CancellationRefund, transaction.PointsRefund = max(0, wallet), max(0, points)
 	if _, err = q.userRepository.AddUserBalances(ctx, tx, transaction.UserID, max(0, points), max(0, wallet), now); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
 		return err
@@ -1098,8 +1101,8 @@ func (q *transactionService) CompleteTransaction(
 		}
 	}
 	// what the seller's revisions took off goes to the buyer's wallet, whoever completes the transaction
-	if response.RefundAmount > 0 {
-		if _, err = q.userRepository.AddUserBalances(ctx, tx, response.UserID, 0, response.RefundAmount, now); err != nil {
+	if response.RevisionRefund > 0 {
+		if _, err = q.userRepository.AddUserBalances(ctx, tx, response.UserID, 0, response.RevisionRefund, now); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
 			return nil, err
 		}
@@ -1107,7 +1110,7 @@ func (q *transactionService) CompleteTransaction(
 			UserID:             response.UserID,
 			WalletTransferType: models.WalletTransferTypeRevisionRefund,
 			TransactionID:      &response.ID,
-			Amount:             response.RefundAmount,
+			Amount:             response.RevisionRefund,
 			Description:        helper.Sprintf("Pengembalian revisi transaksi %s", response.ReferenceNumber),
 			CreatedAt:          models.NanoTime{Time: now},
 		}); err != nil {
@@ -1270,8 +1273,8 @@ func (q *transactionService) AutoCompleteTransactions(ctx context.Context) error
 			}
 		}
 		// what the seller's revisions took off goes to the buyer's wallet, whoever completes the transaction
-		if response.RefundAmount > 0 {
-			if _, err = q.userRepository.AddUserBalances(ctx, tx, response.UserID, 0, response.RefundAmount, now); err != nil {
+		if response.RevisionRefund > 0 {
+			if _, err = q.userRepository.AddUserBalances(ctx, tx, response.UserID, 0, response.RevisionRefund, now); err != nil {
 				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
 				return err
 			}
@@ -1279,7 +1282,7 @@ func (q *transactionService) AutoCompleteTransactions(ctx context.Context) error
 				UserID:             response.UserID,
 				WalletTransferType: models.WalletTransferTypeRevisionRefund,
 				TransactionID:      &response.ID,
-				Amount:             response.RefundAmount,
+				Amount:             response.RevisionRefund,
 				Description:        helper.Sprintf("Pengembalian revisi transaksi %s", response.ReferenceNumber),
 				CreatedAt:          models.NanoTime{Time: now},
 			}); err != nil {
