@@ -2273,8 +2273,11 @@ await step('promotions: a product promotion prices its items once per buyer, one
   const running = await promo('Promo Gajian E2E', 0, 7);
   if (running.status !== 201 || running.json.data.code !== null || running.json.data.promotion_type !== 1) throw new Error(`product promotion: ${running.status} ${running.json?.message}`);
   const promotionId = running.json.data.id;
-  const [variantId, salePrice] = sql(`SELECT v.id, v.sale_price FROM product_variants v JOIN products p ON p.id = v.product_id
-    WHERE v.record_status = 0 AND p.record_status = 0 AND p.ready_stock AND v.discount_amount = 0 AND v.sale_price > 3000 ORDER BY v.sale_price DESC LIMIT 1`).split('|').map((x, i) => (i ? Number(x) : x));
+  const [variantId, salePrice, onePrice] = sql(`SELECT v.id, v.sale_price,
+      CASE WHEN v.discount_amount > 0 AND v.discount_minimum_quantity <= 1 THEN v.sale_price ELSE v.selling_price END
+    FROM product_variants v JOIN products p ON p.id = v.product_id
+    WHERE v.record_status = 0 AND p.record_status = 0 AND p.ready_stock AND v.sale_price > 1500 ORDER BY v.sale_price DESC LIMIT 1`).split('|').map((x, i) => (i ? Number(x) : x));
+  if (!variantId) throw new Error('no variant to promote');
   const itemBody = { product_variant_id: variantId, promotion_discount: 1000, max_quantity_per_buyer: 2, total_quantity: 3, description: 'Maks. 2 per pembeli' };
   const tooHigh = await apiAs(sellerToken, 'POST', `/v1/seller/promotions/${promotionId}/items`, { ...itemBody, promotion_discount: salePrice });
   const added = await apiAs(sellerToken, 'POST', `/v1/seller/promotions/${promotionId}/items`, itemBody);
@@ -2317,7 +2320,7 @@ await step('promotions: a product promotion prices its items once per buyer, one
   const secondId = (second.json.data.transaction ?? second.json.data).id;
   console.log(`   orders: 3 units ${tooMany.status} (${tooMany.json?.message}); 2 units ${first.status} line ${line(firstId)}, sold ${soldAfterFirst}, bought ${boughtNow}; again 1 unit line ${line(secondId)}`);
   if (tooMany.status !== 422 || first.status >= 300 || line(firstId) !== `${(salePrice - 1000) * 2}|${item.id}|1000` || soldAfterFirst !== 2 || boughtNow !== true) throw new Error('the promo price was not applied once');
-  if (line(secondId) !== `${salePrice}||0`) throw new Error('a second order got the promo price again');
+  if (line(secondId) !== `${onePrice}||0`) throw new Error('a second order got the promo price again');
   await apiAs(token, 'PUT', `/v1/buyer/transactions/${secondId}/cancel`, { cancellation_reason: 'Uji promo E2E' });
   await apiAs(token, 'PUT', `/v1/buyer/transactions/${firstId}/cancel`, { cancellation_reason: 'Uji promo E2E' });
   const soldAfterCancel = sold();
