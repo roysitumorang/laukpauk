@@ -83,6 +83,7 @@ func (q *photoController) createPhoto(c fiber.Ctx, role, ctxt string) (err error
 		request.TableName != "vouchers" &&
 		request.TableName != "recipes" &&
 		request.TableName != "notifications" &&
+		request.TableName != "content_items" &&
 		request.TableName != "setting" {
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage("table_name: invalid").
