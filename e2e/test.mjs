@@ -1899,7 +1899,7 @@ await step('wallet: spending, refunds and revision refunds are recorded, and bal
   console.log(`   referral order: wallet_discount ${walletDiscount}, points_discount ${pointsDiscount}; rows ${spent}`);
   if (spent !== `${Number(walletDiscount) > 0 ? -walletDiscount : ''}|${Number(pointsDiscount) > 0 ? -pointsDiscount : ''}`) throw new Error('the spending was not recorded once');
   // the auto-completed orders' revision refunds went to the wallet
-  const revisions = sql(`SELECT string_agg((w.amount = t.refund_amount AND t.refund_amount > 0)::int::text, '' ORDER BY t.reference_number)
+  const revisions = sql(`SELECT string_agg((w.amount = t.revision_refund AND t.revision_refund > 0)::int::text, '' ORDER BY t.reference_number)
     FROM wallets w JOIN transactions t ON t.id = w.transaction_id
     WHERE w.wallet_transfer_type = 2 AND t.reference_number IN ('LP26334101RCV1', 'LP26334103RCV3')`);
   console.log(`   revision refunds: ${revisions}`);
@@ -1916,9 +1916,10 @@ await step('wallet: spending, refunds and revision refunds are recorded, and bal
   const walletBefore = Number(sql(`SELECT wallet FROM users WHERE id = '${buyer}'`));
   const noReason = await apiAs(token, 'PUT', `/v1/buyer/transactions/${paid}/cancel`, { reason: '  ' });
   const requested = await apiAs(token, 'PUT', `/v1/buyer/transactions/${paid}/cancel`, { reason: 'Salah alamat' });
+  let cancelled = requested;
   if (requested.json?.data?.status !== 8) {
-    const approved = await apiAs(sellerToken, 'PUT', `/v1/seller/transactions/${paid}/cancel`);
-    if (approved.status !== 200) throw new Error(`approve: ${approved.status} ${approved.json?.message}`);
+    cancelled = await apiAs(sellerToken, 'PUT', `/v1/seller/transactions/${paid}/cancel`);
+    if (cancelled.status !== 200) throw new Error(`approve: ${cancelled.status} ${cancelled.json?.message}`);
   }
   const again = await apiAs(sellerToken, 'PUT', `/v1/seller/transactions/${paid}/cancel`);
   const refunds = sql(`SELECT count(*), SUM(amount) FROM wallets WHERE transaction_id = '${paid}' AND wallet_transfer_type = 1`);
@@ -1926,6 +1927,23 @@ await step('wallet: spending, refunds and revision refunds are recorded, and bal
   console.log(`   paid order: empty reason ${noReason.status} ${noReason.json?.message}; request ${requested.status} (status ${requested.json?.data?.status}); again ${again.status}; refunds ${refunds}; wallet ${walletBefore} -> ${walletAfter}`);
   if (noReason.status !== 400 || noReason.json?.message !== 'reason: is required') throw new Error('an empty cancellation reason was accepted');
   if (requested.status !== 200 || again.status !== 404 || refunds !== '1|50000' || walletAfter - walletBefore !== 50000) throw new Error('the payment was not given back once');
+  // the order shows what its cancellation gave back, from its ledger rows: in the cancel response and the buyer's detail
+  const detail = (await apiAs(token, 'GET', `/v1/buyer/transactions/${paid}`)).json?.data;
+  console.log(`   refund fields: cancel response ${cancelled.json?.data?.cancellation_refund}/${cancelled.json?.data?.points_refund}; detail ${detail?.cancellation_refund}/${detail?.points_refund} revision ${detail?.revision_refund}`);
+  if (cancelled.json?.data?.cancellation_refund !== 50000 || cancelled.json?.data?.points_refund !== 0) throw new Error('the cancel response does not show the refund');
+  if (detail?.cancellation_refund !== 50000 || detail?.points_refund !== 0 || detail?.revision_refund !== 0 || 'refund_amount' in detail) throw new Error('the detail does not show the refund');
+  // the seller app shows it in the order's breakdown
+  await page.goto(`${APP}#/transactions/${paid}`);
+  await page.locator('dt', { hasText: 'Dikembalikan ke dompet pembeli' }).waitFor();
+  // every order of the buyer's list matches its own ledger rows (the referral order's points too, when it was cancelled)
+  const list = (await apiAs(token, 'GET', '/v1/buyer/transactions?limit=100')).json?.data?.rows ?? [];
+  const ledger = Object.fromEntries(sql(`SELECT t.id,
+      (SELECT COALESCE(SUM(amount), 0) FROM wallets w WHERE w.transaction_id = t.id AND w.wallet_transfer_type = 1),
+      (SELECT COALESCE(SUM(amount), 0) FROM points p WHERE p.transaction_id = t.id AND p.point_type = 3), t.revision_refund
+    FROM transactions t WHERE t.user_id = '${buyer}'`).split('\n').map((l) => { const [id, ...v] = l.split('|'); return [id, v.map(Number)]; }));
+  const off = list.filter((t) => JSON.stringify([t.cancellation_refund, t.points_refund, t.revision_refund]) !== JSON.stringify(ledger[t.id]));
+  console.log(`   list: ${list.length} orders, ${off.length} off their ledger`);
+  if (!list.length || off.length) throw new Error(`orders off their ledger: ${JSON.stringify(off.map((t) => [t.reference_number, t.cancellation_refund, t.points_refund, ledger[t.id]]))}`);
   // the history: newest first, with reference numbers, filtered by type
   const all = await apiAs(token, 'GET', '/v1/buyer/wallets?limit=10');
   const refundsOnly = await apiAs(token, 'GET', '/v1/buyer/wallets?wallet_transfer_type=1');
