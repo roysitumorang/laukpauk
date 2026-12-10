@@ -1957,6 +1957,13 @@ await step('wallet: spending, refunds and revision refunds are recorded, and bal
     OR COALESCE(u.points, 0) <> (SELECT COALESCE(SUM(amount), 0) FROM points p WHERE p.user_id = u.id AND p.record_status = 0)`);
   const details = sql(`SELECT string_agg(username || ':' || COALESCE(wallet, 0) || '/' || COALESCE(points, 0), ' ') FROM users WHERE wallet <> 0 OR points <> 0`);
   console.log(`   balances: ${mismatches} mismatches (${details})`);
+  // and every order keeps what its cancellation gave back as its own rows add up to
+  const refundsOff = sql(`SELECT count(*) FROM transactions t
+    WHERE t.cancellation_refund <> (SELECT COALESCE(SUM(amount), 0) FROM wallets w WHERE w.transaction_id = t.id AND w.wallet_transfer_type = 1)
+      OR t.points_refund <> (SELECT COALESCE(SUM(amount), 0) FROM points p WHERE p.transaction_id = t.id AND p.point_type = 3)`);
+  const refunded = sql(`SELECT string_agg(reference_number || ':' || cancellation_refund || '/' || points_refund, ' ') FROM transactions WHERE cancellation_refund > 0 OR points_refund > 0`);
+  console.log(`   order refunds: ${refundsOff} off their rows (${refunded})`);
+  if (refundsOff !== '0') throw new Error('an order refund does not match its rows');
   if (mismatches !== '0') throw new Error('a balance does not match its rows');
 });
 

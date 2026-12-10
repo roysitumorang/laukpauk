@@ -29,11 +29,11 @@ BEGIN
     discounted_shopping_cost, delivery_estimated_cost, discounted_delivery_estimated_cost, delivery_address_id,
     delivery_destination_latitude, delivery_destination_longitude, delivery_distance_km, delivery_street_address,
     delivery_street_address_note, delivery_instruction, delivery_datetime, payment_amount, paid_at, created_at,
-    updated_at, revised_shopping_cost, revised_discounted_shopping_cost, revised_payment_amount, revision_refund,
+    updated_at, revised_shopping_cost, revised_discounted_shopping_cost, revised_payment_amount, revision_refund, cancellation_refund, points_refund,
     delivery_actual_cost)
   VALUES (false, buyer, cart1, 'LP26334001E2E1', 1, 1, 'Budi', '+6281200000001', 'Titip satpam', 15000, 0, 0, 0, 0,
     false, 0, false, 0, 0, 15000, 6000, 6000, address, '3.6000', '98.6800', 3, 'Jl. Merdeka No. 1, Medan',
-    'Pagar hijau', 'Telepon dulu', tomorrow_ns, 21000, now_ns, now_ns, now_ns, 15000, 15000, 21000, 0, 6000)
+    'Pagar hijau', 'Telepon dulu', tomorrow_ns, 21000, now_ns, now_ns, now_ns, 15000, 15000, 21000, 0, 0, 0, 6000)
   RETURNING id INTO t1;
 
   INSERT INTO transactions (reordered, user_id, cart_id, reference_number, status, sub_status, recipient_name,
@@ -43,10 +43,10 @@ BEGIN
     delivery_destination_latitude, delivery_destination_longitude, delivery_distance_km, delivery_street_address,
     delivery_street_address_note, delivery_instruction, delivery_datetime, payment_amount, paid_at,
     cancellation_requested_at, cancellation_reason, created_at, updated_at, revised_shopping_cost,
-    revised_discounted_shopping_cost, revised_payment_amount, revision_refund, delivery_actual_cost)
+    revised_discounted_shopping_cost, revised_payment_amount, revision_refund, cancellation_refund, points_refund, delivery_actual_cost)
   VALUES (false, buyer, cart2, 'LP26334002E2E2', 1, 2, 'Sari', '+6281200000002', '', 5000, 0, 0, 0, 0,
     false, 0, false, 0, 0, 5000, 6000, 6000, address, '3.6000', '98.6800', 3, 'Jl. Merdeka No. 1, Medan', '', '',
-    tomorrow_ns, 11000, now_ns, now_ns, 'Salah pesan', now_ns, now_ns, 5000, 5000, 11000, 0, 6000)
+    tomorrow_ns, 11000, now_ns, now_ns, 'Salah pesan', now_ns, now_ns, 5000, 5000, 11000, 0, 0, 0, 6000)
   RETURNING id INTO t2;
 
   FOR v IN SELECT pv.id, pv.product_id, p.name, p.photo, pv.stock_unit, pv.base_price, pv.selling_price
