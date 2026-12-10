@@ -2324,7 +2324,10 @@ await step('promotions: a product promotion prices its items once per buyer, one
   // a paid order's cancellation is asked by the buyer and approved by the seller
   for (const id of [secondId, firstId]) {
     await apiAs(token, 'PUT', `/v1/buyer/transactions/${id}/cancel`, { cancellation_reason: 'Uji promo E2E' });
-    if (sql(`SELECT status FROM transactions WHERE id = '${id}'`) !== '8') await apiAs(sellerToken, 'PUT', `/v1/seller/transactions/${id}/cancel`);
+    const asked = await apiAs(token, 'GET', `/v1/buyer/transactions/${id}`);
+    let approved = null;
+    if (sql(`SELECT status FROM transactions WHERE id = '${id}'`) !== '8') approved = await apiAs(sellerToken, 'PUT', `/v1/seller/transactions/${id}/cancel`);
+    console.log(`   cancel ${id}: asked status ${asked.json?.data?.status}/${asked.json?.data?.sub_status}, approved ${approved?.status} ${approved?.json?.message ?? ''}, now ${sql(`SELECT status || '/' || sub_status FROM transactions WHERE id = '${id}'`)}`);
   }
   const soldAfterCancel = sold();
   const buyers = sql(`SELECT count(*) FROM promotion_item_buyers WHERE promotion_item_id = '${item.id}'`);
