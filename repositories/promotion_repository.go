@@ -82,6 +82,7 @@ func (q *promotionRepository) FindPromotions(
 		"COUNT(1)",
 		`id
 		, record_status
+		, promotion_type
 		, name
 		, code
 		, deleted_code
@@ -148,6 +149,7 @@ func (q *promotionRepository) FindPromotions(
 		if err = rows.Scan(
 			&promotion.ID,
 			&promotion.RecordStatus,
+			&promotion.PromotionType,
 			&promotion.Name,
 			&promotion.Code,
 			&promotion.DeletedCode,
@@ -196,6 +198,7 @@ func (q *promotionRepository) FindPromotion(
 		`SELECT
 			id
 			, record_status
+			, promotion_type
 			, name
 			, code
 			, deleted_code
@@ -218,6 +221,7 @@ func (q *promotionRepository) FindPromotion(
 	err := q.dbRead.QueryRow(ctx, sb.String(), params...).Scan(
 		&response.ID,
 		&response.RecordStatus,
+		&response.PromotionType,
 		&response.Name,
 		&response.Code,
 		&response.DeletedCode,
@@ -255,6 +259,7 @@ func (q *promotionRepository) CreatePromotion(
 		ctx,
 		`INSERT INTO promotions (
 			record_status
+			, promotion_type
 			, name
 			, code
 			, description
@@ -268,10 +273,11 @@ func (q *promotionRepository) CreatePromotion(
 			, updated_at
 		) VALUES (
 			$1, $2, $3, $4, $5, $6, $7, $8, $9,
-			$10, $11, $12
+			$10, $11, $12, $13
 		)
 		RETURNING id
 			, record_status
+			, promotion_type
 			, name
 			, code
 			, deleted_code
@@ -288,6 +294,7 @@ func (q *promotionRepository) CreatePromotion(
 			, deleted_at
 			, deletion_reason`,
 		request.RecordStatus,
+		request.PromotionType,
 		request.Name,
 		request.Code,
 		request.Description,
@@ -302,6 +309,7 @@ func (q *promotionRepository) CreatePromotion(
 	).Scan(
 		&response.ID,
 		&response.RecordStatus,
+		&response.PromotionType,
 		&response.Name,
 		&response.Code,
 		&response.DeletedCode,
@@ -342,6 +350,7 @@ func (q *promotionRepository) UpdatePromotion(
 		`SELECT
 			id
 			, record_status
+			, promotion_type
 			, name
 			, code
 			, deleted_code
@@ -364,6 +373,7 @@ func (q *promotionRepository) UpdatePromotion(
 	).Scan(
 		&response.ID,
 		&response.RecordStatus,
+		&response.PromotionType,
 		&response.Name,
 		&response.Code,
 		&response.DeletedCode,
@@ -518,6 +528,7 @@ func (q *promotionRepository) UpdatePromotion(
 		` WHERE id = $%d
 		RETURNING id
 			, record_status
+			, promotion_type
 			, name
 			, code
 			, deleted_code
@@ -538,6 +549,7 @@ func (q *promotionRepository) UpdatePromotion(
 	if err = tx.QueryRow(ctx, sb.String(), params...).Scan(
 		&response.ID,
 		&response.RecordStatus,
+		&response.PromotionType,
 		&response.Name,
 		&response.Code,
 		&response.DeletedCode,
@@ -589,6 +601,19 @@ func (q *promotionRepository) buildCondition(request *models.PromotionFilter, sb
 			if i > 0 {
 				_, _ = sb.WriteString(",")
 			}
+			_, _ = fmt.Fprintf(sb, "$%d", len(params))
+		}
+		_, _ = sb.WriteString(")")
+		conds = append(conds, sb.String())
+	}
+	if len(request.PromotionTypes) > 0 {
+		sb.Reset()
+		_, _ = sb.WriteString("promotion_type IN (")
+		for i, promotionType := range request.PromotionTypes {
+			if i > 0 {
+				_, _ = sb.WriteString(",")
+			}
+			params = append(params, promotionType)
 			_, _ = fmt.Fprintf(sb, "$%d", len(params))
 		}
 		_, _ = sb.WriteString(")")
