@@ -1737,7 +1737,7 @@ func (q *userController) V1SellerIndex(c fiber.Ctx) (err error) {
 	}
 	pagination.Rows = make([]any, len(users))
 	for i, user := range users {
-		user.Photo = helper.PhotoPath(user.Photo, c.BaseURL())
+		user.Photo = user.PhotoPath(c.BaseURL())
 		pagination.Rows[i] = user
 	}
 	return helper.NewResponse(fiber.StatusOK).
@@ -1767,7 +1767,7 @@ func (q *userController) V1SellerShow(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	response.Photo = helper.PhotoPath(response.Photo, c.BaseURL())
+	response.Photo = response.PhotoPath(c.BaseURL())
 	return helper.NewResponse(fiber.StatusOK).
 		SetData(response).
 		JSON(c)
