@@ -128,56 +128,23 @@ func (q *userRepository) FindUsers(
 	query = strings.ReplaceAll(
 		query,
 		"COUNT(1)",
-		`id
-		, role
-		, status
-		, name
-		, unconfirmed_mobile_phone
-		, mobile_phone_confirmed_at
-		, mobile_phone
-		, username
-		, encrypted_password
-		, password_changed_at
-		, sign_in_count
-		, current_sign_in_at
-		, last_sign_in_at
-		, current_sign_in_ip
-		, last_sign_in_ip
-		, failed_attempts
-		, locked_at
-		, otp_secret
-		, otp_expired_at
-		, otp_purpose
-		, otp_challenge
-		, otp_confirmed_at
-		, photo
-		, user_level
-		, referral_code
-		, referrer_id
-		, points
-		, wallet
-		, unread_notifications
-		, created_by
-		, created_at
-		, updated_by
-		, updated_at
-		, deactivated_by
-		, deactivated_at
-		, deactivation_reason`,
+		"id",
 	)
 	sb.Reset()
-	_, _ = sb.WriteString(query)
 	sortBy := request.Sortings
 	if len(sortBy) == 0 {
 		sortBy = append(sortBy, models.DefaultSortBy)
 	}
-	_, _ = sb.WriteString(" ORDER BY")
+	_, _ = sb.WriteString("ORDER BY")
 	for i, item := range sortBy {
 		if i > 0 {
 			_, _ = sb.WriteString(",")
 		}
 		_, _ = fmt.Fprintf(sb, " %s %s", item.Field, item.Direction)
 	}
+	orderBy := sb.String()
+	sb.Reset()
+	_, _ = fmt.Fprintf(sb, "%s %s", query, orderBy)
 	pages := int64(1)
 	var offset int64
 	if request.Limit > 0 {
@@ -200,6 +167,52 @@ func (q *userRepository) FindUsers(
 		offset = request.Page * request.Limit
 		_, _ = fmt.Fprintf(sb, " LIMIT %d OFFSET %d", request.Limit, offset)
 	}
+	query = sb.String()
+	sb.Reset()
+	_, _ = fmt.Fprintf(
+		sb,
+		`SELECT
+			id
+			, role
+			, status
+			, name
+			, unconfirmed_mobile_phone
+			, mobile_phone_confirmed_at
+			, mobile_phone
+			, username
+			, encrypted_password
+			, password_changed_at
+			, sign_in_count
+			, current_sign_in_at
+			, last_sign_in_at
+			, current_sign_in_ip
+			, last_sign_in_ip
+			, failed_attempts
+			, locked_at
+			, otp_secret
+			, otp_expired_at
+			, otp_purpose
+			, otp_challenge
+			, otp_confirmed_at
+			, photo
+			, user_level
+			, referral_code
+			, referrer_id
+			, points
+			, wallet
+			, unread_notifications
+			, created_by
+			, created_at
+			, updated_by
+			, updated_at
+			, deactivated_by
+			, deactivated_at
+			, deactivation_reason
+		FROM users
+		JOIN (%s) USING (id) %s`,
+		query,
+		orderBy,
+	)
 	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = nil

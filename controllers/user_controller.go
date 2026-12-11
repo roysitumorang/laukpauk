@@ -1728,16 +1728,17 @@ func (q *userController) V1SellerIndex(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	rows, pagination, err := q.userService.FindUsers(ctx, request)
+	users, pagination, err := q.userService.FindUsers(ctx, request)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUsers")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	pagination.Rows = make([]any, len(rows))
-	for i := range rows {
-		pagination.Rows[i] = rows[i]
+	pagination.Rows = make([]any, len(users))
+	for i, user := range users {
+		user.Photo = helper.PhotoPath(user.Photo, c.BaseURL())
+		pagination.Rows[i] = user
 	}
 	return helper.NewResponse(fiber.StatusOK).
 		SetData(pagination).
@@ -1754,7 +1755,7 @@ func (q *userController) V1SellerShow(c fiber.Ctx) (err error) {
 			SetMessage(models.ErrUserNotFound.Error()).
 			JSON(c)
 	}
-	user, err := q.userService.FindUser(ctx, models.NewUserFilter().WithUserIDs(userID))
+	response, err := q.userService.FindUser(ctx, models.NewUserFilter().WithUserIDs(userID))
 	if errors.Is(err, models.ErrUserNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(err.Error()).
@@ -1766,8 +1767,9 @@ func (q *userController) V1SellerShow(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	response.Photo = helper.PhotoPath(response.Photo, c.BaseURL())
 	return helper.NewResponse(fiber.StatusOK).
-		SetData(user).
+		SetData(response).
 		JSON(c)
 }
 
