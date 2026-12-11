@@ -122,6 +122,7 @@ func init() {
 				DeliveryCostPerKM:                  3_000,
 				DeliveryMaxDistanceKM:              15,
 				WhatsappPhoneNumber:                "+6285869316689",
+				PrivacyPolicyURL:                   "https://www.laukpauk.id/kebijakan-privasi",
 				PaymentTerms:                       models.Duration(24 * time.Hour),
 				MaximumDeliveryTime:                models.Duration(4 * time.Hour),
 				MinimumPayoutAmount:                10_000,
