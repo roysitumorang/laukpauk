@@ -65,8 +65,8 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 | POST | `buyer/cart` | yes | `CartApi.saveBuyerCart` |
 | GET | `buyer/promotions/{promo_code}` | yes | `CheckoutApi.buyerPromotion` |
 | GET | `buyer/delivery_plans/now` | yes | `DeliveryApi.deliveryPlanNow` |
-| GET | `https://maps.googleapis.com/maps/api/geocode/json` | no | `DeliveryApi.reverseGeocode` |
-| GET | `https://maps.googleapis.com/maps/api/place/textsearch/json` | no | `DeliveryApi.searchPlaces` |
+| GET | `buyer/geocode` | yes | `DeliveryApi.reverseGeocode` |
+| GET | `buyer/places` | yes | `DeliveryApi.searchPlaces` |
 | GET | `buyer/banners` | no | `HomeApi.getBanner` |
 | GET | `buyer/contents` | no | `HomeApi.getContents` |
 | GET | `buyer/contents/{id}` | no | `HomeApi.getContent` |
@@ -894,56 +894,52 @@ Response (`DeliveryResponses.PlanNow`):
 }
 ```
 
-### `GET https://maps.googleapis.com/maps/api/geocode/json`
+### `GET buyer/geocode`
 
 App method: `DeliveryApi.reverseGeocode`.
 
-External URL, not the backend.
+The address at the point pinned on the location screen ([laukpauk#183](https://github.com/roysitumorang/laukpauk/pull/183)). The backend asks Google's Geocoding API with its own key (the app's Maps key is only the Maps SDK's). `data.address` is the first result in Indonesian, `""` when Google knows none; the app then shows "Alamat Tidak diketahui". `400 latitude: is invalid` / `longitude: is invalid`, `502` when Google fails. Replaces the app's direct call to `maps.googleapis.com/maps/api/geocode/json`.
 
 Request:
 
 ```http
-GET https://maps.googleapis.com/maps/api/geocode/json?latlng=<latlng>&key=<key>
+GET buyer/geocode?latitude=-6.2&longitude=106.816666
+Authorization: Bearer <JWT>
 ```
 
 Response (`DeliveryResponses.Geocode`):
 
 ```json
 {
-  "results": [
-    {
-      "formatted_address": "string"
-    }
-  ]
+  "data": {
+    "address": "Jl. Jend. Sudirman No.1, Jakarta"
+  }
 }
 ```
 
-### `GET https://maps.googleapis.com/maps/api/place/textsearch/json`
+### `GET buyer/places`
 
 App method: `DeliveryApi.searchPlaces`.
 
-External URL, not the backend.
+The location screen's search box: up to 10 places matching `q`, from Google's Places API (New) text search, with the backend's key, in Indonesian and biased to Indonesia. An empty `q` answers `[]` (the app doesn't call it then); `400 q: is too long` over 200 characters; `502` when Google fails. Replaces the app's direct call to the legacy `maps.googleapis.com/maps/api/place/textsearch/json`.
 
 Request:
 
 ```http
-GET https://maps.googleapis.com/maps/api/place/textsearch/json?query=<query>&key=<key>
+GET buyer/places?q=pasar%20baru
+Authorization: Bearer <JWT>
 ```
 
 Response (`DeliveryResponses.PlaceSearch`):
 
 ```json
 {
-  "results": [
+  "data": [
     {
-      "name": "string",
-      "formatted_address": "string",
-      "geometry": {
-        "location": {
-          "lat": 0.0,
-          "lng": 0.0
-        }
-      }
+      "name": "Pasar Baru",
+      "address": "Jl. Pasar Baru, Jakarta",
+      "latitude": -6.16,
+      "longitude": 106.83
     }
   ]
 }
