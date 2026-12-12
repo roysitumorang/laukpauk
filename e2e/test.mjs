@@ -2670,7 +2670,7 @@ await step('a session the backend refuses ("missing or invalid API key") is clea
   const token = await page.evaluate(() => JSON.parse(localStorage.getItem('laukpauk.seller.session')).token);
   const { sub } = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString());
   // signed out elsewhere: the token's row is gone
-  sql(`DELETE FROM json_web_tokens WHERE id = '${sub}'`);
+  execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', `DELETE FROM json_web_tokens WHERE id = '${sub}'`]);
   const refused = await apiAs(token, 'GET', '/v1/seller/users/me');
   await page.goto(APP + '#/vouchers');
   await page.waitForURL(/#\/login\?next=%2Fvouchers/);
