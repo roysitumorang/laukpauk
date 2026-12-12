@@ -2677,7 +2677,7 @@ await step('account deletion: refused while an order is open, a payout pending o
     VALUES (0, '${id}', '106.8', '-6.2', '106.81', '-6.21', 1000, 1, 'Jl. Rahasia 1', '', 'Rumah', true, 0, 0)`);
   const del = (password) => apiAs(token, 'DELETE', '/v1/buyer/users/me', { password: Buffer.from(password).toString('base64') });
   // an open order, a pending payout and money in the wallet each refuse it (borrowed for the check, then put back)
-  const order = psql(`SELECT id || '|' || user_id FROM transactions WHERE status NOT IN (5, 8) LIMIT 1`).split('|');
+  const order = psql(`SELECT id || '|' || user_id FROM transactions WHERE status NOT IN (7, 8) LIMIT 1`).split('|');
   const payout = psql(`SELECT id || '|' || user_id || '|' || status FROM payouts LIMIT 1`).split('|');
   const refusals = {};
   try {
