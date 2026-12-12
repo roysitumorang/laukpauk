@@ -14,6 +14,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 - **Path parameters** are shown as `{name}`; placeholder values as `<name>`.
 - **Errors:** a failed call answers a non-2xx status; the app takes the reason from the `message` of the JSON error body when there is one.
 - **Responses** are JSON. The examples list only the fields the app reads (from its response classes), with type placeholders: `"string"`, `0`, `0.0`, `true`.
+- **Photos:** every photo comes twice: `photo` is the stored file name (what a save sends back, e.g. `PUT buyer/users/me`) and `photo_url` its full URL, which the app shows. A product's photo copied into a row (cart, order, promotion and recipe items) comes as `product_photo` + `product_photo_url`. An optional photo (content items, notifications) has `photo_url: null` when there is none. `photo_url` is `PHOTO_BASE_URL` (else `DOMAIN`) + `/` + `PHOTO_DIRECTORY` + `/` + the file name ([laukpauk#177](https://github.com/roysitumorang/laukpauk/pull/177)).
 - **Overloads:** where the app calls a path both with and without a trailing `/{id}`, both forms are listed.
 
 ## Contents
@@ -403,6 +404,7 @@ Response (`id_token`, `expired_at`, `user`):
       "mobile_phone_confirmed_at": "2026-11-14T21:09:00+07:00",
       "username": "string",
       "photo": "string",
+      "photo_url": "string",
       "user_level": "string",
       "referral_code": "string"
     }
@@ -482,6 +484,7 @@ Response (the new user, shaped like `user` of sign-in):
     "mobile_phone_confirmed_at": "2026-11-14T21:09:00+07:00",
     "username": "string",
     "photo": "string",
+    "photo_url": "string",
     "user_level": "string",
     "referral_code": "string"
   }
@@ -707,7 +710,8 @@ Response (`CartResponses.BuyerCartEnvelope`):
         "product_category_name": "Sayur",
         "product_id": "string",
         "product_name": "Bayam",
-        "product_photo": "https://sadia.id/images/bayam.webp",
+        "product_photo": "bayam.webp",
+        "product_photo_url": "https://sadia.id/images/bayam.webp",
         "product_ready_stock": true,
         "stock_unit": "ikat",
         "selling_price": 5000,
@@ -912,7 +916,7 @@ Response (`DeliveryResponses.PlaceSearch`):
 
 App method: `HomeApi.getBanner`.
 
-Home page hero banners. The list is in the backend's `data` envelope; each banner has `id`, `name`, `description`, `photo` (a full image URL) and `visible`. The app skips banners with `visible: false`, shows `name` / `description` only when not empty; an `http://` photo is still loaded over `https://`. The other fields are ignored.
+Home page hero banners. The list is in the backend's `data` envelope; each banner has `id`, `name`, `description`, `photo` (the file name), `photo_url` (its full URL) and `visible`. The app skips banners with `visible: false`, shows `name` / `description` only when not empty; an `http://` `photo_url` is still loaded over `https://`. The other fields are ignored.
 
 Request:
 
@@ -934,7 +938,8 @@ Response (`HomeResponses.Banners`):
       "record_status": 0,
       "name": "",
       "description": "",
-      "photo": "https://sadia.id/images/01a1f1aa-ca1f-71b6-9944-975656e8022d.webp",
+      "photo": "01a1f1aa-ca1f-71b6-9944-975656e8022d.webp",
+      "photo_url": "https://sadia.id/images/01a1f1aa-ca1f-71b6-9944-975656e8022d.webp",
       "visible": true,
       "created_by": "01a1f1a9-4f55-70b9-b339-24501657e0cc",
       "created_at": "2021-11-19T16:07:41+07:00",
@@ -959,7 +964,7 @@ The home screen's (`screen=0`) or search screen's (`screen=1`) visible sections,
 
 Out-of-stock products are left out, and so are sections left with no items. No JWT needed.
 
-A section's `content_type` is 0 for products (each item has its `product`, as in `GET buyer/products`) or 1 for banners. A banner item has a `photo` (a full image URL) and opens the section's `link` (products, recipes, promotions or vouchers) at its `link_id`; the app routes these to `produk`, `resep`, `promo` and `voucher`. A banner without a `link_id` opens nothing. `caption` is the item's text (legacy `keterangan`).
+A section's `content_type` is 0 for products (each item has its `product`, as in `GET buyer/products`) or 1 for banners. A banner item has a `photo` with its `photo_url` (the picture the app shows) and opens the section's `link` (products, recipes, promotions or vouchers) at its `link_id`; the app routes these to `produk`, `resep`, `promo` and `voucher`. A banner without a `link_id` opens nothing. `caption` is the item's text (legacy `keterangan`).
 
 Request:
 
@@ -998,7 +1003,8 @@ Response (`HomeResponses.ContentList`):
           "record_status": 0,
           "content_id": "01a26a0c-3a88-7b4c-a0e1-0c7f2d9e1b55",
           "product_id": null,
-          "photo": "https://sadia.id/images/fb0324a9-e1b1-4856-a3e2-13bc5b9a5e5a.webp",
+          "photo": "fb0324a9-e1b1-4856-a3e2-13bc5b9a5e5a.webp",
+          "photo_url": "https://sadia.id/images/fb0324a9-e1b1-4856-a3e2-13bc5b9a5e5a.webp",
           "link_id": "01a1f1ab-1e2f-7a10-b4d4-3c9a8e7f6d01",
           "caption": "Resep minggu ini",
           "created_by": "01a1f1a9-4f55-70b9-b339-24501657e0cc",
@@ -1034,6 +1040,7 @@ Response (`HomeResponses.ContentList`):
           "content_id": "01a26a0c-3a90-7f12-9d3e-55c1b0a7e612",
           "product_id": "01a1f1aa-c5ff-73dc-9618-01b224bed65f",
           "photo": null,
+          "photo_url": null,
           "link_id": null,
           "caption": "Segar tiap pagi",
           "product": {
@@ -1044,7 +1051,8 @@ Response (`HomeResponses.ContentList`):
             "product_type": 0,
             "product_type_name": "satuan",
             "name": "Bayam",
-            "photo": "https://sadia.id/images/01a1f1aa-ca1f-71b6-9944-975656e8022d.webp",
+            "photo": "01a1f1aa-ca1f-71b6-9944-975656e8022d.webp",
+            "photo_url": "https://sadia.id/images/01a1f1aa-ca1f-71b6-9944-975656e8022d.webp",
             "description": "string",
             "ready_stock": true,
             "pinned": false,
@@ -1116,6 +1124,7 @@ Response (`HomeResponses.ContentOne`):
             "content_id": "01a26a0c-3a90-7f12-9d3e-55c1b0a7e612",
             "product_id": "01a1f1aa-c5ff-73dc-9618-01b224bed65f",
             "photo": null,
+            "photo_url": null,
             "link_id": null,
             "caption": "Segar tiap pagi",
             "product": {
@@ -1126,7 +1135,8 @@ Response (`HomeResponses.ContentOne`):
               "product_type": 0,
               "product_type_name": "satuan",
               "name": "Bayam",
-              "photo": "https://sadia.id/images/01a1f1aa-ca1f-71b6-9944-975656e8022d.webp",
+              "photo": "01a1f1aa-ca1f-71b6-9944-975656e8022d.webp",
+              "photo_url": "https://sadia.id/images/01a1f1aa-ca1f-71b6-9944-975656e8022d.webp",
               "description": "string",
               "ready_stock": true,
               "pinned": false,
@@ -1158,7 +1168,7 @@ Response (`HomeResponses.ContentOne`):
 
 App method: `HomeApi.getProductCategories`.
 
-The product category screen ("Semua Kategori Produk"): every active category. Query: `limit` (the app sends 100). The page is in the backend's `data` envelope: `links` (`next` is the full URL of the next page, empty on the last), `info` and `rows`. The app requests `data.links.next` until it is empty and uses `id`, `name` and `photo` (full URL; `http://` is loaded over `https://`). The other fields are ignored. A tap lists the category's products with `GET buyer/products?product_category_id={id}`.
+The product category screen ("Semua Kategori Produk"): every active category. Query: `limit` (the app sends 100). The page is in the backend's `data` envelope: `links` (`next` is the full URL of the next page, empty on the last), `info` and `rows`. The app requests `data.links.next` until it is empty and uses `id`, `name` and `photo_url` (`http://` is loaded over `https://`). The other fields are ignored. A tap lists the category's products with `GET buyer/products?product_category_id={id}`.
 
 Request:
 
@@ -1193,7 +1203,8 @@ Response (`HomeResponses.CategoryList`):
         "record_status": 0,
         "name": "Sayuran",
         "description": "string",
-        "photo": "https://sadia.id/images/product_categories/sayuran.webp"
+        "photo": "sayuran.webp",
+        "photo_url": "https://sadia.id/images/product_categories/sayuran.webp"
       }
     ]
   }
@@ -1220,7 +1231,7 @@ The buyer's notifications: order updates (`notification_type` `transaction`, sen
 
 App method: `NotificationApi.notifications`.
 
-The Notifikasi screen: the buyer's notifications, newest first (a seller's drafts never show). Query: `limit` (the app sends 100); `unread=true` leaves the read ones out; `notification_type` (`transaction`, `wallet`, `voucher`, `feedback`, `other`; repeatable) narrows the list, another value answers `422 notification_type: not found`. The app requests `data.links.next` until it is empty and shows each row's `photo` (a full URL, or the app icon when null), `subject`, the start of `body` and `created_at`; unread ones (`read_at` null) are tinted, and "Tandai semua dibaca" shows while any is. Tapping one opens it (`GET buyer/notifications/{id}`), then its `params.link`: `/transactions/<id>` opens that order's Detail Transaksi, the same as a tapped push; one without a link opens its own detail (picture, subject, body, time).
+The Notifikasi screen: the buyer's notifications, newest first (a seller's drafts never show). Query: `limit` (the app sends 100); `unread=true` leaves the read ones out; `notification_type` (`transaction`, `wallet`, `voucher`, `feedback`, `other`; repeatable) narrows the list, another value answers `422 notification_type: not found`. The app requests `data.links.next` until it is empty and shows each row's `photo_url` (or the app icon when null), `subject`, the start of `body` and `created_at`; unread ones (`read_at` null) are tinted, and "Tandai semua dibaca" shows while any is. Tapping one opens it (`GET buyer/notifications/{id}`), then its `params.link`: `/transactions/<id>` opens that order's Detail Transaksi, the same as a tapped push; one without a link opens its own detail (picture, subject, body, time).
 
 Request:
 
@@ -1260,6 +1271,7 @@ Response (`BuyerNotification.Envelope`):
         "subject": "Pesanan dikirim",
         "body": "Pesanan LP26334201ABCD sedang dikirim.",
         "photo": null,
+        "photo_url": null,
         "params": {
           "id": "string",
           "event": "shipped",
@@ -1430,7 +1442,7 @@ Response (`TransactionResponses.Created`), the fields the app reads:
 
 App method: `ProductApi.buyerProducts`.
 
-Products for the home page "Produk" block, the product grid ("Lihat semua") and the product search (the grid's search box and the header search screen). Query: `limit` (products per page, the app sends 10) and `q` (search text, only when searching). The page is in the backend's `data` envelope: `rows`, `next` (full URL of the next page, `null` on the last page), `current` and `limit`. The app uses `id`, `name`, `photo` (full URL; `http://` is loaded over `https://`), `category_name`, `description`, `ready_stock`, `product_type` (1 = paket, opens the pack detail) and `lowest_selling_price` (the tile price; 0 = no price). The other fields are ignored.
+Products for the home page "Produk" block, the product grid ("Lihat semua") and the product search (the grid's search box and the header search screen). Query: `limit` (products per page, the app sends 10) and `q` (search text, only when searching). The page is in the backend's `data` envelope: `rows`, `next` (full URL of the next page, `null` on the last page), `current` and `limit`. The app uses `id`, `name`, `photo_url` (`http://` is loaded over `https://`), `category_name`, `description`, `ready_stock`, `product_type` (1 = paket, opens the pack detail) and `lowest_selling_price` (the tile price; 0 = no price). The other fields are ignored.
 
 Request:
 
@@ -1459,7 +1471,8 @@ Response (`ProductResponses.BuyerProducts`):
         "product_type": 1,
         "product_type_name": "paket",
         "name": "Belanja hemat 2 Hari Cuma 30 Ribuan!",
-        "photo": "https://sadia.id/images/bundle-default.png",
+        "photo": "bundle-default.png",
+        "photo_url": "https://sadia.id/images/bundle-default.png",
         "description": "string",
         "ready_stock": true,
         "pinned": false,
@@ -1508,7 +1521,7 @@ GET https://sadia.id/v1/buyer/products?limit=10&next_row_no=11
 
 App method: `ProductApi.buyerProduct`.
 
-The product detail screen, for every `product_type` (paket included: packs are products, [laukpauk-mobile#78](https://github.com/roysitumorang/laukpauk-mobile/pull/78)). The same answer backs the "Pilihan Satuan" sheet of every "Beli" button (its `variants` are the units and prices; the chosen one is added with `POST buyer/cart`), the price of a tile that no list priced (`lowest_selling_price`), and "Produk Lainnya" (`other_products`: up to 10 other ready-stock products of the same category, missing when there are none) ([laukpauk-mobile#79](https://github.com/roysitumorang/laukpauk-mobile/pull/79)). The product is in the backend's `data` envelope, with its active `variants`. The app shows `photo` (full URL), `name`, `category_name`, `description`, `ready_stock` (false hides "Beli") and per variant `stock_unit`, `sale_price`, `selling_price` (struck through when discounted), `discount_type` (0 = fixed amount "cash", 1 = percentage "persentase"), `discount_rate`, `discount_amount`, `discount_minimum_quantity` and `description`. A missing or inactive product answers 404. The other fields are ignored.
+The product detail screen, for every `product_type` (paket included: packs are products, [laukpauk-mobile#78](https://github.com/roysitumorang/laukpauk-mobile/pull/78)). The same answer backs the "Pilihan Satuan" sheet of every "Beli" button (its `variants` are the units and prices; the chosen one is added with `POST buyer/cart`), the price of a tile that no list priced (`lowest_selling_price`), and "Produk Lainnya" (`other_products`: up to 10 other ready-stock products of the same category, missing when there are none) ([laukpauk-mobile#79](https://github.com/roysitumorang/laukpauk-mobile/pull/79)). The product is in the backend's `data` envelope, with its active `variants`. The app shows `photo_url`, `name`, `category_name`, `description`, `ready_stock` (false hides "Beli") and per variant `stock_unit`, `sale_price`, `selling_price` (struck through when discounted), `discount_type` (0 = fixed amount "cash", 1 = percentage "persentase"), `discount_rate`, `discount_amount`, `discount_minimum_quantity` and `description`. A missing or inactive product answers 404. The other fields are ignored.
 
 Request:
 
@@ -1531,7 +1544,8 @@ Response (`ProductResponses.BuyerProductDetail`):
     "product_type": 1,
     "product_type_name": "paket",
     "name": "Belanja hemat 2 Hari Cuma 30 Ribuan!",
-    "photo": "https://sadia.id/images/bundle-default.png",
+    "photo": "bundle-default.png",
+    "photo_url": "https://sadia.id/images/bundle-default.png",
     "description": "string",
     "ready_stock": true,
     "pinned": false,
@@ -1546,6 +1560,7 @@ Response (`ProductResponses.BuyerProductDetail`):
         "product_id": "string",
         "product_name": "string",
         "product_photo": "string",
+        "product_photo_url": "string",
         "product_ready_stock": true,
         "stock_unit": "string",
         "selling_price": 37000,
@@ -1567,7 +1582,8 @@ Response (`ProductResponses.BuyerProductDetail`):
         "product_type": 1,
         "product_type_name": "paket",
         "name": "string",
-        "photo": "https://sadia.id/images/bundle-default.png",
+        "photo": "bundle-default.png",
+        "photo_url": "https://sadia.id/images/bundle-default.png",
         "description": "string",
         "ready_stock": true,
         "lowest_selling_price": 45000,
@@ -1587,7 +1603,7 @@ The Promo tab: product promotions (`promotion_type` 1), whose items are product 
 
 App method: `PromoApi.promotions`.
 
-The Promo grid: the product promotions running now (codes are never listed), each with its items that still have units and ready stock. The app shows every item as a card: `product_photo` (a full URL), `product_name` and `stock_unit`, `selling_price` struck through, `promo_price`, and "Maks. N per pembeli", or "Sudah dibeli" when `bought`. Tapping a card opens `GET buyer/promotions/{id}` with that item; "Beli" opens the product's buy sheet.
+The Promo grid: the product promotions running now (codes are never listed), each with its items that still have units and ready stock. The app shows every item as a card: `product_photo_url`, `product_name` and `stock_unit`, `selling_price` struck through, `promo_price`, and "Maks. N per pembeli", or "Sudah dibeli" when `bought`. Tapping a card opens `GET buyer/promotions/{id}` with that item; "Beli" opens the product's buy sheet.
 
 Request:
 
@@ -1624,7 +1640,8 @@ Response (`BuyerPromotionResponses.Many`):
           "product_category_name": "Daging & Unggas",
           "product_id": "string",
           "product_name": "Ayam Potong Segar",
-          "product_photo": "https://sadia.id/photos/ayam-potong.jpg",
+          "product_photo": "ayam-potong.jpg",
+          "product_photo_url": "https://sadia.id/photos/ayam-potong.jpg",
           "product_ready_stock": true,
           "product_variant_id": "string",
           "stock_unit": "1 kg",
@@ -1753,7 +1770,8 @@ Response (`BuyerRecipeResponses.Page`):
       {
         "id": "string",
         "record_status": 1,
-        "photo": "https://sadia.id/photos/r1.jpg",
+        "photo": "r1.jpg",
+        "photo_url": "https://sadia.id/photos/r1.jpg",
         "name": "Sayur Asem",
         "deleted_name": null,
         "description": "string",
@@ -1784,7 +1802,7 @@ App method: `RecipeApi.buyerRecipe`.
 
 The recipe detail: one active recipe with its active `guides` and `items`, both in ascending order. 404 when the recipe isn't there, which shows the "not found" view. The screen shows:
 
-- `photo` (a full URL, used as is), `name` and `description`, plus the `instagram_link` / `facebook_link` buttons.
+- `photo_url` (used as is), `name` and `description`, plus the `instagram_link` / `facebook_link` buttons.
 - The `guides` as numbered "Cara Memasak" steps.
 - Each item as an ingredient row: `product_name`, then "Diperlukan `quantity` `product_variant_stock_unit`" with `note` in brackets. When `product_ready_stock` is false the row shows "Stok habis".
 - A variant picker for each in-stock item, loaded from `GET buyer/products/{id}` (`ProductApi.buyerProduct`, `data.variants`). It starts on `product_variant_id` and `quantity`.
@@ -1807,7 +1825,8 @@ Response (`BuyerRecipeResponses.One`):
   "data": {
     "id": "string",
     "record_status": 1,
-    "photo": "https://sadia.id/photos/r1.jpg",
+    "photo": "r1.jpg",
+    "photo_url": "https://sadia.id/photos/r1.jpg",
     "name": "Sayur Asem",
     "description": "string",
     "instagram_link": "https://instagram.com/p/...",
@@ -1827,7 +1846,8 @@ Response (`BuyerRecipeResponses.One`):
         "recipe_id": "string",
         "product_id": "string",
         "product_name": "Asam Jawa",
-        "product_photo": "https://sadia.id/photos/p1.jpg",
+        "product_photo": "p1.jpg",
+        "product_photo_url": "https://sadia.id/photos/p1.jpg",
         "product_ready_stock": true,
         "product_variant_id": "string",
         "product_variant_stock_unit": "gram",
@@ -2061,7 +2081,7 @@ Response (`BuyerTransactionResponses.One`): the transaction, as `GET buyer/trans
 
 App method: `UserApi.me`.
 
-The signed-in buyer, used by the Akun dashboard, Profil Saya, Kode Referal, the home wallet card (wallet and points), checkout (name, phone, address, wallet and points in one request) and the auth screens (phone number). The app reads `name`, `username`, `address`, `mobile_phone`, `mobile_phone_confirmed_at`, `photo` (a full URL), `referral_code`, `created_at` (shown as "24 November 2026"), `wallet` (the dompet balance), `points` (the buyer's points) and `unread_notifications` (the bell badge: notifications sent to the buyer and not read yet); null is shown as 0. Replaces `User/getDetailUser`, `User/getTotalDompet` and `Point/getPoint`.
+The signed-in buyer, used by the Akun dashboard, Profil Saya, Kode Referal, the home wallet card (wallet and points), checkout (name, phone, address, wallet and points in one request) and the auth screens (phone number). The app reads `name`, `username`, `address`, `mobile_phone`, `mobile_phone_confirmed_at`, `photo_url`, `referral_code`, `created_at` (shown as "24 November 2026"), `wallet` (the dompet balance), `points` (the buyer's points) and `unread_notifications` (the bell badge: notifications sent to the buyer and not read yet); null is shown as 0. Replaces `User/getDetailUser`, `User/getTotalDompet` and `Point/getPoint`.
 
 Request:
 
@@ -2092,7 +2112,8 @@ Response (`AccountResponses.Me`):
     "last_sign_in_ip": "string",
     "failed_attempts": 0,
     "locked_at": null,
-    "photo": "https://sadia.id/images/buyer-default.png",
+    "photo": "buyer-default.png",
+    "photo_url": "https://sadia.id/images/buyer-default.png",
     "user_level": "string",
     "referral_code": "BUDI01",
     "referrer_id": null,
@@ -2397,7 +2418,8 @@ Response (`CheckoutResponses.VoucherList`):
       "target_audience_name": "all buyers",
       "code": "ONGKIRHEMAT",
       "deleted_code": null,
-      "photo": "https://sadia.id/...",
+      "photo": "...",
+      "photo_url": "https://sadia.id/...",
       "name": "Gratis Ongkir",
       "discount": 10000,
       "minimum_purchase": 50000,
@@ -2445,6 +2467,7 @@ Response (`VoucherResponses.BuyerVoucher`): one voucher, the same attributes as 
     "voucher_type_name": "delivery cost",
     "code": "ONGKIRHEMAT",
     "photo": "string",
+    "photo_url": "string",
     "name": "Gratis Ongkir",
     "discount": 10000,
     "minimum_purchase": 50000,
