@@ -143,7 +143,7 @@ func FindUsers(ctx context.Context, c fiber.Ctx) (*models.UserFilter, error) {
 	}
 	if status := c.Query("status"); status != "" {
 		switch status {
-		case models.UserStatusActive, models.UserStatusDeactivated:
+		case models.UserStatusActive, models.UserStatusDeactivated, models.UserStatusDeleted:
 			response.WithStatuses(status)
 		case "locked":
 			response.WithStatuses(models.UserStatusActive).WithLocked()
@@ -217,6 +217,20 @@ func ValidatePasswordChange(ctx context.Context, c fiber.Ctx, includeCurrentPass
 		return nil, fiber.StatusBadRequest, err
 	}
 	if err := (&response).Validate(includeCurrentPassword); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
+		return nil, fiber.StatusBadRequest, err
+	}
+	return &response, fiber.StatusOK, nil
+}
+
+func ValidateAccountDeletion(ctx context.Context, c fiber.Ctx) (*models.AccountDeletion, int, error) {
+	ctxt := "UserSanitizer-ValidateAccountDeletion"
+	var response models.AccountDeletion
+	if err := c.Bind().JSON(&response); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrJSON")
+		return nil, fiber.StatusBadRequest, err
+	}
+	if err := (&response).Validate(); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
 		return nil, fiber.StatusBadRequest, err
 	}

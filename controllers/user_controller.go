@@ -1,8 +1,11 @@
 package controllers
 
 import (
+	"bytes"
 	"context"
+	_ "embed"
 	"errors"
+	"html/template"
 	"log/slog"
 	"strings"
 	"time"
@@ -20,17 +23,19 @@ import (
 )
 
 type userController struct {
-	userService         services.UserService
-	jsonWebTokenService services.JsonWebTokenService
-	messageService      services.MessageService
-	notificationService services.NotificationService
-	kafkaClient         *externals.KafkaClient
-	settingService      services.SettingService
-	photoService        services.PhotoService
+	userService            services.UserService
+	accountDeletionService services.AccountDeletionService
+	jsonWebTokenService    services.JsonWebTokenService
+	messageService         services.MessageService
+	notificationService    services.NotificationService
+	kafkaClient            *externals.KafkaClient
+	settingService         services.SettingService
+	photoService           services.PhotoService
 }
 
 func NewUserController(
 	userService services.UserService,
+	accountDeletionService services.AccountDeletionService,
 	jsonWebTokenService services.JsonWebTokenService,
 	messageService services.MessageService,
 	notificationService services.NotificationService,
@@ -39,13 +44,14 @@ func NewUserController(
 	photoService services.PhotoService,
 ) *userController {
 	return &userController{
-		settingService:      settingService,
-		photoService:        photoService,
-		userService:         userService,
-		jsonWebTokenService: jsonWebTokenService,
-		messageService:      messageService,
-		notificationService: notificationService,
-		kafkaClient:         kafkaClient,
+		accountDeletionService: accountDeletionService,
+		settingService:         settingService,
+		photoService:           photoService,
+		userService:            userService,
+		jsonWebTokenService:    jsonWebTokenService,
+		messageService:         messageService,
+		notificationService:    notificationService,
+		kafkaClient:            kafkaClient,
 	}
 }
 
@@ -85,12 +91,17 @@ func (q *userController) Mount(r fiber.Router) {
 		Post("/password_reset/confirm", q.V1BuyerResetPassword).
 		Get("/me", buyerKeyAuth, q.V1BuyerMe).
 		Put("/me", buyerKeyAuth, q.V1BuyerUpdateMe).
+		Delete("/me", buyerKeyAuth, q.V1BuyerDelete).
 		Put("/password", buyerKeyAuth, q.V1BuyerChangePassword).
 		Post("/mobile_phone/change", buyerKeyAuth, q.V1BuyerChangeMobilePhone).
 		Post("/mobile_phone/change/confirm", buyerKeyAuth, q.V1BuyerConfirmMobilePhoneChange).
 		Delete("/sign_out", buyerKeyAuth, q.V1BuyerSignOut).
 		Post("/mobile_phone/confirmation", buyerKeyAuth, q.V1BuyerRequestMobilePhoneConfirmation).
-		Post("/mobile_phone/confirm", buyerKeyAuth, q.V1BuyerConfirmMobilePhone)
+		Post("/mobile_phone/confirm", buyerKeyAuth, q.V1BuyerConfirmMobilePhone).
+		Post("/deletion/request", q.V1BuyerRequestDeletion).
+		Post("/deletion", q.V1BuyerDeleteWithWhatsapp)
+	// the account deletion web page (Google Play's deletion link), at /hapus-akun
+	r.Get("/hapus-akun", q.AccountDeletionPage)
 
 }
 
@@ -616,6 +627,150 @@ func (q *userController) V1SellerSignOut(c fiber.Ctx) error {
 		SendStatus(c)
 }
 
+// The account deletion web page (/hapus-akun): Google Play's link to delete an account without the app. The buyer
+// gives their number or username, sends the code from the account's WhatsApp, and the page polls until the account
+// is deleted (POST /v1/buyer/users/deletion/request, then /v1/buyer/users/deletion).
+
+//go:embed templates/account_deletion.html
+var accountDeletionHTML string
+
+var accountDeletionTemplate = template.Must(template.New("account_deletion").Parse(accountDeletionHTML))
+
+func (q *userController) AccountDeletionPage(c fiber.Ctx) error {
+	ctx := c.Context()
+	ctxt := "UserController-AccountDeletionPage"
+	page := struct {
+		BlockDays        int16
+		PrivacyPolicyURL string
+	}{}
+	if setting, err := q.settingService.FindSetting(ctx); err == nil {
+		page.BlockDays = setting.DeletedMobilePhoneBlockInDays
+		page.PrivacyPolicyURL = setting.PrivacyPolicyURL
+	} else {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
+	}
+	var buffer bytes.Buffer
+	if err := accountDeletionTemplate.Execute(&buffer, page); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrExecute")
+		return c.Status(fiber.StatusInternalServerError).SendString("Halaman tidak dapat dibuka.")
+	}
+	c.Set(fiber.HeaderContentType, fiber.MIMETextHTMLCharsetUTF8)
+	c.Set(fiber.HeaderCacheControl, "no-store")
+	return c.Send(buffer.Bytes())
+}
+
+// V1BuyerRequestDeletion starts the web page's deletion: {login} answers a code to send from the account's
+// WhatsApp, the same for an unknown login (the page doesn't tell which accounts exist).
+func (q *userController) V1BuyerRequestDeletion(c fiber.Ctx) error {
+	return q.requestWhatsappCode(c, models.RoleBuyer, models.OtpPurposeAccountDeletion, "UserController-V1BuyerRequestDeletion")
+}
+
+// V1BuyerDeleteWithWhatsapp is polled by the web page with {login, challenge}: 202 while the code hasn't come from
+// the account's WhatsApp (or for an unknown login), 410 once it expired; then the account is deleted, 204, or 422
+// while an order is open, a payout pending or the wallet not empty (AccountDeletionService.DeleteBuyer).
+func (q *userController) V1BuyerDeleteWithWhatsapp(c fiber.Ctx) error {
+	ctx := c.Context()
+	ctxt := "UserController-V1BuyerDeleteWithWhatsapp"
+	request, statusCode, err := sanitizers.ValidateWhatsappCodePoll(ctx, c)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateWhatsappCodePoll")
+		return helper.NewResponse(statusCode).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	user, err := q.userService.FindUser(
+		ctx,
+		models.NewUserFilter().
+			WithRoles(models.RoleBuyer).
+			WithLogin(request.Login).
+			WithStatuses(models.UserStatusActive),
+	)
+	if errors.Is(err, models.ErrUserNotFound) {
+		return helper.NewResponse(fiber.StatusAccepted).
+			SetMessage(models.MessageOtpWaiting).
+			JSON(c)
+	}
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	switch q.userService.CheckOtp(user, models.OtpPurposeAccountDeletion, request.Challenge, time.Now()) {
+	case models.OtpStateConfirmed:
+	case models.OtpStateExpired:
+		return helper.NewResponse(fiber.StatusGone).
+			SetMessage(models.ErrOtpExpired.Error()).
+			JSON(c)
+	default:
+		return helper.NewResponse(fiber.StatusAccepted).
+			SetMessage(models.MessageOtpWaiting).
+			JSON(c)
+	}
+	if err = q.accountDeletionService.DeleteBuyer(ctx, user.ID); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteBuyer")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	return helper.NewResponse(fiber.StatusNoContent).
+		SendStatus(c)
+}
+
+// mobilePhoneBlockedResponse answers a mobile phone of an account deleted within the setting's period (422), or the
+// error checking it.
+func mobilePhoneBlockedResponse(c fiber.Ctx, err error) error {
+	if err != nil {
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	return helper.NewResponse(fiber.StatusUnprocessableEntity).
+		SetMessage(models.ErrMobilePhoneBlockedAfterDeletion.Error()).
+		JSON(c)
+}
+
+// V1BuyerDelete deletes the signed-in buyer's account, confirmed with their password: 204, or 422 while an order is
+// open, a payout pending or the wallet not empty (see AccountDeletionService.DeleteBuyer). An account without a
+// password is deleted through the web page (/hapus-akun) instead.
+func (q *userController) V1BuyerDelete(c fiber.Ctx) error {
+	ctx := c.Context()
+	ctxt := "UserController-V1BuyerDelete"
+	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
+	request, statusCode, err := sanitizers.ValidateAccountDeletion(ctx, c)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateAccountDeletion")
+		return helper.NewResponse(statusCode).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if currentUser.EncryptedPassword == nil {
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage("password: not set").
+			JSON(c)
+	}
+	matched, err := helper.VerifyPassword(request.Password, *currentUser.EncryptedPassword)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrVerifyPassword")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if !matched {
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage("password: invalid").
+			JSON(c)
+	}
+	if err = q.accountDeletionService.DeleteBuyer(ctx, currentUser.ID); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteBuyer")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	return helper.NewResponse(fiber.StatusNoContent).
+		SendStatus(c)
+}
+
 func (q *userController) V1BuyerSignUp(c fiber.Ctx) error {
 	ctx := c.Context()
 	ctxt := "UserController-V1BuyerSignUp"
@@ -641,6 +796,9 @@ func (q *userController) V1BuyerSignUp(c fiber.Ctx) error {
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(models.ErrUniqueUserMobilePhoneViolation.Error()).
 			JSON(c)
+	}
+	if blocked, err := q.accountDeletionService.MobilePhoneBlocked(ctx, request.MobilePhone); err != nil || blocked {
+		return mobilePhoneBlockedResponse(c, err)
 	}
 	if user, err = q.userService.FindUser(
 		ctx,
@@ -1571,6 +1729,11 @@ func (q *userController) changeMobilePhone(c fiber.Ctx, ctxt string) error {
 			SetMessage(models.ErrUniqueUserMobilePhoneViolation.Error()).
 			JSON(c)
 	}
+	if currentUser.Role == models.RoleBuyer {
+		if blocked, err := q.accountDeletionService.MobilePhoneBlocked(ctx, request.MobilePhone); err != nil || blocked {
+			return mobilePhoneBlockedResponse(c, err)
+		}
+	}
 	setting, err := q.settingService.FindSetting(ctx)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
@@ -2242,6 +2405,11 @@ func (q *userController) V1SellerDeactivate(c fiber.Ctx) (err error) {
 			SetMessage("user: already deactivated").
 			JSON(c)
 	}
+	if user.Status == models.UserStatusDeleted {
+		return helper.NewResponse(fiber.StatusConflict).
+			SetMessage("user: deleted").
+			JSON(c)
+	}
 	request, statusCode, err := sanitizers.ValidateDeactivation(ctx, c)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateDeactivation")
@@ -2322,6 +2490,11 @@ func (q *userController) V1SellerActivate(c fiber.Ctx) (err error) {
 	if user.Status == models.UserStatusActive && user.LockedAt == nil {
 		return helper.NewResponse(fiber.StatusConflict).
 			SetMessage("user: already active").
+			JSON(c)
+	}
+	if user.Status == models.UserStatusDeleted {
+		return helper.NewResponse(fiber.StatusConflict).
+			SetMessage("user: deleted").
 			JSON(c)
 	}
 	user.Status = models.UserStatusActive

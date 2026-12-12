@@ -19,6 +19,12 @@ import (
 )
 
 type TransactionRepository interface {
+	// FindDeliveryAddressIDs answers the delivery addresses the user's orders were sent to.
+	FindDeliveryAddressIDs(
+		ctx context.Context,
+		tx pgx.Tx,
+		userID uuid.UUID,
+	) ([]uuid.UUID, error)
 	FindTransactions(
 		ctx context.Context,
 		request *models.TransactionFilter,
@@ -2170,4 +2176,32 @@ func (q *transactionRepository) buildCondition(request *models.TransactionFilter
 		condition = sb.String()
 	}
 	return
+}
+
+func (q *transactionRepository) FindDeliveryAddressIDs(
+	ctx context.Context,
+	tx pgx.Tx,
+	userID uuid.UUID,
+) ([]uuid.UUID, error) {
+	ctxt := "TransactionRepository-FindDeliveryAddressIDs"
+	rows, err := tx.Query(ctx, `SELECT DISTINCT delivery_address_id FROM transactions WHERE user_id = $1`, userID)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, err
+	}
+	defer rows.Close()
+	var response []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err = rows.Scan(&id); err != nil {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			return nil, err
+		}
+		response = append(response, id)
+	}
+	if err = rows.Err(); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrRows")
+		return nil, err
+	}
+	return response, nil
 }

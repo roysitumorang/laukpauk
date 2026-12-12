@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hapus Akun Laukpauk</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 16px; font: 15px/1.5 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #212529; background: #f5f6f8; }
+  .sheet { max-width: 560px; margin: 0 auto; background: #fff; padding: 28px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .brand { font-size: 22px; font-weight: 700; color: #198754; margin-bottom: 4px; }
+  h1 { font-size: 20px; margin: 0 0 16px; }
+  ul { padding-left: 20px; margin: 8px 0 16px; }
+  .muted { color: #6c757d; font-size: 13px; }
+  label { display: block; font-weight: 600; margin: 16px 0 6px; }
+  input[type=text] { width: 100%; padding: 10px 12px; font-size: 16px; border: 1px solid #ced4da; border-radius: 6px; }
+  .check { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; }
+  button, .button { display: inline-block; margin-top: 16px; padding: 10px 18px; font-size: 15px; font-weight: 600; border: 0; border-radius: 6px; cursor: pointer; text-decoration: none; }
+  .danger { background: #dc3545; color: #fff; }
+  .wa { background: #198754; color: #fff; }
+  button:disabled { opacity: .6; cursor: default; }
+  .code { font-size: 32px; font-weight: 700; letter-spacing: .2em; text-align: center; margin: 12px 0; }
+  .alert { padding: 12px 14px; border-radius: 6px; margin-top: 16px; }
+  .alert.bad { background: #f8d7da; color: #842029; }
+  .alert.ok { background: #d1e7dd; color: #0f5132; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<main class="sheet">
+  <div class="brand">Laukpauk</div>
+  <h1>Hapus akun pembeli</h1>
+  <p>Di halaman ini Anda bisa menghapus akun aplikasi Laukpauk Anda tanpa membuka aplikasinya.</p>
+  <p><strong>Yang dihapus:</strong> nama, nomor HP, username, foto, alamat tersimpan, dan semua sesi masuk Anda.</p>
+  <p><strong>Yang disimpan</strong> sebagai catatan transaksi, tanpa data diri Anda: riwayat pesanan, dompet, poin dan penarikan dana.</p>
+  <p><strong>Syarat:</strong></p>
+  <ul>
+    <li>tidak ada pesanan yang masih berjalan;</li>
+    <li>tidak ada penarikan dana yang menunggu;</li>
+    <li>saldo dompet Rp0 (tarik dulu saldo Anda di aplikasi).</li>
+  </ul>
+  {{if gt .BlockDays 0}}<p>Nomor HP akun yang dihapus tidak bisa dipakai mendaftar lagi selama {{.BlockDays}} hari.</p>{{end}}
+  <p class="muted">Akun yang sudah dihapus tidak bisa dikembalikan.{{if .PrivacyPolicyURL}} Lihat juga <a href="{{.PrivacyPolicyURL}}">kebijakan privasi</a>.{{end}}</p>
+
+  <form id="start">
+    <label for="login">Nomor HP atau username akun</label>
+    <input id="login" name="login" type="text" autocomplete="username" required>
+    <label class="check"><input id="understood" type="checkbox" required> Saya mengerti akun saya dihapus permanen.</label>
+    <button class="danger" id="send" type="submit">Kirim kode lewat WhatsApp</button>
+  </form>
+
+  <section id="waiting" class="hidden">
+    <p>Kirim kode ini dari WhatsApp nomor akun Anda. Akun dihapus begitu kodenya kami terima.</p>
+    <div class="code" id="code"></div>
+    <a class="button wa" id="whatsapp" href="#" target="_blank" rel="noopener">Buka WhatsApp</a>
+    <p class="muted" id="expires"></p>
+  </section>
+
+  <div id="result" class="alert hidden" role="status"></div>
+</main>
+<script>
+(function () {
+  var MESSAGES = {
+    'transactions: an order is still open': 'Masih ada pesanan yang berjalan. Akun bisa dihapus setelah semua pesanan selesai atau dibatalkan.',
+    'payouts: a payout is still pending': 'Masih ada penarikan dana yang menunggu. Akun bisa dihapus setelah penarikan diproses.',
+    'wallet: not empty, request a payout first': 'Saldo dompet Anda belum Rp0. Tarik dulu saldo Anda lewat aplikasi, lalu hapus akun.'
+  };
+  var form = document.getElementById('start');
+  var waiting = document.getElementById('waiting');
+  var result = document.getElementById('result');
+  var timer = null;
+  function show(text, ok) {
+    result.textContent = text;
+    result.className = 'alert ' + (ok ? 'ok' : 'bad');
+  }
+  function post(path, body) {
+    return fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.text().then(function (t) { var j = null; try { j = JSON.parse(t); } catch (e) {} return { status: r.status, json: j }; }); });
+  }
+  function stop() { if (timer) { clearTimeout(timer); timer = null; } }
+  function poll(login, challenge) {
+    post('/v1/buyer/users/deletion', { login: login, challenge: challenge }).then(function (r) {
+      if (r.status === 202) { timer = setTimeout(function () { poll(login, challenge); }, 3000); return; }
+      stop();
+      waiting.className = 'hidden';
+      if (r.status === 204) { show('Akun Anda sudah dihapus. Terima kasih sudah berbelanja di Laukpauk.', true); return; }
+      form.className = '';
+      document.getElementById('send').disabled = false;
+      if (r.status === 410) { show('Kode sudah kedaluwarsa. Minta kode baru.'); return; }
+      show(MESSAGES[r.json && r.json.message] || 'Akun gagal dihapus. Coba lagi nanti.');
+    }).catch(function () { timer = setTimeout(function () { poll(login, challenge); }, 5000); });
+  }
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    stop();
+    result.className = 'alert hidden';
+    var login = document.getElementById('login').value.trim();
+    if (!login) return;
+    document.getElementById('send').disabled = true;
+    post('/v1/buyer/users/deletion/request', { login: login }).then(function (r) {
+      var data = r.json && r.json.data;
+      if (r.status !== 200 || !data) {
+        document.getElementById('send').disabled = false;
+        show(r.status === 400 ? 'Isi nomor HP atau username akun Anda.' : 'Kode gagal dibuat. Coba lagi nanti.');
+        return;
+      }
+      form.className = 'hidden';
+      waiting.className = '';
+      document.getElementById('code').textContent = data.code;
+      document.getElementById('whatsapp').href = data.whatsapp;
+      document.getElementById('expires').textContent = 'Kode berlaku sampai ' + new Date(data.expired_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + '.';
+      poll(login, data.challenge);
+    }).catch(function () {
+      document.getElementById('send').disabled = false;
+      show('Tidak dapat terhubung ke server. Periksa koneksi internet Anda.');
+    });
+  });
+})();
+</script>
+</body>
+</html>

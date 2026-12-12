@@ -17,6 +17,16 @@ import (
 )
 
 type DeliveryAddressRepository interface {
+	// DeleteUserDeliveryAddresses deletes a user's delivery addresses, except keptIDs (those orders were sent to),
+	// which are marked deleted with the reason instead: they stay with their orders' records.
+	DeleteUserDeliveryAddresses(
+		ctx context.Context,
+		tx pgx.Tx,
+		userID uuid.UUID,
+		keptIDs []uuid.UUID,
+		reason string,
+		now models.NanoTime,
+	) error
 	FindDeliveryAddresses(
 		ctx context.Context,
 		request *models.DeliveryAddressFilter,
@@ -684,4 +694,46 @@ func (q *deliveryAddressRepository) buildCondition(request *models.DeliveryAddre
 		condition = sb.String()
 	}
 	return
+}
+
+func (q *deliveryAddressRepository) DeleteUserDeliveryAddresses(
+	ctx context.Context,
+	tx pgx.Tx,
+	userID uuid.UUID,
+	keptIDs []uuid.UUID,
+	reason string,
+	now models.NanoTime,
+) error {
+	ctxt := "DeliveryAddressRepository-DeleteUserDeliveryAddresses"
+	if keptIDs == nil {
+		keptIDs = []uuid.UUID{}
+	}
+	if _, err := tx.Exec(
+		ctx,
+		`DELETE FROM delivery_addresses WHERE user_id = $1 AND NOT (id = ANY($2))`,
+		userID,
+		keptIDs,
+	); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrDelete")
+		return err
+	}
+	if _, err := tx.Exec(
+		ctx,
+		`UPDATE delivery_addresses SET
+			record_status = $2
+			, main = false
+			, updated_at = $3
+			, deleted_at = $3
+			, deletion_reason = $4
+		WHERE user_id = $1
+			AND record_status <> $2`,
+		userID,
+		models.RecordStatusDeleted,
+		now,
+		reason,
+	); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrUpdate")
+		return err
+	}
+	return nil
 }

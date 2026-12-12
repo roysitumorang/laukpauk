@@ -33,6 +33,21 @@ var MapRoles = map[string]struct{}{RoleSeller: {}, RoleBuyer: {}}
 const UserStatusActive = "active"
 const UserStatusDeactivated = "deactivated"
 
+// UserStatusDeleted is a buyer account its owner deleted: anonymized (no name, number, username, password or photo of
+// theirs), kept because its orders, wallet and points history and payouts are records.
+const UserStatusDeleted = "deleted"
+
+var (
+	// account deletion is refused while the buyer has an order not yet completed or cancelled,
+	ErrAccountDeletionOpenTransactions = errors.New("transactions: an order is still open")
+	// a payout waiting for the seller,
+	ErrAccountDeletionPendingPayout = errors.New("payouts: a payout is still pending")
+	// or money in the wallet (to be paid out first)
+	ErrAccountDeletionWalletNotEmpty = errors.New("wallet: not empty, request a payout first")
+	// a deleted account's number can't sign up again, or become an account's number, for a while
+	ErrMobilePhoneBlockedAfterDeletion = errors.New("mobile_phone: blocked after account deletion")
+)
+
 const UserLevelSellerOwner = "owner"
 const UserLevelSellerStaff = "staff"
 const UserLevelBuyer = "buyer"
@@ -327,6 +342,8 @@ const (
 	OtpPurposePasswordReset           OtpPurpose = "password_reset"
 	OtpPurposeMobilePhoneConfirmation OtpPurpose = "mobile_phone_confirmation"
 	OtpPurposeMobilePhoneChange       OtpPurpose = "mobile_phone_change"
+	// a buyer deleting their account on the web page (/hapus-akun)
+	OtpPurposeAccountDeletion OtpPurpose = "account_deletion"
 )
 
 // OtpState is where a code the user sends from the account's WhatsApp stands, for a poll with its challenge.
@@ -597,6 +614,22 @@ func (q *PasswordChange) Validate(includeCurrentPassword bool) (err error) {
 	}
 	if utf8.RuneCountInString(q.NewPassword) < MinPasswordLength {
 		return fmt.Errorf("new_password: requires at least %d characters", MinPasswordLength)
+	}
+	return nil
+}
+
+// AccountDeletion is a signed-in buyer's request to delete their account, confirmed with their password (base64).
+type AccountDeletion struct {
+	Base64Password string `json:"password"`
+	Password       string `json:"-"`
+}
+
+func (q *AccountDeletion) Validate() (err error) {
+	if q.Base64Password = strings.TrimSpace(q.Base64Password); q.Base64Password == "" {
+		return errors.New("password: is required")
+	}
+	if q.Password, err = helper.Base64Decode(q.Base64Password); err != nil {
+		return fmt.Errorf("password: %s", err.Error())
 	}
 	return nil
 }

@@ -155,6 +155,7 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 				{From: "/v1/seller/promotions/*/*", To: "/promotions/v1/seller/$1/$2"},
 				{From: "/v1/seller/promotions/*/*/*", To: "/promotions/v1/seller/$1/$2/$3"},
 				{From: "/v1/seller/photos/*", To: "/photos/v1/seller/$1"},
+				{From: "/hapus-akun", To: "/users/hapus-akun"},
 				{From: "/v1/buyer/users", To: "/users/v1/buyer"},
 				{From: "/v1/buyer/users/*", To: "/users/v1/buyer/$1"},
 				{From: "/v1/buyer/users/*/*", To: "/users/v1/buyer/$1/$2"},
@@ -373,6 +374,7 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 	).Mount(app.Group("/banners"))
 	controllers.NewUserController(
 		q.UserService,
+		q.AccountDeletionService,
 		q.JsonWebTokenService,
 		q.MessageService,
 		q.NotificationService,

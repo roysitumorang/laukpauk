@@ -32,6 +32,7 @@ type Service struct {
 	RoutesApiClient           *externals.RoutesApiClient
 	Storage                   fiber.Storage
 	UserService               services.UserService
+	AccountDeletionService    services.AccountDeletionService
 	ProductCategoryService    services.ProductCategoryService
 	ProductService            services.ProductService
 	ProductVariantService     services.ProductVariantService
@@ -200,7 +201,18 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 	contentRepository := repositories.NewContentRepository(dbRead, dbWrite)
 	contentItemRepository := repositories.NewContentItemRepository(dbRead, dbWrite)
 	photoRepository := repositories.NewPhotoRepository(dbRead, dbWrite)
+	deletedMobilePhoneRepository := repositories.NewDeletedMobilePhoneRepository(dbRead, dbWrite)
 	userService := services.NewUserService(userRepository)
+	accountDeletionService := services.NewAccountDeletionService(
+		userRepository,
+		transactionRepository,
+		payoutRepository,
+		deliveryAddressRepository,
+		jsonWebTokenRepository,
+		photoRepository,
+		settingRepository,
+		deletedMobilePhoneRepository,
+	)
 	productCategoryService := services.NewProductCategoryService(productCategoryRepository)
 	productService := services.NewProductService(productRepository)
 	productVariantService := services.NewProductVariantService(productVariantRepository, productRepository, promotionItemRepository)
@@ -276,6 +288,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		RoutesApiClient:           routesApiClient,
 		Storage:                   storage,
 		UserService:               userService,
+		AccountDeletionService:    accountDeletionService,
 		ProductCategoryService:    productCategoryService,
 		ProductService:            productService,
 		ProductVariantService:     productVariantService,
