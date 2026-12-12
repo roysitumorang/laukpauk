@@ -2703,8 +2703,8 @@ await step('account deletion: refused while an order is open, a payout pending o
     throw new Error('account deletion refusals');
   }
   const deleted = await del('rahasia123');
-  const row = psql(`SELECT status || '|' || name || '|' || (mobile_phone LIKE 'deleted:%') || '|' || coalesce(username, '-') || '|' || (encrypted_password IS NULL) || '|' || coalesce(referral_code, '-') FROM users WHERE id = '${id}'`);
-  const leftovers = psql(`SELECT (SELECT count(*) FROM delivery_addresses WHERE user_id = '${id}') || '|' || (SELECT count(*) FROM json_web_tokens WHERE user_id = '${id}') || '|' || (SELECT count(*) FROM deleted_mobile_phones)`);
+  const row = psql(`SELECT status || '|' || name || '|' || (mobile_phone LIKE 'deleted:%') || '|' || (username = '') || '|' || (encrypted_password IS NULL) || '|' || (referral_code = '') || '|' || (deleted_mobile_phone_hash <> '') FROM users WHERE id = '${id}'`);
+  const leftovers = psql(`SELECT (SELECT count(*) FROM delivery_addresses WHERE user_id = '${id}') || '|' || (SELECT count(*) FROM json_web_tokens WHERE user_id = '${id}') || '|' || (SELECT count(*) FROM users WHERE deleted_mobile_phone_hash <> '')`);
   const after = (await apiAs(token, 'GET', '/v1/buyer/users/me')).status;
   const signIn = (await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login: '081299990777', password: pw })).status;
   const again = await apiAs(null, 'POST', '/v1/buyer/users', { name: 'Hapus Lagi', username: 'hapuslagi', mobile_phone: '081299990777', password: pw });
@@ -2713,7 +2713,7 @@ await step('account deletion: refused while an order is open, a payout pending o
   const unblocked = await apiAs(null, 'POST', '/v1/buyer/users', { name: 'Hapus Lagi', username: 'hapuslagi', mobile_phone: '081299990777', password: pw });
   psql(`UPDATE setting SET deleted_mobile_phone_block_in_days = 365`);
   console.log(`   deleted ${deleted.status}; row ${row}; addresses|jwts|hashes ${leftovers}; me ${after}; sign-in ${signIn}; sign-up again ${again.status} ${again.json?.message}; with 0 days ${unblocked.status}`);
-  if (deleted.status !== 204 || row !== 'deleted|Akun dihapus|true|-|true|-' || !leftovers.startsWith('0|0|') || after !== 401 || signIn !== 400 ||
+  if (deleted.status !== 204 || row !== 'deleted|Akun dihapus|true|true|true|true|true' || !leftovers.startsWith('0|0|') || after !== 401 || signIn !== 400 ||
     again.status !== 422 || again.json?.message !== 'mobile_phone: blocked after account deletion' || unblocked.status !== 201) {
     throw new Error('the account was not deleted and its number blocked');
   }
@@ -2731,9 +2731,9 @@ await step('account deletion: refused while an order is open, a payout pending o
   const beforeCode = psql(`SELECT status FROM users WHERE id = '${webId}'`);
   const webhook = await whatsappSays('+6281299990777', whatsappText(link));
   await page.locator('#result', { hasText: 'Akun Anda sudah dihapus' }).waitFor({ timeout: 15000 });
-  const webRow = psql(`SELECT status || '|' || coalesce(username, '-') FROM users WHERE id = '${webId}'`);
+  const webRow = psql(`SELECT status || '|' || (username = '') FROM users WHERE id = '${webId}'`);
   console.log(`   web page: unknown login ${unknown.status} with a code ${/^\d{6}$/.test(unknown.json?.data?.code ?? '')}, poll ${unknownPoll}; before the code ${beforeCode}; webhook ${webhook}; row ${webRow}`);
-  if (unknown.status !== 200 || unknownPoll !== 202 || beforeCode !== 'active' || webRow !== 'deleted|-') throw new Error('the web page did not delete the account');
+  if (unknown.status !== 200 || unknownPoll !== 202 || beforeCode !== 'active' || webRow !== 'deleted|true') throw new Error('the web page did not delete the account');
   // the seller sees it as deleted, with nothing to manage
   await page.goto(APP + '#/users?role=buyer&status=deleted');
   const shown = page.locator('tr', { hasText: 'Akun dihapus' });
