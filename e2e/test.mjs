@@ -2717,6 +2717,23 @@ await step('account deletion: refused while an order is open, a payout pending o
     again.status !== 422 || again.json?.message !== 'mobile_phone: blocked after account deletion' || unblocked.status !== 201) {
     throw new Error('the account was not deleted and its number blocked');
   }
+  // the web page (/hapus-akun): the number or username, the code sent from the account's WhatsApp, deleted
+  const webId = psql(`SELECT id FROM users WHERE username = 'hapuslagi'`);
+  const unknown = await apiAs(null, 'POST', '/v1/buyer/users/deletion/request', { login: 'tidakadaakun' });
+  const unknownPoll = (await apiAs(null, 'POST', '/v1/buyer/users/deletion', { login: 'tidakadaakun', challenge: unknown.json?.data?.challenge })).status;
+  await page.goto('http://localhost:19000/hapus-akun');
+  await page.getByRole('heading', { name: 'Hapus akun pembeli' }).waitFor();
+  await page.fill('#login', 'hapuslagi');
+  await page.check('#understood');
+  await page.click('#send');
+  await page.locator('#code').filter({ hasText: /^\d{6}$/ }).waitFor();
+  const link = await page.getAttribute('#whatsapp', 'href');
+  const beforeCode = psql(`SELECT status FROM users WHERE id = '${webId}'`);
+  const webhook = await whatsappSays('+6281299990777', whatsappText(link));
+  await page.locator('#result', { hasText: 'Akun Anda sudah dihapus' }).waitFor({ timeout: 15000 });
+  const webRow = psql(`SELECT status || '|' || coalesce(username, '-') FROM users WHERE id = '${webId}'`);
+  console.log(`   web page: unknown login ${unknown.status} with a code ${/^\d{6}$/.test(unknown.json?.data?.code ?? '')}, poll ${unknownPoll}; before the code ${beforeCode}; webhook ${webhook}; row ${webRow}`);
+  if (unknown.status !== 200 || unknownPoll !== 202 || beforeCode !== 'active' || webRow !== 'deleted|-') throw new Error('the web page did not delete the account');
   // the seller sees it as deleted, with nothing to manage
   await page.goto(APP + '#/users?role=buyer&status=deleted');
   const shown = page.locator('tr', { hasText: 'Akun dihapus' });
