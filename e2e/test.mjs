@@ -2666,6 +2666,29 @@ await step('payments (Kasera active): channels synced, checkout asks Kasera, its
   }
 });
 
+await step('a notification target belongs to the session that registered it: signing out or the session being deleted removes it (API)', async () => {
+  const psql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
+  const signIn = async () => (await apiAs(null, 'POST', '/v1/seller/users/sign_in', { login: LOGIN, password: Buffer.from(PASSWORD).toString('base64') })).json?.data?.id_token;
+  const sub = (token) => JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()).sub;
+  const target = (fid) => psql(`SELECT json_web_token_id FROM notification_targets WHERE firebase_installation_id = '${fid}'`);
+  const first = await signIn();
+  const second = await signIn();
+  const saved = await apiAs(first, 'POST', '/v1/seller/notification_targets', { fid: 'fid-e2e-session-1' });
+  const savedSession = target('fid-e2e-session-1');
+  // the same device registered from another session moves to it
+  await apiAs(second, 'POST', '/v1/seller/notification_targets', { fid: 'fid-e2e-session-1' });
+  const movedSession = target('fid-e2e-session-1');
+  await apiAs(first, 'POST', '/v1/seller/notification_targets', { fid: 'fid-e2e-session-2' });
+  // signed out elsewhere: the first session's row is deleted
+  psql(`DELETE FROM json_web_tokens WHERE id = '${sub(first)}'`);
+  const afterDelete = [target('fid-e2e-session-1') !== '', target('fid-e2e-session-2') !== ''];
+  const signedOut = await apiAs(second, 'DELETE', '/v1/seller/users/sign_out');
+  const afterSignOut = target('fid-e2e-session-1');
+  console.log(`   saved ${saved.status} to session ${savedSession === sub(first)}; moved ${movedSession === sub(second)}; after the first session was deleted ${JSON.stringify(afterDelete)}; sign-out ${signedOut.status}, left '${afterSignOut}'`);
+  if (saved.status !== 201 || savedSession !== sub(first) || movedSession !== sub(second) || afterDelete[0] !== true || afterDelete[1] !== false ||
+    signedOut.status >= 300 || afterSignOut !== '') throw new Error('a notification target does not follow its session');
+});
+
 await step('a session the backend refuses ("missing or invalid API key") is cleared and Login shown; signing in returns to the page', async () => {
   const token = await page.evaluate(() => JSON.parse(localStorage.getItem('laukpauk.seller.session')).token);
   const { sub } = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString());
