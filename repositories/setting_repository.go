@@ -58,6 +58,7 @@ func (q *settingRepository) FindSetting(
 			, referrer_points_slots
 			, referee_points
 			, points_accumulation_window_in_days
+			, deleted_mobile_phone_block_in_days
 			, delivery_origin_longitude
 			, delivery_origin_latitude
 			, delivery_cost_per_km
@@ -96,6 +97,7 @@ func (q *settingRepository) FindSetting(
 		&response.ReferrerPointsSlots,
 		&response.RefereePoints,
 		&response.PointsAccumulationWindowInDays,
+		&response.DeletedMobilePhoneBlockInDays,
 		&response.DeliveryOriginLongitude,
 		&response.DeliveryOriginLatitude,
 		&response.DeliveryCostPerKM,
@@ -153,6 +155,7 @@ func (q *settingRepository) UpdateSetting(
 			, referrer_points_slots
 			, referee_points
 			, points_accumulation_window_in_days
+			, deleted_mobile_phone_block_in_days
 			, delivery_origin_longitude
 			, delivery_origin_latitude
 			, delivery_cost_per_km
@@ -192,6 +195,7 @@ func (q *settingRepository) UpdateSetting(
 		&response.ReferrerPointsSlots,
 		&response.RefereePoints,
 		&response.PointsAccumulationWindowInDays,
+		&response.DeletedMobilePhoneBlockInDays,
 		&response.DeliveryOriginLongitude,
 		&response.DeliveryOriginLatitude,
 		&response.DeliveryCostPerKM,
@@ -303,6 +307,13 @@ func (q *settingRepository) UpdateSetting(
 			_, _ = sb.WriteString(",")
 		}
 		_, _ = fmt.Fprintf(sb, " points_accumulation_window_in_days = $%d", n)
+	}
+	if response.DeletedMobilePhoneBlockInDays != request.DeletedMobilePhoneBlockInDays {
+		params = append(params, request.DeletedMobilePhoneBlockInDays)
+		if n = len(params); n > 1 {
+			_, _ = sb.WriteString(",")
+		}
+		_, _ = fmt.Fprintf(sb, " deleted_mobile_phone_block_in_days = $%d", n)
 	}
 	if response.DeliveryOriginLongitude != request.DeliveryOriginLongitude {
 		params = append(params, request.DeliveryOriginLongitude)
@@ -492,6 +503,7 @@ func (q *settingRepository) UpdateSetting(
 			, referrer_points_slots
 			, referee_points
 			, points_accumulation_window_in_days
+			, deleted_mobile_phone_block_in_days
 			, delivery_origin_longitude
 			, delivery_origin_latitude
 			, delivery_cost_per_km
@@ -531,6 +543,7 @@ func (q *settingRepository) UpdateSetting(
 		&response.ReferrerPointsSlots,
 		&response.RefereePoints,
 		&response.PointsAccumulationWindowInDays,
+		&response.DeletedMobilePhoneBlockInDays,
 		&response.DeliveryOriginLongitude,
 		&response.DeliveryOriginLatitude,
 		&response.DeliveryCostPerKM,

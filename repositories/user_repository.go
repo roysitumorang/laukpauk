@@ -20,6 +20,15 @@ import (
 )
 
 type UserRepository interface {
+	// AnonymizeUser turns a buyer account into a deleted one (status deleted): no name, mobile phone, username,
+	// password, referral code, sign-in details or code of theirs, the default photo.
+	AnonymizeUser(
+		ctx context.Context,
+		tx pgx.Tx,
+		userID uuid.UUID,
+		photo string,
+		now models.NanoTime,
+	) error
 	FindUsers(
 		ctx context.Context,
 		request *models.UserFilter,
@@ -1567,4 +1576,52 @@ func (q *userRepository) ConfirmOtp(
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+func (q *userRepository) AnonymizeUser(
+	ctx context.Context,
+	tx pgx.Tx,
+	userID uuid.UUID,
+	photo string,
+	now models.NanoTime,
+) error {
+	ctxt := "UserRepository-AnonymizeUser"
+	// mobile_phone is required and unique: a placeholder that is no number and can't match one
+	if _, err := tx.Exec(
+		ctx,
+		`UPDATE users SET
+			status = $2
+			, name = 'Akun dihapus'
+			, mobile_phone = 'deleted:' || id::text
+			, unconfirmed_mobile_phone = NULL
+			, mobile_phone_confirmed_at = NULL
+			, username = NULL
+			, encrypted_password = NULL
+			, password_changed_at = NULL
+			, current_sign_in_ip = NULL
+			, last_sign_in_ip = NULL
+			, failed_attempts = 0
+			, locked_at = NULL
+			, otp_secret = NULL
+			, otp_expired_at = NULL
+			, otp_purpose = NULL
+			, otp_challenge = NULL
+			, otp_confirmed_at = NULL
+			, photo = $3
+			, referral_code = NULL
+			, updated_by = id
+			, updated_at = $4
+			, deactivated_by = id
+			, deactivated_at = $4
+			, deactivation_reason = 'account deleted'
+		WHERE id = $1`,
+		userID,
+		models.UserStatusDeleted,
+		photo,
+		now,
+	); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+		return err
+	}
+	return nil
 }

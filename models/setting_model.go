@@ -25,6 +25,7 @@ type Setting struct {
 	ReferrerPointsSlots                  []int64         `json:"referrer_points_slots"`
 	RefereePoints                        int64           `json:"referee_points"`
 	PointsAccumulationWindowInDays       int16           `json:"points_accumulation_window_in_days"`
+	DeletedMobilePhoneBlockInDays        int16           `json:"deleted_mobile_phone_block_in_days"`
 	DeliveryOriginLongitude              decimal.Decimal `json:"delivery_origin_longitude"`
 	DeliveryOriginLatitude               decimal.Decimal `json:"delivery_origin_latitude"`
 	DeliveryCostPerKM                    int64           `json:"delivery_cost_per_km"`
@@ -78,6 +79,9 @@ func (q *Setting) Validate() error {
 		(privacyPolicyURL.Scheme != "http" && privacyPolicyURL.Scheme != "https") ||
 		privacyPolicyURL.Host == "" {
 		return errors.New("privacy_policy_url: is invalid")
+	}
+	if q.DeletedMobilePhoneBlockInDays < 0 {
+		return errors.New("deleted_mobile_phone_block_in_days: requires zero or a positive integer")
 	}
 	if q.MinimumPayoutAmount < 1 {
 		return errors.New("minimum_payout_amount: requires a positive integer")

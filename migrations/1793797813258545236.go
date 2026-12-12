@@ -31,6 +31,8 @@ func init() {
 					, referrer_points_slots bigint[] NOT NULL
 					, referee_points bigint NOT NULL
 					, points_accumulation_window_in_days smallint NOT NULL
+					-- how long a deleted buyer's mobile phone can't sign up again (or be a changed number)
+					, deleted_mobile_phone_block_in_days smallint NOT NULL DEFAULT 365
 					, delivery_origin_longitude text NOT NULL
 					, delivery_origin_latitude text NOT NULL
 					, delivery_cost_per_km bigint NOT NULL
