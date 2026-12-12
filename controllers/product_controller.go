@@ -673,7 +673,6 @@ func (q *productController) V1BuyerIndex(c fiber.Ctx) (err error) {
 	for i := range infiniteScroll.Rows {
 		row, ok := infiniteScroll.Rows[i].(*models.Product)
 		if ok {
-			row.Photo = row.PhotoPath(c.BaseURL())
 			row.HideBasePrices()
 		}
 		infiniteScroll.Rows[i] = row
@@ -735,7 +734,6 @@ func (q *productController) V1BuyerShow(c fiber.Ctx) (err error) {
 				SetMessage(err.Error()).
 				JSON(c)
 		}
-		response.Photo = response.PhotoPath(c.BaseURL())
 		response.Variants = make([]*models.ProductVariant, len(variants))
 		copy(response.Variants, variants)
 	} else {
@@ -834,7 +832,6 @@ func (q *productController) V1BuyerShow(c fiber.Ctx) (err error) {
 				SetMessage(err.Error()).
 				JSON(c)
 		}
-		response.Photo = response.PhotoPath(c.BaseURL())
 		response.Variants = make([]*models.ProductVariant, len(variants))
 		copy(response.Variants, variants)
 	}
@@ -881,9 +878,6 @@ func (q *productController) V1BuyerShow(c fiber.Ctx) (err error) {
 		return helper.NewResponse(fiber.StatusBadRequest).
 			SetMessage(err.Error()).
 			JSON(c)
-	}
-	for _, otherProduct := range otherProducts {
-		otherProduct.Photo = otherProduct.PhotoPath(c.BaseURL())
 	}
 	response.OtherProducts = otherProducts
 	return helper.NewResponse(fiber.StatusOK).

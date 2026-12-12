@@ -192,9 +192,6 @@ func (q *promotionController) V1SellerShow(c fiber.Ctx) (err error) {
 				SetMessage(err.Error()).
 				JSON(c)
 		}
-		for _, item := range response.Items {
-			item.ProductPhoto = item.PhotoPath(c.BaseURL())
-		}
 	}
 	return helper.NewResponse(fiber.StatusOK).
 		SetData(response).
@@ -398,7 +395,7 @@ func (q *promotionController) V1BuyerIndex(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if err = q.withBuyerItems(ctx, currentUser.ID, c.BaseURL(), promotions...); err != nil {
+	if err = q.withBuyerItems(ctx, currentUser.ID, promotions...); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrWithBuyerItems")
 		return helper.NewResponse(fiber.StatusBadRequest).
 			SetMessage(err.Error()).
@@ -416,7 +413,7 @@ func (q *promotionController) V1BuyerIndex(c fiber.Ctx) (err error) {
 }
 
 // withBuyerItems fills in the promotions' available items, with full photo URLs and whether the buyer bought them.
-func (q *promotionController) withBuyerItems(ctx context.Context, buyerID uuid.UUID, baseURL string, promotions ...*models.Promotion) error {
+func (q *promotionController) withBuyerItems(ctx context.Context, buyerID uuid.UUID, promotions ...*models.Promotion) error {
 	if err := q.promotionService.WithItems(ctx, true, promotions...); err != nil {
 		return err
 	}
@@ -434,7 +431,6 @@ func (q *promotionController) withBuyerItems(ctx context.Context, buyerID uuid.U
 		for _, item := range promotion.Items {
 			_, ok := bought[item.ID]
 			item.Bought = &ok
-			item.ProductPhoto = item.PhotoPath(baseURL)
 		}
 	}
 	return nil
@@ -471,7 +467,7 @@ func (q *promotionController) V1BuyerShow(c fiber.Ctx) (err error) {
 	}
 	if response.PromotionType == models.PromotionTypeProduct {
 		// a product promotion of the Promo tab, with its available items
-		if err = q.withBuyerItems(ctx, currentUser.ID, c.BaseURL(), response); err != nil {
+		if err = q.withBuyerItems(ctx, currentUser.ID, response); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrWithBuyerItems")
 			return helper.NewResponse(fiber.StatusBadRequest).
 				SetMessage(err.Error()).
@@ -604,7 +600,6 @@ func (q *promotionController) savePromotionItem(c fiber.Ctx, ctxt string, promot
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	response.ProductPhoto = response.PhotoPath(c.BaseURL())
 	return helper.NewResponse(statusCode).
 		SetMessage(message).
 		SetData(response).

@@ -82,15 +82,11 @@ func contentTx(ctx context.Context, ctxt string, fn func(tx pgx.Tx) error) error
 	return tx.Commit(ctx)
 }
 
-// contentPhotoURLs makes the items' banner photos and products' photos full URLs.
-func contentPhotoURLs(baseURL string, contents ...*models.Content) {
+// contentHideBasePrices hides the items' products' base prices.
+func contentHideBasePrices(contents ...*models.Content) {
 	for _, content := range contents {
 		for _, item := range content.Items {
-			if item.Photo != nil {
-				item.Photo = new(item.PhotoPath(baseURL))
-			}
 			if item.Product != nil {
-				item.Product.Photo = item.Product.PhotoPath(baseURL)
 				item.Product.HideBasePrices()
 			}
 		}
@@ -175,7 +171,7 @@ func (q *contentController) V1SellerShow(c fiber.Ctx) (err error) {
 	if err = q.contentService.WithItems(c.Context(), false, 0, content); err != nil {
 		return contentFail(c, fiber.StatusUnprocessableEntity, err)
 	}
-	contentPhotoURLs(c.BaseURL(), content)
+	contentHideBasePrices(content)
 	return helper.NewResponse(fiber.StatusOK).
 		SetData(content).
 		JSON(c)
@@ -315,9 +311,6 @@ func (q *contentController) saveItem(c fiber.Ctx, ctxt string, item *models.Cont
 	if err != nil {
 		return contentFail(c, fiber.StatusUnprocessableEntity, err)
 	}
-	if response.Photo != nil {
-		response.Photo = new(response.PhotoPath(c.BaseURL()))
-	}
 	return helper.NewResponse(statusCode).
 		SetMessage(message).
 		SetData(response).
@@ -425,7 +418,7 @@ func (q *contentController) V1BuyerIndex(c fiber.Ctx) (err error) {
 	if err = q.contentService.WithItems(ctx, true, min(limit, 100), contents...); err != nil {
 		return contentFail(c, fiber.StatusUnprocessableEntity, err)
 	}
-	contentPhotoURLs(c.BaseURL(), contents...)
+	contentHideBasePrices(contents...)
 	response := []*models.Content{}
 	for _, content := range contents {
 		if len(content.Items) > 0 {
@@ -446,7 +439,7 @@ func (q *contentController) V1BuyerShow(c fiber.Ctx) (err error) {
 	if err = q.contentService.WithItems(c.Context(), true, 0, content); err != nil {
 		return contentFail(c, fiber.StatusUnprocessableEntity, err)
 	}
-	contentPhotoURLs(c.BaseURL(), content)
+	contentHideBasePrices(content)
 	return helper.NewResponse(fiber.StatusOK).
 		SetData(content).
 		JSON(c)
