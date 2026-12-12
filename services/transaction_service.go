@@ -19,6 +19,11 @@ import (
 )
 
 type TransactionService interface {
+	// FindUnshippedPaidTransactions answers a buyer's orders that are paid or processed but not shipped yet.
+	FindUnshippedPaidTransactions(ctx context.Context, userID uuid.UUID) ([]*models.Transaction, error)
+	// CancelUnpaidTransactions cancels a buyer's unpaid orders in tx, as the overdue auto-cancel does (cancelledBy
+	// the seller deactivating the buyer), and answers the notifications to publish once tx commits.
+	CancelUnpaidTransactions(ctx context.Context, tx pgx.Tx, userID, cancelledBy uuid.UUID) ([]uuid.UUID, error)
 	FindTransactions(
 		ctx context.Context,
 		request *models.TransactionFilter,
@@ -287,6 +292,9 @@ func (q *transactionService) NotifyTransaction(
 	case models.TransactionEventCompleted:
 		subject = "Pesanan selesai"
 		body = helper.Sprintf("Pesanan %s selesai. Terima kasih sudah berbelanja!", transaction.ReferenceNumber)
+	case models.TransactionEventLatePaymentRefunded:
+		subject = "Pembayaran dikembalikan"
+		body = helper.Sprintf("Pembayaran untuk pesanan %s masuk setelah pesanan dibatalkan, dan dikembalikan ke dompet Anda.", transaction.ReferenceNumber)
 	case models.TransactionEventCancelled:
 		subject = "Pesanan dibatalkan"
 		body = helper.Sprintf("Pesanan %s dibatalkan.", transaction.ReferenceNumber)
@@ -316,6 +324,10 @@ func (q *transactionService) NotifyTransaction(
 		case models.TransactionEventAutoCompleted:
 			subject = "Pesanan selesai otomatis"
 			body = helper.Sprintf("Pesanan %s selesai otomatis.", transaction.ReferenceNumber)
+		case models.TransactionEventLatePaymentReceived:
+			subject = "Pembayaran setelah pembatalan"
+			body = helper.Sprintf("Pembayaran untuk pesanan %s masuk setelah pesanan dibatalkan, dan akun pembelinya tidak aktif. Kembalikan dananya ke pembeli di luar aplikasi.",
+				transaction.ReferenceNumber)
 		default:
 			return nil, nil
 		}
@@ -449,6 +461,12 @@ func (q *transactionService) ReceivePayment(
 		transaction.PaymentReference == nil || (notification.Reference != "" && *transaction.PaymentReference != notification.Reference) {
 		helper.Log(ctx, slog.LevelWarn, ErrPaymentMismatch.Error(), ctxt, "ErrPaymentMismatch")
 		return ErrPaymentMismatch
+	}
+	// paid after its cancellation (an open payment link, e.g. Kasera's, which can't be voided): kept on the order and
+	// given back
+	if transaction.Status == models.TransactionStatusCancelled && transaction.PaidAt == nil &&
+		notification.Status == models.PaymentStatusPaid {
+		return q.receiveLatePayment(ctx, tx, transaction, notification)
 	}
 	if transaction.Status != models.TransactionStatusPending {
 		return nil
@@ -1051,36 +1069,11 @@ func (q *transactionService) AutoCancelOverdueTransactions(ctx context.Context) 
 	}(ctx)
 	var notificationIDs []uuid.UUID
 	for _, transaction := range transactions {
-		transaction.Status = models.TransactionStatusCancelled
-		transaction.SubStatus = models.TransactionStatusCancelled
-		transaction.CancelledAt = new(models.NanoTime{Time: now})
-		if transaction.PaymentStatus != nil && *transaction.PaymentStatus == models.PaymentStatusPending {
-			transaction.PaymentStatus = new(models.PaymentStatusExpired)
-		}
-		if _, err = q.transactionRepository.UpdateTransaction(ctx, tx, transaction); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateTransaction")
-			return err
-		}
-		if err = q.refundBalances(ctx, tx, transaction, now); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRefundBalances")
-			return err
-		}
-		ids, err := q.NotifyTransaction(ctx, tx, transaction, models.TransactionEventCancelled, transaction.UserID)
+		ids, err := q.cancelUnpaid(ctx, tx, transaction, nil, now)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNotifyTransaction")
 			return err
 		}
 		notificationIDs = append(notificationIDs, ids...)
-		if transaction.PaymentGateway != nil && transaction.PaymentReference != nil &&
-			transaction.PaymentDueDate != nil &&
-			transaction.PaymentDueDate.After(now) {
-			if gateway, ok := q.paymentGateways[*transaction.PaymentGateway]; ok {
-				if err = gateway.Void(ctx, *transaction.PaymentReference, transaction.ID.String()); err != nil {
-					helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrVoid")
-					return err
-				}
-			}
-		}
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
@@ -1153,6 +1146,171 @@ func (q *transactionService) RequestCancellation(
 	}
 	q.PublishNotifications(ctx, notificationIDs...)
 	return response, nil
+}
+
+// cancelUnpaid cancels an unpaid order in tx: the wallet and points it took go back, the buyer is notified, and its
+// payment is voided at the gateway while it can still be paid (Xendit's request cancelled, DOKU's virtual account
+// deleted; Kasera has no way, so a late payment is given back by receiveLatePayment).
+func (q *transactionService) cancelUnpaid(
+	ctx context.Context,
+	tx pgx.Tx,
+	transaction *models.Transaction,
+	cancelledBy *uuid.UUID,
+	now time.Time,
+) ([]uuid.UUID, error) {
+	ctxt := "TransactionService-cancelUnpaid"
+	transaction.Status = models.TransactionStatusCancelled
+	transaction.SubStatus = models.TransactionStatusCancelled
+	transaction.CancelledAt = new(models.NanoTime{Time: now})
+	transaction.CancelledBy = cancelledBy
+	if transaction.PaymentStatus != nil && *transaction.PaymentStatus == models.PaymentStatusPending {
+		transaction.PaymentStatus = new(models.PaymentStatusCancelled)
+		if cancelledBy == nil {
+			transaction.PaymentStatus = new(models.PaymentStatusExpired)
+		}
+	}
+	if _, err := q.transactionRepository.UpdateTransaction(ctx, tx, transaction); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateTransaction")
+		return nil, err
+	}
+	if err := q.refundBalances(ctx, tx, transaction, now); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRefundBalances")
+		return nil, err
+	}
+	createdBy := transaction.UserID
+	if cancelledBy != nil {
+		createdBy = *cancelledBy
+	}
+	notificationIDs, err := q.NotifyTransaction(ctx, tx, transaction, models.TransactionEventCancelled, createdBy)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNotifyTransaction")
+		return nil, err
+	}
+	if transaction.PaymentGateway != nil && transaction.PaymentReference != nil &&
+		transaction.PaymentDueDate != nil &&
+		transaction.PaymentDueDate.After(now) {
+		if gateway, ok := q.paymentGateways[*transaction.PaymentGateway]; ok {
+			if err = gateway.Void(ctx, *transaction.PaymentReference, transaction.ID.String()); err != nil {
+				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrVoid")
+				return nil, err
+			}
+		}
+	}
+	return notificationIDs, nil
+}
+
+func (q *transactionService) FindUnshippedPaidTransactions(ctx context.Context, userID uuid.UUID) ([]*models.Transaction, error) {
+	ctxt := "TransactionService-FindUnshippedPaidTransactions"
+	transactions, _, _, err := q.transactionRepository.FindTransactions(
+		ctx,
+		models.NewTransactionFilter().
+			WithUserIDs(userID).
+			WithTransactionStatuses(models.TransactionStatusPaid, models.TransactionStatusProcessed),
+	)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindTransactions")
+	}
+	return transactions, err
+}
+
+func (q *transactionService) CancelUnpaidTransactions(ctx context.Context, tx pgx.Tx, userID, cancelledBy uuid.UUID) ([]uuid.UUID, error) {
+	ctxt := "TransactionService-CancelUnpaidTransactions"
+	transactions, _, _, err := q.transactionRepository.FindTransactions(
+		ctx,
+		models.NewTransactionFilter().
+			WithUserIDs(userID).
+			WithTransactionStatuses(models.TransactionStatusPending),
+	)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindTransactions")
+		return nil, err
+	}
+	now := time.Now().In(time.Local)
+	var notificationIDs []uuid.UUID
+	for _, transaction := range transactions {
+		// locked, so a payment arriving meanwhile waits and finds it cancelled (a late payment)
+		locked, err := q.transactionRepository.LockTransaction(ctx, tx, models.NewTransactionFilter().WithTransactionIDs(transaction.ID))
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockTransaction")
+			return nil, err
+		}
+		if locked.Status != models.TransactionStatusPending {
+			continue
+		}
+		ids, err := q.cancelUnpaid(ctx, tx, locked, &cancelledBy, now)
+		if err != nil {
+			return nil, err
+		}
+		notificationIDs = append(notificationIDs, ids...)
+	}
+	return notificationIDs, nil
+}
+
+// receiveLatePayment keeps a payment that came for a cancelled, unpaid order on it (paid_at after cancelled_at marks
+// it), and gives it back: to an active buyer's wallet (a cancellation refund, the buyer notified); for a buyer no
+// longer active (deactivated or deleted), whose wallet can't be paid out, the sellers are notified to refund it
+// outside the app.
+func (q *transactionService) receiveLatePayment(
+	ctx context.Context,
+	tx pgx.Tx,
+	transaction *models.Transaction,
+	notification *externals.PaymentNotification,
+) error {
+	ctxt := "TransactionService-receiveLatePayment"
+	if notification.Amount != transaction.PaymentAmount {
+		helper.Log(ctx, slog.LevelWarn, ErrPaymentMismatch.Error(), ctxt, "ErrPaymentAmount")
+		return ErrPaymentMismatch
+	}
+	buyer, err := q.userRepository.LockUser(ctx, tx, transaction.UserID)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockUser")
+		return err
+	}
+	now := time.Now()
+	transaction.PaidAt = new(models.NanoTime{Time: notification.PaidAt.In(time.Local)})
+	transaction.PaymentNotificationID = &notification.ID
+	transaction.PaymentFee = notification.Fee
+	transaction.PaymentStatus = new(models.PaymentStatusPaid)
+	transaction.UpdatedAt = models.NanoTime{Time: now}
+	event := models.TransactionEventLatePaymentReceived
+	if buyer.Status == models.UserStatusActive {
+		event = models.TransactionEventLatePaymentRefunded
+		if _, err = q.userRepository.AddUserBalances(ctx, tx, buyer.ID, 0, transaction.PaymentAmount, now); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
+			return err
+		}
+		if _, err = q.walletRepository.CreateWallet(ctx, tx, &models.Wallet{
+			UserID:             buyer.ID,
+			WalletTransferType: models.WalletTransferTypeCancellationRefund,
+			TransactionID:      &transaction.ID,
+			Amount:             transaction.PaymentAmount,
+			Description:        helper.Sprintf("Pengembalian pembayaran transaksi %s yang masuk setelah dibatalkan", transaction.ReferenceNumber),
+			CreatedAt:          models.NanoTime{Time: now},
+		}); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateWallet")
+			return err
+		}
+		// the transaction keeps what its cancellation gave back, as its ledger rows add up to
+		transaction.CancellationRefund += transaction.PaymentAmount
+	}
+	update := *transaction
+	update.Items = nil // its items are unchanged
+	response, err := q.transactionRepository.UpdateTransaction(ctx, tx, &update)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateTransaction")
+		return err
+	}
+	notificationIDs, err := q.NotifyTransaction(ctx, tx, response, event, response.UserID)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNotifyTransaction")
+		return err
+	}
+	if err = tx.Commit(ctx); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		return err
+	}
+	q.PublishNotifications(ctx, notificationIDs...)
+	return nil
 }
 
 func (q *transactionService) CancelTransaction(

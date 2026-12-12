@@ -33,11 +33,15 @@ const (
 	TransactionEventReceived              TransactionEvent = "received"
 	TransactionEventComplained            TransactionEvent = "complained"
 	TransactionEventAutoCompleted         TransactionEvent = "auto_completed"
+	// a payment came for a cancelled order whose buyer is no longer active: refunded by the sellers, outside the app
+	TransactionEventLatePaymentReceived TransactionEvent = "late_payment_received"
 	// to the buyer
 	TransactionEventProcessed TransactionEvent = "processed"
 	TransactionEventShipped   TransactionEvent = "shipped"
 	TransactionEventCompleted TransactionEvent = "completed"
 	TransactionEventCancelled TransactionEvent = "cancelled"
+	// a payment came for the buyer's cancelled order: given back to their wallet
+	TransactionEventLatePaymentRefunded TransactionEvent = "late_payment_refunded"
 )
 
 type TransactionStatus uint8
