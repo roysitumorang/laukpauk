@@ -8,7 +8,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 7bce485a9c34eeb6609715dd48c4244484813b02
+          ref: 48f8ed360a35e16f84a9d48a4c1affe17414752f
       - run: sudo apt-get update >/dev/null && sudo apt-get install -y libwebp-dev >/dev/null
       - uses: actions/setup-go@v5
         with:
