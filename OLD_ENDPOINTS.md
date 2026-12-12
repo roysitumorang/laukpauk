@@ -44,6 +44,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 | Method | Path | JWT required | App method |
 |---|---|---|---|
 | DELETE | `buyer/users/sign_out` | yes | `AccountApi.signOut` |
+| DELETE | `buyer/users/me` | yes | `AccountApi.deleteAccount` |
 | PUT | `buyer/users/password` | yes | `AccountApi.changePassword` |
 | POST | `buyer/users/mobile_phone/change` | yes | `AccountApi.changeMobilePhone` |
 | POST | `buyer/users/mobile_phone/change/confirm` | yes | `AccountApi.confirmMobilePhoneChange` |
@@ -123,6 +124,43 @@ Authorization: Bearer <JWT>
 
 Response: `204 No Content`.
 
+### `DELETE buyer/users/me`
+
+App method: `AccountApi.deleteAccount`.
+
+"Hapus Akun" in Profil Saya's menu (Google Play's account deletion, [laukpauk#179](https://github.com/roysitumorang/laukpauk/pull/179)). The dialog says:
+- what is deleted: name, number, username, photo, saved addresses, sessions;
+- what is kept as transaction records, without personal data: orders, wallet, points, payouts;
+- the conditions;
+- that the number can't sign up again for a while.
+
+It then asks for the password. Body: `password`, the base64 of the password's UTF-8 bytes, like sign-in's.
+
+| Answer | When | The app shows |
+|---|---|---|
+| `204` | deleted: the account is anonymized, and every JWT of it deleted (the device's push target with them) | "Akun Anda sudah dihapus.", then clears the session like sign-out and opens Home |
+| `422 password: invalid` | a wrong password (no lockout, like the password change) | "Password Anda salah." |
+| `422 password: not set` | an account without a password | to delete it on the web page |
+| `422 transactions: an order is still open` | an order not completed or cancelled | to wait until every order is done |
+| `422 payouts: a payout is still pending` | a payout waiting for the seller | to wait for it |
+| `422 wallet: not empty, request a payout first` | money in the wallet | to pay it out first (Histori Dompet) |
+
+"Hapus lewat situs" opens the backend's web page `/hapus-akun`, which needs no app or password: the number or username, then a code sent from the account's WhatsApp. That page is also the deletion link in Play Console. A deleted account's number can't sign up (`POST buyer/users`) or become a buyer's new number (`POST buyer/users/mobile_phone/change`) for the setting's `deleted_mobile_phone_block_in_days`: `422 mobile_phone: blocked after account deletion`.
+
+Request:
+
+```http
+DELETE buyer/users/me
+Authorization: Bearer <JWT>
+Content-Type: application/json
+
+{
+  "password": "cmFoYXNpYTEyMw=="
+}
+```
+
+Response: `204 No Content`.
+
 ### `PUT buyer/users/password`
 
 App method: `AccountApi.changePassword`.
@@ -156,6 +194,7 @@ Asks to change the signed-in buyer's mobile phone, from the profile screen. Body
 | `422 current_password: invalid` | a wrong password |
 | `422 mobile_phone: is the current one` | the number is the buyer's own |
 | `422 mobile_phone: already exists` | another account has the number |
+| `422 mobile_phone: blocked after account deletion` | the number of an account deleted within the setting's `deleted_mobile_phone_block_in_days` |
 | `400 mobile_phone: is invalid` | not a valid phone number |
 
 Request:
@@ -455,7 +494,7 @@ Response while waiting:
 
 App method: `AuthApi.signUp`.
 
-Buyer registration. Body: `name`, `username`, `mobile_phone`, `password` (base64 of the UTF-8 password) and `referral_code` (all strings). Answers `201` with the new user, shaped like `user` of sign-in, inside the backend's `data` envelope; the app then signs in with the same phone number and password. A 4xx status carries the reason in `message` (e.g. a taken mobile phone or username).
+Buyer registration. Body: `name`, `username`, `mobile_phone`, `password` (base64 of the UTF-8 password) and `referral_code` (all strings). Answers `201` with the new user, shaped like `user` of sign-in, inside the backend's `data` envelope; the app then signs in with the same phone number and password. A 4xx status carries the reason in `message` (e.g. a taken mobile phone or username, or `422 mobile_phone: blocked after account deletion` for the number of an account deleted within the setting's `deleted_mobile_phone_block_in_days`).
 
 Request:
 
