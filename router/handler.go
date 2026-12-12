@@ -30,6 +30,7 @@ type Service struct {
 	FcmClient                 *externals.FcmClient
 	WhatsappClient            *externals.WhatsappClient
 	RoutesApiClient           *externals.RoutesApiClient
+	GoogleMapsClient          *externals.GoogleMapsClient
 	Storage                   fiber.Storage
 	UserService               services.UserService
 	AccountDeletionService    services.AccountDeletionService
@@ -119,6 +120,12 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		os.Getenv("WHATSAPP_ACCESS_TOKEN"),
 		os.Getenv("WHATSAPP_APP_SECRET"),
 		os.Getenv("WHATSAPP_WEBHOOK_VERIFY_TOKEN"),
+		externalApiCallTimeoutDuration,
+	)
+	googleMapsClient := externals.NewGoogleMapsClient(
+		os.Getenv("GOOGLE_GEOCODING_API_ENDPOINT"),
+		os.Getenv("GOOGLE_PLACES_API_ENDPOINT"),
+		os.Getenv("GOOGLE_API_KEY"),
 		externalApiCallTimeoutDuration,
 	)
 	routesApiClient := externals.NewRoutesApiClient(
@@ -284,6 +291,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		FcmClient:                 fcmClient,
 		WhatsappClient:            whatsappClient,
 		RoutesApiClient:           routesApiClient,
+		GoogleMapsClient:          googleMapsClient,
 		Storage:                   storage,
 		UserService:               userService,
 		AccountDeletionService:    accountDeletionService,
