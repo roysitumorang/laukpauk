@@ -26,7 +26,7 @@ import { ownPasswordForm, ownProfileForm, renderUsers } from './pages/users.js';
 import { renderPasswordReset } from './pages/password-reset.js';
 import { renderMobilePhone } from './pages/mobile-phone.js';
 import { renderUnlock } from './pages/unlock.js';
-import { startPush, stopPush } from './push.js';
+import { forgetPush, startPush, stopPush } from './push.js';
 
 const PUBLIC_ROUTES = new Set(['/login', '/unlock', '/password_reset']);
 let pushStarted = false;
@@ -109,7 +109,18 @@ route('/mobile_phone', renderMobilePhone);
 fallback(() => mount(html`<div class="text-center py-5"><h1 class="h4">Halaman tidak ditemukan</h1>
   <a class="btn btn-success mt-2" href="#/transactions">Ke daftar transaksi</a></div>`));
 
-setUnauthorizedHandler(redirectToLogin);
+// the backend refused the session: cleared like a sign-out, then Login (back to this page after signing in)
+setUnauthorizedHandler(() => {
+  const onLogin = PUBLIC_ROUTES.has(currentPath());
+  if (!onLogin) forgetPush();
+  clearSession();
+  setBadge(0);
+  pushStarted = false;
+  if (onLogin) return;
+  showChrome(false);
+  redirectToLogin();
+  toast('Sesi Anda sudah berakhir. Silakan masuk lagi.', 'warning');
+});
 // the session's user may predate the owner changing the number: refresh it, and the guard takes over
 setUnconfirmedHandler(async () => {
   const me = await api.get('/v1/seller/users/me').catch(() => null);

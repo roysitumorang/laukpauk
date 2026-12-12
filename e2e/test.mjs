@@ -2666,6 +2666,29 @@ await step('payments (Kasera active): channels synced, checkout asks Kasera, its
   }
 });
 
+await step('a session the backend refuses ("missing or invalid API key") is cleared and Login shown; signing in returns to the page', async () => {
+  const token = await page.evaluate(() => JSON.parse(localStorage.getItem('laukpauk.seller.session')).token);
+  const { sub } = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString());
+  // signed out elsewhere: the token's row is gone
+  sql(`DELETE FROM json_web_tokens WHERE id = '${sub}'`);
+  const refused = await apiAs(token, 'GET', '/v1/seller/users/me');
+  await page.goto(APP + '#/vouchers');
+  await page.waitForURL(/#\/login\?next=%2Fvouchers/);
+  await page.getByText('Sesi Anda sudah berakhir. Silakan masuk lagi.').waitFor();
+  const state = await page.evaluate(() => ({
+    stored: localStorage.getItem('laukpauk.seller.session'),
+    topbarHidden: document.getElementById('topbar').classList.contains('d-none'),
+    rawError: /missing or invalid/i.test(document.getElementById('toasts').innerText),
+  }));
+  console.log(`   refused: ${refused.status} ${refused.json?.message}; ${JSON.stringify(state)}`);
+  if (refused.status !== 401 || state.stored !== null || !state.topbarHidden || state.rawError) throw new Error('the refused session was not cleared cleanly');
+  await page.getByLabel('Username atau nomor HP').fill(LOGIN);
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: 'Masuk' }).click();
+  await page.waitForURL(/#\/vouchers$/);
+  await page.locator('#currentUser', { hasText: 'Ben' }).waitFor();
+});
+
 await step('signs out', async () => {
   await page.getByRole('button', { name: 'Keluar' }).click();
   await page.waitForURL(/#\/login/);

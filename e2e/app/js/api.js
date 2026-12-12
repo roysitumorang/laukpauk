@@ -1,6 +1,6 @@
 // Thin client for the laukpauk backend. Every response is an envelope
 // { status_code, status, message, data, ... }; requests return its data.
-import { clearSession, getToken } from './auth.js';
+import { getToken } from './auth.js';
 
 const BASE_URL = (window.APP_CONFIG?.apiBaseUrl ?? '').replace(/\/+$/, '');
 
@@ -53,9 +53,10 @@ export async function request(method, path, { query, json, file, auth = true, wi
     headers['Content-Type'] = 'application/json';
     body = JSON.stringify(json);
   }
+  let sentToken = null;
   if (auth) {
-    const token = getToken();
-    if (token) headers.Authorization = `Bearer ${token}`;
+    sentToken = getToken();
+    if (sentToken) headers.Authorization = `Bearer ${sentToken}`;
   }
 
   let response;
@@ -71,9 +72,12 @@ export async function request(method, path, { query, json, file, auth = true, wi
     envelope = await response.json().catch(() => null);
   }
   if (!response.ok) {
+    // the backend's JWT check ("missing or invalid API key", "JWT is expired", ...): the session is over. The
+    // handler runs once per session (later refusals of the same token find it gone); the request never settles,
+    // so the page being left shows no error of its own.
     if (response.status === 401 && auth) {
-      clearSession();
-      onUnauthorized();
+      if (!sentToken || sentToken === getToken()) onUnauthorized();
+      return new Promise(() => {});
     }
     if (response.status === 403 && envelope?.message === 'mobile phone not confirmed') {
       onUnconfirmed();

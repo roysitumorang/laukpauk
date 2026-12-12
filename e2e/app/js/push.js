@@ -1,5 +1,5 @@
 import { initializeApp } from '../vendor/firebase/firebase-app.js';
-import { getId, getInstallations } from '../vendor/firebase/firebase-installations.js';
+import { deleteInstallations, getId, getInstallations } from '../vendor/firebase/firebase-installations.js';
 import { getMessaging, isSupported, onMessage, onRegistered, register } from '../vendor/firebase/firebase-messaging.js';
 import { api } from './api.js';
 import { isSignedIn } from './auth.js';
@@ -42,6 +42,17 @@ export async function startPush() {
     await register(messaging, { vapidKey, serviceWorkerRegistration });
   } catch (error) {
     console.warn('Push notifications unavailable:', error);
+  }
+}
+
+// The backend refused the session: its notification target can't be removed without a JWT, so this browser's
+// FID is deleted instead and the old session's pushes stop reaching it (the next sign-in registers a new one).
+export async function forgetPush() {
+  if (!app) return;
+  try {
+    await deleteInstallations(getInstallations(app));
+  } catch (error) {
+    console.warn('Push notifications: installation not deleted:', error);
   }
 }
 

@@ -28,7 +28,7 @@ jobs:
           path: probe-src
       - uses: actions/checkout@v4
         with:
-          ref: e5b3aa122e110ab1370cee521484f61e8710ecc9
+          ref: fc4cdcb5f08a36e094548c544831b37c95ae07a4
           path: backend
       - run: sudo apt-get update >/dev/null && sudo apt-get install -y libwebp-dev postgresql-client >/dev/null
       - uses: actions/setup-go@v5
