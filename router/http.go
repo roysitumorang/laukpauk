@@ -375,6 +375,7 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 	controllers.NewUserController(
 		q.UserService,
 		q.AccountDeletionService,
+		q.TransactionService,
 		q.JsonWebTokenService,
 		q.MessageService,
 		q.NotificationService,

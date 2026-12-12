@@ -24,6 +24,7 @@ import (
 
 type userController struct {
 	userService            services.UserService
+	transactionService     services.TransactionService
 	accountDeletionService services.AccountDeletionService
 	jsonWebTokenService    services.JsonWebTokenService
 	messageService         services.MessageService
@@ -36,6 +37,7 @@ type userController struct {
 func NewUserController(
 	userService services.UserService,
 	accountDeletionService services.AccountDeletionService,
+	transactionService services.TransactionService,
 	jsonWebTokenService services.JsonWebTokenService,
 	messageService services.MessageService,
 	notificationService services.NotificationService,
@@ -45,6 +47,7 @@ func NewUserController(
 ) *userController {
 	return &userController{
 		accountDeletionService: accountDeletionService,
+		transactionService:     transactionService,
 		settingService:         settingService,
 		photoService:           photoService,
 		userService:            userService,
@@ -2417,6 +2420,26 @@ func (q *userController) V1SellerDeactivate(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	// a buyer's paid orders not shipped yet are the seller's to settle first (cancel with a refund, or ship): a
+	// refund to a deactivated buyer's wallet couldn't be paid out
+	if user.Role == models.RoleBuyer {
+		unshipped, err := q.transactionService.FindUnshippedPaidTransactions(ctx, user.ID)
+		if err != nil {
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+		if len(unshipped) > 0 {
+			orders := make([]fiber.Map, len(unshipped))
+			for i, transaction := range unshipped {
+				orders[i] = fiber.Map{"id": transaction.ID, "reference_number": transaction.ReferenceNumber, "status": transaction.Status}
+			}
+			return helper.NewResponse(fiber.StatusConflict).
+				SetMessage("transactions: paid orders not shipped yet").
+				SetData(orders).
+				JSON(c)
+		}
+	}
 	now := models.NanoTime{Time: time.Now()}
 	user.Status = models.UserStatusDeactivated
 	user.DeactivatedBy = &currentUser.ID
@@ -2439,9 +2462,27 @@ func (q *userController) V1SellerDeactivate(c fiber.Ctx) (err error) {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
 		}
 	}(ctx)
+	// a buyer's unpaid orders are cancelled (their payments voided where the gateway can) before the account is
+	// locked below: payments lock an order before its buyer
+	var notificationIDs []uuid.UUID
+	if user.Role == models.RoleBuyer {
+		if notificationIDs, err = q.transactionService.CancelUnpaidTransactions(ctx, tx, user.ID, currentUser.ID); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCancelUnpaidTransactions")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+	}
 	response, err := q.userService.UpdateUser(ctx, tx, user)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	// its sessions end, and with them its devices' notification targets: reactivating doesn't revive them
+	if _, err = q.jsonWebTokenService.DeleteJsonWebToken(ctx, tx, models.NewJsonWebTokenFilter().WithUserIDs(user.ID)); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteJsonWebToken")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
 			JSON(c)
@@ -2452,6 +2493,7 @@ func (q *userController) V1SellerDeactivate(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	q.transactionService.PublishNotifications(ctx, notificationIDs...)
 	return helper.NewResponse(fiber.StatusOK).
 		SetMessage("user deactivated successfully").
 		SetData(response).
