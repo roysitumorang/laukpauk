@@ -21,14 +21,22 @@ import (
 
 type UserRepository interface {
 	// AnonymizeUser turns a buyer account into a deleted one (status deleted): no name, mobile phone, username,
-	// password, referral code, sign-in details or code of theirs, the default photo.
+	// password, referral code, sign-in details or code of theirs, the default photo; the number kept only as
+	// mobilePhoneHash.
 	AnonymizeUser(
 		ctx context.Context,
 		tx pgx.Tx,
 		userID uuid.UUID,
+		mobilePhoneHash,
 		photo string,
 		now models.NanoTime,
 	) error
+	// DeletedMobilePhoneExists answers whether an account with this number's hash was deleted at or after since.
+	DeletedMobilePhoneExists(
+		ctx context.Context,
+		mobilePhoneHash string,
+		since models.NanoTime,
+	) (bool, error)
 	FindUsers(
 		ctx context.Context,
 		request *models.UserFilter,
@@ -448,16 +456,17 @@ func (q *userRepository) buildCondition(request *models.UserFilter, sb *strings.
 		conds = append(conds, "locked_at IS NOT NULL")
 	}
 	if len(request.ReferralCodes) > 0 {
+		// a blank code (sellers', deleted accounts') never matches
 		sb.Reset()
-		_, _ = sb.WriteString("referral_code IN (")
-		for i, referralCodes := range request.ReferralCodes {
-			params = append(params, referralCodes)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
+		_, _ = sb.WriteString("referral_code IN (''")
+		for _, referralCode := range request.ReferralCodes {
+			if referralCode = strings.TrimSpace(referralCode); referralCode == "" {
+				continue
 			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
+			params = append(params, referralCode)
+			_, _ = fmt.Fprintf(sb, ",$%d", len(params))
 		}
-		_, _ = sb.WriteString(")")
+		_, _ = sb.WriteString(") AND referral_code <> ''")
 		conds = append(conds, sb.String())
 	}
 	if request.Login != "" {
@@ -485,7 +494,7 @@ func (q *userRepository) buildCondition(request *models.UserFilter, sb *strings.
 	if request.Username != "" {
 		params = append(params, request.Username)
 		sb.Reset()
-		_, _ = fmt.Fprintf(sb, "username = $%d", len(params))
+		_, _ = fmt.Fprintf(sb, "username = $%d AND username <> ''", len(params))
 		conds = append(conds, sb.String())
 	}
 	if request.MobilePhone != "" {
@@ -1582,6 +1591,7 @@ func (q *userRepository) AnonymizeUser(
 	ctx context.Context,
 	tx pgx.Tx,
 	userID uuid.UUID,
+	mobilePhoneHash,
 	photo string,
 	now models.NanoTime,
 ) error {
@@ -1595,7 +1605,7 @@ func (q *userRepository) AnonymizeUser(
 			, mobile_phone = 'deleted:' || id::text
 			, unconfirmed_mobile_phone = NULL
 			, mobile_phone_confirmed_at = NULL
-			, username = NULL
+			, username = ''
 			, encrypted_password = NULL
 			, password_changed_at = NULL
 			, current_sign_in_ip = NULL
@@ -1608,20 +1618,47 @@ func (q *userRepository) AnonymizeUser(
 			, otp_challenge = NULL
 			, otp_confirmed_at = NULL
 			, photo = $3
-			, referral_code = NULL
+			, referral_code = ''
 			, updated_by = id
 			, updated_at = $4
 			, deactivated_by = id
 			, deactivated_at = $4
 			, deactivation_reason = 'account deleted'
+			, deleted_mobile_phone_hash = $5
 		WHERE id = $1`,
 		userID,
 		models.UserStatusDeleted,
 		photo,
 		now,
+		mobilePhoneHash,
 	); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 		return err
 	}
 	return nil
+}
+
+func (q *userRepository) DeletedMobilePhoneExists(
+	ctx context.Context,
+	mobilePhoneHash string,
+	since models.NanoTime,
+) (bool, error) {
+	ctxt := "UserRepository-DeletedMobilePhoneExists"
+	var exists bool
+	if err := q.dbRead.QueryRow(
+		ctx,
+		`SELECT EXISTS (
+			SELECT 1
+			FROM users
+			WHERE deleted_mobile_phone_hash = $1
+				AND deleted_mobile_phone_hash <> ''
+				AND deactivated_at >= $2
+		)`,
+		mobilePhoneHash,
+		since,
+	).Scan(&exists); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		return false, err
+	}
+	return exists, nil
 }

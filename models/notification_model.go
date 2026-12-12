@@ -66,7 +66,7 @@ type Notification struct {
 type NotificationRecipient struct {
 	ID          uuid.UUID `json:"id"`
 	Name        string    `json:"name"`
-	Username    *string   `json:"username"`
+	Username    string    `json:"username"`
 	MobilePhone string    `json:"mobile_phone"`
 }
 

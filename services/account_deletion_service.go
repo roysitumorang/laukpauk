@@ -33,14 +33,13 @@ type (
 	}
 
 	accountDeletionService struct {
-		userRepository               repositories.UserRepository
-		transactionRepository        repositories.TransactionRepository
-		payoutRepository             repositories.PayoutRepository
-		deliveryAddressRepository    repositories.DeliveryAddressRepository
-		jsonWebTokenRepository       repositories.JsonWebTokenRepository
-		photoRepository              repositories.PhotoRepository
-		settingRepository            repositories.SettingRepository
-		deletedMobilePhoneRepository repositories.DeletedMobilePhoneRepository
+		userRepository            repositories.UserRepository
+		transactionRepository     repositories.TransactionRepository
+		payoutRepository          repositories.PayoutRepository
+		deliveryAddressRepository repositories.DeliveryAddressRepository
+		jsonWebTokenRepository    repositories.JsonWebTokenRepository
+		photoRepository           repositories.PhotoRepository
+		settingRepository         repositories.SettingRepository
 	}
 )
 
@@ -52,17 +51,15 @@ func NewAccountDeletionService(
 	jsonWebTokenRepository repositories.JsonWebTokenRepository,
 	photoRepository repositories.PhotoRepository,
 	settingRepository repositories.SettingRepository,
-	deletedMobilePhoneRepository repositories.DeletedMobilePhoneRepository,
 ) AccountDeletionService {
 	return &accountDeletionService{
-		userRepository:               userRepository,
-		transactionRepository:        transactionRepository,
-		payoutRepository:             payoutRepository,
-		deliveryAddressRepository:    deliveryAddressRepository,
-		jsonWebTokenRepository:       jsonWebTokenRepository,
-		photoRepository:              photoRepository,
-		settingRepository:            settingRepository,
-		deletedMobilePhoneRepository: deletedMobilePhoneRepository,
+		userRepository:            userRepository,
+		transactionRepository:     transactionRepository,
+		payoutRepository:          payoutRepository,
+		deliveryAddressRepository: deliveryAddressRepository,
+		jsonWebTokenRepository:    jsonWebTokenRepository,
+		photoRepository:           photoRepository,
+		settingRepository:         settingRepository,
 	}
 }
 
@@ -82,7 +79,7 @@ func (q *accountDeletionService) MobilePhoneBlocked(ctx context.Context, mobileP
 		return false, nil
 	}
 	since := time.Now().AddDate(0, 0, -int(setting.DeletedMobilePhoneBlockInDays))
-	blocked, err := q.deletedMobilePhoneRepository.DeletedMobilePhoneExists(ctx, mobilePhoneHash(mobilePhone), models.NanoTime{Time: since})
+	blocked, err := q.userRepository.DeletedMobilePhoneExists(ctx, mobilePhoneHash(mobilePhone), models.NanoTime{Time: since})
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeletedMobilePhoneExists")
 	}
@@ -141,10 +138,6 @@ func (q *accountDeletionService) DeleteBuyer(ctx context.Context, userID uuid.UU
 		return err
 	}
 	now := models.NanoTime{Time: time.Now()}
-	if err = q.deletedMobilePhoneRepository.CreateDeletedMobilePhone(ctx, tx, mobilePhoneHash(user.MobilePhone), now); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateDeletedMobilePhone")
-		return err
-	}
 	keptAddressIDs, err := q.transactionRepository.FindDeliveryAddressIDs(ctx, tx, userID)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDeliveryAddressIDs")
@@ -187,7 +180,7 @@ func (q *accountDeletionService) DeleteBuyer(ctx context.Context, userID uuid.UU
 		}
 		removedFiles = append(removedFiles, photo.Filename)
 	}
-	if err = q.userRepository.AnonymizeUser(ctx, tx, userID, setting.BuyerDefaultPhoto, now); err != nil {
+	if err = q.userRepository.AnonymizeUser(ctx, tx, userID, mobilePhoneHash(user.MobilePhone), setting.BuyerDefaultPhoto, now); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAnonymizeUser")
 		return err
 	}
