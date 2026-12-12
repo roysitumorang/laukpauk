@@ -150,8 +150,7 @@ func TestDokuCreateAndVoid(t *testing.T) {
 	keys := newDokuTestKeys(t)
 	tokens := 0
 	var created, deleted map[string]any
-	var server *httptest.Server
-	server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {

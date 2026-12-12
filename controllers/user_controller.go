@@ -309,11 +309,12 @@ func (q *userController) signIn(c fiber.Ctx, role, ctxt string) error {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	response.Photo = response.PhotoPath(c.BaseURL())
 	return helper.NewResponse(fiber.StatusCreated).
 		SetData(models.SignInResponse{
 			IDToken:   tokenString,
 			ExpiredAt: jsonWebToken.ExpiredAt,
-			User:      buyerPhotoURL(c, response),
+			User:      response,
 		}).
 		JSON(c)
 }
@@ -339,15 +340,8 @@ func (q *userController) updateMe(c fiber.Ctx, role, ctxt string) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	user, err := q.userService.FindUser(ctx, models.NewUserFilter().WithUserIDs(currentUser.ID))
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
-			JSON(c)
-	}
 	if request.Photo == "" {
-		request.Photo = user.Photo
+		request.Photo = currentUser.Photo
 	}
 	setting, err := q.settingService.FindSetting(ctx)
 	if errors.Is(err, models.ErrSettingNotFound) {
@@ -366,11 +360,11 @@ func (q *userController) updateMe(c fiber.Ctx, role, ctxt string) (err error) {
 		defaultPhoto = setting.BuyerDefaultPhoto
 	}
 	var filenames []string
-	if user.Photo != defaultPhoto {
-		filenames = append(filenames, user.Photo)
+	if currentUser.Photo != defaultPhoto {
+		filenames = append(filenames, currentUser.Photo)
 	}
 	if request.Photo != defaultPhoto &&
-		request.Photo != user.Photo {
+		request.Photo != currentUser.Photo {
 		filenames = append(filenames, request.Photo)
 	}
 	var photos []*models.Photo
@@ -380,7 +374,7 @@ func (q *userController) updateMe(c fiber.Ctx, role, ctxt string) (err error) {
 			models.NewPhotoFilter().
 				WithRecordStatuses(models.RecordStatusActive).
 				WithTableNames("users").
-				WithTableIDs(user.ID).
+				WithTableIDs(currentUser.ID).
 				WithFilenames(filenames...),
 		); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPhotos")
@@ -388,12 +382,12 @@ func (q *userController) updateMe(c fiber.Ctx, role, ctxt string) (err error) {
 				SetMessage(err.Error()).
 				JSON(c)
 		}
-		if request.Photo != defaultPhoto && request.Photo != user.Photo {
+		if request.Photo != defaultPhoto && request.Photo != currentUser.Photo {
 			// a new photo is one this user uploaded, or one already theirs
 			var found bool
 			for _, photo := range photos {
 				if found = photo.Filename == request.Photo &&
-					(photo.CreatedBy == user.ID || (photo.TableID != nil && *photo.TableID == user.ID)); found {
+					(photo.CreatedBy == currentUser.ID || (photo.TableID != nil && *photo.TableID == currentUser.ID)); found {
 					break
 				}
 			}
@@ -408,7 +402,7 @@ func (q *userController) updateMe(c fiber.Ctx, role, ctxt string) (err error) {
 		ctx,
 		models.NewUserFilter().
 			WithUsername(request.Username).
-			WithExcludedUserIDs(user.ID),
+			WithExcludedUserIDs(currentUser.ID),
 	)
 	if err == nil {
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
@@ -421,14 +415,14 @@ func (q *userController) updateMe(c fiber.Ctx, role, ctxt string) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	currentPhoto := user.Photo
+	currentPhoto := currentUser.Photo
 	now := models.NanoTime{Time: time.Now()}
-	user.Name = request.Name
-	user.Username = &request.Username
-	user.Photo = request.Photo
-	user.UpdatedBy = &user.ID
-	user.UpdatedAt = now
-	if err = user.Validate(); err != nil {
+	currentUser.Name = request.Name
+	currentUser.Username = &request.Username
+	currentUser.Photo = request.Photo
+	currentUser.UpdatedBy = &currentUser.ID
+	currentUser.UpdatedAt = now
+	if err = currentUser.Validate(); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
 		return helper.NewResponse(fiber.StatusBadRequest).
 			SetMessage(err.Error()).
@@ -449,7 +443,7 @@ func (q *userController) updateMe(c fiber.Ctx, role, ctxt string) (err error) {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
 		}
 	}(ctx)
-	response, err := q.userService.UpdateUser(ctx, tx, user)
+	response, err := q.userService.UpdateUser(ctx, tx, currentUser)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
@@ -460,11 +454,11 @@ func (q *userController) updateMe(c fiber.Ctx, role, ctxt string) (err error) {
 		for _, photo := range photos {
 			if photo.Filename != response.Photo {
 				photo.RecordStatus = models.RecordStatusDeleted
-				photo.DeletedBy = &user.ID
+				photo.DeletedBy = &currentUser.ID
 				photo.DeletedAt = &now
 			} else if photo.TableID == nil {
 				photo.TableID = &response.ID
-				photo.UpdatedBy = user.ID
+				photo.UpdatedBy = currentUser.ID
 				photo.UpdatedAt = now
 			}
 			if _, err = q.photoService.UpdatePhoto(ctx, tx, photo); err != nil {
@@ -481,9 +475,10 @@ func (q *userController) updateMe(c fiber.Ctx, role, ctxt string) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	response.Photo = response.PhotoPath(c.BaseURL())
 	return helper.NewResponse(fiber.StatusOK).
 		SetMessage("profile updated successfully").
-		SetData(buyerPhotoURL(c, response)).
+		SetData(response).
 		JSON(c)
 }
 
@@ -761,9 +756,10 @@ func (q *userController) V1BuyerSignUp(c fiber.Ctx) error {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	response.Photo = response.PhotoPath(c.BaseURL())
 	// the mobile phone is confirmed with a code the buyer sends from it (mobile_phone/confirmation), once signed in
 	return helper.NewResponse(fiber.StatusCreated).
-		SetData(buyerPhotoURL(c, response)).
+		SetData(response).
 		JSON(c)
 }
 
@@ -907,11 +903,12 @@ func (q *userController) signInWhatsapp(c fiber.Ctx, role, ctxt string) error {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	response.Photo = response.PhotoPath(c.BaseURL())
 	return helper.NewResponse(fiber.StatusCreated).
 		SetData(models.SignInResponse{
 			IDToken:   tokenString,
 			ExpiredAt: jsonWebToken.ExpiredAt,
-			User:      buyerPhotoURL(c, response),
+			User:      response,
 		}).
 		JSON(c)
 }
@@ -1236,8 +1233,9 @@ func (q *userController) resetPassword(c fiber.Ctx, role, ctxt string) error {
 
 func (q *userController) V1BuyerMe(c fiber.Ctx) error {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
+	currentUser.Photo = currentUser.PhotoPath(c.BaseURL())
 	return helper.NewResponse(fiber.StatusOK).
-		SetData(buyerPhotoURL(c, currentUser)).
+		SetData(currentUser).
 		JSON(c)
 }
 
@@ -1514,8 +1512,9 @@ func (q *userController) confirmMobilePhone(c fiber.Ctx, ctxt string) error {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	response.Photo = response.PhotoPath(c.BaseURL())
 	return helper.NewResponse(fiber.StatusOK).
-		SetData(buyerPhotoURL(c, response)).
+		SetData(response).
 		JSON(c)
 }
 
@@ -1712,8 +1711,9 @@ func (q *userController) confirmMobilePhoneChange(c fiber.Ctx, ctxt string) erro
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	response.Photo = response.PhotoPath(c.BaseURL())
 	return helper.NewResponse(fiber.StatusOK).
-		SetData(buyerPhotoURL(c, response)).
+		SetData(response).
 		JSON(c)
 }
 
@@ -2374,13 +2374,4 @@ func (q *userController) V1SellerActivate(c fiber.Ctx) (err error) {
 		SetMessage("user activated successfully").
 		SetData(response).
 		JSON(c)
-}
-
-// buyerPhotoURL sets a buyer's own account photo to a full URL, as every other buyer endpoint sends photos (Android
-// loads them as they are), and returns the user. Sellers keep the bare filename: the seller app sends it back on save.
-func buyerPhotoURL(c fiber.Ctx, user *models.User) *models.User {
-	if user != nil && user.Role == models.RoleBuyer && user.Photo != "" {
-		user.Photo = user.PhotoPath(c.BaseURL())
-	}
-	return user
 }
