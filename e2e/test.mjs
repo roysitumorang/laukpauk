@@ -340,7 +340,7 @@ await step('buyer product detail lists other_products of its category (API)', as
     const others = r.json?.data?.other_products ?? [];
     console.log(`   product ${id}: ${r.status}, ${others.length} other products (want ${want})`);
     if (r.status !== 200 || others.length !== want || want < 1) throw new Error('other_products count');
-    if (others.some((p) => p.id === id || p.category_id !== categoryId || !p.ready_stock || !p.photo.startsWith('http'))) throw new Error('other_products content');
+    if (others.some((p) => p.id === id || p.category_id !== categoryId || !p.ready_stock || p.photo.includes('/') || p.photo_url !== `http://localhost:19000/images/${p.photo}`)) throw new Error('other_products content');
   }
 });
 
@@ -2172,14 +2172,14 @@ await step('profile: a buyer edits their own profile and photo (API)', async () 
   const other = await upload('products');
   if (other.status !== 422 || other.json?.message !== 'table_name: invalid') throw new Error(`buyer upload to products: ${other.status}`);
   const saved = await apiAs(token, 'PUT', '/v1/buyer/users/me', { name: 'Tamu Baru', username: 'tamuref', photo: first.json.data.filename });
-  if (saved.status !== 200 || saved.json?.data?.name !== 'Tamu Baru' || saved.json?.data?.photo !== `http://localhost:19000/images/${first.json.data.filename}`) throw new Error(`buyer profile: ${saved.status} ${saved.json?.message}`);
+  if (saved.status !== 200 || saved.json?.data?.name !== 'Tamu Baru' || saved.json?.data?.photo !== first.json.data.filename || saved.json?.data?.photo_url !== `http://localhost:19000/images/${first.json.data.filename}`) throw new Error(`buyer profile: ${saved.status} ${saved.json?.message}`);
   const second = await upload('users');
   const replaced = await apiAs(token, 'PUT', '/v1/buyer/users/me', { name: 'Tamu Baru', username: 'tamuref', photo: second.json.data.filename });
   const statuses = sql(`SELECT string_agg(record_status::text, ',' ORDER BY created_at) FROM photos WHERE filename IN ('${first.json.data.filename}', '${second.json.data.filename}')`);
   console.log(`   buyer photos: ${replaced.status}, record_status of first,second ${statuses}`);
   if (replaced.status !== 200 || statuses !== '1,0') throw new Error('the replaced buyer photo was not deleted');
-  const me = (await apiAs(token, 'GET', '/v1/buyer/users/me')).json?.data?.photo;
-  const signIn = (await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login: 'tamuref', password: Buffer.from('rahasia123').toString('base64') })).json?.data?.user?.photo;
+  const me = (await apiAs(token, 'GET', '/v1/buyer/users/me')).json?.data?.photo_url;
+  const signIn = (await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login: 'tamuref', password: Buffer.from('rahasia123').toString('base64') })).json?.data?.user?.photo_url;
   console.log(`   buyer photo URLs: me ${me}; sign_in ${signIn}`);
   if (me !== `http://localhost:19000/images/${second.json.data.filename}` || signIn !== me) throw new Error('buyer photo is not a full URL');
   // a photo the buyer didn't upload, a taken username, and a profile without a photo keeping it
@@ -2189,7 +2189,7 @@ await step('profile: a buyer edits their own profile and photo (API)', async () 
   const kept = await apiAs(token, 'PUT', '/v1/buyer/users/me', { name: 'Tamu Referal', username: 'tamuref' });
   console.log(`   buyer profile refusals: ${stolen.status} ${stolen.json?.message}; ${taken.status} ${taken.json?.message}; kept photo ${kept.json?.data?.photo}`);
   if (stolen.status !== 422 || stolen.json?.message !== 'photo: not found' || taken.status !== 422 || taken.json?.message !== 'username: already exists'
-    || kept.status !== 200 || kept.json?.data?.photo !== `http://localhost:19000/images/${second.json.data.filename}`) throw new Error('buyer profile refusals');
+    || kept.status !== 200 || kept.json?.data?.photo !== second.json.data.filename) throw new Error('buyer profile refusals');
 });
 
 await step('cart: skip_unavailable leaves out a variant that is gone or out of stock (API)', async () => {
@@ -2305,7 +2305,7 @@ await step('promotions: a product promotion prices its items once per buyer, one
   const shown = list.find((p) => p.id === promotionId);
   const detail = (await apiAs(token, 'GET', `/v1/buyer/promotions/${promotionId}`)).json?.data;
   console.log(`   buyer list: ${list.length} promotions (codes ${list.filter((p) => p.promotion_type !== 1).length}); ours with ${shown?.items?.length} item(s), bought ${shown?.items?.[0]?.bought}; detail items ${detail?.items?.length}`);
-  if (!shown || list.some((p) => p.promotion_type !== 1 || p.code) || shown.items[0].id !== item.id || shown.items[0].bought !== false || !shown.items[0].product_photo.startsWith('http') || detail?.items?.length !== 1) throw new Error('the buyer promotions are wrong');
+  if (!shown || list.some((p) => p.promotion_type !== 1 || p.code) || shown.items[0].id !== item.id || shown.items[0].bought !== false || shown.items[0].product_photo.includes('/') || !shown.items[0].product_photo_url?.endsWith(`/images/${shown.items[0].product_photo}`) || detail?.items?.length !== 1) throw new Error('the buyer promotions are wrong');
   // checkout: at most max_quantity_per_buyer at the promo price, once per buyer; cancelling gives it back
   const addressId = sql(`SELECT id FROM delivery_addresses WHERE user_id = '${buyer}' LIMIT 1`);
   const deliveryTime = ((await apiAs(token, 'GET', '/v1/buyer/delivery_plans/now')).json?.data?.delivery_times ?? []).find((t) => new Date(t) > new Date());
@@ -2426,7 +2426,7 @@ await step('contents: the seller builds home sections, buyers see visible ones w
   const slide = home.find((c) => c.id === banners.id)?.items?.[0];
   console.log(`   buyer home: ${titles.join(', ')}; products ${pick?.items?.map((i) => i.product?.name).join(', ')}; banner ${slide?.photo}`);
   if (titles.indexOf('Banner E2E') < 0 || titles.indexOf('Banner E2E') > titles.indexOf('Pilihan E2E') || titles.includes('Tersembunyi E2E')) throw new Error('buyer sections: order or visibility');
-  if (pick.items.length !== 1 || pick.items[0].product?.id !== inStock || !/^http.*\.webp$/.test(slide?.photo ?? '') || slide.link_id !== recipe) throw new Error('buyer items');
+  if (pick.items.length !== 1 || pick.items[0].product?.id !== inStock || !/^[^/]+\.webp$/.test(slide?.photo ?? '') || slide.photo_url !== `http://localhost:19000/images/${slide.photo}` || slide.link_id !== recipe) throw new Error('buyer items');
   const search = (await apiAs(null, 'GET', '/v1/buyer/contents?screen=1')).json?.data ?? [];
   const hiddenShow = await apiAs(token, 'GET', `/v1/buyer/contents/${hidden.id}`);
   const moved = await apiAs(sellerToken, 'PUT', `/v1/seller/contents/${products.id}`, { screen: 1, content_type: 0, title: 'Pilihan E2E', position: 1, visible: true });
