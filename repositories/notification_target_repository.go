@@ -81,6 +81,7 @@ func (q *notificationTargetRepository) FindNotificationTargets(
 		"COUNT(1)",
 		`id
 		, user_id
+		, json_web_token_id
 		, firebase_installation_id
 		, created_at
 		, updated_at`,
@@ -135,6 +136,7 @@ func (q *notificationTargetRepository) FindNotificationTargets(
 		if err = rows.Scan(
 			&notificationTarget.ID,
 			&notificationTarget.UserID,
+			&notificationTarget.JsonWebTokenID,
 			&notificationTarget.FirebaseInstallationID,
 			&notificationTarget.CreatedAt,
 			&notificationTarget.UpdatedAt,
@@ -171,6 +173,7 @@ func (q *notificationTargetRepository) FindNotificationTarget(
 		`SELECT
 			id
 			, user_id
+			, json_web_token_id
 			, firebase_installation_id
 			, created_at
 			, updated_at
@@ -182,6 +185,7 @@ func (q *notificationTargetRepository) FindNotificationTarget(
 	err := q.dbRead.QueryRow(ctx, query, params...).Scan(
 		&response.ID,
 		&response.UserID,
+		&response.JsonWebTokenID,
 		&response.FirebaseInstallationID,
 		&response.CreatedAt,
 		&response.UpdatedAt,
@@ -208,6 +212,7 @@ func (q *notificationTargetRepository) SaveNotificationTarget(
 		`SELECT
 			id
 			, user_id
+			, json_web_token_id
 			, firebase_installation_id
 			, created_at
 			, updated_at
@@ -218,6 +223,7 @@ func (q *notificationTargetRepository) SaveNotificationTarget(
 	).Scan(
 		&response.ID,
 		&response.UserID,
+		&response.JsonWebTokenID,
 		&response.FirebaseInstallationID,
 		&response.CreatedAt,
 		&response.UpdatedAt,
@@ -234,22 +240,26 @@ func (q *notificationTargetRepository) SaveNotificationTarget(
 			ctx,
 			`INSERT INTO notification_targets (
 				user_id
+				, json_web_token_id
 				, firebase_installation_id
 				, created_at
 				, updated_at
-			) VALUES ($1, $2, $3, $4)
+			) VALUES ($1, $2, $3, $4, $5)
 			RETURNING id
 				, user_id
+				, json_web_token_id
 				, firebase_installation_id
 				, created_at
 				, updated_at`,
 			request.UserID,
+			request.JsonWebTokenID,
 			request.FirebaseInstallationID,
 			request.CreatedAt,
 			request.UpdatedAt,
 		).Scan(
 			&response.ID,
 			&response.UserID,
+			&response.JsonWebTokenID,
 			&response.FirebaseInstallationID,
 			&response.CreatedAt,
 			&response.UpdatedAt,
@@ -274,6 +284,14 @@ func (q *notificationTargetRepository) SaveNotificationTarget(
 			}
 			_, _ = fmt.Fprintf(sb, " user_id = $%d", n)
 		}
+		// the device now belongs to this session
+		if response.JsonWebTokenID != request.JsonWebTokenID {
+			params = append(params, request.JsonWebTokenID)
+			if n = len(params); n > 1 {
+				_, _ = sb.WriteString(",")
+			}
+			_, _ = fmt.Fprintf(sb, " json_web_token_id = $%d", n)
+		}
 		if len(params) == 0 {
 			return &response, nil
 		}
@@ -290,6 +308,7 @@ func (q *notificationTargetRepository) SaveNotificationTarget(
 			` WHERE id = $%d
 			RETURNING id
 				, user_id
+				, json_web_token_id
 				, firebase_installation_id
 				, created_at
 				, updated_at`,
@@ -298,6 +317,7 @@ func (q *notificationTargetRepository) SaveNotificationTarget(
 		if err = tx.QueryRow(ctx, sb.String(), params...).Scan(
 			&response.ID,
 			&response.UserID,
+			&response.JsonWebTokenID,
 			&response.FirebaseInstallationID,
 			&response.CreatedAt,
 			&response.UpdatedAt,

@@ -15,6 +15,7 @@ type NotificationTarget struct {
 	RowNo                  int64     `json:"-"`
 	ID                     uuid.UUID `json:"id"`
 	UserID                 uuid.UUID `json:"user_id"`
+	JsonWebTokenID         uuid.UUID `json:"-"`
 	FirebaseInstallationID string    `json:"fid"`
 	CreatedAt              NanoTime  `json:"created_at"`
 	UpdatedAt              NanoTime  `json:"updated_at"`
