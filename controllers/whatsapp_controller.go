@@ -5,9 +5,9 @@ import (
 	"crypto/subtle"
 	"errors"
 	"log/slog"
-	"regexp"
 	"time"
 
+	"github.com/coregx/coregex"
 	"github.com/goccy/go-json/v2"
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
@@ -18,7 +18,7 @@ import (
 )
 
 // whatsappCodePattern finds a 6-digit code in a message a user sends from the account's WhatsApp.
-var whatsappCodePattern = regexp.MustCompile(`(?:^|\D)(\d{6})(?:\D|$)`)
+var whatsappCodePattern = coregex.MustCompile(`(?:^|\D)(\d{6})(?:\D|$)`)
 
 type whatsappController struct {
 	whatsappClient *externals.WhatsappClient
