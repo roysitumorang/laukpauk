@@ -428,7 +428,7 @@ func (q *userController) updateMe(c fiber.Ctx, role, ctxt string) (err error) {
 	currentPhoto := currentUser.Photo
 	now := models.NanoTime{Time: time.Now()}
 	currentUser.Name = request.Name
-	currentUser.Username = &request.Username
+	currentUser.Username = request.Username
 	currentUser.Photo = request.Photo
 	currentUser.UpdatedBy = &currentUser.ID
 	currentUser.UpdatedAt = now
@@ -839,7 +839,7 @@ func (q *userController) V1BuyerSignUp(c fiber.Ctx) error {
 		Role:              models.RoleBuyer,
 		Status:            models.UserStatusActive,
 		Name:              request.Name,
-		Username:          &request.Username,
+		Username:          request.Username,
 		MobilePhone:       request.MobilePhone,
 		EncryptedPassword: &encryptedPasword,
 		Photo:             setting.BuyerDefaultPhoto,
@@ -868,7 +868,7 @@ func (q *userController) V1BuyerSignUp(c fiber.Ctx) error {
 		referralCode := strings.ToUpper(helper.RandomString(6))
 		_, err = q.userService.FindUser(ctx, models.NewUserFilter().WithReferralCodes(referralCode))
 		if errors.Is(err, models.ErrUserNotFound) {
-			user.ReferralCode = &referralCode
+			user.ReferralCode = referralCode
 			break
 		}
 		if err != nil {
@@ -2020,7 +2020,7 @@ func (q *userController) V1SellerCreate(c fiber.Ctx) (err error) {
 		Status:            models.UserStatusActive,
 		Name:              request.Name,
 		MobilePhone:       request.MobilePhone,
-		Username:          &request.Username,
+		Username:          request.Username,
 		EncryptedPassword: &encryptedPassword,
 		PasswordChangedAt: &now,
 		Photo:             request.Photo,
@@ -2204,7 +2204,7 @@ func (q *userController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	}
 	now := models.NanoTime{Time: time.Now()}
 	user.Name = request.Name
-	user.Username = &request.Username
+	user.Username = request.Username
 	if user.MobilePhone != request.MobilePhone {
 		user.MobilePhone = request.MobilePhone
 		user.MobilePhoneConfirmedAt = nil

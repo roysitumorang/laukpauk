@@ -74,7 +74,7 @@ type User struct {
 	UnconfirmedMobilePhone *string   `json:"-"`
 	MobilePhoneConfirmedAt *NanoTime `json:"mobile_phone_confirmed_at"`
 	MobilePhone            string    `json:"mobile_phone"`
-	Username               *string   `json:"username"`
+	Username               string    `json:"username"`
 	EncryptedPassword      *string   `json:"-"`
 	PasswordChangedAt      *NanoTime `json:"password_changed_at"`
 	SignInCount            int       `json:"sign_in_count"`
@@ -93,7 +93,7 @@ type User struct {
 	OtpConfirmedAt *NanoTime   `json:"-"`
 	Photo          string      `json:"photo"`
 	UserLevel      string      `json:"user_level"`
-	ReferralCode   *string     `json:"referral_code"`
+	ReferralCode   string      `json:"referral_code"`
 	ReferrerID     *uuid.UUID  `json:"referrer_id"`
 	Points         *int64      `json:"points"`
 	Wallet         *int64      `json:"wallet"`
@@ -138,13 +138,7 @@ func (q *User) Validate() error {
 		q.UserLevel != UserLevelSellerStaff {
 		return errors.New("user_level: not found")
 	}
-	if q.ReferralCode != nil {
-		if *q.ReferralCode = strings.TrimSpace(*q.ReferralCode); *q.ReferralCode == "" {
-			q.ReferralCode = nil
-		} else {
-			*q.ReferralCode = strings.ToUpper(*q.ReferralCode)
-		}
-	}
+	q.ReferralCode = strings.ToUpper(strings.TrimSpace(q.ReferralCode))
 	if q.ReferrerID != nil && q.ReferrerID.Compare(uuid.Nil()) == 0 {
 		q.ReferrerID = nil
 	}

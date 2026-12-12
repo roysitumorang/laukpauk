@@ -27,7 +27,8 @@ func init() {
 					, unconfirmed_mobile_phone text
 					, mobile_phone_confirmed_at bigint
 					, mobile_phone text NOT NULL COLLATE "case_insensitive" CONSTRAINT users_unique_mobile_phone UNIQUE
-					, username text CONSTRAINT users_unique_username UNIQUE COLLATE "case_insensitive"
+					-- '' only for a deleted account (users_username_required); unique when not blank (users_unique_username)
+					, username text NOT NULL DEFAULT '' COLLATE "case_insensitive"
 					, encrypted_password text
 					, password_changed_at bigint
 					, sign_in_count integer NOT NULL DEFAULT 0
@@ -44,7 +45,8 @@ func init() {
 					, otp_confirmed_at bigint
 					, photo text NOT NULL
 					, user_level text NOT NULL
-					, referral_code text COLLATE "case_insensitive" CONSTRAINT users_unique_referral_code UNIQUE
+					-- a buyer's code; '' for sellers and deleted accounts; unique when not blank (users_unique_referral_code)
+					, referral_code text NOT NULL DEFAULT '' COLLATE "case_insensitive"
 					, referrer_id UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, points bigint
 					, wallet bigint
@@ -56,7 +58,33 @@ func init() {
 					, deactivated_by UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, deactivated_at bigint
 					, deactivation_reason text
+					-- a deleted buyer account's mobile phone, kept only as a one-way hash (HMAC-SHA256 with the server
+					-- secret): the number can't sign up again, or become a buyer's new number, for the setting's
+					-- deleted_mobile_phone_block_in_days after deactivated_at (the deletion); '' otherwise
+					, deleted_mobile_phone_hash text NOT NULL DEFAULT ''
+					, CONSTRAINT users_username_required CHECK (username <> '' OR status = 'deleted')
 				);`,
+			); err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+				return
+			}
+			if _, err = tx.Exec(
+				ctx,
+				`CREATE UNIQUE INDEX users_unique_username ON users (username) WHERE username <> '';`,
+			); err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+				return
+			}
+			if _, err = tx.Exec(
+				ctx,
+				`CREATE UNIQUE INDEX users_unique_referral_code ON users (referral_code) WHERE referral_code <> '';`,
+			); err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+				return
+			}
+			if _, err = tx.Exec(
+				ctx,
+				`CREATE INDEX users_deleted_mobile_phone_hash_idx ON users (deleted_mobile_phone_hash, deactivated_at) WHERE deleted_mobile_phone_hash <> '';`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 				return

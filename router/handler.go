@@ -201,7 +201,6 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 	contentRepository := repositories.NewContentRepository(dbRead, dbWrite)
 	contentItemRepository := repositories.NewContentItemRepository(dbRead, dbWrite)
 	photoRepository := repositories.NewPhotoRepository(dbRead, dbWrite)
-	deletedMobilePhoneRepository := repositories.NewDeletedMobilePhoneRepository(dbRead, dbWrite)
 	userService := services.NewUserService(userRepository)
 	accountDeletionService := services.NewAccountDeletionService(
 		userRepository,
@@ -211,7 +210,6 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		jsonWebTokenRepository,
 		photoRepository,
 		settingRepository,
-		deletedMobilePhoneRepository,
 	)
 	productCategoryService := services.NewProductCategoryService(productCategoryRepository)
 	productService := services.NewProductService(productRepository)

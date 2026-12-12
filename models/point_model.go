@@ -197,12 +197,6 @@ func (q *PointFilter) WithUrlValues(urlValues url.Values) *PointFilter {
 func (q *Point) SetBuyer(buyer *User) *Point {
 	q.BuyerName = buyer.Name
 	q.BuyerMobilePhone = buyer.MobilePhone
-	q.BuyerUsername, q.BuyerReferralCode = "", ""
-	if buyer.Username != nil {
-		q.BuyerUsername = *buyer.Username
-	}
-	if buyer.ReferralCode != nil {
-		q.BuyerReferralCode = *buyer.ReferralCode
-	}
+	q.BuyerUsername, q.BuyerReferralCode = buyer.Username, buyer.ReferralCode
 	return q
 }
