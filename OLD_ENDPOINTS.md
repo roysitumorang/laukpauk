@@ -921,7 +921,7 @@ Response (`DeliveryResponses.Geocode`):
 
 App method: `DeliveryApi.searchPlaces`.
 
-The location screen's search box: up to 10 places matching `q`, from Google's Places API (New) text search, with the backend's key, in Indonesian and biased to Indonesia. An empty `q` answers `[]` (the app doesn't call it then); `400 q: is too long` over 200 characters; `502` when Google fails. Replaces the app's direct call to the legacy `maps.googleapis.com/maps/api/place/textsearch/json`.
+The location screen's search box: up to 10 places matching `q` (coordinates as decimal strings, like a delivery address's), from Google's Places API (New) text search, with the backend's key, in Indonesian and biased to Indonesia. An empty `q` answers `[]` (the app doesn't call it then); `400 q: is too long` over 200 characters; `502` when Google fails. Replaces the app's direct call to the legacy `maps.googleapis.com/maps/api/place/textsearch/json`.
 
 Request:
 
@@ -938,8 +938,8 @@ Response (`DeliveryResponses.PlaceSearch`):
     {
       "name": "Pasar Baru",
       "address": "Jl. Pasar Baru, Jakarta",
-      "latitude": -6.16,
-      "longitude": 106.83
+      "latitude": "-6.1659849",
+      "longitude": "106.8285261"
     }
   ]
 }
