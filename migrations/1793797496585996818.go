@@ -19,6 +19,9 @@ func init() {
 				`CREATE TABLE notification_targets (
 					id UUID NOT NULL PRIMARY KEY DEFAULT uuidv7()
 					, user_id UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
+					-- the session that registered the device: deleting it (sign-out, signed out elsewhere, password
+					-- change, expiry) removes the target, so the device stops getting the user's pushes
+					, json_web_token_id UUID NOT NULL REFERENCES json_web_tokens (id) ON UPDATE CASCADE ON DELETE CASCADE
 					, firebase_installation_id text NOT NULL CONSTRAINT notification_targets_unique_firebase_installation_id UNIQUE
 					, created_at bigint NOT NULL
 					, updated_at bigint NOT NULL
@@ -30,6 +33,13 @@ func init() {
 			if _, err = tx.Exec(
 				ctx,
 				`CREATE INDEX notification_targets_user_id_idx ON notification_targets (user_id);`,
+			); err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+				return
+			}
+			if _, err = tx.Exec(
+				ctx,
+				`CREATE INDEX notification_targets_json_web_token_id_idx ON notification_targets (json_web_token_id);`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 			}

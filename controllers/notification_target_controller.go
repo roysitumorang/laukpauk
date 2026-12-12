@@ -52,6 +52,7 @@ func (q *notificationTargetController) V1SellerCreate(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "NotificationTargetController-V1SellerCreate"
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
+	currentJsonWebToken, _ := c.Locals(models.CurrentJsonWebToken).(*models.JsonWebToken)
 	request, statusCode, err := sanitizers.ValidateNotificationTarget(ctx, c)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateNotificationTarget")
@@ -61,6 +62,7 @@ func (q *notificationTargetController) V1SellerCreate(c fiber.Ctx) (err error) {
 	}
 	now := time.Now()
 	request.UserID = currentUser.ID
+	request.JsonWebTokenID = currentJsonWebToken.ID
 	request.CreatedAt = models.NanoTime{Time: now}
 	request.UpdatedAt = models.NanoTime{Time: now}
 	tx, err := repositories.BeginTx(ctx)
@@ -143,6 +145,7 @@ func (q *notificationTargetController) V1BuyerSave(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "NotificationTargetController-V1BuyerSave"
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
+	currentJsonWebToken, _ := c.Locals(models.CurrentJsonWebToken).(*models.JsonWebToken)
 	request, statusCode, err := sanitizers.ValidateNotificationTarget(ctx, c)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateNotificationTarget")
@@ -152,6 +155,7 @@ func (q *notificationTargetController) V1BuyerSave(c fiber.Ctx) (err error) {
 	}
 	now := time.Now()
 	request.UserID = currentUser.ID
+	request.JsonWebTokenID = currentJsonWebToken.ID
 	request.CreatedAt = models.NanoTime{Time: now}
 	request.UpdatedAt = models.NanoTime{Time: now}
 	tx, err := repositories.BeginTx(ctx)
