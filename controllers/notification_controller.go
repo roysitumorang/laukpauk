@@ -781,9 +781,6 @@ func (q *notificationController) V1BuyerIndex(c fiber.Ctx) (err error) {
 	}
 	pagination.Rows = make([]any, len(rows))
 	for i := range rows {
-		if rows[i].Photo != nil {
-			rows[i].Photo = new(rows[i].PhotoPath(c.BaseURL()))
-		}
 		pagination.Rows[i] = rows[i]
 	}
 	return helper.NewResponse(fiber.StatusOK).
@@ -849,9 +846,6 @@ func (q *notificationController) V1BuyerShow(c fiber.Ctx) (err error) {
 				JSON(c)
 		}
 		q.publishBadge(ctx, currentUser.ID)
-	}
-	if notification.Photo != nil {
-		notification.Photo = new(notification.PhotoPath(c.BaseURL()))
 	}
 	return helper.NewResponse(fiber.StatusOK).
 		SetData(notification).

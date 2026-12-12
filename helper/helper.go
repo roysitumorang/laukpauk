@@ -306,6 +306,19 @@ func PhotoPath(filename string, baseURLs ...string) string {
 	return Sprintf("%s/%s/%s", baseURL, PhotoDirectory(), filename)
 }
 
+// PhotoURL is a stored photo's full URL: PHOTO_BASE_URL (else DOMAIN), PHOTO_DIRECTORY, then the filename, e.g.
+// https://api.laukpauk.id/images/01a2f3c4-77aa-7b10-9e21-3c4d5e6f7a8b.webp; "" when there is no photo.
+func PhotoURL(filename string) string {
+	if filename == "" {
+		return ""
+	}
+	baseURL := os.Getenv("PHOTO_BASE_URL")
+	if baseURL == "" {
+		baseURL = os.Getenv("DOMAIN")
+	}
+	return PhotoPath(filename, strings.TrimRight(baseURL, "/"))
+}
+
 func PhotoLocation(filename string) string {
 	return Sprintf(".%s", PhotoPath(filename))
 }

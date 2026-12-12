@@ -605,7 +605,6 @@ func (q *productCategoryController) V1BuyerIndex(c fiber.Ctx) (err error) {
 	}
 	pagination.Rows = make([]any, len(rows))
 	for i, row := range rows {
-		row.Photo = row.PhotoPath(c.BaseURL())
 		pagination.Rows[i] = row
 	}
 	return helper.NewResponse(fiber.StatusOK).

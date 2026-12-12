@@ -70,9 +70,6 @@ func (q *cartController) V1BuyerIndex(c fiber.Ctx) (err error) {
 			SetData(response).
 			JSON(c)
 	}
-	for i := range response.Items {
-		response.Items[i].ProductPhoto = response.Items[i].ProductPhotoPath(c.BaseURL())
-	}
 	return helper.NewResponse(fiber.StatusOK).
 		SetData(response).
 		JSON(c)
@@ -173,9 +170,6 @@ func (q *cartController) V1BuyerSave(c fiber.Ctx) (err error) {
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
 			JSON(c)
-	}
-	for i := range response.Items {
-		response.Items[i].ProductPhoto = response.Items[i].ProductPhotoPath(c.BaseURL())
 	}
 	response.SkippedProductVariantIDs = skippedProductVariantIDs
 	return helper.NewResponse(fiber.StatusOK).

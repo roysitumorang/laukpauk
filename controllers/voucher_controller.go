@@ -537,7 +537,6 @@ func (q *voucherController) V1BuyerIndex(c fiber.Ctx) (err error) {
 	}
 	for _, voucher := range vouchers {
 		if voucher.Usages = mapVouchersUsages[voucher.ID]; voucher.Usages < voucher.QuotaPerBuyer {
-			voucher.Photo = voucher.PhotoPath(c.BaseURL())
 			response = append(response, voucher)
 		}
 	}
@@ -593,7 +592,6 @@ func (q *voucherController) V1BuyerShow(c fiber.Ctx) (err error) {
 			SetMessage(models.ErrVoucherNotFound.Error()).
 			JSON(c)
 	}
-	response.Photo = response.PhotoPath(c.BaseURL())
 	return helper.NewResponse(fiber.StatusOK).
 		SetData(response).
 		JSON(c)

@@ -309,7 +309,6 @@ func (q *userController) signIn(c fiber.Ctx, role, ctxt string) error {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	response.Photo = response.PhotoPath(c.BaseURL())
 	return helper.NewResponse(fiber.StatusCreated).
 		SetData(models.SignInResponse{
 			IDToken:   tokenString,
@@ -475,7 +474,6 @@ func (q *userController) updateMe(c fiber.Ctx, role, ctxt string) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	response.Photo = response.PhotoPath(c.BaseURL())
 	return helper.NewResponse(fiber.StatusOK).
 		SetMessage("profile updated successfully").
 		SetData(response).
@@ -756,7 +754,6 @@ func (q *userController) V1BuyerSignUp(c fiber.Ctx) error {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	response.Photo = response.PhotoPath(c.BaseURL())
 	// the mobile phone is confirmed with a code the buyer sends from it (mobile_phone/confirmation), once signed in
 	return helper.NewResponse(fiber.StatusCreated).
 		SetData(response).
@@ -903,7 +900,6 @@ func (q *userController) signInWhatsapp(c fiber.Ctx, role, ctxt string) error {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	response.Photo = response.PhotoPath(c.BaseURL())
 	return helper.NewResponse(fiber.StatusCreated).
 		SetData(models.SignInResponse{
 			IDToken:   tokenString,
@@ -1233,7 +1229,6 @@ func (q *userController) resetPassword(c fiber.Ctx, role, ctxt string) error {
 
 func (q *userController) V1BuyerMe(c fiber.Ctx) error {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
-	currentUser.Photo = currentUser.PhotoPath(c.BaseURL())
 	return helper.NewResponse(fiber.StatusOK).
 		SetData(currentUser).
 		JSON(c)
@@ -1512,7 +1507,6 @@ func (q *userController) confirmMobilePhone(c fiber.Ctx, ctxt string) error {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	response.Photo = response.PhotoPath(c.BaseURL())
 	return helper.NewResponse(fiber.StatusOK).
 		SetData(response).
 		JSON(c)
@@ -1711,7 +1705,6 @@ func (q *userController) confirmMobilePhoneChange(c fiber.Ctx, ctxt string) erro
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	response.Photo = response.PhotoPath(c.BaseURL())
 	return helper.NewResponse(fiber.StatusOK).
 		SetData(response).
 		JSON(c)
@@ -1737,7 +1730,6 @@ func (q *userController) V1SellerIndex(c fiber.Ctx) (err error) {
 	}
 	pagination.Rows = make([]any, len(users))
 	for i, user := range users {
-		user.Photo = user.PhotoPath(c.BaseURL())
 		pagination.Rows[i] = user
 	}
 	return helper.NewResponse(fiber.StatusOK).
@@ -1767,7 +1759,6 @@ func (q *userController) V1SellerShow(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	response.Photo = response.PhotoPath(c.BaseURL())
 	return helper.NewResponse(fiber.StatusOK).
 		SetData(response).
 		JSON(c)
