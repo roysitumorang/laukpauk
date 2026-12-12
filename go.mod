@@ -28,7 +28,7 @@ require (
 	github.com/sqids/sqids-go v0.4.1
 	github.com/swaggo/swag v1.16.6
 	github.com/twmb/franz-go v1.22.4
-	github.com/urfave/cli/v3 v3.14.0
+	github.com/urfave/cli/v3 v3.15.0
 	github.com/valyala/fasthttp v1.82.0
 	golang.org/x/crypto v0.61.0
 	golang.org/x/sync v0.25.0
