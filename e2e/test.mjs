@@ -2715,6 +2715,38 @@ await step('payments (Kasera active): channels synced, checkout asks Kasera, its
   }
 });
 
+await step('maps: the buyer app geocodes and searches places through the backend, with the server key (API)', async () => {
+  const { createServer } = await import('node:http');
+  const seen = [];
+  const google = createServer((req, res) => {
+    let body = '';
+    req.on('data', (chunk) => { body += chunk; });
+    req.on('end', () => {
+      seen.push({ path: req.url, key: req.headers['x-goog-api-key'], body });
+      res.setHeader('Content-Type', 'application/json');
+      if (req.url.startsWith('/geocode')) res.end(JSON.stringify({ status: 'OK', results: [{ formatted_address: 'Jl. E2E No.1, Jakarta' }] }));
+      else res.end(JSON.stringify({ places: [{ displayName: { text: 'Pasar E2E' }, formattedAddress: 'Jl. Pasar, Jakarta', location: { latitude: -6.1, longitude: 106.8 } }] }));
+    });
+  });
+  await new Promise((resolve) => google.listen(18996, resolve));
+  try {
+    const token = (await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login: 'tamuref', password: Buffer.from('rahasia123').toString('base64') })).json?.data?.id_token;
+    const noToken = (await apiAs(null, 'GET', '/v1/buyer/geocode?latitude=-6.2&longitude=106.8')).status;
+    const geocode = await apiAs(token, 'GET', '/v1/buyer/geocode?latitude=-6.2&longitude=106.8');
+    const bad = (await apiAs(token, 'GET', '/v1/buyer/geocode?latitude=99&longitude=106.8')).status;
+    const places = await apiAs(token, 'GET', '/v1/buyer/places?q=pasar');
+    const empty = await apiAs(token, 'GET', '/v1/buyer/places?q=');
+    console.log(`   maps: no token ${noToken}; geocode ${geocode.status} ${JSON.stringify(geocode.json?.data)}; bad ${bad}; places ${places.status} ${JSON.stringify(places.json?.data)}; empty ${JSON.stringify(empty.json?.data)}; google saw ${seen.map((s) => s.path.split('?')[0] + ':' + (s.key ?? new URLSearchParams(s.path.split('?')[1]).get('key'))).join(', ')}`);
+    if (noToken !== 401 || geocode.status !== 200 || geocode.json?.data?.address !== 'Jl. E2E No.1, Jakarta' || bad !== 400 ||
+      places.status !== 200 || JSON.stringify(places.json?.data) !== JSON.stringify([{ name: 'Pasar E2E', address: 'Jl. Pasar, Jakarta', latitude: -6.1, longitude: 106.8 }]) ||
+      !Array.isArray(empty.json?.data) || empty.json.data.length !== 0 || seen.length !== 2) {
+      throw new Error('the maps endpoints are wrong');
+    }
+  } finally {
+    google.close();
+  }
+});
+
 await step('account deletion: refused while an order is open, a payout pending or the wallet not empty; then anonymized, and its number blocked from signing up (API + seller UI)', async () => {
   const psql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
   const pw = Buffer.from('rahasia123').toString('base64');
