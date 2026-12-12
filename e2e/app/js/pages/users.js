@@ -15,6 +15,8 @@ const STATUS = {
   active: { label: 'Aktif', badge: 'text-bg-success' },
   locked: { label: 'Terkunci', badge: 'text-bg-warning' },
   deactivated: { label: 'Nonaktif', badge: 'text-bg-secondary' },
+  // a buyer who deleted their account: anonymized, kept for its orders; nothing to manage
+  deleted: { label: 'Dihapus', badge: 'text-bg-dark' },
 };
 
 const isOwner = () => getSession()?.user?.user_level === 'owner';
@@ -39,7 +41,7 @@ export async function renderUsers(params, query, isCurrent) {
   const owner = isOwner();
   const me = getSession()?.user?.id;
   const sellers = role === 'seller';
-  const canManage = (u) => (u.role === 'buyer' || owner) && u.id !== me;
+  const canManage = (u) => (u.role === 'buyer' || owner) && u.id !== me && u.status !== 'deleted';
 
   const root = mount(html`
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">

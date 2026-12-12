@@ -99,6 +99,7 @@ export async function renderSettings(_params, _query, isCurrent) {
             </div>
           </div>
           <div class="col-12">${toggle('otp_required_for_login', 'Wajib kode WhatsApp saat masuk (penjual & pembeli)', s.otp_required_for_login)}</div>
+          ${numberField('deleted_mobile_phone_block_in_days', 'Blokir nomor HP akun yang dihapus', s.deleted_mobile_phone_block_in_days, { suffix: 'hari', help: 'Selama ini, nomor HP pembeli yang menghapus akunnya tidak bisa dipakai mendaftar lagi. 0 = tidak diblokir.' })}
         </div>`)}
 
       ${section('Pengiriman', 'fa-truck', html`
@@ -248,6 +249,7 @@ function collect(form, current) {
     vacation_mode: vacation,
     vacation_end_date: vacation ? fromDatetimeLocal(f.vacation_end_date.value) : null,
     otp_required_for_login: f.otp_required_for_login.checked,
+    deleted_mobile_phone_block_in_days: Number(f.deleted_mobile_phone_block_in_days.value),
     delivery_origin_latitude: f.delivery_origin_latitude.value.trim(),
     delivery_origin_longitude: f.delivery_origin_longitude.value.trim(),
     delivery_cost_per_km: Number(f.delivery_cost_per_km.value),

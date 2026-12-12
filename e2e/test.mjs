@@ -2666,6 +2666,64 @@ await step('payments (Kasera active): channels synced, checkout asks Kasera, its
   }
 });
 
+await step('account deletion: refused while an order is open, a payout pending or the wallet not empty; then anonymized, and its number blocked from signing up (API + seller UI)', async () => {
+  const psql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
+  const pw = Buffer.from('rahasia123').toString('base64');
+  const signUp = await apiAs(null, 'POST', '/v1/buyer/users', { name: 'Hapus Saya', username: 'hapussaya', mobile_phone: '081299990777', password: pw });
+  const token = (await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login: 'hapussaya', password: pw })).json?.data?.id_token;
+  const id = signUp.json?.data?.id;
+  if (signUp.status !== 201 || !token) throw new Error(`sign-up: ${signUp.status} ${signUp.json?.message}`);
+  psql(`INSERT INTO delivery_addresses (record_status, user_id, origin_longitude, origin_latitude, destination_longitude, destination_latitude, distance_meters, distance_km, street_address, street_address_note, label, main, created_at, updated_at)
+    VALUES (0, '${id}', '106.8', '-6.2', '106.81', '-6.21', 1000, 1, 'Jl. Rahasia 1', '', 'Rumah', true, 0, 0)`);
+  const del = (password) => apiAs(token, 'DELETE', '/v1/buyer/users/me', { password: Buffer.from(password).toString('base64') });
+  // an open order, a pending payout and money in the wallet each refuse it (borrowed for the check, then put back)
+  const order = psql(`SELECT id || '|' || user_id FROM transactions WHERE status NOT IN (5, 8) LIMIT 1`).split('|');
+  const payout = psql(`SELECT id || '|' || user_id || '|' || status FROM payouts LIMIT 1`).split('|');
+  const refusals = {};
+  try {
+    refusals.wrongPassword = (await del('salah1234')).json?.message;
+    psql(`UPDATE transactions SET user_id = '${id}' WHERE id = '${order[0]}'`);
+    refusals.order = (await del('rahasia123')).json?.message;
+    psql(`UPDATE transactions SET user_id = '${order[1]}' WHERE id = '${order[0]}'`);
+    if (payout[0]) {
+      psql(`UPDATE payouts SET user_id = '${id}', status = 0 WHERE id = '${payout[0]}'`);
+      refusals.payout = (await del('rahasia123')).json?.message;
+      psql(`UPDATE payouts SET user_id = '${payout[1]}', status = ${payout[2]} WHERE id = '${payout[0]}'`);
+    }
+    psql(`UPDATE users SET wallet = 5000 WHERE id = '${id}'`);
+    refusals.wallet = (await del('rahasia123')).json?.message;
+  } finally {
+    psql(`UPDATE transactions SET user_id = '${order[1]}' WHERE id = '${order[0]}'`);
+    if (payout[0]) psql(`UPDATE payouts SET user_id = '${payout[1]}', status = ${payout[2]} WHERE id = '${payout[0]}'`);
+    psql(`UPDATE users SET wallet = NULL WHERE id = '${id}'`);
+  }
+  console.log(`   refusals: ${JSON.stringify(refusals)}`);
+  if (refusals.wrongPassword !== 'password: invalid' || refusals.order !== 'transactions: an order is still open' ||
+    (payout[0] && refusals.payout !== 'payouts: a payout is still pending') || refusals.wallet !== 'wallet: not empty, request a payout first') {
+    throw new Error('account deletion refusals');
+  }
+  const deleted = await del('rahasia123');
+  const row = psql(`SELECT status || '|' || name || '|' || (mobile_phone LIKE 'deleted:%') || '|' || coalesce(username, '-') || '|' || (encrypted_password IS NULL) || '|' || coalesce(referral_code, '-') FROM users WHERE id = '${id}'`);
+  const leftovers = psql(`SELECT (SELECT count(*) FROM delivery_addresses WHERE user_id = '${id}') || '|' || (SELECT count(*) FROM json_web_tokens WHERE user_id = '${id}') || '|' || (SELECT count(*) FROM deleted_mobile_phones)`);
+  const after = (await apiAs(token, 'GET', '/v1/buyer/users/me')).status;
+  const signIn = (await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login: '081299990777', password: pw })).status;
+  const again = await apiAs(null, 'POST', '/v1/buyer/users', { name: 'Hapus Lagi', username: 'hapuslagi', mobile_phone: '081299990777', password: pw });
+  // the block follows the setting: 0 days lets the number sign up again
+  psql(`UPDATE setting SET deleted_mobile_phone_block_in_days = 0`);
+  const unblocked = await apiAs(null, 'POST', '/v1/buyer/users', { name: 'Hapus Lagi', username: 'hapuslagi', mobile_phone: '081299990777', password: pw });
+  psql(`UPDATE setting SET deleted_mobile_phone_block_in_days = 365`);
+  console.log(`   deleted ${deleted.status}; row ${row}; addresses|jwts|hashes ${leftovers}; me ${after}; sign-in ${signIn}; sign-up again ${again.status} ${again.json?.message}; with 0 days ${unblocked.status}`);
+  if (deleted.status !== 204 || row !== 'deleted|Akun dihapus|true|-|true|-' || !leftovers.startsWith('0|0|') || after !== 401 || signIn !== 400 ||
+    again.status !== 422 || again.json?.message !== 'mobile_phone: blocked after account deletion' || unblocked.status !== 201) {
+    throw new Error('the account was not deleted and its number blocked');
+  }
+  // the seller sees it as deleted, with nothing to manage
+  await page.goto(APP + '#/users?role=buyer&status=deleted');
+  const shown = page.locator('tr', { hasText: 'Akun dihapus' });
+  await shown.locator('.badge', { hasText: 'Dihapus' }).first().waitFor();
+  if (await shown.locator('button').count() !== 0) throw new Error('a deleted account can be managed');
+});
+
 await step('a notification target belongs to the session that registered it: signing out or the session being deleted removes it (API)', async () => {
   const psql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
   const signIn = async () => (await apiAs(null, 'POST', '/v1/seller/users/sign_in', { login: LOGIN, password: Buffer.from(PASSWORD).toString('base64') })).json?.data?.id_token;
