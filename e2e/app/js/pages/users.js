@@ -298,11 +298,21 @@ function deactivateForm(user) {
     title: 'Nonaktifkan pengguna?',
     submitText: 'Nonaktifkan',
     body: html`<p><strong>${user.name}</strong> tidak bisa masuk lagi, dan sesi yang sedang berjalan langsung berakhir.</p>
+      ${user.role === 'buyer' ? html`<p class="small text-secondary">Pesanan yang belum dibayar dibatalkan. Pesanan yang sudah dibayar tapi belum dikirim harus dibatalkan (dana dikembalikan) atau dikirim dulu.</p>` : ''}
       <label class="form-label" for="deactivationReason">Alasan</label>
       <textarea class="form-control" id="deactivationReason" name="reason" rows="2" required></textarea>
       <div class="invalid-feedback">Alasan wajib diisi.</div>`,
     onSubmit: async (form) => {
-      const saved = await api.put(`${PATH}/${user.id}/deactivate`, { reason: form.reason.value });
+      let saved;
+      try {
+        saved = await api.put(`${PATH}/${user.id}/deactivate`, { reason: form.reason.value });
+      } catch (error) {
+        // a buyer's paid orders not shipped yet are settled first
+        if (error.status === 409 && Array.isArray(error.data) && error.data.length) {
+          throw new ApiError(409, `Selesaikan dulu pesanan yang sudah dibayar tapi belum dikirim (batalkan dengan pengembalian dana, atau kirim): ${error.data.map((t) => t.reference_number).join(', ')}.`);
+        }
+        throw error;
+      }
       toast('Pengguna dinonaktifkan.');
       return saved ?? true;
     },

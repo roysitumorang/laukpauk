@@ -5,10 +5,12 @@ import { getToken } from './auth.js';
 const BASE_URL = (window.APP_CONFIG?.apiBaseUrl ?? '').replace(/\/+$/, '');
 
 export class ApiError extends Error {
-  constructor(status, message) {
+  // data: the error envelope's data, when it carries some (e.g. the orders blocking a deactivation)
+  constructor(status, message, data = null) {
     super(message || `HTTP ${status}`);
     this.name = 'ApiError';
     this.status = status;
+    this.data = data;
   }
 }
 
@@ -82,7 +84,7 @@ export async function request(method, path, { query, json, file, auth = true, wi
     if (response.status === 403 && envelope?.message === 'mobile phone not confirmed') {
       onUnconfirmed();
     }
-    throw new ApiError(response.status, envelope?.message || response.statusText);
+    throw new ApiError(response.status, envelope?.message || response.statusText, envelope?.data ?? null);
   }
   if (text) return response.text();
   return withStatus ? { status: response.status, data: envelope?.data ?? null } : envelope?.data ?? null;

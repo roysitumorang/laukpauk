@@ -257,7 +257,8 @@ export async function renderTransaction({ id }, _query, isCurrent) {
             ${t.payment_code && t.payment_type === 0 ? html`<br>Kode pembayaran: <span class="font-monospace">${t.payment_code}</span>` : ''}
             ${t.paid_at ? html`<br>Dibayar ${dateTime(t.paid_at)}` : ''}
             ${t.payment_fee ? html` · biaya gateway ${rupiah(t.payment_fee)}` : ''}
-            ${t.payment_failure_reason ? html`<br>Gagal: ${t.payment_failure_reason}` : ''}</p></div>
+            ${t.payment_failure_reason ? html`<br>Gagal: ${t.payment_failure_reason}` : ''}</p>
+          ${latePayment(t)}</div>
         </div>
       </div>
       <div class="col-lg-4">
@@ -292,6 +293,15 @@ export async function renderTransaction({ id }, _query, isCurrent) {
 
 // transactions.payment_status and payment_gateway
 const PAYMENT_STATUSES = { 0: 'menunggu pembayaran', 1: 'lunas', 2: 'gagal', 3: 'kedaluwarsa', 4: 'dibatalkan' };
+// A payment that came after the order was cancelled (paid_at after cancelled_at, e.g. through a payment link that
+// couldn't be closed): given back to an active buyer's wallet by the backend, otherwise refunded outside the app.
+function latePayment(t) {
+  if (t.status !== 8 || !t.paid_at || !t.cancelled_at || Date.parse(t.paid_at) <= Date.parse(t.cancelled_at)) return '';
+  return t.cancellation_refund >= t.payment_amount
+    ? html`<div class="alert alert-info small py-2 mt-2 mb-0">Pembayaran masuk setelah pesanan dibatalkan, dan sudah dikembalikan ke dompet pembeli.</div>`
+    : html`<div class="alert alert-warning small py-2 mt-2 mb-0">Pembayaran masuk setelah pesanan dibatalkan, dan akun pembeli tidak aktif. Kembalikan ${rupiah(t.payment_amount)} ke pembeli di luar aplikasi.</div>`;
+}
+
 const PAYMENT_GATEWAYS = { 0: 'Xendit', 1: 'Kasera Pay', 2: 'DOKU' };
 
 const ACTIONS = {

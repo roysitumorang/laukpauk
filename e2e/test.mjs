@@ -2656,6 +2656,55 @@ await step('payments (Kasera active): channels synced, checkout asks Kasera, its
       if (forgedToken !== 401 || dokuResults.token !== '200 2007300' || dokuResults.noToken !== 401 || dokuResults.rewrittenPath !== 401 ||
         dokuResults.paid !== 200 || dokuRow !== '1|2|1|pr-e2e-doku') throw new Error('DOKU\'s token and notification are not checked or applied');
     }
+    // a ban: refused while paid orders aren't shipped; then unpaid orders are cancelled and the sessions end. A payment
+    // that still comes for a cancelled order (Kasera's link can't be closed) is kept and given back: by the sellers
+    // for a deactivated buyer, to the wallet for an active one
+    {
+      const sellerToken = await page.evaluate(() => JSON.parse(localStorage.getItem('laukpauk.seller.session')).token);
+      const buyerId = sql(`SELECT id FROM users WHERE username = 'tamuref'`);
+      const o2 = await order(bca.id);
+      const o3 = await order(bca.id);
+      const ban = () => apiAs(sellerToken, 'PUT', `/v1/seller/users/${buyerId}/deactivate`, { reason: 'Uji E2E' });
+      const refused = await ban();
+      const unshippedRows = sql(`SELECT string_agg(id::text || '=' || status, ',') FROM transactions WHERE user_id = '${buyerId}' AND status IN (1, 3)`);
+      const unshipped = unshippedRows.split(',').map((r) => r.split('=')[0]).join(',');
+      let banned, sessions, cancelled, lateBanned, lateActive, walletRow, sellerNotice, buyerNotice, reactivated;
+      try {
+        sql(`UPDATE transactions SET status = 4 WHERE id IN ('${unshipped.split(',').join("','")}')`);
+        banned = await ban();
+        sessions = sql(`SELECT count(*) FROM json_web_tokens WHERE user_id = '${buyerId}'`);
+        cancelled = sql(`SELECT string_agg(status || ':' || coalesce(payment_status::text, '-') || ':' || (cancelled_by IS NOT NULL), ',' ORDER BY created_at) FROM transactions WHERE id IN ('${o2.id}', '${o3.id}')`);
+        const paidEvent = (t, id) => JSON.stringify({ id, type: 'payment.paid', livemode: false, created_at: new Date().toISOString(),
+          data: { payment_request_id: t.payment_reference, amount: t.payment_amount, fee: 4000, net: t.payment_amount - 4000, currency: 'IDR', paid_at: new Date().toISOString(), external_id: t.id, merchant_ref: t.reference_number } });
+        const walletBefore = Number(sql(`SELECT coalesce(wallet, 0) FROM users WHERE id = '${buyerId}'`));
+        const late2 = paidEvent(o2, 'evt_e2e_late_2');
+        lateBanned = await post('/v1/payments/kasera', late2, { 'Kasera-Signature-V1': sign(late2) });
+        const afterBanned = Number(sql(`SELECT coalesce(wallet, 0) FROM users WHERE id = '${buyerId}'`));
+        sellerNotice = sql(`SELECT count(*) FROM notifications n JOIN users u ON u.id = n.user_id WHERE u.role = 'seller' AND n.link_id = '${o2.id}' AND n.subject = 'Pembayaran setelah pembatalan'`);
+        reactivated = (await apiAs(sellerToken, 'PUT', `/v1/seller/users/${buyerId}/activate`)).status;
+        const late3 = paidEvent(o3, 'evt_e2e_late_3');
+        lateActive = await post('/v1/payments/kasera', late3, { 'Kasera-Signature-V1': sign(late3) });
+        const again = await post('/v1/payments/kasera', late3, { 'Kasera-Signature-V1': sign(late3) });
+        const afterActive = Number(sql(`SELECT coalesce(wallet, 0) FROM users WHERE id = '${buyerId}'`));
+        walletRow = sql(`SELECT count(*) || ':' || coalesce(sum(amount), 0) FROM wallets WHERE transaction_id = '${o3.id}' AND wallet_transfer_type = 1 AND description LIKE '%setelah dibatalkan%'`);
+        buyerNotice = sql(`SELECT count(*) FROM notifications WHERE user_id = '${buyerId}' AND link_id = '${o3.id}' AND subject = 'Pembayaran dikembalikan'`);
+        const rows = sql(`SELECT string_agg(payment_status || ':' || (paid_at > cancelled_at) || ':' || cancellation_refund, ',' ORDER BY created_at) FROM transactions WHERE id IN ('${o2.id}', '${o3.id}')`);
+        console.log(`   ban: refused ${refused.status} ${refused.json?.message} (${refused.json?.data?.length} orders); banned ${banned.status}, sessions ${sessions}, unpaid ${cancelled}`);
+        console.log(`   late payments: banned buyer ${lateBanned} wallet ${walletBefore}->${afterBanned}, seller notices ${sellerNotice}; reactivated ${reactivated}; active buyer ${lateActive} (again ${again}) wallet ->${afterActive}, row ${walletRow}, buyer notice ${buyerNotice}; orders ${rows}`);
+        if (refused.status !== 409 || refused.json?.message !== 'transactions: paid orders not shipped yet' || refused.json?.data?.length !== unshipped.split(',').length ||
+          banned.status !== 200 || sessions !== '0' || cancelled !== '8:4:true,8:4:true' ||
+          lateBanned !== 200 || afterBanned !== walletBefore || Number(sellerNotice) < 1 || reactivated !== 200 ||
+          lateActive !== 200 || again !== 200 || afterActive !== walletBefore + o3.payment_amount || walletRow !== `1:${o3.payment_amount}` || buyerNotice !== '1' ||
+          rows !== `1:true:0,1:true:${o3.payment_amount}`) {
+          throw new Error('the ban or the late payments are wrong');
+        }
+        await page.goto(APP + `#/transactions/${o2.id}`);
+        await page.getByText('akun pembeli tidak aktif').first().waitFor();
+      } finally {
+        for (const r of unshippedRows.split(',')) { const [id, status] = r.split('='); sql(`UPDATE transactions SET status = ${status} WHERE id = '${id}'`); }
+        sql(`UPDATE users SET status = 'active', deactivated_by = NULL, deactivated_at = NULL, deactivation_reason = NULL WHERE id = '${buyerId}'`);
+      }
+    }
     await page.goto(APP + `#/transactions/${o.id}`);
     await page.getByText(o.reference_number).first().waitFor();
     const shown = (await page.locator('body').innerText()).replace(/\s+/g, ' ');
