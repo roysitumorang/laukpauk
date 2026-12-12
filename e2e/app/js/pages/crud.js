@@ -110,7 +110,7 @@ export function crudPage(cfg) {
     const photoField = f.photo ? html`
       <div class="mt-3">
         <label class="form-label" for="crudPhoto">Foto ${editing ? html`<span class="text-secondary small">(kosongkan jika tidak diganti)</span>` : ''}</label>
-        ${editing ? html`<div class="mb-2">${photo(row.photo, cfg.rowName(row), 'thumb-lg')}</div>` : raw('')}
+        ${editing ? html`<div class="mb-2">${photo(row.photo_url, cfg.rowName(row), 'thumb-lg')}</div>` : raw('')}
         <input class="form-control" id="crudPhoto" name="photo" type="file" accept="image/jpeg,image/png,image/webp" ${f.photo.required && !editing ? 'required' : ''}>
         <div class="invalid-feedback">Foto wajib dipilih.</div>
         <div class="form-text">JPG, PNG, atau WEBP, maksimal 4 MB.</div>

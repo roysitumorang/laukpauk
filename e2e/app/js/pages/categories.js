@@ -38,7 +38,7 @@ export async function renderCategories(_params, query, isCurrent) {
           : html`<div class="table-responsive"><table class="table table-hover mb-3">
             <thead><tr><th class="col-thumb"></th><th>Nama</th><th>Deskripsi</th><th class="table-actions"></th></tr></thead>
             <tbody>${rows.map((c) => html`<tr>
-              <td>${photo(c.photo, c.name)}</td>
+              <td>${photo(c.photo_url, c.name)}</td>
               <td class="fw-medium">${c.name}</td>
               <td class="text-secondary small">${c.description}</td>
               <td class="table-actions">
@@ -90,7 +90,7 @@ export function categoryForm(category) {
       <div class="mb-1">
         <label class="form-label" for="categoryPhoto">Foto ${editing ? html`<span class="text-secondary small">(kosongkan jika tidak diganti)</span>` : ''}</label>
         <div class="d-flex align-items-center gap-3">
-          ${editing ? photo(category.photo, category.name) : raw('')}
+          ${editing ? photo(category.photo_url, category.name) : raw('')}
           <input class="form-control" id="categoryPhoto" name="photo" type="file" accept="image/jpeg,image/png,image/webp">
         </div>
         <div class="form-text">JPG, PNG, atau WEBP.</div>

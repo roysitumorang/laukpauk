@@ -70,7 +70,7 @@ export async function renderUsers(params, query, isCurrent) {
             <th>Status</th><th>Terakhir masuk</th><th class="table-actions"></th>
           </tr></thead>
           <tbody>${rows.map((u) => html`<tr>
-            <td class="col-thumb">${photo(u.photo, u.name)}</td>
+            <td class="col-thumb">${photo(u.photo_url, u.name)}</td>
             <td><div class="fw-medium">${u.name}${u.id === me ? html` <span class="badge text-bg-light border">Anda</span>` : ''}</div>
               <div class="text-secondary small">${u.username ? `@${u.username}` : ''}</div></td>
             <td><div>${u.mobile_phone}${u.mobile_phone_confirmed_at ? '' : html` <span class="badge text-bg-warning">Belum dikonfirmasi</span>`}</div></td>
@@ -176,7 +176,7 @@ function sellerForm(user) {
       ${passwordFields(!editing)}
       <div class="col-12">
         <label class="form-label" for="userPhoto">Foto ${editing ? html`<span class="text-secondary small">(kosongkan jika tidak diganti)</span>` : ''}</label>
-        ${editing ? html`<div class="mb-2">${photo(user.photo, user.name, 'thumb-lg')}</div>` : raw('')}
+        ${editing ? html`<div class="mb-2">${photo(user.photo_url, user.name, 'thumb-lg')}</div>` : raw('')}
         <input class="form-control" id="userPhoto" type="file" accept="image/jpeg,image/png,image/webp">
         <div class="form-text">JPG, PNG, atau WEBP, maksimal 4 MB.</div>
       </div>
@@ -230,7 +230,7 @@ export function ownProfileForm() {
       </div>
       <div class="col-12">
         <label class="form-label" for="profilePhoto">Foto <span class="text-secondary small">(kosongkan jika tidak diganti)</span></label>
-        <div class="mb-2">${photo(user.photo, user.name, 'thumb-lg')}</div>
+        <div class="mb-2">${photo(user.photo_url, user.name, 'thumb-lg')}</div>
         <input class="form-control" id="profilePhoto" type="file" accept="image/jpeg,image/png,image/webp">
         <div class="form-text">JPG, PNG, atau WEBP, maksimal 4 MB.</div>
       </div>

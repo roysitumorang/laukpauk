@@ -10,7 +10,7 @@ export const renderBanners = crudPage({
   noun: 'Banner',
   rowName: (b) => b.name,
   columns: [
-    { label: '', className: 'col-banner', cell: (b) => photo(b.photo, b.name, 'thumb-wide') },
+    { label: '', className: 'col-banner', cell: (b) => photo(b.photo_url, b.name, 'thumb-wide') },
     { label: 'Nama', cell: (b) => html`<span class="fw-medium">${b.name}</span>` },
     { label: 'Deskripsi', cell: (b) => html`<span class="text-secondary small">${b.description}</span>` },
     {

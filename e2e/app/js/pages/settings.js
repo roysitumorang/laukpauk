@@ -158,7 +158,7 @@ export async function renderSettings(_params, _query, isCurrent) {
 
       ${section('Foto bawaan', 'fa-image', html`
         <p class="form-text mt-0">Dipakai saat data disimpan tanpa foto. Kosongkan jika tidak diganti; JPG, PNG, atau WEBP, maksimal 4 MB.</p>
-        <div class="row g-3">${DEFAULT_PHOTOS.map((item) => defaultPhotoField(item, s[item.key]))}</div>`)}
+        <div class="row g-3">${DEFAULT_PHOTOS.map((item) => defaultPhotoField(item, s[`${item.key}_url`]))}</div>`)}
 
       <div class="d-flex justify-content-end gap-2 mb-4">
         <button class="btn btn-outline-secondary" type="reset" id="resetSettings">Batalkan perubahan</button>

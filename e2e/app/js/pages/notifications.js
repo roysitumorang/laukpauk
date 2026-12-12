@@ -30,7 +30,7 @@ export const renderNotifications = crudPage({
   rowName: (n) => n.subject,
   editable: (n) => !n.queued_at,
   columns: [
-    { label: '', className: 'col-thumb', cell: (n) => (n.photo ? photo(n.photo, n.subject) : '') },
+    { label: '', className: 'col-thumb', cell: (n) => (n.photo_url ? photo(n.photo_url, n.subject) : '') },
     { label: 'Pesan', cell: (n) => html`<div class="fw-medium">${n.subject}</div><div class="text-secondary small">${n.body}</div>` },
     { label: 'Untuk', cell: (n) => (n.recipient ? html`${n.recipient.name}<div class="text-secondary small">${n.recipient.mobile_phone}</div>` : '–') },
     { label: 'Status', cell: status },

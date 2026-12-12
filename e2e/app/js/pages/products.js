@@ -59,7 +59,7 @@ export async function renderProducts(_params, query, isCurrent) {
             <thead><tr><th class="col-thumb"></th><th>Nama</th><th>Kategori</th><th class="amount">Harga mulai</th>
               <th>Stok</th><th class="table-actions"></th></tr></thead>
             <tbody>${rows.map((p) => html`<tr class="cursor-pointer" data-open="${p.id}">
-              <td>${photo(p.photo, p.name)}</td>
+              <td>${photo(p.photo_url, p.name)}</td>
               <td class="fw-medium">${p.pinned ? html`<i class="fa-solid fa-thumbtack text-warning me-1" title="Disematkan"></i>` : ''}${p.name}</td>
               <td>${p.category_name}</td>
               <td class="amount">${p.lowest_selling_price ? rupiah(p.lowest_selling_price) : '–'}</td>
@@ -150,7 +150,7 @@ async function productForm(product) {
       <div class="mb-1">
         <label class="form-label" for="productPhoto">Foto ${editing ? html`<span class="text-secondary small">(kosongkan jika tidak diganti)</span>` : ''}</label>
         <div class="d-flex align-items-center gap-3">
-          ${editing ? photo(product.photo, product.name) : raw('')}
+          ${editing ? photo(product.photo_url, product.name) : raw('')}
           <input class="form-control" id="productPhoto" name="photo" type="file" accept="image/jpeg,image/png,image/webp">
         </div>
         <div class="form-text">JPG, PNG, atau WEBP.</div>
@@ -193,7 +193,7 @@ export async function renderProduct({ id }, _query, isCurrent) {
       <li class="breadcrumb-item active" aria-current="page">${product.name}</li></ol></nav>
     <div class="card shadow-sm mb-4">
       <div class="card-body d-flex flex-wrap gap-4">
-        ${photo(product.photo, product.name, 'thumb-lg')}
+        ${photo(product.photo_url, product.name, 'thumb-lg')}
         <div class="flex-grow-1">
           <h1 class="h3 mb-1">${product.pinned ? html`<i class="fa-solid fa-thumbtack text-warning me-2" title="Disematkan"></i>` : ''}${product.name}</h1>
           <p class="text-secondary mb-2">${product.category_name} · ${stockBadge(product)}</p>

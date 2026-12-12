@@ -8,7 +8,7 @@ export const renderRecipes = crudPage({
   sortBy: 'name',
   rowName: (r) => r.name,
   columns: [
-    { label: '', className: 'col-thumb', cell: (r) => photo(r.photo, r.name) },
+    { label: '', className: 'col-thumb', cell: (r) => photo(r.photo_url, r.name) },
     {
       label: 'Nama',
       cell: (r) => html`<a class="fw-medium link-underline-opacity-0" href="#/recipes/${r.id}">${r.name}</a>

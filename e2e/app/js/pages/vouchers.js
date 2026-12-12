@@ -25,7 +25,7 @@ export const renderVouchers = crudPage({
   noun: 'Voucher',
   rowName: (v) => v.code ?? v.name,
   columns: [
-    { label: '', className: 'col-thumb', cell: (v) => photo(v.photo, v.name) },
+    { label: '', className: 'col-thumb', cell: (v) => photo(v.photo_url, v.name) },
     {
       label: 'Voucher',
       cell: (v) => html`<div class="fw-medium">${v.name}</div><span class="badge text-bg-light border font-monospace">${v.code}</span>`,

@@ -24,7 +24,7 @@ export async function renderRecipeDetail(params, query, isCurrent) {
   const root = mount(html`
     <a class="btn btn-link px-0 mb-2" href="#/recipes"><i class="fa-solid fa-arrow-left me-1"></i>Semua resep</a>
     <div class="card shadow-sm mb-3"><div class="card-body d-flex gap-3 align-items-start">
-      ${photo(recipe.photo, recipe.name, 'thumb-lg')}
+      ${photo(recipe.photo_url, recipe.name, 'thumb-lg')}
       <div>
         <h1 class="h3 mb-1">${recipe.name}</h1>
         <p class="text-secondary mb-2">${recipe.description}</p>
@@ -40,7 +40,7 @@ export async function renderRecipeDetail(params, query, isCurrent) {
         </div>
         ${items.length === 0 ? html`<p class="text-secondary mb-0">Belum ada bahan.</p>` : html`<table class="table align-middle mb-0"><tbody>
           ${items.map((it) => html`<tr>
-            <td class="col-thumb">${photo(it.product_photo, it.product_name)}</td>
+            <td class="col-thumb">${photo(it.product_photo_url, it.product_name)}</td>
             <td><div class="fw-medium">${it.product_name}</div><div class="text-secondary small">${it.note}</div></td>
             <td class="amount text-nowrap">${number(it.quantity)} ${it.product_variant_stock_unit}</td>
             <td class="table-actions text-nowrap">

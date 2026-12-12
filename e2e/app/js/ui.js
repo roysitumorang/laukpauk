@@ -215,16 +215,11 @@ export function onPageClick(root, handler) {
   });
 }
 
+// A photo by its full URL: the backend answers every photo as "photo" (the stored filename, sent back when saving)
+// and "photo_url" (shown here); "product_photo_url" for a product's photo copied into a row.
 export function photo(url, alt, size = '') {
   if (!url) return html`<div class="thumb ${raw(size)} d-flex align-items-center justify-content-center text-secondary"><i class="fa-regular fa-image"></i></div>`;
-  return html`<img class="thumb ${raw(size)}" src="${photoUrl(url)}" alt="${alt}" loading="lazy">`;
-}
-
-// Seller endpoints return bare file names; anything with a scheme or a leading slash is used as is.
-export function photoUrl(name) {
-  if (!name || /^([a-z]+:|\/)/i.test(name)) return name;
-  const base = window.APP_CONFIG?.photoBaseUrl || `${window.APP_CONFIG?.apiBaseUrl || ''}/images`;
-  return `${base}/${encodeURIComponent(name)}`;
+  return html`<img class="thumb ${raw(size)}" src="${url}" alt="${alt}" loading="lazy">`;
 }
 
 // Form values by input name, with checkboxes as booleans and number inputs as numbers.

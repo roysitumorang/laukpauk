@@ -59,7 +59,7 @@ export async function renderContentDetail(params, query, isCurrent) {
       </div>
       ${items.length === 0 ? html`<p class="text-secondary mb-0">Belum ada isi di bagian ini.</p>` : html`<div class="table-responsive"><table class="table align-middle mb-0" id="contentItems">
         <tbody>${items.map((it) => html`<tr>
-          <td class="${banners ? 'col-banner' : 'col-thumb'}">${banners ? photo(it.photo, it.caption, 'thumb-wide') : photo(it.product?.photo, it.product?.name)}</td>
+          <td class="${banners ? 'col-banner' : 'col-thumb'}">${banners ? photo(it.photo_url, it.caption, 'thumb-wide') : photo(it.product?.photo_url, it.product?.name)}</td>
           <td>${banners
             ? html`<div class="fw-medium">${it.caption || '–'}</div><div class="text-secondary small">${it.link_id ? `membuka ${targetName(it.link_id) || 'yang sudah dihapus'}` : 'tidak membuka apa pun'}</div>`
             : html`<div class="fw-medium">${it.product?.name ?? 'Produk dihapus'}</div><div class="text-secondary small">${it.product && !it.product.ready_stock ? 'stok habis · ' : ''}${it.caption}</div>`}</td>
@@ -130,7 +130,7 @@ function bannerForm(content, targets, item) {
     body: html`<div class="row g-3">
       <div class="col-12">
         <label class="form-label" for="itemPhoto">Gambar ${item ? html`<span class="text-secondary small">(kosongkan jika tidak diganti)</span>` : ''}</label>
-        ${item ? html`<div class="mb-2">${photo(item.photo, item.caption, 'thumb-wide')}</div>` : ''}
+        ${item ? html`<div class="mb-2">${photo(item.photo_url, item.caption, 'thumb-wide')}</div>` : ''}
         <input class="form-control" id="itemPhoto" name="photo" type="file" accept="image/jpeg,image/png,image/webp" ${item ? '' : 'required'}>
         <div class="invalid-feedback">Gambar wajib dipilih.</div>
         <div class="form-text">JPG, PNG, atau WEBP, maksimal 4 MB.</div>
@@ -145,7 +145,7 @@ function bannerForm(content, targets, item) {
       ${captionField(item)}
     </div>`,
     onSubmit: async (f) => {
-      const current = item?.photo ? decodeURIComponent(item.photo.split('/').pop()) : undefined;
+      const current = item?.photo || undefined;
       const filename = await api.photoFor('content_items', fileOf(f), { current });
       return save(content, item, { photo: filename, link_id: f.link_id.value || null, caption: f.caption.value.trim() });
     },

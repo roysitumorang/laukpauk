@@ -224,7 +224,7 @@ export async function renderTransaction({ id }, _query, isCurrent) {
             <tbody>${items.map((item) => {
               const changed = revised && item.revised_quantity !== item.quantity;
               return html`<tr>
-                <td>${photo(item.product_photo, item.product_name)}</td>
+                <td>${photo(item.product_photo_url, item.product_name)}</td>
                 <td><div class="fw-medium">${item.product_name}</div>
                   <div class="text-secondary small">${item.stock_unit}</div>
                   ${item.buyer_note ? html`<div class="small"><i class="fa-regular fa-comment me-1"></i>${item.buyer_note}</div>` : ''}

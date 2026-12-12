@@ -35,7 +35,7 @@ export async function renderPromotionDetail(params, query, isCurrent) {
       ${items.length === 0 ? html`<p class="text-secondary mb-0">Belum ada produk di promo ini.</p>` : html`<div class="table-responsive"><table class="table align-middle mb-0" id="promotionItems">
         <thead><tr><th></th><th>Produk</th><th class="amount">Harga</th><th class="amount">Harga promo</th><th class="amount">Maks./pembeli</th><th class="amount">Terjual</th><th></th></tr></thead>
         <tbody>${items.map((it) => html`<tr>
-          <td class="col-thumb">${photo(it.product_photo, it.product_name)}</td>
+          <td class="col-thumb">${photo(it.product_photo_url, it.product_name)}</td>
           <td><div class="fw-medium">${it.product_name}</div><div class="text-secondary small">${it.stock_unit}${it.product_ready_stock ? '' : ' · stok habis'}${it.description ? html` · ${it.description}` : ''}</div></td>
           <td class="amount text-nowrap">${rupiah(it.sale_price)}</td>
           <td class="amount text-nowrap"><span class="fw-medium">${rupiah(it.promo_price)}</span><div class="text-secondary small">−${rupiah(it.promotion_discount)}</div></td>
