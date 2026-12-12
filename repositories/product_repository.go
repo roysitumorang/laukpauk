@@ -95,38 +95,23 @@ func (q *productRepository) FindProducts(
 	query = strings.ReplaceAll(
 		query,
 		"COUNT(1)",
-		`id
-		, record_status
-		, product_category_id
-		, product_category_name
-		, name
-		, photo
-		, description
-		, ready_stock
-		, pinned
-		, hits
-		, lowest_selling_price
-		, created_by
-		, created_at
-		, updated_by
-		, updated_at
-		, deleted_by
-		, deleted_at
-		, deletion_reason`,
+		"id",
 	)
 	sb.Reset()
-	_, _ = sb.WriteString(query)
 	sortBy := request.Sortings
 	if len(sortBy) == 0 {
 		sortBy = append(sortBy, models.DefaultSortBy)
 	}
-	_, _ = sb.WriteString(" ORDER BY")
+	_, _ = sb.WriteString("ORDER BY")
 	for i, item := range sortBy {
 		if i > 0 {
 			_, _ = sb.WriteString(",")
 		}
 		_, _ = fmt.Fprintf(sb, " %s %s", item.Field, item.Direction)
 	}
+	orderBy := sb.String()
+	sb.Reset()
+	_, _ = fmt.Fprintf(sb, "%s %s", query, orderBy)
 	pages := int64(1)
 	var offset int64
 	if request.Limit > 0 {
@@ -149,6 +134,34 @@ func (q *productRepository) FindProducts(
 		offset = request.Page * request.Limit
 		_, _ = fmt.Fprintf(sb, " LIMIT %d OFFSET %d", request.Limit, offset)
 	}
+	query = sb.String()
+	sb.Reset()
+	_, _ = fmt.Fprintf(
+		sb,
+		`SELECT
+			id
+			, record_status
+			, product_category_id
+			, product_category_name
+			, name
+			, photo
+			, description
+			, ready_stock
+			, pinned
+			, hits
+			, lowest_selling_price
+			, created_by
+			, created_at
+			, updated_by
+			, updated_at
+			, deleted_by
+			, deleted_at
+			, deletion_reason
+		FROM products
+		JOIN (%s) USING (id) %s`,
+		query,
+		orderBy,
+	)
 	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = nil
@@ -233,38 +246,38 @@ func (q *productRepository) InfiniteScrollProducts(
 		}
 		_, _ = fmt.Fprintf(sb, " %s %s", item.Field, item.Direction)
 	}
-	_, _ = fmt.Fprintf(
-		sb,
-		`) AS rn
-		, id
-		, record_status
-		, product_category_id
-		, product_category_name
-		, name
-		, photo
-		, description
-		, ready_stock
-		, pinned
-		, hits
-		, lowest_selling_price
-		, created_by
-		, created_at
-		, updated_by
-		, updated_at
-		, deleted_by
-		, deleted_at
-		, deletion_reason
-		FROM products %s)
-		SELECT *
-		FROM p`,
-		condition,
-	)
+	// a deferred join: the rows are numbered and the page taken over ids only, then only the page's rows are read
+	_, _ = fmt.Fprintf(sb, ") AS rn, id FROM products %s), page AS (SELECT rn, id FROM p", condition)
 	if request.NextRowNo != nil {
 		params = append(params, request.NextRowNo)
 		_, _ = fmt.Fprintf(sb, " WHERE rn >= $%d", len(params))
 	}
 	params = append(params, request.Limit)
-	_, _ = fmt.Fprintf(sb, " FETCH FIRST $%d ROWS ONLY", len(params))
+	_, _ = fmt.Fprintf(sb, " ORDER BY rn FETCH FIRST $%d ROWS ONLY)", len(params))
+	_, _ = sb.WriteString(`
+		SELECT
+			page.rn
+			, id
+			, record_status
+			, product_category_id
+			, product_category_name
+			, name
+			, photo
+			, description
+			, ready_stock
+			, pinned
+			, hits
+			, lowest_selling_price
+			, created_by
+			, created_at
+			, updated_by
+			, updated_at
+			, deleted_by
+			, deleted_at
+			, deletion_reason
+		FROM products
+		JOIN page USING (id)
+		ORDER BY page.rn`)
 	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = nil
