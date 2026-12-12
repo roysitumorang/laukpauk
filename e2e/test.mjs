@@ -2600,7 +2600,7 @@ await step('payments (Kasera active): channels synced, checkout asks Kasera, its
       unsigned: await post('/v1/payments/kasera', paidBody),
       wrongSecret: await post('/v1/payments/kasera', paidBody, { 'Kasera-Signature-V1': sign(paidBody, 'whsec_guess') }),
       replayed: await post('/v1/payments/kasera', paidBody, { 'Kasera-Signature-V1': sign(paidBody, undefined, Math.floor(Date.now() / 1000) - 600) }),
-      wrongAmount: await post('/v1/payments/kasera', event(o.payment_amount - 1), { 'Kasera-Signature-V1': sign(event(o.payment_amount - 1)) }),
+      wrongAmount: await ((body) => post('/v1/payments/kasera', body, { 'Kasera-Signature-V1': sign(body) }))(event(o.payment_amount - 1)),
       throughXendit: await post('/v1/payments/xendit', JSON.stringify({ event: 'payment.capture', created: new Date().toISOString(),
         data: { payment_id: 'py-x', payment_request_id: o.payment_reference, reference_id: o.id, status: 'SUCCEEDED', request_amount: o.payment_amount } }),
       { 'x-callback-token': 'e2e-xendit-token' }),
