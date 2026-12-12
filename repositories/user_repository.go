@@ -20,6 +20,10 @@ import (
 )
 
 type UserRepository interface {
+	// FindDeletedUserIDs answers the accounts deleted before the time.
+	FindDeletedUserIDs(ctx context.Context, before models.NanoTime) ([]uuid.UUID, error)
+	// ClearDeletedMobilePhoneHashes forgets the number hashes of accounts deleted before the time (their block over).
+	ClearDeletedMobilePhoneHashes(ctx context.Context, before models.NanoTime) (int64, error)
 	// AnonymizeUser turns a buyer account into a deleted one (status deleted): no name, mobile phone, username,
 	// password, referral code, sign-in details or code of theirs, the default photo; the number kept only as
 	// mobilePhoneHash.
@@ -1661,4 +1665,46 @@ func (q *userRepository) DeletedMobilePhoneExists(
 		return false, err
 	}
 	return exists, nil
+}
+
+func (q *userRepository) FindDeletedUserIDs(ctx context.Context, before models.NanoTime) ([]uuid.UUID, error) {
+	ctxt := "UserRepository-FindDeletedUserIDs"
+	rows, err := q.dbRead.Query(ctx, `SELECT id FROM users WHERE status = $1 AND deactivated_at < $2`, models.UserStatusDeleted, before)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, err
+	}
+	defer rows.Close()
+	var response []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err = rows.Scan(&id); err != nil {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			return nil, err
+		}
+		response = append(response, id)
+	}
+	if err = rows.Err(); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrRows")
+		return nil, err
+	}
+	return response, nil
+}
+
+func (q *userRepository) ClearDeletedMobilePhoneHashes(ctx context.Context, before models.NanoTime) (int64, error) {
+	ctxt := "UserRepository-ClearDeletedMobilePhoneHashes"
+	result, err := q.dbWrite.Exec(
+		ctx,
+		`UPDATE users SET deleted_mobile_phone_hash = ''
+		WHERE status = $1
+			AND deleted_mobile_phone_hash <> ''
+			AND deactivated_at < $2`,
+		models.UserStatusDeleted,
+		before,
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

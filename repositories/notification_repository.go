@@ -17,6 +17,8 @@ import (
 )
 
 type NotificationRepository interface {
+	// DeleteUserNotifications deletes every notification of the users; answers how many.
+	DeleteUserNotifications(ctx context.Context, userIDs ...uuid.UUID) (int64, error)
 	FindNotifications(
 		ctx context.Context,
 		request *models.NotificationFilter,
@@ -633,4 +635,17 @@ func (q *notificationRepository) buildCondition(request *models.NotificationFilt
 		condition = sb.String()
 	}
 	return
+}
+
+func (q *notificationRepository) DeleteUserNotifications(ctx context.Context, userIDs ...uuid.UUID) (int64, error) {
+	ctxt := "NotificationRepository-DeleteUserNotifications"
+	if len(userIDs) == 0 {
+		return 0, nil
+	}
+	result, err := q.dbWrite.Exec(ctx, `DELETE FROM notifications WHERE user_id = ANY($1)`, userIDs)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

@@ -17,6 +17,14 @@ import (
 )
 
 type DeliveryAddressRepository interface {
+	// AnonymizeUserDeliveryAddresses keeps a deleted buyer's one address keptID, cleared of its place (its orders
+	// point to it), and deletes the others.
+	AnonymizeUserDeliveryAddresses(
+		ctx context.Context,
+		tx pgx.Tx,
+		userID,
+		keptID uuid.UUID,
+	) error
 	// DeleteUserDeliveryAddresses deletes a user's delivery addresses, except keptIDs (those orders were sent to),
 	// which are marked deleted with the reason instead: they stay with their orders' records.
 	DeleteUserDeliveryAddresses(
@@ -731,6 +739,39 @@ func (q *deliveryAddressRepository) DeleteUserDeliveryAddresses(
 		models.RecordStatusDeleted,
 		now,
 		reason,
+	); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrUpdate")
+		return err
+	}
+	return nil
+}
+
+func (q *deliveryAddressRepository) AnonymizeUserDeliveryAddresses(
+	ctx context.Context,
+	tx pgx.Tx,
+	userID,
+	keptID uuid.UUID,
+) error {
+	ctxt := "DeliveryAddressRepository-AnonymizeUserDeliveryAddresses"
+	if _, err := tx.Exec(ctx, `DELETE FROM delivery_addresses WHERE user_id = $1 AND id <> $2`, userID, keptID); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrDelete")
+		return err
+	}
+	if _, err := tx.Exec(
+		ctx,
+		`UPDATE delivery_addresses SET
+			destination_longitude = '0'
+			, destination_latitude = '0'
+			, distance_meters = 0
+			, distance_km = 0
+			, street_address = ''
+			, street_address_note = ''
+			, label = ''
+			, main = false
+		WHERE id = $1
+			AND user_id = $2`,
+		keptID,
+		userID,
 	); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrUpdate")
 		return err
