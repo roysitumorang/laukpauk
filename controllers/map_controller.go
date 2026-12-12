@@ -1,0 +1,99 @@
+package controllers
+
+import (
+	"log/slog"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/roysitumorang/laukpauk/externals"
+	"github.com/roysitumorang/laukpauk/helper"
+	"github.com/roysitumorang/laukpauk/middlewares"
+	"github.com/roysitumorang/laukpauk/models"
+	"github.com/roysitumorang/laukpauk/services"
+)
+
+// mapController answers the buyer app's location screens from Google Maps with the server's key: the address at a
+// pinned point, and places matching a search. Signed-in buyers only, so the key isn't open to anyone.
+type mapController struct {
+	userService         services.UserService
+	jsonWebTokenService services.JsonWebTokenService
+	googleMapsClient    *externals.GoogleMapsClient
+}
+
+func NewMapController(
+	userService services.UserService,
+	jsonWebTokenService services.JsonWebTokenService,
+	googleMapsClient *externals.GoogleMapsClient,
+) *mapController {
+	return &mapController{
+		userService:         userService,
+		jsonWebTokenService: jsonWebTokenService,
+		googleMapsClient:    googleMapsClient,
+	}
+}
+
+func (q *mapController) Mount(r fiber.Router) {
+	buyerKeyAuth := middlewares.KeyAuthMiddleware(models.RoleBuyer, q.userService, q.jsonWebTokenService)
+	r.Group("/v1/buyer", buyerKeyAuth).
+		Get("/geocode", q.V1BuyerGeocode).
+		Get("/places", q.V1BuyerPlaces)
+}
+
+// V1BuyerGeocode answers {address} at latitude / longitude ("" when Google knows none); 400 for a missing or invalid
+// coordinate, 502 when Google fails.
+func (q *mapController) V1BuyerGeocode(c fiber.Ctx) error {
+	ctx := c.Context()
+	ctxt := "MapController-V1BuyerGeocode"
+	latitude, err := strconv.ParseFloat(strings.TrimSpace(c.Query("latitude")), 64)
+	if err != nil || latitude < -90 || latitude > 90 {
+		return helper.NewResponse(fiber.StatusBadRequest).
+			SetMessage("latitude: is invalid").
+			JSON(c)
+	}
+	longitude, err := strconv.ParseFloat(strings.TrimSpace(c.Query("longitude")), 64)
+	if err != nil || longitude < -180 || longitude > 180 {
+		return helper.NewResponse(fiber.StatusBadRequest).
+			SetMessage("longitude: is invalid").
+			JSON(c)
+	}
+	address, err := q.googleMapsClient.ReverseGeocode(ctx, latitude, longitude)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReverseGeocode")
+		return helper.NewResponse(fiber.StatusBadGateway).
+			SetMessage(externals.ErrGoogleMaps.Error()).
+			JSON(c)
+	}
+	return helper.NewResponse(fiber.StatusOK).
+		SetData(fiber.Map{"address": address}).
+		JSON(c)
+}
+
+// V1BuyerPlaces answers up to 10 places matching q ({name, address, latitude, longitude}); none for an empty q, 400
+// for one longer than 200 characters, 502 when Google fails.
+func (q *mapController) V1BuyerPlaces(c fiber.Ctx) error {
+	ctx := c.Context()
+	ctxt := "MapController-V1BuyerPlaces"
+	textQuery := strings.TrimSpace(c.Query("q"))
+	if textQuery == "" {
+		return helper.NewResponse(fiber.StatusOK).
+			SetData([]externals.Place{}).
+			JSON(c)
+	}
+	if utf8.RuneCountInString(textQuery) > 200 {
+		return helper.NewResponse(fiber.StatusBadRequest).
+			SetMessage("q: is too long").
+			JSON(c)
+	}
+	places, err := q.googleMapsClient.SearchPlaces(ctx, textQuery)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSearchPlaces")
+		return helper.NewResponse(fiber.StatusBadGateway).
+			SetMessage(externals.ErrGoogleMaps.Error()).
+			JSON(c)
+	}
+	return helper.NewResponse(fiber.StatusOK).
+		SetData(places).
+		JSON(c)
+}
