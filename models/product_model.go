@@ -122,8 +122,13 @@ type ProductFilter struct {
 	PaginationURL string
 	// KeywordVariants are other keywords the search also matches (its synonyms, see ProductKeywordVariants)
 	KeywordVariants []string
-	Sortings        []Sorting
-	MapSortings     Map
+	// a signed-in buyer's history, lifting its products in the default and relevance orders (see
+	// PurchasedProductBoost): products bought, products viewed, categories of either
+	PurchasedProductIDs,
+	ViewedProductIDs,
+	FamiliarCategoryIDs []uuid.UUID
+	Sortings    []Sorting
+	MapSortings Map
 	Limit,
 	Page int64
 	UrlValues url.Values
@@ -173,6 +178,13 @@ func (q *ProductFilter) WithReadyStock(readyStock *bool) *ProductFilter {
 
 func (q *ProductFilter) WithKeyword(keyword string) *ProductFilter {
 	q.Keyword = keyword
+	return q
+}
+
+func (q *ProductFilter) WithPersonalization(purchasedProductIDs, viewedProductIDs, familiarCategoryIDs []uuid.UUID) *ProductFilter {
+	q.PurchasedProductIDs = purchasedProductIDs
+	q.ViewedProductIDs = viewedProductIDs
+	q.FamiliarCategoryIDs = familiarCategoryIDs
 	return q
 }
 

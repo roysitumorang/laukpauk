@@ -129,7 +129,7 @@ func (q *productRepository) FindProducts(
 	)
 	sb.Reset()
 	_, _ = sb.WriteString("ORDER BY")
-	q.writeSortings(request.Sortings, rank, sb)
+	q.writeSortings(request.Sortings, rank, personalBoost(request), sb)
 	orderBy := sb.String()
 	sb.Reset()
 	_, _ = fmt.Fprintf(sb, "%s %s", query, orderBy)
@@ -257,7 +257,7 @@ func (q *productRepository) InfiniteScrollProducts(
 	}
 	sb.Reset()
 	_, _ = sb.WriteString("WITH p AS (SELECT ROW_NUMBER() OVER (ORDER BY")
-	q.writeSortings(request.Sortings, rank, sb)
+	q.writeSortings(request.Sortings, rank, personalBoost(request), sb)
 	// a deferred join: the rows are numbered and the page taken over ids only, then only the page's rows are read
 	_, _ = fmt.Fprintf(sb, ") AS rn, id FROM products %s), page AS (SELECT rn, id FROM p", condition)
 	if request.NextRowNo != nil {
@@ -772,19 +772,27 @@ func (q *productRepository) ReplacePhoto(
 	return err
 }
 
-// writeSortings writes the ORDER BY items of sortBy (id desc when empty). relevance, given the rank expression of a
-// keyword, ranks the best matches first, then products in stock, pinned and most viewed; without a keyword it is skipped.
-func (q *productRepository) writeSortings(sortBy []models.Sorting, rank string, sb *strings.Builder) {
+// writeSortings writes the ORDER BY items of sortBy (id desc when empty). relevance ranks a keyword's best matches
+// first (rank), then products in stock, pinned and most viewed; a signed-in buyer's boost (see personalBoost) adds
+// to rank, or orders by itself without a keyword. Without either, relevance is skipped.
+func (q *productRepository) writeSortings(sortBy []models.Sorting, rank, boost string, sb *strings.Builder) {
 	var n int
 	for _, item := range sortBy {
 		if item.Field == models.SortingFieldRelevance {
-			if rank == "" {
+			if rank == "" && boost == "" {
 				continue
 			}
 			if n > 0 {
 				_, _ = sb.WriteString(",")
 			}
-			_, _ = fmt.Fprintf(sb, " %s DESC, ready_stock DESC, pinned DESC, hits DESC", rank)
+			switch {
+			case rank != "" && boost != "":
+				_, _ = fmt.Fprintf(sb, " (%s + %s) DESC, ready_stock DESC, pinned DESC, hits DESC", rank, boost)
+			case rank != "":
+				_, _ = fmt.Fprintf(sb, " %s DESC, ready_stock DESC, pinned DESC, hits DESC", rank)
+			default:
+				_, _ = fmt.Fprintf(sb, " %s DESC", boost)
+			}
 			n++
 			continue
 		}
@@ -800,6 +808,37 @@ func (q *productRepository) writeSortings(sortBy []models.Sorting, rank string, 
 		// a stable order across pages when the sortings tie
 		_, _ = fmt.Fprintf(sb, ", id %s", models.DefaultSortBy.Direction)
 	}
+}
+
+// personalBoost is the expression lifting a signed-in buyer's familiar products (models.PurchasedProductBoost and
+// the others), empty without any. The ids are written into the statement, not passed as params: the COUNT(1)
+// query, which has no ORDER BY, shares the params.
+func personalBoost(request *models.ProductFilter) string {
+	var sb strings.Builder
+	term := func(column string, ids []uuid.UUID, boost float64) {
+		if len(ids) == 0 {
+			return
+		}
+		if sb.Len() > 0 {
+			_, _ = sb.WriteString(" + ")
+		}
+		_, _ = fmt.Fprintf(&sb, "CASE WHEN %s IN (", column)
+		for i, id := range ids {
+			if i > 0 {
+				_, _ = sb.WriteString(",")
+			}
+			// a parsed uuid prints as hex and hyphens only
+			_, _ = fmt.Fprintf(&sb, "'%s'::uuid", id.String())
+		}
+		_, _ = fmt.Fprintf(&sb, ") THEN %g ELSE 0 END", boost)
+	}
+	term("id", request.PurchasedProductIDs, models.PurchasedProductBoost)
+	term("id", request.ViewedProductIDs, models.ViewedProductBoost)
+	term("product_category_id", request.FamiliarCategoryIDs, models.FamiliarCategoryBoost)
+	if sb.Len() == 0 {
+		return ""
+	}
+	return "(" + sb.String() + ")"
 }
 
 // buildCondition returns the WHERE clause of request, its params and, for a keyword, the expression ranking the matches

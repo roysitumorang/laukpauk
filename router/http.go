@@ -112,6 +112,8 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 				{From: "/v1/seller/delivery_plans", To: "/delivery_plans/v1/seller"},
 				{From: "/v1/seller/delivery_plans/*", To: "/delivery_plans/v1/seller/$1"},
 				{From: "/v1/seller/delivery_plans/*/*", To: "/delivery_plans/v1/seller/$1/$2"},
+				{From: "/v1/buyer/search_histories", To: "/search/v1/buyer/histories"},
+				{From: "/v1/buyer/search_histories/*", To: "/search/v1/buyer/histories/$1"},
 				{From: "/v1/seller/search_synonyms", To: "/search/v1/seller/synonyms"},
 				{From: "/v1/seller/search_synonyms/*", To: "/search/v1/seller/synonyms/$1"},
 				{From: "/v1/seller/search_misses", To: "/search/v1/seller/misses"},
