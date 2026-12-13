@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"slices"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"time"
 	"uuid"
@@ -76,6 +77,7 @@ func (q *productController) Mount(r fiber.Router) {
 		Get("/recently_viewed", buyerKeyAuth, q.V1BuyerRecentlyViewed).
 		Delete("/recently_viewed", buyerKeyAuth, q.V1BuyerClearRecentlyViewed).
 		Get("/buy_again", buyerKeyAuth, q.V1BuyerBuyAgain).
+		Get("/bought_together", q.V1BuyerBoughtTogether).
 		Post("/:id/views", buyerKeyAuth, q.V1BuyerView).
 		Get("/:id", q.V1BuyerShow)
 }
@@ -1006,7 +1008,53 @@ func (q *productController) V1BuyerShow(c fiber.Ctx) (err error) {
 			JSON(c)
 	}
 	response.OtherProducts = otherProducts
+	boughtTogether, err := q.productService.FindBoughtTogether(ctx, response.ID)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindBoughtTogether")
+		return helper.NewResponse(fiber.StatusBadRequest).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	for _, product := range boughtTogether {
+		product.HideBasePrices()
+	}
+	response.BoughtTogether = boughtTogether
 	return helper.NewResponse(fiber.StatusOK).
 		SetData(response.HideBasePrices()).
 		JSON(c)
+}
+
+// V1BuyerBoughtTogether lists the products often bought with product_ids (comma-separated, at most
+// models.MaxBoughtTogetherProductIDs: the cart's products), best first, without them, as {"rows": [...]}
+func (q *productController) V1BuyerBoughtTogether(c fiber.Ctx) (err error) {
+	ctx := c.Context()
+	ctxt := "ProductController-V1BuyerBoughtTogether"
+	var productIDs []uuid.UUID
+	for value := range strings.SplitSeq(c.Query("product_ids"), ",") {
+		if value = strings.TrimSpace(value); value == "" {
+			continue
+		}
+		productID, err := uuid.Parse(value)
+		if err != nil {
+			return helper.NewResponse(fiber.StatusBadRequest).
+				SetMessage("product_ids: invalid").
+				JSON(c)
+		}
+		if !slices.Contains(productIDs, productID) {
+			productIDs = append(productIDs, productID)
+		}
+	}
+	if len(productIDs) > models.MaxBoughtTogetherProductIDs {
+		return helper.NewResponse(fiber.StatusBadRequest).
+			SetMessage(helper.Sprintf("product_ids: at most %d", models.MaxBoughtTogetherProductIDs)).
+			JSON(c)
+	}
+	rows, err := q.productService.FindBoughtTogether(ctx, productIDs...)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindBoughtTogether")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	return q.productHistoryResponse(c, rows)
 }

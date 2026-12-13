@@ -153,6 +153,16 @@ func main() {
 							return err
 						}
 						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("cron: entry added with ID %d", entryID), ctxt, "")
+						// "Sering dibeli bersamaan": the pairs of the last 180 days of orders, after the popularity
+						if entryID, err = c.AddFunc("25 0 * * *", func() {
+							if _, err := service.ProductService.RefreshProductPairs(ctx); err != nil {
+								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRefreshProductPairs")
+							}
+						}); err != nil {
+							helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrAddFunc")
+							return err
+						}
+						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("cron: entry added with ID %d", entryID), ctxt, "")
 						// product views and searches not repeated for a year go (models.ProductViewRetentionMonths,
 						// models.SearchHistoryRetentionMonths)
 						if entryID, err = c.AddFunc("45 1 * * *", func() {
@@ -287,11 +297,11 @@ func main() {
 				},
 			}, {
 				Name:  "product",
-				Usage: "product embed|reembed|similar|popularity: embed the products whose text changed (also every minute) | embed every product again, after EMBEDDING_MODEL changed | recompute the similar products (also daily) | count each product's orders of the last 30 days (also daily)",
+				Usage: "product embed|reembed|similar|popularity|pairs: embed the products whose text changed (also every minute) | embed every product again, after EMBEDDING_MODEL changed | recompute the similar products (also daily) | count each product's orders of the last 30 days (also daily) | recompute the products often bought together (also daily)",
 				Action: func(ctx context.Context, cmd *cli.Command) error {
 					action := cmd.Args().First()
-					if action != "embed" && action != "reembed" && action != "similar" && action != "popularity" {
-						return errors.New("requires a parameter: embed | reembed | similar | popularity")
+					if action != "embed" && action != "reembed" && action != "similar" && action != "popularity" && action != "pairs" {
+						return errors.New("requires a parameter: embed | reembed | similar | popularity | pairs")
 					}
 					now := time.Now()
 					if err := helper.InitHelper(); err != nil {
@@ -302,6 +312,15 @@ func main() {
 					if err != nil {
 						helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrMakeHandler")
 						return err
+					}
+					if action == "pairs" {
+						count, err := service.ProductService.RefreshProductPairs(ctx)
+						if err != nil {
+							helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRefreshProductPairs")
+							return err
+						}
+						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("pairs of %d products refreshed in %s", count, time.Since(now).String()), ctxt, "")
+						return nil
 					}
 					if action == "popularity" {
 						count, err := service.ProductService.RefreshPopularity(ctx)

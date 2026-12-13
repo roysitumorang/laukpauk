@@ -1,6 +1,7 @@
 package services
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log/slog"
@@ -36,6 +37,11 @@ type ProductService interface {
 	) error
 	CleanUpProductViews(ctx context.Context) (int64, error)
 	RefreshPopularity(ctx context.Context) (int, error)
+	RefreshProductPairs(ctx context.Context) (int, error)
+	FindBoughtTogether(
+		ctx context.Context,
+		productIDs ...uuid.UUID,
+	) ([]*models.Product, error)
 	Personalize(
 		ctx context.Context,
 		request *models.ProductFilter,
@@ -86,6 +92,7 @@ type productService struct {
 	productEmbeddingRepository repositories.ProductEmbeddingRepository
 	productHistoryRepository   repositories.ProductHistoryRepository
 	transactionRepository      repositories.TransactionRepository
+	productPairRepository      repositories.ProductPairRepository
 }
 
 func NewProductService(
@@ -94,6 +101,7 @@ func NewProductService(
 	productEmbeddingRepository repositories.ProductEmbeddingRepository,
 	productHistoryRepository repositories.ProductHistoryRepository,
 	transactionRepository repositories.TransactionRepository,
+	productPairRepository repositories.ProductPairRepository,
 ) ProductService {
 	return &productService{
 		productRepository:          productRepository,
@@ -101,7 +109,99 @@ func NewProductService(
 		productEmbeddingRepository: productEmbeddingRepository,
 		productHistoryRepository:   productHistoryRepository,
 		transactionRepository:      transactionRepository,
+		productPairRepository:      productPairRepository,
 	}
+}
+
+// RefreshProductPairs recomputes "Sering dibeli bersamaan" from the orders completed in the last
+// models.ProductPairWindowDays (daily); it answers how many products have pairs
+func (q *productService) RefreshProductPairs(ctx context.Context) (int, error) {
+	ctxt := "ProductService-RefreshProductPairs"
+	since := models.NanoTime{Time: time.Now().AddDate(0, 0, -models.ProductPairWindowDays)}
+	counts, err := q.transactionRepository.CountProductPairs(ctx, since, models.MinProductPairOrders)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCountProductPairs")
+		return 0, err
+	}
+	orders, err := q.transactionRepository.CountProductOrders(ctx, since)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCountProductOrders")
+		return 0, err
+	}
+	pairs := models.RankProductPairs(counts, orders)
+	tx, err := repositories.BeginTx(ctx)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		return 0, err
+	}
+	defer func() {
+		if errRollback := tx.Rollback(ctx); errRollback != nil && !errors.Is(errRollback, pgx.ErrTxClosed) {
+			helper.Log(ctx, slog.LevelError, errRollback.Error(), ctxt, "ErrRollback")
+		}
+	}()
+	if err = q.productPairRepository.ReplaceProductPairs(ctx, tx, pairs); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplaceProductPairs")
+		return 0, err
+	}
+	if err = tx.Commit(ctx); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		return 0, err
+	}
+	return len(pairs), nil
+}
+
+// FindBoughtTogether answers up to models.BoughtTogetherLimit active, ready-stock products often bought with
+// productIDs (the product detail: one; the cart: its products), best first: the scores of a product paired with
+// several of them add up, and productIDs themselves are left out
+func (q *productService) FindBoughtTogether(
+	ctx context.Context,
+	productIDs ...uuid.UUID,
+) ([]*models.Product, error) {
+	ctxt := "ProductService-FindBoughtTogether"
+	pairs, err := q.productPairRepository.FindProductPairs(ctx, productIDs...)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProductPairs")
+		return nil, err
+	}
+	scores := map[uuid.UUID]float64{}
+	var order []uuid.UUID
+	for _, pair := range pairs {
+		if slices.Contains(productIDs, pair.PairedProductID) {
+			continue
+		}
+		if _, ok := scores[pair.PairedProductID]; !ok {
+			order = append(order, pair.PairedProductID)
+		}
+		scores[pair.PairedProductID] += pair.Score
+	}
+	if len(order) == 0 {
+		return nil, nil
+	}
+	slices.SortStableFunc(order, func(a, b uuid.UUID) int {
+		return cmp.Compare(scores[b], scores[a])
+	})
+	products, _, _, err := q.productRepository.FindProducts(
+		ctx,
+		models.NewProductFilter().
+			WithRecordStatuses(models.RecordStatusActive).
+			WithReadyStock(new(true)).
+			WithProductIDs(order...),
+	)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProducts")
+		return nil, err
+	}
+	byID := make(map[uuid.UUID]*models.Product, len(products))
+	for _, product := range products {
+		byID[product.ID] = product
+	}
+	var response []*models.Product
+	for _, productID := range order {
+		if product, ok := byID[productID]; ok && len(response) < models.BoughtTogetherLimit {
+			response = append(response, product)
+		}
+	}
+	return response, nil
 }
 
 // RefreshPopularity sets every product's Orders30Days: the transactions completed in the last

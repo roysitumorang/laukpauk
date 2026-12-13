@@ -77,6 +77,9 @@ type Product struct {
 	// buyer product detail only ("Produk Serupa"): up to 10 active, ready-stock products most similar to this one
 	// (product_similarities), then of its category when fewer
 	OtherProducts []*Product `json:"other_products,omitempty"`
+	// buyer product detail only ("Sering dibeli bersamaan"): up to 10 active, ready-stock products most often in the
+	// same completed orders (product_pairs)
+	BoughtTogether []*Product `json:"bought_together,omitempty"`
 	// the hash of the text to embed (products.embedding_text_hash), for ProductEmbeddingService only
 	EmbeddingTextHash string `json:"-"`
 }
