@@ -5,6 +5,7 @@ import (
 	"encoding/gob"
 	"errors"
 	"log/slog"
+	"strconv"
 	"sync/atomic"
 	"time"
 	"uuid"
@@ -67,9 +68,120 @@ func (q *productController) Mount(r fiber.Router) {
 		Get("/:id", q.V1SellerShow).
 		Put("/:id", q.V1SellerUpdate).
 		Delete("/:id", q.V1SellerDelete)
+	buyerKeyAuth := middlewares.KeyAuthMiddleware(models.RoleBuyer, q.userService, q.jsonWebTokenService)
 	r.Group("/v1/buyer").
 		Get("", q.V1BuyerIndex).
+		Get("/recently_viewed", buyerKeyAuth, q.V1BuyerRecentlyViewed).
+		Delete("/recently_viewed", buyerKeyAuth, q.V1BuyerClearRecentlyViewed).
+		Get("/buy_again", buyerKeyAuth, q.V1BuyerBuyAgain).
+		Post("/:id/views", buyerKeyAuth, q.V1BuyerView).
 		Get("/:id", q.V1BuyerShow)
+}
+
+// V1BuyerRecentlyViewed lists the active products the signed-in buyer viewed, last viewed first ("Terakhir dilihat");
+// limit: 1 to models.MaxProductHistoryLimit, models.DefaultProductHistoryLimit by default
+func (q *productController) V1BuyerRecentlyViewed(c fiber.Ctx) (err error) {
+	ctx := c.Context()
+	ctxt := "ProductController-V1BuyerRecentlyViewed"
+	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
+	rows, err := q.productService.FindViewedProducts(ctx, currentUser.ID, productHistoryLimit(c))
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindViewedProducts")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	return q.productHistoryResponse(c, rows)
+}
+
+// V1BuyerBuyAgain lists the active products the signed-in buyer bought in completed orders, last bought first
+// ("Beli lagi"); limit as V1BuyerRecentlyViewed
+func (q *productController) V1BuyerBuyAgain(c fiber.Ctx) (err error) {
+	ctx := c.Context()
+	ctxt := "ProductController-V1BuyerBuyAgain"
+	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
+	rows, err := q.productService.FindPurchasedProducts(ctx, currentUser.ID, productHistoryLimit(c))
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPurchasedProducts")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	return q.productHistoryResponse(c, rows)
+}
+
+// V1BuyerClearRecentlyViewed deletes what the signed-in buyer viewed
+func (q *productController) V1BuyerClearRecentlyViewed(c fiber.Ctx) (err error) {
+	ctx := c.Context()
+	ctxt := "ProductController-V1BuyerClearRecentlyViewed"
+	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
+	if err = q.productService.ClearProductViews(ctx, currentUser.ID); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrClearProductViews")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	return helper.NewResponse(fiber.StatusNoContent).
+		SendStatus(c)
+}
+
+// V1BuyerView counts a view of an active product's detail by the signed-in buyer (the app calls it when the detail
+// opens; the detail itself stays public and cached)
+func (q *productController) V1BuyerView(c fiber.Ctx) (err error) {
+	ctx := c.Context()
+	ctxt := "ProductController-V1BuyerView"
+	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
+	productID, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+		return helper.NewResponse(fiber.StatusNotFound).
+			SetMessage(models.ErrProductNotFound.Error()).
+			JSON(c)
+	}
+	if _, err = q.productService.FindProduct(
+		ctx,
+		models.NewProductFilter().
+			WithRecordStatuses(models.RecordStatusActive).
+			WithProductIDs(productID),
+	); errors.Is(err, models.ErrProductNotFound) {
+		return helper.NewResponse(fiber.StatusNotFound).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProduct")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err = q.productService.RecordProductView(ctx, currentUser.ID, productID); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRecordProductView")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	return helper.NewResponse(fiber.StatusNoContent).
+		SendStatus(c)
+}
+
+// productHistoryResponse answers rows as {"rows": [...]}, without base prices
+func (q *productController) productHistoryResponse(c fiber.Ctx, rows []*models.Product) error {
+	response := make([]any, len(rows))
+	for i, row := range rows {
+		row.HideBasePrices()
+		response[i] = row
+	}
+	return helper.NewResponse(fiber.StatusOK).
+		SetData(map[string]any{"rows": response}).
+		JSON(c)
+}
+
+func productHistoryLimit(c fiber.Ctx) int64 {
+	limit, _ := strconv.ParseInt(c.Query("limit"), 10, 64)
+	if limit <= 0 {
+		return models.DefaultProductHistoryLimit
+	}
+	return min(limit, models.MaxProductHistoryLimit)
 }
 
 func (q *productController) V1SellerIndex(c fiber.Ctx) (err error) {
