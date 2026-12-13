@@ -19,6 +19,14 @@ import (
 )
 
 type TransactionRepository interface {
+	// CountProductPairs answers, for every two products held by at least minOrders of the transactions completed
+	// since completedSince, how many held both; each pair is listed in both directions (items out of stock or
+	// revised to nothing left out)
+	CountProductPairs(
+		ctx context.Context,
+		completedSince models.NanoTime,
+		minOrders int64,
+	) ([]*models.ProductPairCount, error)
 	// CountProductOrders answers, by product, the transactions completed since completedSince holding it (an item
 	// neither out of stock nor revised to nothing)
 	CountProductOrders(
@@ -2298,6 +2306,51 @@ func (q *transactionRepository) CountProductOrders(
 			return nil, err
 		}
 		response[productID] = count
+	}
+	if err = rows.Err(); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
+		return nil, err
+	}
+	return response, nil
+}
+
+func (q *transactionRepository) CountProductPairs(
+	ctx context.Context,
+	completedSince models.NanoTime,
+	minOrders int64,
+) ([]*models.ProductPairCount, error) {
+	ctxt := "TransactionRepository-CountProductPairs"
+	rows, err := q.dbRead.Query(
+		ctx,
+		`SELECT a.product_id, b.product_id, COUNT(DISTINCT a.transaction_id)
+		FROM transaction_items a
+		JOIN transaction_items b ON b.transaction_id = a.transaction_id AND b.product_id <> a.product_id
+		JOIN transactions t ON t.id = a.transaction_id
+		WHERE t.status = $1
+			AND t.completed_at >= $2
+			AND NOT a.out_of_stock
+			AND a.revised_quantity > 0
+			AND NOT b.out_of_stock
+			AND b.revised_quantity > 0
+		GROUP BY a.product_id, b.product_id
+		HAVING COUNT(DISTINCT a.transaction_id) >= $3`,
+		models.TransactionStatusCompleted,
+		completedSince,
+		minOrders,
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, err
+	}
+	defer rows.Close()
+	var response []*models.ProductPairCount
+	for rows.Next() {
+		var count models.ProductPairCount
+		if err = rows.Scan(&count.ProductID, &count.PairedProductID, &count.Orders); err != nil {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			return nil, err
+		}
+		response = append(response, &count)
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
