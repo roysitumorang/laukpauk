@@ -50,6 +50,8 @@ func init() {
 						md5((name COLLATE "C") || '|' || (product_category_name COLLATE "C") || '|' || description)
 					) STORED
 					, embedded_text_hash text COLLATE "C" NOT NULL DEFAULT ''
+					-- popularity: the completed orders of the last 30 days holding the product (daily)
+					, orders_30_days bigint NOT NULL DEFAULT 0
 				);`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
@@ -142,6 +144,13 @@ func init() {
 			if _, err = tx.Exec(
 				ctx,
 				`CREATE INDEX products_lowest_selling_price_idx ON products (lowest_selling_price);`,
+			); err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+				return
+			}
+			if _, err = tx.Exec(
+				ctx,
+				`CREATE INDEX products_orders_30_days_idx ON products (orders_30_days);`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 				return

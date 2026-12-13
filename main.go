@@ -143,6 +143,16 @@ func main() {
 							return err
 						}
 						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("cron: entry added with ID %d", entryID), ctxt, "")
+						// product popularity: the orders of the last 30 days, after the day's completions
+						if entryID, err = c.AddFunc("20 0 * * *", func() {
+							if _, err := service.ProductService.RefreshPopularity(ctx); err != nil {
+								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRefreshPopularity")
+							}
+						}); err != nil {
+							helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrAddFunc")
+							return err
+						}
+						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("cron: entry added with ID %d", entryID), ctxt, "")
 						// product views and searches not repeated for a year go (models.ProductViewRetentionMonths,
 						// models.SearchHistoryRetentionMonths)
 						if entryID, err = c.AddFunc("45 1 * * *", func() {
@@ -277,11 +287,11 @@ func main() {
 				},
 			}, {
 				Name:  "product",
-				Usage: "product embed|reembed|similar: embed the products whose text changed (also every minute) | embed every product again, after EMBEDDING_MODEL changed | recompute the similar products (also daily)",
+				Usage: "product embed|reembed|similar|popularity: embed the products whose text changed (also every minute) | embed every product again, after EMBEDDING_MODEL changed | recompute the similar products (also daily) | count each product's orders of the last 30 days (also daily)",
 				Action: func(ctx context.Context, cmd *cli.Command) error {
 					action := cmd.Args().First()
-					if action != "embed" && action != "reembed" && action != "similar" {
-						return errors.New("requires a parameter: embed | reembed | similar")
+					if action != "embed" && action != "reembed" && action != "similar" && action != "popularity" {
+						return errors.New("requires a parameter: embed | reembed | similar | popularity")
 					}
 					now := time.Now()
 					if err := helper.InitHelper(); err != nil {
@@ -292,6 +302,15 @@ func main() {
 					if err != nil {
 						helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrMakeHandler")
 						return err
+					}
+					if action == "popularity" {
+						count, err := service.ProductService.RefreshPopularity(ctx)
+						if err != nil {
+							helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRefreshPopularity")
+							return err
+						}
+						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("popularity of %d products refreshed in %s", count, time.Since(now).String()), ctxt, "")
+						return nil
 					}
 					if action == "similar" {
 						if err = service.ProductEmbeddingService.RefreshSimilarities(ctx); err != nil {

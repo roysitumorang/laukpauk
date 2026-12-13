@@ -19,6 +19,12 @@ import (
 )
 
 type TransactionRepository interface {
+	// CountProductOrders answers, by product, the transactions completed since completedSince holding it (an item
+	// neither out of stock nor revised to nothing)
+	CountProductOrders(
+		ctx context.Context,
+		completedSince models.NanoTime,
+	) (map[uuid.UUID]int64, error)
 	// AnonymizeUserTransactions clears a deleted buyer's orders of what identifies them (recipient, note, delivery
 	// address and point, complaint, cancellation reason) and points them all to deliveryAddressID; amounts, items and
 	// dates stay. Answers how many orders changed.
@@ -2258,4 +2264,44 @@ func (q *transactionRepository) AnonymizeUserTransactions(
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+func (q *transactionRepository) CountProductOrders(
+	ctx context.Context,
+	completedSince models.NanoTime,
+) (map[uuid.UUID]int64, error) {
+	ctxt := "TransactionRepository-CountProductOrders"
+	rows, err := q.dbRead.Query(
+		ctx,
+		`SELECT i.product_id, COUNT(DISTINCT i.transaction_id)
+		FROM transaction_items i
+		JOIN transactions t ON t.id = i.transaction_id
+		WHERE t.status = $1
+			AND t.completed_at >= $2
+			AND NOT i.out_of_stock
+			AND i.revised_quantity > 0
+		GROUP BY i.product_id`,
+		models.TransactionStatusCompleted,
+		completedSince,
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, err
+	}
+	defer rows.Close()
+	response := map[uuid.UUID]int64{}
+	for rows.Next() {
+		var productID uuid.UUID
+		var count int64
+		if err = rows.Scan(&productID, &count); err != nil {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			return nil, err
+		}
+		response[productID] = count
+	}
+	if err = rows.Err(); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
+		return nil, err
+	}
+	return response, nil
 }
