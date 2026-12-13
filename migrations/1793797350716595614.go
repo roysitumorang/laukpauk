@@ -35,6 +35,15 @@ func init() {
 					, deleted_by UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, deleted_at bigint
 					, deletion_reason text
+					-- search (see ProductRepository): the name lowercased, for trigram matching, and the words of the
+					-- name, category and description, stemmed for Indonesian and weighted in that order; generated, so
+					-- they follow every change of the product in its own transaction
+					, search_name text COLLATE "C" GENERATED ALWAYS AS (lower(name COLLATE "C")) STORED
+					, search_vector tsvector GENERATED ALWAYS AS (
+						setweight(to_tsvector('indonesian', name), 'A')
+						|| setweight(to_tsvector('indonesian', product_category_name), 'B')
+						|| setweight(to_tsvector('indonesian', description), 'C')
+					) STORED
 				);`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
@@ -106,6 +115,27 @@ func init() {
 			if _, err = tx.Exec(
 				ctx,
 				`CREATE INDEX products_deleted_by_idx ON products (deleted_by);`,
+			); err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+				return
+			}
+			if _, err = tx.Exec(
+				ctx,
+				`CREATE INDEX products_search_name_idx ON products USING GIN (search_name gin_trgm_ops);`,
+			); err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+				return
+			}
+			if _, err = tx.Exec(
+				ctx,
+				`CREATE INDEX products_search_vector_idx ON products USING GIN (search_vector);`,
+			); err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+				return
+			}
+			if _, err = tx.Exec(
+				ctx,
+				`CREATE INDEX products_lowest_selling_price_idx ON products (lowest_selling_price);`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 			}

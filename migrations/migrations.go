@@ -61,6 +61,14 @@ func (m *Migrator) Migrate(ctx context.Context) error {
 	}
 	if _, err = tx.Exec(
 		ctx,
+		// trigram matching of product names (typos and parts of words in search)
+		"CREATE EXTENSION IF NOT EXISTS pg_trgm;",
+	); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+		return err
+	}
+	if _, err = tx.Exec(
+		ctx,
 		`CREATE COLLATION IF NOT EXISTS natural_sort (
 			PROVIDER = 'icu'
 			, LOCALE = 'en-US-u-kn-true'

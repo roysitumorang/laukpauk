@@ -29,7 +29,7 @@ func FindProducts(ctx context.Context, c fiber.Ctx) (*models.ProductFilter, erro
 		urlValues.Set("next_row_no", strconv.FormatInt(nextRowNo, 10))
 		response.WithNextRowNo(&nextRowNo)
 	}
-	if keyword := strings.TrimSpace(c.Query("q")); keyword != "" {
+	if keyword := models.NormalizeProductKeyword(c.Query("q")); keyword != "" {
 		urlValues.Set("q", keyword)
 		response.WithKeyword(keyword)
 	}
@@ -66,6 +66,9 @@ func FindProducts(ctx context.Context, c fiber.Ctx) (*models.ProductFilter, erro
 			}
 		}
 		response.WithSortings(sortings...)
+	} else if response.Keyword != "" {
+		// a search lists the best matches first
+		response.WithSortings(models.RelevanceSortBy)
 	} else {
 		response.WithSortings(models.DefaultSortBy)
 	}
