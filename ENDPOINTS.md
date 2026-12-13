@@ -2238,7 +2238,8 @@ Response (`BuyerTransactionResponses.Page`):
             "revised_quantity": 1,
             "revised_subtotal": 5000,
             "revision_note": "Stok tinggal 1",
-            "out_of_stock": false
+            "out_of_stock": false,
+            "excluded_from_voucher": false
           }
         ]
       }
@@ -2636,7 +2637,9 @@ Used in three places:
 - The voucher count on the home page wallet card and the account dashboard: the length of `data` with `purchase` = the cart grand total (the total of `GET buyer/cart`); `404` counts as 0.
 - The "Voucher Kamu" sheet at checkout, described below.
 
-At checkout, `purchase` is the cart grand total (the shopping total of `GET buyer/cart`); the backend lists the buyer's active vouchers whose `minimum_purchase` is at most `purchase`. The vouchers are in `data` (`404` shows the empty state). Each row shows `name`, `photo`, the type ("ongkir" for `voucher_type` 0, "belanja" for 1), `discount` and `minimum_purchase`. The app checks only that the shopping cost is at least `minimum_purchase`; otherwise choosing the voucher shows "Voucher Tidak Dapat Digunakan" with the minimum. Dates and times are left to the backend. `voucher_type` 0 reduces the delivery cost, any other type the shopping cost, by `discount` up to that cost. Points and a voucher exclude each other, and the picker shows only when `voucher_enabled` of `GET buyer/setting` is true.
+At checkout, `purchase` is the cart grand total (the shopping total of `GET buyer/cart`); the backend lists the buyer's active vouchers whose `minimum_purchase` is at most `purchase`. The vouchers are in `data` (`404` shows the empty state). Each row shows `name`, `photo`, the type ("ongkir" for `voucher_type` 0, "belanja" for 1), `discount` and `minimum_purchase`, and "Tidak berlaku untuk N produk" when `excluded_products_count` is above 0. Dates and times are left to the backend. `voucher_type` 0 reduces the delivery cost, any other type the shopping cost, by `discount` up to that cost. Points and a voucher exclude each other, and the picker shows only when `voucher_enabled` of `GET buyer/setting` is true.
+
+A voucher may exclude products, with all their variants (`excluded_product_ids`; `[]` when it excludes none). The cart items of those products count toward neither `minimum_purchase` nor the discount: the app checks the voucher against the other items' total, and a shopping cost voucher takes at most that total. Choosing a voucher whose eligible items don't reach `minimum_purchase` shows "Voucher Tidak Dapat Digunakan": "Produk di keranjangmu tidak termasuk voucher ini." when none of them count, otherwise the minimum "dari produk yang termasuk voucher ini". Under the used voucher, "N produk di keranjang tidak termasuk voucher ini". The backend checks the same when the order is placed (`POST buyer/transactions`): `422 voucher_id: no eligible products` or `422 voucher_id: minimum purchase not reached`, and marks each item's `excluded_from_voucher`.
 
 Request:
 
@@ -2679,7 +2682,9 @@ Response (`CheckoutResponses.VoucherList`):
       "updated_at": "2026-11-01T00:00:00Z",
       "deleted_by": null,
       "deleted_at": null,
-      "deletion_reason": null
+      "deletion_reason": null,
+      "excluded_products_count": 1,
+      "excluded_product_ids": ["string"]
     }
   ]
 }
@@ -2689,7 +2694,7 @@ Response (`CheckoutResponses.VoucherList`):
 
 App method: `VoucherApi.buyerVoucher`.
 
-"Detail Voucher" (opened from "Voucher Saya" or a push notification): one of the buyer's active vouchers. It shows `name`, `photo`, the type, `discount`, `code`, `minimum_purchase`, `quota_per_buyer` as the maximum use, the effective dates and times with their zone (e.g. "pukul 08:00 - 17:00 WIB" for +07:00), and `description`. `404` shows "Detail Voucher Tidak Ditemukan".
+"Detail Voucher" (opened from "Voucher Saya" or a push notification): one of the buyer's active vouchers. It shows `name`, `photo`, the type, `discount`, `code`, `minimum_purchase`, `quota_per_buyer` as the maximum use, the effective dates and times with their zone (e.g. "pukul 08:00 - 17:00 WIB" for +07:00), `description`, and under "Tidak Berlaku untuk Produk" the `product_name` of each of `excluded_products` (hidden when there are none). `404` shows "Detail Voucher Tidak Ditemukan".
 
 Request:
 
@@ -2698,7 +2703,7 @@ GET buyer/vouchers/{id}
 Authorization: Bearer <JWT>
 ```
 
-Response (`VoucherResponses.BuyerVoucher`): one voucher, the same attributes as a row of `GET buyer/vouchers`, in `data`.
+Response (`VoucherResponses.BuyerVoucher`): one voucher, the same attributes as a row of `GET buyer/vouchers`, plus `excluded_products` (`product_id`, `product_name`, `product_photo`, `product_photo_url`, `product_record_status`; `[]` when none), in `data`.
 
 ```json
 {
@@ -2720,7 +2725,18 @@ Response (`VoucherResponses.BuyerVoucher`): one voucher, the same attributes as 
     "effective_end_time": "0001-01-01T17:00:00+07:00",
     "effective_start_date": "2026-11-01T00:00:00+07:00",
     "effective_end_date": "2026-11-30T00:00:00+07:00",
-    "description": "string"
+    "description": "string",
+    "excluded_products_count": 1,
+    "excluded_product_ids": ["string"],
+    "excluded_products": [
+      {
+        "product_id": "string",
+        "product_name": "Beras 5 kg",
+        "product_photo": "beras.webp",
+        "product_photo_url": "https://sadia.id/images/beras.webp",
+        "product_record_status": 0
+      }
+    ]
   }
 }
 ```
