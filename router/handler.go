@@ -243,7 +243,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		searchHistoryRepository,
 	)
 	productCategoryService := services.NewProductCategoryService(productCategoryRepository)
-	productService := services.NewProductService(productRepository, searchSynonymRepository, productEmbeddingRepository, productHistoryRepository)
+	productService := services.NewProductService(productRepository, searchSynonymRepository, productEmbeddingRepository, productHistoryRepository, transactionRepository)
 	productVariantService := services.NewProductVariantService(productVariantRepository, productRepository, promotionItemRepository)
 	messageService := services.NewMessageService(
 		messageRepository,

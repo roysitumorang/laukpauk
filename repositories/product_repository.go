@@ -44,6 +44,12 @@ type ProductRepository interface {
 	ResetProductEmbeddings(
 		ctx context.Context,
 	) (int64, error)
+	// SetProductsPopularity sets Orders30Days of the products in orders (product → orders) and 0 of every other
+	SetProductsPopularity(
+		ctx context.Context,
+		tx pgx.Tx,
+		orders map[uuid.UUID]int64,
+	) error
 	// FindActiveProductCategoryIDs answers the category of every active product
 	FindActiveProductCategoryIDs(
 		ctx context.Context,
@@ -171,6 +177,7 @@ func (q *productRepository) FindProducts(
 			, pinned
 			, hits
 			, lowest_selling_price
+			, orders_30_days
 			, created_by
 			, created_at
 			, updated_by
@@ -207,6 +214,7 @@ func (q *productRepository) FindProducts(
 			&product.Pinned,
 			&product.Hits,
 			&product.LowestSellingPrice,
+			&product.Orders30Days,
 			&product.CreatedBy,
 			&product.CreatedAt,
 			&product.UpdatedBy,
@@ -280,6 +288,7 @@ func (q *productRepository) InfiniteScrollProducts(
 			, pinned
 			, hits
 			, lowest_selling_price
+			, orders_30_days
 			, created_by
 			, created_at
 			, updated_by
@@ -315,6 +324,7 @@ func (q *productRepository) InfiniteScrollProducts(
 			&product.Pinned,
 			&product.Hits,
 			&product.LowestSellingPrice,
+			&product.Orders30Days,
 			&product.CreatedBy,
 			&product.CreatedAt,
 			&product.UpdatedBy,
@@ -366,6 +376,7 @@ func (q *productRepository) FindProduct(
 			, pinned
 			, hits
 			, lowest_selling_price
+			, orders_30_days
 			, created_by
 			, created_at
 			, updated_by
@@ -389,6 +400,7 @@ func (q *productRepository) FindProduct(
 		&response.Pinned,
 		&response.Hits,
 		&response.LowestSellingPrice,
+		&response.Orders30Days,
 		&response.CreatedBy,
 		&response.CreatedAt,
 		&response.UpdatedBy,
@@ -443,6 +455,7 @@ func (q *productRepository) CreateProduct(
 			, pinned
 			, hits
 			, lowest_selling_price
+			, orders_30_days
 			, created_by
 			, created_at
 			, updated_by
@@ -476,6 +489,7 @@ func (q *productRepository) CreateProduct(
 		&response.Pinned,
 		&response.Hits,
 		&response.LowestSellingPrice,
+		&response.Orders30Days,
 		&response.CreatedBy,
 		&response.CreatedAt,
 		&response.UpdatedBy,
@@ -517,6 +531,7 @@ func (q *productRepository) UpdateProduct(
 			, pinned
 			, hits
 			, lowest_selling_price
+			, orders_30_days
 			, created_by
 			, created_at
 			, updated_by
@@ -540,6 +555,7 @@ func (q *productRepository) UpdateProduct(
 		&response.Pinned,
 		&response.Hits,
 		&response.LowestSellingPrice,
+		&response.Orders30Days,
 		&response.CreatedBy,
 		&response.CreatedAt,
 		&response.UpdatedBy,
@@ -696,6 +712,7 @@ func (q *productRepository) UpdateProduct(
 			, pinned
 			, hits
 			, lowest_selling_price
+			, orders_30_days
 			, created_by
 			, created_at
 			, updated_by
@@ -717,6 +734,7 @@ func (q *productRepository) UpdateProduct(
 		&response.Pinned,
 		&response.Hits,
 		&response.LowestSellingPrice,
+		&response.Orders30Days,
 		&response.CreatedBy,
 		&response.CreatedAt,
 		&response.UpdatedBy,
@@ -773,7 +791,7 @@ func (q *productRepository) ReplacePhoto(
 }
 
 // writeSortings writes the ORDER BY items of sortBy (id desc when empty). relevance ranks a keyword's best matches
-// first (rank), then products in stock, pinned and most viewed; a signed-in buyer's boost (see personalBoost) adds
+// first (rank), then products in stock, pinned, most bought lately and most viewed; a signed-in buyer's boost (see personalBoost) adds
 // to rank, or orders by itself without a keyword. Without either, relevance is skipped.
 func (q *productRepository) writeSortings(sortBy []models.Sorting, rank, boost string, sb *strings.Builder) {
 	var n int
@@ -787,9 +805,9 @@ func (q *productRepository) writeSortings(sortBy []models.Sorting, rank, boost s
 			}
 			switch {
 			case rank != "" && boost != "":
-				_, _ = fmt.Fprintf(sb, " (%s + %s) DESC, ready_stock DESC, pinned DESC, hits DESC", rank, boost)
+				_, _ = fmt.Fprintf(sb, " (%s + %s) DESC, ready_stock DESC, pinned DESC, orders_30_days DESC, hits DESC", rank, boost)
 			case rank != "":
-				_, _ = fmt.Fprintf(sb, " %s DESC, ready_stock DESC, pinned DESC, hits DESC", rank)
+				_, _ = fmt.Fprintf(sb, " %s DESC, ready_stock DESC, pinned DESC, orders_30_days DESC, hits DESC", rank)
 			default:
 				_, _ = fmt.Fprintf(sb, " %s DESC", boost)
 			}
@@ -1108,4 +1126,35 @@ func (q *productRepository) FindActiveProductCategoryIDs(
 		return nil, err
 	}
 	return response, nil
+}
+
+func (q *productRepository) SetProductsPopularity(
+	ctx context.Context,
+	tx pgx.Tx,
+	orders map[uuid.UUID]int64,
+) error {
+	ctxt := "ProductRepository-SetProductsPopularity"
+	if _, err := tx.Exec(ctx, "UPDATE products SET orders_30_days = 0 WHERE orders_30_days <> 0"); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+		return err
+	}
+	if len(orders) == 0 {
+		return nil
+	}
+	var sb strings.Builder
+	_, _ = sb.WriteString("UPDATE products SET orders_30_days = v.orders FROM (VALUES ")
+	params := make([]any, 0, len(orders)*2)
+	for productID, count := range orders {
+		if len(params) > 0 {
+			_, _ = sb.WriteString(", ")
+		}
+		params = append(params, productID, count)
+		_, _ = fmt.Fprintf(&sb, "($%d::uuid, $%d::bigint)", len(params)-1, len(params))
+	}
+	_, _ = sb.WriteString(") AS v (id, orders) WHERE products.id = v.id")
+	if _, err := tx.Exec(ctx, sb.String(), params...); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+		return err
+	}
+	return nil
 }

@@ -134,6 +134,14 @@ func init() {
 			}
 			if _, err = tx.Exec(
 				ctx,
+				// the completed transactions of a window (product popularity, daily)
+				`CREATE INDEX transactions_completed_at_idx ON transactions (completed_at) WHERE completed_at IS NOT NULL;`,
+			); err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+				return
+			}
+			if _, err = tx.Exec(
+				ctx,
 				`CREATE INDEX transactions_sub_status_idx ON transactions (sub_status);`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")

@@ -17,6 +17,7 @@ var MapProductSortings = map[string]struct{}{
 	SortingFieldRelevance:          {},
 	SortingFieldLowestSellingPrice: {},
 	SortingFieldHits:               {},
+	SortingFieldOrders30Days:       {},
 }
 
 // sort_by values of products besides id and name: relevance (best match of q first, whatever the direction; without q,
@@ -25,7 +26,12 @@ const (
 	SortingFieldRelevance          = "relevance"
 	SortingFieldLowestSellingPrice = "lowest_selling_price"
 	SortingFieldHits               = "hits"
+	// orders_30_days: most bought lately first when desc ("Terlaris")
+	SortingFieldOrders30Days = "orders_30_days"
 )
+
+// PopularityWindowDays is the window of Product.Orders30Days
+const PopularityWindowDays = 30
 
 // MaxProductKeywordLength caps a search keyword, in characters
 const MaxProductKeywordLength = 100
@@ -45,26 +51,29 @@ var RelevanceSortBy = Sorting{
 }
 
 type Product struct {
-	RowNo               int64             `json:"-"`
-	ID                  uuid.UUID         `json:"id"`
-	RecordStatus        RecordStatus      `json:"record_status"`
-	ProductCategoryID   uuid.UUID         `json:"category_id"`
-	ProductCategoryName string            `json:"category_name"`
-	Name                string            `json:"name"`
-	Photo               string            `json:"photo"`
-	Description         string            `json:"description"`
-	ReadyStock          bool              `json:"ready_stock"`
-	Pinned              bool              `json:"pinned"`
-	Hits                int64             `json:"hits"`
-	LowestSellingPrice  int64             `json:"lowest_selling_price"`
-	CreatedBy           uuid.UUID         `json:"created_by"`
-	CreatedAt           NanoTime          `json:"created_at"`
-	UpdatedBy           uuid.UUID         `json:"updated_by"`
-	UpdatedAt           NanoTime          `json:"updated_at"`
-	DeletedBy           *uuid.UUID        `json:"deleted_by"`
-	DeletedAt           *NanoTime         `json:"deleted_at"`
-	DeletionReason      *string           `json:"deletion_reason"`
-	Variants            []*ProductVariant `json:"variants"`
+	RowNo               int64        `json:"-"`
+	ID                  uuid.UUID    `json:"id"`
+	RecordStatus        RecordStatus `json:"record_status"`
+	ProductCategoryID   uuid.UUID    `json:"category_id"`
+	ProductCategoryName string       `json:"category_name"`
+	Name                string       `json:"name"`
+	Photo               string       `json:"photo"`
+	Description         string       `json:"description"`
+	ReadyStock          bool         `json:"ready_stock"`
+	Pinned              bool         `json:"pinned"`
+	Hits                int64        `json:"hits"`
+	LowestSellingPrice  int64        `json:"lowest_selling_price"`
+	// popularity: the completed orders of the last 30 days holding the product (refreshed daily, see
+	// ProductService.RefreshPopularity)
+	Orders30Days   int64             `json:"orders_30_days"`
+	CreatedBy      uuid.UUID         `json:"created_by"`
+	CreatedAt      NanoTime          `json:"created_at"`
+	UpdatedBy      uuid.UUID         `json:"updated_by"`
+	UpdatedAt      NanoTime          `json:"updated_at"`
+	DeletedBy      *uuid.UUID        `json:"deleted_by"`
+	DeletedAt      *NanoTime         `json:"deleted_at"`
+	DeletionReason *string           `json:"deletion_reason"`
+	Variants       []*ProductVariant `json:"variants"`
 	// buyer product detail only ("Produk Serupa"): up to 10 active, ready-stock products most similar to this one
 	// (product_similarities), then of its category when fewer
 	OtherProducts []*Product `json:"other_products,omitempty"`

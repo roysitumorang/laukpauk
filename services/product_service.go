@@ -35,6 +35,7 @@ type ProductService interface {
 		userID uuid.UUID,
 	) error
 	CleanUpProductViews(ctx context.Context) (int64, error)
+	RefreshPopularity(ctx context.Context) (int, error)
 	Personalize(
 		ctx context.Context,
 		request *models.ProductFilter,
@@ -84,6 +85,7 @@ type productService struct {
 	searchSynonymRepository    repositories.SearchSynonymRepository
 	productEmbeddingRepository repositories.ProductEmbeddingRepository
 	productHistoryRepository   repositories.ProductHistoryRepository
+	transactionRepository      repositories.TransactionRepository
 }
 
 func NewProductService(
@@ -91,13 +93,48 @@ func NewProductService(
 	searchSynonymRepository repositories.SearchSynonymRepository,
 	productEmbeddingRepository repositories.ProductEmbeddingRepository,
 	productHistoryRepository repositories.ProductHistoryRepository,
+	transactionRepository repositories.TransactionRepository,
 ) ProductService {
 	return &productService{
 		productRepository:          productRepository,
 		searchSynonymRepository:    searchSynonymRepository,
 		productEmbeddingRepository: productEmbeddingRepository,
 		productHistoryRepository:   productHistoryRepository,
+		transactionRepository:      transactionRepository,
 	}
+}
+
+// RefreshPopularity sets every product's Orders30Days: the transactions completed in the last
+// models.PopularityWindowDays holding it (daily); it answers how many products have any
+func (q *productService) RefreshPopularity(ctx context.Context) (int, error) {
+	ctxt := "ProductService-RefreshPopularity"
+	orders, err := q.transactionRepository.CountProductOrders(
+		ctx,
+		models.NanoTime{Time: time.Now().AddDate(0, 0, -models.PopularityWindowDays)},
+	)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCountProductOrders")
+		return 0, err
+	}
+	tx, err := repositories.BeginTx(ctx)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		return 0, err
+	}
+	defer func() {
+		if errRollback := tx.Rollback(ctx); errRollback != nil && !errors.Is(errRollback, pgx.ErrTxClosed) {
+			helper.Log(ctx, slog.LevelError, errRollback.Error(), ctxt, "ErrRollback")
+		}
+	}()
+	if err = q.productRepository.SetProductsPopularity(ctx, tx, orders); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSetProductsPopularity")
+		return 0, err
+	}
+	if err = tx.Commit(ctx); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		return 0, err
+	}
+	return len(orders), nil
 }
 
 func (q *productService) RecordProductView(

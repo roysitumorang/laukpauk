@@ -176,7 +176,7 @@ Put a reverse proxy with TLS (nginx, Caddy) in front of `PORT`, serving `DOMAIN`
 | `laukpauk run` | the API and the scheduled jobs |
 | `laukpauk migration run` / `new` | runs the migrations / creates a migration file |
 | `laukpauk payment_channel sync` | saves the active gateway's payment methods |
-| `laukpauk product embed` / `reembed` / `similar` | embeds changed products / every product / recomputes similar products |
+| `laukpauk product embed` / `reembed` / `similar` / `popularity` | embeds changed products / every product / recomputes similar products / counts orders of the last 30 days (also daily) |
 | `laukpauk account cleanup` | ends what deleted accounts keep, once allowed (also daily) |
 | `laukpauk transaction autocomplete` / `accumulate_points` | completes orders due / adds the points of finished periods to buyers |
 | `laukpauk delivery_plan update` | moves the delivery plans' dates forward |
