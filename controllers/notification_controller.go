@@ -10,7 +10,6 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
-	"github.com/roysitumorang/laukpauk/externals"
 	"github.com/roysitumorang/laukpauk/helper"
 	"github.com/roysitumorang/laukpauk/middlewares"
 	"github.com/roysitumorang/laukpauk/models"
@@ -22,7 +21,7 @@ import (
 type (
 	notificationController struct {
 		notificationService services.NotificationService
-		kafkaClient         *externals.KafkaClient
+		publisher           services.Publisher
 		userService         services.UserService
 		jsonWebTokenService services.JsonWebTokenService
 		photoService        services.PhotoService
@@ -31,14 +30,14 @@ type (
 
 func NewNotificationController(
 	notificationService services.NotificationService,
-	kafkaClient *externals.KafkaClient,
+	publisher services.Publisher,
 	userService services.UserService,
 	jsonWebTokenService services.JsonWebTokenService,
 	photoService services.PhotoService,
 ) *notificationController {
 	return &notificationController{
 		notificationService: notificationService,
-		kafkaClient:         kafkaClient,
+		publisher:           publisher,
 		userService:         userService,
 		jsonWebTokenService: jsonWebTokenService,
 		photoService:        photoService,
@@ -573,7 +572,7 @@ func (q *notificationController) V1SellerSend(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if err = q.kafkaClient.Publish(ctx, models.TopicPayload{
+	if err = q.publisher.Publish(ctx, models.TopicPayload{
 		Topic: models.TopicNotification,
 		Event: models.TopicNotificationEventSend,
 		ID:    response.ID,
@@ -896,7 +895,7 @@ func (q *notificationController) V1ReadAll(c fiber.Ctx) (err error) {
 // read; a failure is logged, the read stands.
 func (q *notificationController) publishBadge(ctx context.Context, userID uuid.UUID) {
 	ctxt := "NotificationController-publishBadge"
-	if err := q.kafkaClient.Publish(ctx, models.TopicPayload{
+	if err := q.publisher.Publish(ctx, models.TopicPayload{
 		Topic: models.TopicNotification,
 		Event: models.TopicNotificationEventBadge,
 		ID:    userID,

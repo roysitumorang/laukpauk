@@ -14,7 +14,6 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
-	"github.com/roysitumorang/laukpauk/externals"
 	"github.com/roysitumorang/laukpauk/helper"
 	"github.com/roysitumorang/laukpauk/middlewares"
 	"github.com/roysitumorang/laukpauk/models"
@@ -26,20 +25,20 @@ import (
 type transactionController struct {
 	transactionService  services.TransactionService
 	jsonWebTokenService services.JsonWebTokenService
-	kafkaClient         *externals.KafkaClient
+	publisher           services.Publisher
 	userService         services.UserService
 }
 
 func NewTransactionController(
 	transactionService services.TransactionService,
 	jsonWebTokenService services.JsonWebTokenService,
-	kafkaClient *externals.KafkaClient,
+	publisher services.Publisher,
 	userService services.UserService,
 ) *transactionController {
 	return &transactionController{
 		transactionService:  transactionService,
 		jsonWebTokenService: jsonWebTokenService,
-		kafkaClient:         kafkaClient,
+		publisher:           publisher,
 		userService:         userService,
 	}
 }

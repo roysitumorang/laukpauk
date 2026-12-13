@@ -14,7 +14,6 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
-	"github.com/roysitumorang/laukpauk/externals"
 	"github.com/roysitumorang/laukpauk/helper"
 	"github.com/roysitumorang/laukpauk/middlewares"
 	"github.com/roysitumorang/laukpauk/models"
@@ -30,7 +29,7 @@ type userController struct {
 	jsonWebTokenService    services.JsonWebTokenService
 	messageService         services.MessageService
 	notificationService    services.NotificationService
-	kafkaClient            *externals.KafkaClient
+	publisher              services.Publisher
 	settingService         services.SettingService
 	photoService           services.PhotoService
 }
@@ -42,7 +41,7 @@ func NewUserController(
 	jsonWebTokenService services.JsonWebTokenService,
 	messageService services.MessageService,
 	notificationService services.NotificationService,
-	kafkaClient *externals.KafkaClient,
+	publisher services.Publisher,
 	settingService services.SettingService,
 	photoService services.PhotoService,
 ) *userController {
@@ -55,7 +54,7 @@ func NewUserController(
 		jsonWebTokenService:    jsonWebTokenService,
 		messageService:         messageService,
 		notificationService:    notificationService,
-		kafkaClient:            kafkaClient,
+		publisher:              publisher,
 	}
 }
 
@@ -269,7 +268,7 @@ func (q *userController) signIn(c fiber.Ctx, role, ctxt string) error {
 		}
 		if message != nil {
 			go func() {
-				if err := q.kafkaClient.Publish(
+				if err := q.publisher.Publish(
 					ctx,
 					models.TopicPayload{
 						Topic: models.TopicMessage,

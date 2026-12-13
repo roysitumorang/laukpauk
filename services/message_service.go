@@ -52,7 +52,7 @@ type MessageService interface {
 
 type messageService struct {
 	messageRepository repositories.MessageRepository
-	kafkaClient       *externals.KafkaClient
+	publisher         Publisher
 	whatsappClient    *externals.WhatsappClient
 	accountLockedTemplateName,
 	accountLockedTemplateLanguage string
@@ -60,14 +60,14 @@ type messageService struct {
 
 func NewMessageService(
 	messageRepository repositories.MessageRepository,
-	kafkaClient *externals.KafkaClient,
+	publisher Publisher,
 	whatsappClient *externals.WhatsappClient,
 	accountLockedTemplateName,
 	accountLockedTemplateLanguage string,
 ) MessageService {
 	return &messageService{
 		messageRepository:             messageRepository,
-		kafkaClient:                   kafkaClient,
+		publisher:                     publisher,
 		whatsappClient:                whatsappClient,
 		accountLockedTemplateName:     accountLockedTemplateName,
 		accountLockedTemplateLanguage: accountLockedTemplateLanguage,

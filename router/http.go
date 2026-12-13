@@ -337,7 +337,7 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 	controllers.NewTransactionController(
 		q.TransactionService,
 		q.JsonWebTokenService,
-		q.KafkaClient,
+		q.Publisher,
 		q.UserService,
 	).Mount(app.Group("/transactions"))
 	controllers.NewNotificationTargetController(
@@ -398,13 +398,13 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 		q.JsonWebTokenService,
 		q.MessageService,
 		q.NotificationService,
-		q.KafkaClient,
+		q.Publisher,
 		q.SettingService,
 		q.PhotoService,
 	).Mount(app.Group("/users"))
 	controllers.NewNotificationController(
 		q.NotificationService,
-		q.KafkaClient,
+		q.Publisher,
 		q.UserService,
 		q.JsonWebTokenService,
 		q.PhotoService,

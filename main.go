@@ -31,6 +31,7 @@ import (
 	"github.com/robfig/cron/v3"
 	"github.com/roysitumorang/laukpauk/config"
 	"github.com/roysitumorang/laukpauk/helper"
+	"github.com/roysitumorang/laukpauk/models"
 	"github.com/roysitumorang/laukpauk/router"
 	"github.com/urfave/cli/v3"
 	"golang.org/x/sync/errgroup"
@@ -191,6 +192,27 @@ func main() {
 							return err
 						}
 						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("cron: entry added with ID %d", entryID), ctxt, "")
+						// the PostgreSQL job queue: jobs whose worker stopped run again, failed ones go after a week
+						if service.JobQueueDriver == models.JobQueueDriverPostgres {
+							if entryID, err = c.AddFunc("* * * * *", func() {
+								if _, err := service.JobQueueService.RecoverStuckJobs(ctx); err != nil {
+									helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRecoverStuckJobs")
+								}
+							}); err != nil {
+								helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrAddFunc")
+								return err
+							}
+							helper.Log(ctx, slog.LevelInfo, helper.Sprintf("cron: entry added with ID %d", entryID), ctxt, "")
+							if entryID, err = c.AddFunc("50 1 * * *", func() {
+								if _, err := service.JobQueueService.CleanUpFailedJobs(ctx); err != nil {
+									helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCleanUpFailedJobs")
+								}
+							}); err != nil {
+								helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrAddFunc")
+								return err
+							}
+							helper.Log(ctx, slog.LevelInfo, helper.Sprintf("cron: entry added with ID %d", entryID), ctxt, "")
+						}
 						if entryID, err = c.AddFunc("* * * * *", func() {
 							if _, err := service.JsonWebTokenService.AutoDeleteExpiredJsonWebTokens(ctx); err != nil {
 								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAutoDeleteExpiredJsonWebTokens")

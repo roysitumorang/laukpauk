@@ -68,11 +68,18 @@ var (
 		if jwtIssuer, ok = os.LookupEnv("JWT_ISSUER"); !ok || jwtIssuer == "" {
 			return errors.New("env JWT_ISSUER is required")
 		}
-		envKafkaBrokers, ok := os.LookupEnv("KAFKA_BROKERS")
-		if !ok || envKafkaBrokers == "" {
-			return errors.New("env KAFKA_BROKERS is required")
+		// the job queue: kafka (the default) or postgres
+		switch os.Getenv("JOB_QUEUE_DRIVER") {
+		case "", "kafka":
+			envKafkaBrokers, ok := os.LookupEnv("KAFKA_BROKERS")
+			if !ok || envKafkaBrokers == "" {
+				return errors.New("env KAFKA_BROKERS is required")
+			}
+			kafkaBrokers = strings.Split(envKafkaBrokers, ";")
+		case "postgres":
+		default:
+			return errors.New("env JOB_QUEUE_DRIVER must be kafka or postgres")
 		}
-		kafkaBrokers = strings.Split(envKafkaBrokers, ";")
 		envLoginMaxFailedAttempts, ok := os.LookupEnv("LOGIN_MAX_FAILED_ATTEMPTS")
 		if !ok || envLoginMaxFailedAttempts == "" {
 			return errors.New("env LOGIN_MAX_FAILED_ATTEMPTS is required")

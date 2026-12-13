@@ -27,7 +27,10 @@ import (
 type Service struct {
 	DbWrite                   *pgxpool.Pool
 	Migrator                  *migrations.Migrator
+	JobQueueDriver            string
 	KafkaClient               *externals.KafkaClient
+	Publisher                 services.Publisher
+	JobQueueService           services.JobQueueService
 	FcmClient                 *externals.FcmClient
 	WhatsappClient            *externals.WhatsappClient
 	RoutesApiClient           *externals.RoutesApiClient
@@ -91,24 +94,28 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		}
 	}
 	migrator := migrations.NewMigrator(dbWrite)
-	kafkaClient, err := externals.NewKafkaClient(ctx, strings.Split(os.Getenv("KAFKA_BROKERS"), ","))
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewKafkaClient")
-		return nil, err
-	}
-	if err = kafkaClient.Ping(ctx); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrPing")
-		return nil, err
-	}
-	messages := make([]models.TopicPayload, len(models.SliceTopics))
-	for i, topic := range models.SliceTopics {
-		messages[i] = models.TopicPayload{
-			Topic: models.Topic(topic),
+	// env JOB_QUEUE_DRIVER: kafka (the default) or postgres, the jobs table
+	jobQueueDriver := cmp.Or(os.Getenv("JOB_QUEUE_DRIVER"), models.JobQueueDriverKafka)
+	var kafkaClient *externals.KafkaClient
+	if jobQueueDriver == models.JobQueueDriverKafka {
+		if kafkaClient, err = externals.NewKafkaClient(ctx, strings.Split(os.Getenv("KAFKA_BROKERS"), ",")); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewKafkaClient")
+			return nil, err
 		}
-	}
-	if err = kafkaClient.Publish(ctx, messages...); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrPublish")
-		return nil, err
+		if err = kafkaClient.Ping(ctx); err != nil {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrPing")
+			return nil, err
+		}
+		messages := make([]models.TopicPayload, len(models.SliceTopics))
+		for i, topic := range models.SliceTopics {
+			messages[i] = models.TopicPayload{
+				Topic: models.Topic(topic),
+			}
+		}
+		if err = kafkaClient.Publish(ctx, messages...); err != nil {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrPublish")
+			return nil, err
+		}
 	}
 	externalApiCallTimeoutDuration, err := time.ParseDuration(os.Getenv("EXTERNAL_API_CALL_TIMEOUT_DURATION"))
 	if err != nil {
@@ -229,6 +236,11 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 	productHistoryRepository := repositories.NewProductHistoryRepository(dbRead, dbWrite)
 	searchHistoryRepository := repositories.NewSearchHistoryRepository(dbRead, dbWrite)
 	productPairRepository := repositories.NewProductPairRepository(dbRead, dbWrite)
+	jobQueueService := services.NewJobQueueService(repositories.NewJobRepository(dbWrite))
+	var publisher services.Publisher = jobQueueService
+	if kafkaClient != nil {
+		publisher = kafkaClient
+	}
 	userService := services.NewUserService(userRepository)
 	accountDeletionService := services.NewAccountDeletionService(
 		userRepository,
@@ -248,7 +260,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 	productVariantService := services.NewProductVariantService(productVariantRepository, productRepository, promotionItemRepository)
 	messageService := services.NewMessageService(
 		messageRepository,
-		kafkaClient,
+		publisher,
 		whatsappClient,
 		os.Getenv("WHATSAPP_ACCOUNT_LOCKED_TEMPLATE_NAME"),
 		os.Getenv("WHATSAPP_ACCOUNT_LOCKED_TEMPLATE_LANGUAGE"),
@@ -288,7 +300,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		productHistoryRepository,
 		paymentGateways,
 		paymentGateway,
-		kafkaClient,
+		publisher,
 	)
 	jsonWebTokenService := services.NewJsonWebTokenService(jsonWebTokenRepository)
 	notificationTargetService := services.NewNotificationTargetService(notificationTargetRepository)
@@ -301,7 +313,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		notificationRepository,
 		notificationTargetRepository,
 		userRepository,
-		kafkaClient,
+		publisher,
 		fcmClient,
 	)
 	recipeService := services.NewRecipeService(recipeRepository)
@@ -315,7 +327,10 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 	return &Service{
 		DbWrite:                   dbWrite,
 		Migrator:                  migrator,
+		JobQueueDriver:            jobQueueDriver,
 		KafkaClient:               kafkaClient,
+		Publisher:                 publisher,
+		JobQueueService:           jobQueueService,
 		FcmClient:                 fcmClient,
 		WhatsappClient:            whatsappClient,
 		RoutesApiClient:           routesApiClient,
@@ -367,6 +382,9 @@ func (q *Service) Consume(ctx context.Context) error {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrRecover")
 		}
 	}()
+	if q.JobQueueDriver == models.JobQueueDriverPostgres {
+		return q.JobQueueService.Consume(ctx, q.handleJob)
+	}
 	for {
 		fetches := q.KafkaClient.PollFetches(ctx)
 		if fetches.IsClientClosed() {
@@ -401,4 +419,12 @@ func (q *Service) Consume(ctx context.Context) error {
 			helper.Log(ctx, slog.LevelInfo, helper.Sprintf("consumed message on topic %s[%d]@%d: %s in %s", record.Topic, record.Partition, record.Offset, record.Value, duration.String()), ctxt, "")
 		}
 	}
+}
+
+// handleJob passes a job of the PostgreSQL queue to its topic's consumer
+func (q *Service) handleJob(ctx context.Context, message models.TopicPayload) error {
+	return errors.Join(
+		q.MessageService.ConsumeMessage(ctx, message.Topic, message),
+		q.NotificationService.ConsumeMessage(ctx, message.Topic, message),
+	)
 }

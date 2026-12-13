@@ -113,7 +113,7 @@ type transactionService struct {
 	// every gateway an order can be paid through, and the one new orders use (PAYMENT_GATEWAY)
 	paymentGateways map[models.PaymentGateway]externals.PaymentGateway
 	paymentGateway  models.PaymentGateway
-	kafkaClient     *externals.KafkaClient
+	publisher       Publisher
 }
 
 func NewTransactionService(
@@ -139,7 +139,7 @@ func NewTransactionService(
 	productHistoryRepository repositories.ProductHistoryRepository,
 	paymentGateways map[models.PaymentGateway]externals.PaymentGateway,
 	paymentGateway models.PaymentGateway,
-	kafkaClient *externals.KafkaClient,
+	publisher Publisher,
 ) TransactionService {
 	return &transactionService{
 		transactionRepository:        transactionRepository,
@@ -164,7 +164,7 @@ func NewTransactionService(
 		productHistoryRepository:     productHistoryRepository,
 		paymentGateways:              paymentGateways,
 		paymentGateway:               paymentGateway,
-		kafkaClient:                  kafkaClient,
+		publisher:                    publisher,
 	}
 }
 
@@ -401,7 +401,7 @@ func (q *transactionService) PublishNotifications(ctx context.Context, notificat
 			ID:    notificationIDs[i],
 		}
 	}
-	if err := q.kafkaClient.Publish(ctx, messages...); err != nil {
+	if err := q.publisher.Publish(ctx, messages...); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrPublish")
 	}
 }
