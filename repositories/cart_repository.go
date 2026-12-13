@@ -121,6 +121,7 @@ func (q *cartRepository) FindCarts(
 			id
 			, user_id
 			, deleted_user_id
+			, gift_id
 			, created_at
 			, updated_at
 		FROM carts
@@ -175,6 +176,7 @@ func (q *cartRepository) FindCarts(
 			&cart.ID,
 			&cart.UserID,
 			&cart.DeletedUserID,
+			&cart.GiftID,
 			&cart.CreatedAt,
 			&cart.UpdatedAt,
 		); err != nil {
@@ -269,6 +271,7 @@ func (q *cartRepository) FindCart(
 			id
 			, user_id
 			, deleted_user_id
+			, gift_id
 			, created_at
 			, updated_at
 		FROM carts %s`,
@@ -279,6 +282,7 @@ func (q *cartRepository) FindCart(
 		&response.ID,
 		&response.UserID,
 		&response.DeletedUserID,
+		&response.GiftID,
 		&response.CreatedAt,
 		&response.UpdatedAt,
 	)
@@ -387,6 +391,7 @@ func (q *cartRepository) SaveCart(
 			id
 			, user_id
 			, deleted_user_id
+			, gift_id
 			, created_at
 			, updated_at
 		FROM carts
@@ -398,6 +403,7 @@ func (q *cartRepository) SaveCart(
 		&response.ID,
 		&response.UserID,
 		&response.DeletedUserID,
+		&response.GiftID,
 		&response.CreatedAt,
 		&response.UpdatedAt,
 	)
@@ -414,17 +420,21 @@ func (q *cartRepository) SaveCart(
 			ctx,
 			`INSERT INTO carts (
 				user_id
+				, gift_id
 				, created_at
 				, updated_at
-			) VALUES ($1, $2, $3)
+			) VALUES ($1, $2, $3, $4)
 			ON CONFLICT (user_id) DO UPDATE SET
 				user_id = EXCLUDED.user_id
+				, gift_id = EXCLUDED.gift_id
 			RETURNING id
 				, user_id
 				, deleted_user_id
+				, gift_id
 				, created_at
 				, updated_at`,
 			request.UserID,
+			request.GiftID,
 			request.CreatedAt,
 			request.UpdatedAt,
 		)
@@ -434,15 +444,18 @@ func (q *cartRepository) SaveCart(
 			`UPDATE carts SET
 				user_id = $1
 				, deleted_user_id = $2
-				, updated_at = $3
-			WHERE id = $4
+				, gift_id = $3
+				, updated_at = $4
+			WHERE id = $5
 			RETURNING id
 				, user_id
 				, deleted_user_id
+				, gift_id
 				, created_at
 				, updated_at`,
 			request.UserID,
 			request.DeletedUserID,
+			request.GiftID,
 			request.UpdatedAt,
 			request.ID,
 		)
@@ -451,6 +464,7 @@ func (q *cartRepository) SaveCart(
 		&response.ID,
 		&response.UserID,
 		&response.DeletedUserID,
+		&response.GiftID,
 		&response.CreatedAt,
 		&response.UpdatedAt,
 	); err != nil {

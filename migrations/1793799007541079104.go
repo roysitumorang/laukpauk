@@ -38,6 +38,11 @@ func init() {
 					, voucher_discount bigint NOT NULL
 					, promotion_id UUID
 					, promotion_code text
+					-- the gift that came with the order (see gifts), with a copy of its name, description and photo
+					, gift_id UUID REFERENCES gifts (id) ON UPDATE CASCADE ON DELETE RESTRICT
+					, gift_name text
+					, gift_description text
+					, gift_photo text
 					, promotion_discount bigint NOT NULL
 					, points_discounted BOOLEAN NOT NULL
 					, points_discount bigint NOT NULL

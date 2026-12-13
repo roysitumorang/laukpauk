@@ -25,6 +25,7 @@ func init() {
 					, vacation_mode BOOLEAN NOT NULL
 					, vacation_end_date bigint
 					, voucher_enabled BOOLEAN NOT NULL
+					, gift_enabled BOOLEAN NOT NULL DEFAULT false
 					, referral_points_enabled BOOLEAN NOT NULL
 					, referral_points_minimum_shopping_cost bigint NOT NULL
 					, referrer_points_amount bigint NOT NULL

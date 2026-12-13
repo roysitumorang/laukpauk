@@ -51,6 +51,7 @@ type Service struct {
 	WalletService             services.WalletService
 	PayoutService             services.PayoutService
 	VoucherService            services.VoucherService
+	GiftService               services.GiftService
 	PointEarningCapService    services.PointEarningCapService
 	SearchService             services.SearchService
 	ProductEmbeddingService   services.ProductEmbeddingService
@@ -235,6 +236,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 	jsonWebTokenRepository := repositories.NewJsonWebTokenRepository(dbRead, dbWrite)
 	notificationTargetRepository := repositories.NewNotificationTargetRepository(dbRead, dbWrite)
 	cartRepository := repositories.NewCartRepository(dbRead, dbWrite)
+	giftRepository := repositories.NewGiftRepository(dbRead, dbWrite)
 	transactionCounterRepository := repositories.NewTransactionCounterRepository(dbRead, dbWrite)
 	deliveryAddressRepository := repositories.NewDeliveryAddressRepository(dbRead, dbWrite)
 	paymentChannelRepository := repositories.NewPaymentChannelRepository(dbRead, dbWrite)
@@ -305,6 +307,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		deliveryAddressRepository,
 		settingRepository,
 		voucherRepository,
+		giftRepository,
 		voucherExcludedProductRepository,
 		promotionRepository,
 		pointSpendingCapRepository,
@@ -325,7 +328,8 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 	)
 	jsonWebTokenService := services.NewJsonWebTokenService(jsonWebTokenRepository)
 	notificationTargetService := services.NewNotificationTargetService(notificationTargetRepository)
-	cartService := services.NewCartService(cartRepository)
+	cartService := services.NewCartService(cartRepository, giftRepository, settingRepository)
+	giftService := services.NewGiftService(giftRepository)
 	transactionCounterService := services.NewTransactionCounterService(transactionCounterRepository)
 	deliveryAddressService := services.NewDeliveryAddressService(deliveryAddressRepository)
 	paymentChannelService := services.NewPaymentChannelService(paymentChannelRepository, paymentGateway, paymentGateways)
@@ -370,6 +374,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		WalletService:             walletService,
 		PayoutService:             payoutService,
 		VoucherService:            voucherService,
+		GiftService:               giftService,
 		PointEarningCapService:    pointEarningCapService,
 		PointSpendingCapService:   pointSpendingCapService,
 		TransactionService:        transactionService,

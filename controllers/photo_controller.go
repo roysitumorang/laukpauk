@@ -81,6 +81,7 @@ func (q *photoController) createPhoto(c fiber.Ctx, role, ctxt string) (err error
 		request.TableName != "users" &&
 		request.TableName != "products" &&
 		request.TableName != "vouchers" &&
+		request.TableName != "gifts" &&
 		request.TableName != "recipes" &&
 		request.TableName != "notifications" &&
 		request.TableName != "content_items" &&

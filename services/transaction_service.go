@@ -97,6 +97,7 @@ type transactionService struct {
 	deliveryAddressRepository        repositories.DeliveryAddressRepository
 	settingRepository                repositories.SettingRepository
 	voucherRepository                repositories.VoucherRepository
+	giftRepository                   repositories.GiftRepository
 	voucherExcludedProductRepository repositories.VoucherExcludedProductRepository
 	promotionRepository              repositories.PromotionRepository
 	pointSpendingCapRepository       repositories.PointSpendingCapRepository
@@ -125,6 +126,7 @@ func NewTransactionService(
 	deliveryAddressRepository repositories.DeliveryAddressRepository,
 	settingRepository repositories.SettingRepository,
 	voucherRepository repositories.VoucherRepository,
+	giftRepository repositories.GiftRepository,
 	voucherExcludedProductRepository repositories.VoucherExcludedProductRepository,
 	promotionRepository repositories.PromotionRepository,
 	pointSpendingCapRepository repositories.PointSpendingCapRepository,
@@ -151,6 +153,7 @@ func NewTransactionService(
 		deliveryAddressRepository:        deliveryAddressRepository,
 		settingRepository:                settingRepository,
 		voucherRepository:                voucherRepository,
+		giftRepository:                   giftRepository,
 		voucherExcludedProductRepository: voucherExcludedProductRepository,
 		promotionRepository:              promotionRepository,
 		pointSpendingCapRepository:       pointSpendingCapRepository,
@@ -584,6 +587,27 @@ func (q *transactionService) CreateTransaction(
 	mapCartItems := map[uuid.UUID]*models.CartItem{}
 	for _, cartItem := range cart.Items {
 		mapCartItems[cartItem.ID] = cartItem
+	}
+	// the cart's gift goes with the order (legacy claimGiftTransaksiToTransaksi), with a copy of its name, description
+	// and photo; not while gifts are off, nor one deleted since
+	request.GiftID, request.GiftName, request.GiftDescription, request.GiftPhoto = nil, nil, nil, nil
+	if setting.GiftEnabled && cart.GiftID != nil {
+		gift, err := q.giftRepository.FindGift(
+			ctx,
+			models.NewGiftFilter().
+				WithRecordStatuses(models.RecordStatusActive).
+				WithGiftIDs(*cart.GiftID),
+		)
+		if err != nil && !errors.Is(err, models.ErrGiftNotFound) {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindGift")
+			return nil, nil, err
+		}
+		if gift != nil {
+			request.GiftID = &gift.ID
+			request.GiftName = &gift.Name
+			request.GiftDescription = &gift.Description
+			request.GiftPhoto = gift.Photo
+		}
 	}
 	deliveryAddress, err := q.deliveryAddressRepository.FindDeliveryAddress(
 		ctx,
