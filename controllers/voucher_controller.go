@@ -565,6 +565,13 @@ func (q *voucherController) V1BuyerIndex(c fiber.Ctx) (err error) {
 			response = append(response, voucher)
 		}
 	}
+	// the app checks a voucher against the cart: the items of these products don't count
+	if err = q.voucherService.FindExcludedProductIDs(ctx, response); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindExcludedProductIDs")
+		return helper.NewResponse(fiber.StatusBadRequest).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
 	return helper.NewResponse(fiber.StatusOK).
 		SetData(response).
 		JSON(c)

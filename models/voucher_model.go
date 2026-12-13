@@ -143,8 +143,8 @@ type Voucher struct {
 	Usages             int64                 `json:"usages"`
 	UserIDs            []uuid.UUID           `json:"-"`
 	// the products the voucher doesn't apply to, with all their variants: they count toward neither the minimum
-	// purchase nor the discount. ExcludedProductIDs is what the seller sends; the detail answers both it and
-	// ExcludedProducts, the lists only ExcludedProductsCount.
+	// purchase nor the discount. ExcludedProductIDs is what the seller sends; the details answer both it and
+	// ExcludedProducts, the buyer list ExcludedProductIDs (to check the cart), the seller list neither.
 	ExcludedProductsCount int64                     `json:"excluded_products_count"`
 	ExcludedProductIDs    []uuid.UUID               `json:"excluded_product_ids,omitzero"`
 	ExcludedProducts      []*VoucherExcludedProduct `json:"excluded_products,omitzero"`

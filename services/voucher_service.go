@@ -45,6 +45,11 @@ type VoucherService interface {
 		request *models.Voucher,
 		now models.NanoTime,
 	) error
+	// FindExcludedProductIDs fills the vouchers' ExcludedProductIDs ([] when none), in one query
+	FindExcludedProductIDs(
+		ctx context.Context,
+		vouchers []*models.Voucher,
+	) error
 	// FindExcludedProducts fills the voucher's ExcludedProductIDs and ExcludedProducts
 	FindExcludedProducts(
 		ctx context.Context,
@@ -259,6 +264,34 @@ func (q *voucherService) FindExcludedProducts(
 			ProductPhoto:        product.Photo,
 			ProductRecordStatus: product.RecordStatus,
 		})
+	}
+	return nil
+}
+
+func (q *voucherService) FindExcludedProductIDs(
+	ctx context.Context,
+	vouchers []*models.Voucher,
+) error {
+	ctxt := "VoucherService-FindExcludedProductIDs"
+	var voucherIDs []uuid.UUID
+	for _, voucher := range vouchers {
+		voucher.ExcludedProductIDs = []uuid.UUID{}
+		if voucher.ExcludedProductsCount > 0 {
+			voucherIDs = append(voucherIDs, voucher.ID)
+		}
+	}
+	if len(voucherIDs) == 0 {
+		return nil
+	}
+	mapExcludedProductIDs, err := q.voucherExcludedProductRepository.FindExcludedProductIDs(ctx, voucherIDs)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindExcludedProductIDs")
+		return err
+	}
+	for _, voucher := range vouchers {
+		if productIDs, ok := mapExcludedProductIDs[voucher.ID]; ok {
+			voucher.ExcludedProductIDs = productIDs
+		}
 	}
 	return nil
 }
