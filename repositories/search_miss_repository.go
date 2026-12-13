@@ -31,6 +31,11 @@ type SearchMissRepository interface {
 		tx pgx.Tx,
 		searchMissID uuid.UUID,
 	) error
+	// DeleteSearchMissesBefore deletes the misses last searched before lastSearchedAt
+	DeleteSearchMissesBefore(
+		ctx context.Context,
+		lastSearchedAt models.NanoTime,
+	) (int64, error)
 	DeleteSearchMissesByKeywords(
 		ctx context.Context,
 		tx pgx.Tx,
@@ -212,6 +217,19 @@ func (q *searchMissRepository) DeleteSearchMiss(
 		return models.ErrSearchMissNotFound
 	}
 	return nil
+}
+
+func (q *searchMissRepository) DeleteSearchMissesBefore(
+	ctx context.Context,
+	lastSearchedAt models.NanoTime,
+) (int64, error) {
+	ctxt := "SearchMissRepository-DeleteSearchMissesBefore"
+	tag, err := q.dbWrite.Exec(ctx, "DELETE FROM search_misses WHERE last_searched_at < $1", lastSearchedAt)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+		return 0, err
+	}
+	return tag.RowsAffected(), nil
 }
 
 func (q *searchMissRepository) DeleteSearchMissesByKeywords(

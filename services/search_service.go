@@ -38,6 +38,8 @@ type SearchService interface {
 		userID uuid.UUID,
 	) error
 	CleanUpSearchHistories(ctx context.Context) (int64, error)
+	// CleanUpSearchMisses deletes the misses not searched again for models.SearchMissRetentionDays (daily)
+	CleanUpSearchMisses(ctx context.Context) (int64, error)
 	FindSearchSynonyms(
 		ctx context.Context,
 		request *models.SearchSynonymFilter,
@@ -300,4 +302,16 @@ func (q *searchService) DeleteSearchMiss(
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteSearchMiss")
 	}
 	return err
+}
+
+func (q *searchService) CleanUpSearchMisses(ctx context.Context) (int64, error) {
+	ctxt := "SearchService-CleanUpSearchMisses"
+	count, err := q.searchMissRepository.DeleteSearchMissesBefore(
+		ctx,
+		models.NanoTime{Time: time.Now().AddDate(0, 0, -models.SearchMissRetentionDays)},
+	)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteSearchMissesBefore")
+	}
+	return count, err
 }
