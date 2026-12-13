@@ -17,6 +17,8 @@ import (
 )
 
 type MessageRepository interface {
+	// DeleteUserMessages deletes every WhatsApp message to or from the users; answers how many.
+	DeleteUserMessages(ctx context.Context, userIDs ...uuid.UUID) (int64, error)
 	FindMessages(
 		ctx context.Context,
 		request *models.MessageFilter,
@@ -567,4 +569,17 @@ func (q *messageRepository) buildCondition(request *models.MessageFilter, sb *st
 		condition = sb.String()
 	}
 	return
+}
+
+func (q *messageRepository) DeleteUserMessages(ctx context.Context, userIDs ...uuid.UUID) (int64, error) {
+	ctxt := "MessageRepository-DeleteUserMessages"
+	if len(userIDs) == 0 {
+		return 0, nil
+	}
+	result, err := q.dbWrite.Exec(ctx, `DELETE FROM messages WHERE user_id = ANY($1)`, userIDs)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
