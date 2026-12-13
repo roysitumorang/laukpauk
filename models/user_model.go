@@ -44,6 +44,8 @@ var (
 	ErrAccountDeletionPendingPayout = errors.New("payouts: a payout is still pending")
 	// or money in the wallet (to be paid out first)
 	ErrAccountDeletionWalletNotEmpty = errors.New("wallet: not empty, request a payout first")
+	// a banned buyer can't sign in to request a payout: the seller settles the wallet
+	ErrAccountDeletionWalletNotEmptyDeactivated = errors.New("wallet: not empty, contact the seller")
 	// a deleted account's number can't sign up again, or become an account's number, for a while
 	ErrMobilePhoneBlockedAfterDeletion = errors.New("mobile_phone: blocked after account deletion")
 )

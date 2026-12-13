@@ -22,7 +22,8 @@ import (
 type UserRepository interface {
 	// FindDeletedUserIDs answers the accounts deleted before the time.
 	FindDeletedUserIDs(ctx context.Context, before models.NanoTime) ([]uuid.UUID, error)
-	// ClearDeletedMobilePhoneHashes forgets the number hashes of accounts deleted before the time (their block over).
+	// ClearDeletedMobilePhoneHashes forgets the number hashes of accounts deleted before the time (their block over),
+	// but those blocked for good.
 	ClearDeletedMobilePhoneHashes(ctx context.Context, before models.NanoTime) (int64, error)
 	// AnonymizeUser turns a buyer account into a deleted one (status deleted): no name, mobile phone, username,
 	// password, referral code, sign-in details or code of theirs, the default photo; the number kept only as
@@ -33,9 +34,11 @@ type UserRepository interface {
 		userID uuid.UUID,
 		mobilePhoneHash,
 		photo string,
+		blockedPermanently bool,
 		now models.NanoTime,
 	) error
-	// DeletedMobilePhoneExists answers whether an account with this number's hash was deleted at or after since.
+	// DeletedMobilePhoneExists answers whether an account with this number's hash was deleted at or after since, or
+	// deleted while banned (blocked for good).
 	DeletedMobilePhoneExists(
 		ctx context.Context,
 		mobilePhoneHash string,
@@ -1597,6 +1600,7 @@ func (q *userRepository) AnonymizeUser(
 	userID uuid.UUID,
 	mobilePhoneHash,
 	photo string,
+	blockedPermanently bool,
 	now models.NanoTime,
 ) error {
 	ctxt := "UserRepository-AnonymizeUser"
@@ -1629,12 +1633,14 @@ func (q *userRepository) AnonymizeUser(
 			, deactivated_at = $4
 			, deactivation_reason = 'account deleted'
 			, deleted_mobile_phone_hash = $5
+			, deleted_mobile_phone_blocked_permanently = $6
 		WHERE id = $1`,
 		userID,
 		models.UserStatusDeleted,
 		photo,
 		now,
 		mobilePhoneHash,
+		blockedPermanently,
 	); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 		return err
@@ -1656,7 +1662,7 @@ func (q *userRepository) DeletedMobilePhoneExists(
 			FROM users
 			WHERE deleted_mobile_phone_hash = $1
 				AND deleted_mobile_phone_hash <> ''
-				AND deactivated_at >= $2
+				AND (deleted_mobile_phone_blocked_permanently OR deactivated_at >= $2)
 		)`,
 		mobilePhoneHash,
 		since,
@@ -1698,6 +1704,7 @@ func (q *userRepository) ClearDeletedMobilePhoneHashes(ctx context.Context, befo
 		`UPDATE users SET deleted_mobile_phone_hash = ''
 		WHERE status = $1
 			AND deleted_mobile_phone_hash <> ''
+			AND NOT deleted_mobile_phone_blocked_permanently
 			AND deactivated_at < $2`,
 		models.UserStatusDeleted,
 		before,

@@ -111,10 +111,11 @@ func (q *accountDeletionService) MobilePhoneBlocked(ctx context.Context, mobileP
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
 		return false, err
 	}
-	if setting.DeletedMobilePhoneBlockInDays <= 0 {
-		return false, nil
+	// without a period, only the numbers of banned accounts stay blocked
+	since := time.Now().Add(time.Hour)
+	if setting.DeletedMobilePhoneBlockInDays > 0 {
+		since = time.Now().AddDate(0, 0, -int(setting.DeletedMobilePhoneBlockInDays))
 	}
-	since := time.Now().AddDate(0, 0, -int(setting.DeletedMobilePhoneBlockInDays))
 	blocked, err := q.userRepository.DeletedMobilePhoneExists(ctx, mobilePhoneHash(mobilePhone), models.NanoTime{Time: since})
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeletedMobilePhoneExists")
@@ -149,6 +150,9 @@ func (q *accountDeletionService) DeleteBuyer(ctx context.Context, userID uuid.UU
 		return models.ErrUserNotFound
 	}
 	if user.Wallet != nil && *user.Wallet > 0 {
+		if user.Status == models.UserStatusDeactivated {
+			return models.ErrAccountDeletionWalletNotEmptyDeactivated
+		}
 		return models.ErrAccountDeletionWalletNotEmpty
 	}
 	if _, err = q.transactionRepository.FindTransaction(
@@ -229,7 +233,9 @@ func (q *accountDeletionService) DeleteBuyer(ctx context.Context, userID uuid.UU
 		}
 		removedFiles = append(removedFiles, photo.Filename)
 	}
-	if err = q.userRepository.AnonymizeUser(ctx, tx, userID, mobilePhoneHash(user.MobilePhone), setting.BuyerDefaultPhoto, now); err != nil {
+	// a buyer the seller deactivated (banned) may delete the account, but its number never signs up again
+	blockedPermanently := user.Status == models.UserStatusDeactivated
+	if err = q.userRepository.AnonymizeUser(ctx, tx, userID, mobilePhoneHash(user.MobilePhone), setting.BuyerDefaultPhoto, blockedPermanently, now); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAnonymizeUser")
 		return err
 	}
