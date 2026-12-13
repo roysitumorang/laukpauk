@@ -288,6 +288,7 @@ func (q *transactionRepository) FindTransactions(
 			, out_of_stock
 			, promotion_item_id
 			, promotion_discount
+			, excluded_from_voucher
 		FROM transaction_items
 		WHERE transaction_id IN (`,
 	)
@@ -424,6 +425,7 @@ func (q *transactionRepository) FindTransactions(
 			&transactionItem.OutOfStock,
 			&transactionItem.PromotionItemID,
 			&transactionItem.PromotionDiscount,
+			&transactionItem.ExcludedFromVoucher,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
 			return nil, 0, 0, err
@@ -668,6 +670,7 @@ func (q *transactionRepository) findTransaction(
 			, out_of_stock
 			, promotion_item_id
 			, promotion_discount
+			, excluded_from_voucher
 		FROM transaction_items
 		WHERE transaction_id = $1
 		ORDER BY id`,
@@ -704,6 +707,7 @@ func (q *transactionRepository) findTransaction(
 			&transactionItem.OutOfStock,
 			&transactionItem.PromotionItemID,
 			&transactionItem.PromotionDiscount,
+			&transactionItem.ExcludedFromVoucher,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
 			return nil, err
@@ -1028,6 +1032,7 @@ func (q *transactionRepository) CreateTransaction(
 			, out_of_stock
 			, promotion_item_id
 			, promotion_discount
+			, excluded_from_voucher
 		) VALUES`,
 	)
 	var n int
@@ -1053,14 +1058,15 @@ func (q *transactionRepository) CreateTransaction(
 			&requestItem.OutOfStock,
 			&requestItem.PromotionItemID,
 			&requestItem.PromotionDiscount,
+			&requestItem.ExcludedFromVoucher,
 		)
-		if n = len(params); n > 19 {
+		if n = len(params); n > 20 {
 			_, _ = sb.WriteString(",")
 		}
 		_, _ = fmt.Fprintf(
 			sb,
-			" ($%d, $%d, $%d, $%d, $%d, $%d, $%d, $%d, $%d, $%d, $%d, $%d, $%d, $%d, $%d, $%d, $%d, $%d, $%d)",
-			n-18, n-17, n-16, n-15, n-14, n-13, n-12, n-11, n-10, n-9, n-8, n-7, n-6, n-5, n-4, n-3, n-2, n-1, n,
+			" ($%d, $%d, $%d, $%d, $%d, $%d, $%d, $%d, $%d, $%d, $%d, $%d, $%d, $%d, $%d, $%d, $%d, $%d, $%d, $%d)",
+			n-19, n-18, n-17, n-16, n-15, n-14, n-13, n-12, n-11, n-10, n-9, n-8, n-7, n-6, n-5, n-4, n-3, n-2, n-1, n,
 		)
 	}
 	_, _ = sb.WriteString(
@@ -1083,7 +1089,8 @@ func (q *transactionRepository) CreateTransaction(
 			, revision_note
 			, out_of_stock
 			, promotion_item_id
-			, promotion_discount`,
+			, promotion_discount
+			, excluded_from_voucher`,
 	)
 	rows, err := tx.Query(ctx, sb.String(), params...)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -1117,6 +1124,7 @@ func (q *transactionRepository) CreateTransaction(
 			&transactionItem.OutOfStock,
 			&transactionItem.PromotionItemID,
 			&transactionItem.PromotionDiscount,
+			&transactionItem.ExcludedFromVoucher,
 		); err != nil {
 			if pgxErr, ok := errors.AsType[*pgconn.PgError](err); ok &&
 				pgxErr.Code == pgerrcode.UniqueViolation &&
@@ -1759,6 +1767,7 @@ func (q *transactionRepository) UpdateTransaction(
 				, out_of_stock
 				, promotion_item_id
 				, promotion_discount
+				, excluded_from_voucher
 			FROM transaction_items
 			WHERE transaction_id = $1
 				AND id = $2
@@ -1786,6 +1795,7 @@ func (q *transactionRepository) UpdateTransaction(
 			&itemResponse.OutOfStock,
 			&itemResponse.PromotionItemID,
 			&itemResponse.PromotionDiscount,
+			&itemResponse.ExcludedFromVoucher,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
 			return nil, err
@@ -1848,7 +1858,8 @@ func (q *transactionRepository) UpdateTransaction(
 				, revision_note
 				, out_of_stock
 				, promotion_item_id
-				, promotion_discount`,
+				, promotion_discount
+				, excluded_from_voucher`,
 			len(params),
 		)
 		if err = tx.QueryRow(ctx, sb.String(), params...).Scan(
@@ -1872,6 +1883,7 @@ func (q *transactionRepository) UpdateTransaction(
 			&itemResponse.OutOfStock,
 			&itemResponse.PromotionItemID,
 			&itemResponse.PromotionDiscount,
+			&itemResponse.ExcludedFromVoucher,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
 			return nil, err

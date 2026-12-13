@@ -28,6 +28,8 @@ func init() {
 					, discount bigint NOT NULL
 					, minimum_purchase bigint NOT NULL
 					, quota_per_buyer bigint NOT NULL
+					-- how many products the voucher doesn't apply to (vouchers_excluded_products), kept with them
+					, excluded_products_count bigint NOT NULL DEFAULT 0
 					, effective_start_time bigint NOT NULL
 					, effective_end_time bigint NOT NULL
 					, effective_start_date bigint NOT NULL
