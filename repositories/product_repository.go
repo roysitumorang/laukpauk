@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 
 	"github.com/govalues/decimal"
@@ -858,35 +859,62 @@ func (q *productRepository) buildCondition(request *models.ProductFilter, sb *st
 	}
 	if keyword := models.NormalizeProductKeyword(request.Keyword); keyword != "" {
 		// a product matches by its words (name, category and description, stemmed for Indonesian), by a part of its
-		// name, or by a name close in spelling (typos: "bayem" finds "Bayam"); see the products search columns
-		params = append(params, keyword, likeEscaper.Replace(keyword))
-		k, e := len(params)-1, len(params)
+		// name, or by a name close in spelling (typos: "bayem" finds "Bayam"); see the products search columns. The
+		// keyword's variants (synonyms) match by words and parts of names too.
+		keywords := []string{keyword}
+		for _, variant := range request.KeywordVariants {
+			if variant = models.NormalizeProductKeyword(variant); variant != "" && !slices.Contains(keywords, variant) {
+				keywords = append(keywords, variant)
+			}
+		}
+		prefixes, parts := make([]string, len(keywords)), make([]string, len(keywords))
+		for i, item := range keywords {
+			escaped := likeEscaper.Replace(item)
+			prefixes[i] = escaped + "%"
+			parts[i] = "%" + escaped + "%"
+		}
+		sb.Reset()
+		for i, item := range keywords {
+			params = append(params, item)
+			if i > 0 {
+				_, _ = sb.WriteString(" || ")
+			}
+			_, _ = fmt.Fprintf(sb, "websearch_to_tsquery('indonesian', $%d::text)", len(params))
+		}
+		tsquery := sb.String()
+		k := len(params) - len(keywords) + 1
+		params = append(params, keywords, prefixes, parts)
+		n := len(params)
 		sb.Reset()
 		_, _ = fmt.Fprintf(
 			sb,
-			`(search_vector @@ websearch_to_tsquery('indonesian', $%[1]d::text)
-				OR search_name LIKE '%%' || $%[2]d::text || '%%'
-				OR word_similarity($%[1]d::text, search_name) >= %[3]s)`,
+			`(search_vector @@ (%[1]s)
+				OR search_name LIKE ANY ($%[2]d::text[])
+				OR word_similarity($%[3]d::text, search_name) >= %[4]s)`,
+			tsquery,
+			n,
 			k,
-			e,
 			productNameSimilarityThreshold,
 		)
 		conds = append(conds, sb.String())
 		sb.Reset()
-		// the name first (equal, then starting with, then containing the keyword), then the word matches weighted
-		// name > category > description, then the closeness in spelling
+		// the name first (equal, then starting with, then containing a keyword), then the word matches weighted
+		// name > category > description, then the closeness in spelling to the keyword typed
 		_, _ = fmt.Fprintf(
 			sb,
 			`(CASE
-				WHEN search_name = $%[1]d::text THEN 3
-				WHEN search_name LIKE $%[2]d::text || '%%' THEN 2
-				WHEN search_name LIKE '%%' || $%[2]d::text || '%%' THEN 1
+				WHEN search_name = ANY ($%[1]d::text[]) THEN 3
+				WHEN search_name LIKE ANY ($%[2]d::text[]) THEN 2
+				WHEN search_name LIKE ANY ($%[3]d::text[]) THEN 1
 				ELSE 0
 			END
-			+ ts_rank(search_vector, websearch_to_tsquery('indonesian', $%[1]d::text))
-			+ word_similarity($%[1]d::text, search_name))`,
+			+ ts_rank(search_vector, %[4]s)
+			+ word_similarity($%[5]d::text, search_name))`,
+			n-2,
+			n-1,
+			n,
+			tsquery,
 			k,
-			e,
 		)
 		rank = sb.String()
 	}

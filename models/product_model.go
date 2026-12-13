@@ -117,8 +117,10 @@ type ProductFilter struct {
 	ReadyStock     *bool
 	Keyword,
 	PaginationURL string
-	Sortings    []Sorting
-	MapSortings Map
+	// KeywordVariants are other keywords the search also matches (its synonyms, see ProductKeywordVariants)
+	KeywordVariants []string
+	Sortings        []Sorting
+	MapSortings     Map
 	Limit,
 	Page int64
 	UrlValues url.Values
@@ -168,6 +170,11 @@ func (q *ProductFilter) WithReadyStock(readyStock *bool) *ProductFilter {
 
 func (q *ProductFilter) WithKeyword(keyword string) *ProductFilter {
 	q.Keyword = keyword
+	return q
+}
+
+func (q *ProductFilter) WithKeywordVariants(keywordVariants ...string) *ProductFilter {
+	q.KeywordVariants = keywordVariants
 	return q
 }
 
