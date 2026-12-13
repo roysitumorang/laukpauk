@@ -28,7 +28,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 - [HomeApi](#homeapi) (5)
 - [NotificationApi](#notificationapi) (4)
 - [PaymentApi](#paymentapi) (2)
-- [ProductApi](#productapi) (9)
+- [ProductApi](#productapi) (10)
 - [SearchApi](#searchapi) (4)
 - [PromoApi](#promoapi) (2)
 - [PushApi](#pushapi) (2)
@@ -87,6 +87,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 | GET | `buyer/products/recently_viewed` | yes | `ProductApi.recentlyViewed` |
 | DELETE | `buyer/products/recently_viewed` | yes | `ProductApi.clearRecentlyViewed` |
 | GET | `buyer/products/buy_again` | yes | `ProductApi.buyAgain` |
+| GET | `buyer/products/for_you` | yes | `ProductApi.forYou` |
 | GET | `buyer/products/bought_together` | no | `ProductApi.boughtTogether` |
 | GET | `buyer/search_histories` | yes | `SearchApi.histories` |
 | POST | `buyer/search_histories` | yes | `SearchApi.keep` |
@@ -1723,6 +1724,21 @@ Authorization: Bearer <JWT>
 Response (`ProductResponses.BuyerProducts`): as `GET buyer/products/recently_viewed`.
 
 
+
+### `GET buyer/products/for_you`
+
+App method: `ProductApi.forYou`.
+
+"Untuk Anda" on the home page: products for the signed-in buyer that they haven't bought or viewed lately: paired with what they bought ("Sering dibeli bersamaan") or similar to what they bought and viewed, then the most bought in the last 30 days. Active, ready-stock products only; `limit` and the answer as `GET buyer/products/recently_viewed`. The block is hidden when `rows` is empty ([laukpauk#201](https://github.com/roysitumorang/laukpauk/pull/201)).
+
+Request:
+
+```http
+GET buyer/products/for_you?limit=10
+Authorization: Bearer <JWT>
+```
+
+Response (`ProductResponses.BuyerProducts`): as `GET buyer/products/recently_viewed`.
 
 ### `GET buyer/products/bought_together`
 
