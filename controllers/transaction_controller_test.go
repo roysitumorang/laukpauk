@@ -69,3 +69,38 @@ func TestInvoiceTotals(t *testing.T) {
 		t.Fatal("the product name is not escaped")
 	}
 }
+
+// A shopping voucher's invoice line is at most the subtotal of the items it applies to.
+func TestInvoiceVoucherLineCappedByEligibleItems(t *testing.T) {
+	voucherID := uuid.New()
+	voucherType := models.VoucherTypeShoppingCost
+	transaction := &models.Transaction{
+		ReferenceNumber:       "LP<2>",
+		Status:                models.TransactionStatusPaid,
+		CreatedAt:             models.NanoTime{Time: time.Date(2026, 12, 10, 18, 53, 0, 0, time.Local)},
+		DeliveryEstimatedCost: 10000,
+		VoucherID:             &voucherID,
+		VoucherType:           &voucherType,
+		VoucherDiscount:       50000,
+		Items: []*models.TransactionItem{
+			{ProductName: "Bayam", StockUnit: "ikat", SellingPrice: 5000, Quantity: 2},
+			{ProductName: "Beras", StockUnit: "karung", SellingPrice: 100000, Quantity: 1, ExcludedFromVoucher: true},
+		},
+	}
+	transaction.CalculateShoppingCost()
+	transaction.CalculateDiscount()
+	page := newInvoice(transaction)
+	var lines []string
+	for _, line := range page.Totals {
+		lines = append(lines, line.Label+" "+line.Amount)
+	}
+	want := []string{
+		"Total belanja Rp110.000",
+		"Ongkos kirim Rp10.000",
+		"Potongan voucher belanja −Rp10.000",
+		"Total pembayaran Rp110.000",
+	}
+	if strings.Join(lines, "; ") != strings.Join(want, "; ") {
+		t.Fatalf("totals:\n%s\nwant:\n%s", strings.Join(lines, "\n"), strings.Join(want, "\n"))
+	}
+}
