@@ -48,6 +48,103 @@ func (q *searchController) Mount(r fiber.Router) {
 	r.Group("/v1/seller/misses", sellerKeyAuth).
 		Get("", q.V1SellerMissIndex).
 		Delete("/:id", q.V1SellerMissDelete)
+	buyerKeyAuth := middlewares.KeyAuthMiddleware(models.RoleBuyer, q.userService, q.jsonWebTokenService)
+	r.Group("/v1/buyer/histories", buyerKeyAuth).
+		Get("", q.V1BuyerHistoryIndex).
+		Post("", q.V1BuyerHistoryCreate).
+		Delete("", q.V1BuyerHistoryClear).
+		Delete("/:id", q.V1BuyerHistoryDelete)
+}
+
+// V1BuyerHistoryIndex lists the signed-in buyer's last searches, last first, as {"rows": [...]}
+func (q *searchController) V1BuyerHistoryIndex(c fiber.Ctx) (err error) {
+	ctx := c.Context()
+	ctxt := "SearchController-V1BuyerHistoryIndex"
+	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
+	rows, err := q.searchService.FindSearchHistories(ctx, currentUser.ID)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSearchHistories")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if rows == nil {
+		rows = []*models.SearchHistory{}
+	}
+	return helper.NewResponse(fiber.StatusOK).
+		SetData(map[string]any{"rows": rows}).
+		JSON(c)
+}
+
+// V1BuyerHistoryCreate keeps a search the signed-in buyer submitted ({"keyword": "..."}, normalized; 400 when blank)
+// in their history, and answers their history as V1BuyerHistoryIndex
+func (q *searchController) V1BuyerHistoryCreate(c fiber.Ctx) (err error) {
+	ctx := c.Context()
+	ctxt := "SearchController-V1BuyerHistoryCreate"
+	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
+	var request struct {
+		Keyword string `json:"keyword"`
+	}
+	if err = c.Bind().Body(&request); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBody")
+		return helper.NewResponse(fiber.StatusBadRequest).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if models.NormalizeProductKeyword(request.Keyword) == "" {
+		return helper.NewResponse(fiber.StatusBadRequest).
+			SetMessage("keyword: is required").
+			JSON(c)
+	}
+	if err = q.searchService.RecordSearchHistory(ctx, currentUser.ID, request.Keyword); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRecordSearchHistory")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	return q.V1BuyerHistoryIndex(c)
+}
+
+// V1BuyerHistoryClear deletes every search of the signed-in buyer
+func (q *searchController) V1BuyerHistoryClear(c fiber.Ctx) (err error) {
+	ctx := c.Context()
+	ctxt := "SearchController-V1BuyerHistoryClear"
+	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
+	if err = q.searchService.ClearSearchHistories(ctx, currentUser.ID); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrClearSearchHistories")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	return helper.NewResponse(fiber.StatusNoContent).
+		SendStatus(c)
+}
+
+// V1BuyerHistoryDelete deletes one search of the signed-in buyer (404 for another buyer's)
+func (q *searchController) V1BuyerHistoryDelete(c fiber.Ctx) (err error) {
+	ctx := c.Context()
+	ctxt := "SearchController-V1BuyerHistoryDelete"
+	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
+	searchHistoryID, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+		return helper.NewResponse(fiber.StatusNotFound).
+			SetMessage(models.ErrSearchHistoryNotFound.Error()).
+			JSON(c)
+	}
+	if err = q.searchService.DeleteSearchHistory(ctx, currentUser.ID, searchHistoryID); errors.Is(err, models.ErrSearchHistoryNotFound) {
+		return helper.NewResponse(fiber.StatusNotFound).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteSearchHistory")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	return helper.NewResponse(fiber.StatusNoContent).
+		SendStatus(c)
 }
 
 func (q *searchController) V1SellerSynonymIndex(c fiber.Ctx) (err error) {

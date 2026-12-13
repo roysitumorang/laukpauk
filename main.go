@@ -143,10 +143,14 @@ func main() {
 							return err
 						}
 						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("cron: entry added with ID %d", entryID), ctxt, "")
-						// product views not repeated for a year go (models.ProductViewRetentionMonths)
+						// product views and searches not repeated for a year go (models.ProductViewRetentionMonths,
+						// models.SearchHistoryRetentionMonths)
 						if entryID, err = c.AddFunc("45 1 * * *", func() {
 							if _, err := service.ProductService.CleanUpProductViews(ctx); err != nil {
 								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCleanUpProductViews")
+							}
+							if _, err := service.SearchService.CleanUpSearchHistories(ctx); err != nil {
+								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCleanUpSearchHistories")
 							}
 						}); err != nil {
 							helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrAddFunc")

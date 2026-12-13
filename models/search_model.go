@@ -267,3 +267,20 @@ func ProductKeywordPhrases(keyword string) []string {
 	}
 	return phrases
 }
+
+const (
+	// SearchHistoryRetentionMonths is how long a buyer's search is kept after its last search
+	SearchHistoryRetentionMonths = 12
+	// SearchHistoryLimit is how many of a buyer's last searches the app gets
+	SearchHistoryLimit = 20
+)
+
+var ErrSearchHistoryNotFound = errors.New("search history not found")
+
+// SearchHistory is a signed-in buyer's product search, by its normalized keyword
+type SearchHistory struct {
+	ID             uuid.UUID `json:"id"`
+	Keyword        string    `json:"keyword"`
+	Searches       int64     `json:"searches"`
+	LastSearchedAt NanoTime  `json:"last_searched_at"`
+}

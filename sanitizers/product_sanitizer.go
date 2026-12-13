@@ -66,11 +66,10 @@ func FindProducts(ctx context.Context, c fiber.Ctx) (*models.ProductFilter, erro
 			}
 		}
 		response.WithSortings(sortings...)
-	} else if response.Keyword != "" {
-		// a search lists the best matches first
-		response.WithSortings(models.RelevanceSortBy)
 	} else {
-		response.WithSortings(models.DefaultSortBy)
+		// a search lists the best matches first, and a signed-in buyer's familiar products come first in both;
+		// without a keyword or a buyer, relevance falls back to the default order (see ProductRepository)
+		response.WithSortings(models.RelevanceSortBy)
 	}
 	limit, _ := utils.ParseInt(c.Query("limit"))
 	if _, ok := models.MapLimits[limit]; !ok {

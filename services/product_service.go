@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"time"
 	"uuid"
 
@@ -34,6 +35,11 @@ type ProductService interface {
 		userID uuid.UUID,
 	) error
 	CleanUpProductViews(ctx context.Context) (int64, error)
+	Personalize(
+		ctx context.Context,
+		request *models.ProductFilter,
+		userID uuid.UUID,
+	) error
 	FindSimilarProducts(
 		ctx context.Context,
 		product *models.Product,
@@ -135,6 +141,47 @@ func (q *productService) FindPurchasedProducts(
 		return nil, err
 	}
 	return q.activeProductsInOrder(ctx, productIDs)
+}
+
+// Personalize lifts the signed-in buyer's familiar products in request's order: the last bought and viewed products
+// (models.PersonalizationHistoryLimit of each) and their categories
+func (q *productService) Personalize(
+	ctx context.Context,
+	request *models.ProductFilter,
+	userID uuid.UUID,
+) error {
+	ctxt := "ProductService-Personalize"
+	purchased, err := q.productHistoryRepository.FindPurchasedProductIDs(ctx, userID, models.PersonalizationHistoryLimit)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPurchasedProductIDs")
+		return err
+	}
+	viewed, err := q.productHistoryRepository.FindViewedProductIDs(ctx, userID, models.PersonalizationHistoryLimit)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindViewedProductIDs")
+		return err
+	}
+	if len(purchased) == 0 && len(viewed) == 0 {
+		return nil
+	}
+	familiar, _, _, err := q.productRepository.FindProducts(
+		ctx,
+		models.NewProductFilter().
+			WithRecordStatuses(models.RecordStatusActive).
+			WithProductIDs(append(slices.Clone(purchased), viewed...)...),
+	)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProducts")
+		return err
+	}
+	var categoryIDs []uuid.UUID
+	for _, product := range familiar {
+		if !slices.Contains(categoryIDs, product.ProductCategoryID) {
+			categoryIDs = append(categoryIDs, product.ProductCategoryID)
+		}
+	}
+	request.WithPersonalization(purchased, viewed, categoryIDs)
+	return nil
 }
 
 // activeProductsInOrder answers the active ones of productIDs, in their order

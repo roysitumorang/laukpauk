@@ -5,6 +5,7 @@ import (
 	"encoding/gob"
 	"errors"
 	"log/slog"
+	"slices"
 	"strconv"
 	"sync/atomic"
 	"time"
@@ -69,8 +70,9 @@ func (q *productController) Mount(r fiber.Router) {
 		Put("/:id", q.V1SellerUpdate).
 		Delete("/:id", q.V1SellerDelete)
 	buyerKeyAuth := middlewares.KeyAuthMiddleware(models.RoleBuyer, q.userService, q.jsonWebTokenService)
+	optionalBuyerKeyAuth := middlewares.OptionalKeyAuthMiddleware(models.RoleBuyer, q.userService, q.jsonWebTokenService)
 	r.Group("/v1/buyer").
-		Get("", q.V1BuyerIndex).
+		Get("", optionalBuyerKeyAuth, q.V1BuyerIndex).
 		Get("/recently_viewed", buyerKeyAuth, q.V1BuyerRecentlyViewed).
 		Delete("/recently_viewed", buyerKeyAuth, q.V1BuyerClearRecentlyViewed).
 		Get("/buy_again", buyerKeyAuth, q.V1BuyerBuyAgain).
@@ -773,6 +775,19 @@ func (q *productController) V1BuyerIndex(c fiber.Ctx) (err error) {
 		return helper.NewResponse(fiber.StatusBadRequest).
 			SetMessage(err.Error()).
 			JSON(c)
+	}
+	// a signed-in buyer (an optional JWT) sees familiar products first in the relevance order (the search history
+	// is kept by POST /v1/buyer/search_histories: the app searches while the buyer types)
+	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
+	if currentUser != nil && slices.ContainsFunc(request.Sortings, func(s models.Sorting) bool {
+		return s.Field == models.SortingFieldRelevance
+	}) {
+		if err = q.productService.Personalize(ctx, request, currentUser.ID); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrPersonalize")
+			return helper.NewResponse(fiber.StatusBadRequest).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
 	}
 	infiniteScroll, err := q.productService.InfiniteScrollProducts(
 		ctx,

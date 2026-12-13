@@ -17,6 +17,27 @@ import (
 
 // SearchService keeps the product search's synonym groups and the searches that found nothing
 type SearchService interface {
+	// RecordSearchHistory counts a signed-in buyer's search in their history
+	RecordSearchHistory(
+		ctx context.Context,
+		userID uuid.UUID,
+		keyword string,
+	) error
+	// FindSearchHistories answers a buyer's last models.SearchHistoryLimit searches, last first
+	FindSearchHistories(
+		ctx context.Context,
+		userID uuid.UUID,
+	) ([]*models.SearchHistory, error)
+	DeleteSearchHistory(
+		ctx context.Context,
+		userID,
+		searchHistoryID uuid.UUID,
+	) error
+	ClearSearchHistories(
+		ctx context.Context,
+		userID uuid.UUID,
+	) error
+	CleanUpSearchHistories(ctx context.Context) (int64, error)
 	FindSearchSynonyms(
 		ctx context.Context,
 		request *models.SearchSynonymFilter,
@@ -55,16 +76,86 @@ type SearchService interface {
 type searchService struct {
 	searchSynonymRepository repositories.SearchSynonymRepository
 	searchMissRepository    repositories.SearchMissRepository
+	searchHistoryRepository repositories.SearchHistoryRepository
 }
 
 func NewSearchService(
 	searchSynonymRepository repositories.SearchSynonymRepository,
 	searchMissRepository repositories.SearchMissRepository,
+	searchHistoryRepository repositories.SearchHistoryRepository,
 ) SearchService {
 	return &searchService{
 		searchSynonymRepository: searchSynonymRepository,
 		searchMissRepository:    searchMissRepository,
+		searchHistoryRepository: searchHistoryRepository,
 	}
+}
+
+func (q *searchService) RecordSearchHistory(
+	ctx context.Context,
+	userID uuid.UUID,
+	keyword string,
+) error {
+	ctxt := "SearchService-RecordSearchHistory"
+	keyword = models.NormalizeProductKeyword(keyword)
+	if keyword == "" {
+		return nil
+	}
+	err := q.searchHistoryRepository.RecordSearch(ctx, userID, keyword, models.NanoTime{Time: time.Now()})
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRecordSearch")
+	}
+	return err
+}
+
+func (q *searchService) FindSearchHistories(
+	ctx context.Context,
+	userID uuid.UUID,
+) ([]*models.SearchHistory, error) {
+	ctxt := "SearchService-FindSearchHistories"
+	response, err := q.searchHistoryRepository.FindSearchHistories(ctx, userID, models.SearchHistoryLimit)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSearchHistories")
+	}
+	return response, err
+}
+
+func (q *searchService) DeleteSearchHistory(
+	ctx context.Context,
+	userID,
+	searchHistoryID uuid.UUID,
+) error {
+	ctxt := "SearchService-DeleteSearchHistory"
+	err := q.searchHistoryRepository.DeleteSearchHistory(ctx, userID, searchHistoryID)
+	if err != nil && !errors.Is(err, models.ErrSearchHistoryNotFound) {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteSearchHistory")
+	}
+	return err
+}
+
+func (q *searchService) ClearSearchHistories(
+	ctx context.Context,
+	userID uuid.UUID,
+) error {
+	ctxt := "SearchService-ClearSearchHistories"
+	if _, err := q.searchHistoryRepository.DeleteUserSearchHistories(ctx, nil, userID); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteUserSearchHistories")
+		return err
+	}
+	return nil
+}
+
+// CleanUpSearchHistories deletes the searches not repeated for models.SearchHistoryRetentionMonths (daily)
+func (q *searchService) CleanUpSearchHistories(ctx context.Context) (int64, error) {
+	ctxt := "SearchService-CleanUpSearchHistories"
+	count, err := q.searchHistoryRepository.DeleteSearchHistoriesBefore(
+		ctx,
+		models.NanoTime{Time: time.Now().AddDate(0, -models.SearchHistoryRetentionMonths, 0)},
+	)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteSearchHistoriesBefore")
+	}
+	return count, err
 }
 
 func (q *searchService) FindSearchSynonyms(

@@ -67,6 +67,7 @@ type (
 		notificationRepository    repositories.NotificationRepository
 		messageRepository         repositories.MessageRepository
 		productHistoryRepository  repositories.ProductHistoryRepository
+		searchHistoryRepository   repositories.SearchHistoryRepository
 	}
 )
 
@@ -81,6 +82,7 @@ func NewAccountDeletionService(
 	notificationRepository repositories.NotificationRepository,
 	messageRepository repositories.MessageRepository,
 	productHistoryRepository repositories.ProductHistoryRepository,
+	searchHistoryRepository repositories.SearchHistoryRepository,
 ) AccountDeletionService {
 	return &accountDeletionService{
 		userRepository:            userRepository,
@@ -93,6 +95,7 @@ func NewAccountDeletionService(
 		notificationRepository:    notificationRepository,
 		messageRepository:         messageRepository,
 		productHistoryRepository:  productHistoryRepository,
+		searchHistoryRepository:   searchHistoryRepository,
 	}
 }
 
@@ -180,13 +183,17 @@ func (q *accountDeletionService) DeleteBuyer(ctx context.Context, userID uuid.UU
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteUserDeliveryAddresses")
 		return err
 	}
-	// what the buyer viewed and bought (the orders themselves are kept, anonymized later)
+	// what the buyer viewed, bought and searched for (the orders themselves are kept, anonymized later)
 	if _, err = q.productHistoryRepository.DeleteUserProductViews(ctx, tx, userID); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteUserProductViews")
 		return err
 	}
 	if _, err = q.productHistoryRepository.DeleteUserProductPurchases(ctx, tx, userID); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteUserProductPurchases")
+		return err
+	}
+	if _, err = q.searchHistoryRepository.DeleteUserSearchHistories(ctx, tx, userID); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteUserSearchHistories")
 		return err
 	}
 	// the sessions, and with them (ON DELETE CASCADE) the devices' notification targets

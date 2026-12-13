@@ -227,6 +227,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 	searchMissRepository := repositories.NewSearchMissRepository(dbRead, dbWrite)
 	productEmbeddingRepository := repositories.NewProductEmbeddingRepository(dbRead, dbWrite)
 	productHistoryRepository := repositories.NewProductHistoryRepository(dbRead, dbWrite)
+	searchHistoryRepository := repositories.NewSearchHistoryRepository(dbRead, dbWrite)
 	userService := services.NewUserService(userRepository)
 	accountDeletionService := services.NewAccountDeletionService(
 		userRepository,
@@ -239,6 +240,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		notificationRepository,
 		messageRepository,
 		productHistoryRepository,
+		searchHistoryRepository,
 	)
 	productCategoryService := services.NewProductCategoryService(productCategoryRepository)
 	productService := services.NewProductService(productRepository, searchSynonymRepository, productEmbeddingRepository, productHistoryRepository)
@@ -307,7 +309,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 	pointEarningService := services.NewPointEarningService(pointEarningRepository)
 	promotionService := services.NewPromotionService(promotionRepository, promotionItemRepository, productVariantRepository, promotionItemBuyerRepository)
 	photoService := services.NewPhotoService(photoRepository)
-	searchService := services.NewSearchService(searchSynonymRepository, searchMissRepository)
+	searchService := services.NewSearchService(searchSynonymRepository, searchMissRepository, searchHistoryRepository)
 	productEmbeddingService := services.NewProductEmbeddingService(embeddingClient, productRepository, productEmbeddingRepository)
 	return &Service{
 		DbWrite:                   dbWrite,
