@@ -251,8 +251,8 @@ func (q *jobRepository) UnlockStuckJobs(
 		ctx,
 		`UPDATE jobs SET
 			locked_at = NULL
-			, run_at = $2
-			, failed_at = CASE WHEN attempts >= $3 THEN $2 END
+			, run_at = $2::bigint
+			, failed_at = CASE WHEN attempts >= $3 THEN $2::bigint END
 			, last_error = 'lock timed out'
 		WHERE locked_at < $1`,
 		lockedBefore,

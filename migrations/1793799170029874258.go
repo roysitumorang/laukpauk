@@ -35,6 +35,9 @@ func init() {
 				, revised_subtotal bigint NOT NULL
 				, revision_note text NOT NULL
 				, out_of_stock bool NOT NULL
+				-- the item's product was excluded from the order's voucher: its subtotal counts toward neither the minimum
+				-- purchase nor the discount
+				, excluded_from_voucher bool NOT NULL DEFAULT false
 				, CONSTRAINT transaction_items_unique_transaction_id_product_variant_id UNIQUE (transaction_id, product_variant_id)
 			);`,
 			); err != nil {

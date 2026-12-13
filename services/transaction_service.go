@@ -90,27 +90,28 @@ type TransactionService interface {
 }
 
 type transactionService struct {
-	transactionRepository        repositories.TransactionRepository
-	transactionCounterRepository repositories.TransactionCounterRepository
-	cartRepository               repositories.CartRepository
-	deliveryPlanRepository       repositories.DeliveryPlanRepository
-	deliveryAddressRepository    repositories.DeliveryAddressRepository
-	settingRepository            repositories.SettingRepository
-	voucherRepository            repositories.VoucherRepository
-	giftRepository               repositories.GiftRepository
-	promotionRepository          repositories.PromotionRepository
-	pointSpendingCapRepository   repositories.PointSpendingCapRepository
-	pointEarningCapRepository    repositories.PointEarningCapRepository
-	pointEarningRepository       repositories.PointEarningRepository
-	pointRepository              repositories.PointRepository
-	walletRepository             repositories.WalletRepository
-	productVariantRepository     repositories.ProductVariantRepository
-	paymentChannelRepository     repositories.PaymentChannelRepository
-	userRepository               repositories.UserRepository
-	notificationRepository       repositories.NotificationRepository
-	promotionItemRepository      repositories.PromotionItemRepository
-	promotionItemBuyerRepository repositories.PromotionItemBuyerRepository
-	productHistoryRepository     repositories.ProductHistoryRepository
+	transactionRepository            repositories.TransactionRepository
+	transactionCounterRepository     repositories.TransactionCounterRepository
+	cartRepository                   repositories.CartRepository
+	deliveryPlanRepository           repositories.DeliveryPlanRepository
+	deliveryAddressRepository        repositories.DeliveryAddressRepository
+	settingRepository                repositories.SettingRepository
+	voucherRepository                repositories.VoucherRepository
+	giftRepository                   repositories.GiftRepository
+	voucherExcludedProductRepository repositories.VoucherExcludedProductRepository
+	promotionRepository              repositories.PromotionRepository
+	pointSpendingCapRepository       repositories.PointSpendingCapRepository
+	pointEarningCapRepository        repositories.PointEarningCapRepository
+	pointEarningRepository           repositories.PointEarningRepository
+	pointRepository                  repositories.PointRepository
+	walletRepository                 repositories.WalletRepository
+	productVariantRepository         repositories.ProductVariantRepository
+	paymentChannelRepository         repositories.PaymentChannelRepository
+	userRepository                   repositories.UserRepository
+	notificationRepository           repositories.NotificationRepository
+	promotionItemRepository          repositories.PromotionItemRepository
+	promotionItemBuyerRepository     repositories.PromotionItemBuyerRepository
+	productHistoryRepository         repositories.ProductHistoryRepository
 	// every gateway an order can be paid through, and the one new orders use (PAYMENT_GATEWAY)
 	paymentGateways map[models.PaymentGateway]externals.PaymentGateway
 	paymentGateway  models.PaymentGateway
@@ -126,6 +127,7 @@ func NewTransactionService(
 	settingRepository repositories.SettingRepository,
 	voucherRepository repositories.VoucherRepository,
 	giftRepository repositories.GiftRepository,
+	voucherExcludedProductRepository repositories.VoucherExcludedProductRepository,
 	promotionRepository repositories.PromotionRepository,
 	pointSpendingCapRepository repositories.PointSpendingCapRepository,
 	pointEarningCapRepository repositories.PointEarningCapRepository,
@@ -144,30 +146,31 @@ func NewTransactionService(
 	publisher Publisher,
 ) TransactionService {
 	return &transactionService{
-		transactionRepository:        transactionRepository,
-		transactionCounterRepository: transactionCounterRepository,
-		cartRepository:               cartRepository,
-		deliveryPlanRepository:       deliveryPlanRepository,
-		deliveryAddressRepository:    deliveryAddressRepository,
-		settingRepository:            settingRepository,
-		voucherRepository:            voucherRepository,
-		giftRepository:               giftRepository,
-		promotionRepository:          promotionRepository,
-		pointSpendingCapRepository:   pointSpendingCapRepository,
-		pointEarningCapRepository:    pointEarningCapRepository,
-		pointEarningRepository:       pointEarningRepository,
-		pointRepository:              pointRepository,
-		walletRepository:             walletRepository,
-		productVariantRepository:     productVariantRepository,
-		paymentChannelRepository:     paymentChannelRepository,
-		userRepository:               userRepository,
-		notificationRepository:       notificationRepository,
-		promotionItemRepository:      promotionItemRepository,
-		promotionItemBuyerRepository: promotionItemBuyerRepository,
-		productHistoryRepository:     productHistoryRepository,
-		paymentGateways:              paymentGateways,
-		paymentGateway:               paymentGateway,
-		publisher:                    publisher,
+		transactionRepository:            transactionRepository,
+		transactionCounterRepository:     transactionCounterRepository,
+		cartRepository:                   cartRepository,
+		deliveryPlanRepository:           deliveryPlanRepository,
+		deliveryAddressRepository:        deliveryAddressRepository,
+		settingRepository:                settingRepository,
+		voucherRepository:                voucherRepository,
+		giftRepository:                   giftRepository,
+		voucherExcludedProductRepository: voucherExcludedProductRepository,
+		promotionRepository:              promotionRepository,
+		pointSpendingCapRepository:       pointSpendingCapRepository,
+		pointEarningCapRepository:        pointEarningCapRepository,
+		pointEarningRepository:           pointEarningRepository,
+		pointRepository:                  pointRepository,
+		walletRepository:                 walletRepository,
+		productVariantRepository:         productVariantRepository,
+		paymentChannelRepository:         paymentChannelRepository,
+		userRepository:                   userRepository,
+		notificationRepository:           notificationRepository,
+		promotionItemRepository:          promotionItemRepository,
+		promotionItemBuyerRepository:     promotionItemBuyerRepository,
+		productHistoryRepository:         productHistoryRepository,
+		paymentGateways:                  paymentGateways,
+		paymentGateway:                   paymentGateway,
+		publisher:                        publisher,
 	}
 }
 
@@ -790,6 +793,10 @@ func (q *transactionService) CreateTransaction(
 		request.PromotionDiscount = 0
 	}
 	request.PointsDiscount = 0
+	// only checkout marks the items a voucher excludes
+	for _, item := range request.Items {
+		item.ExcludedFromVoucher = false
+	}
 	if request.PointsDiscounted {
 		pointSpendingCap, err := q.pointSpendingCapRepository.FindPointSpendingCap(
 			ctx,
@@ -827,8 +834,34 @@ func (q *transactionService) CreateTransaction(
 			if voucher == nil {
 				return nil, nil, models.ErrVoucherNotFound
 			}
-			// the items' subtotal, without the unique code added to ShoppingCost
-			if request.ShoppingCost < voucher.MinimumPurchase {
+			// the items whose products the voucher excludes count toward neither its minimum purchase nor its
+			// discount
+			productIDs := make([]uuid.UUID, len(request.Items))
+			for i, item := range request.Items {
+				productIDs[i] = item.ProductID
+			}
+			mapExcludedProductIDs, err := q.voucherExcludedProductRepository.FindExcludedProductIDs(
+				ctx,
+				[]uuid.UUID{voucher.ID},
+				productIDs...,
+			)
+			if err != nil {
+				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindExcludedProductIDs")
+				return nil, nil, err
+			}
+			excludedProductIDs := make(map[uuid.UUID]struct{}, len(mapExcludedProductIDs[voucher.ID]))
+			for _, productID := range mapExcludedProductIDs[voucher.ID] {
+				excludedProductIDs[productID] = struct{}{}
+			}
+			for _, item := range request.Items {
+				_, item.ExcludedFromVoucher = excludedProductIDs[item.ProductID]
+			}
+			// the eligible items' subtotal, without the unique code added to ShoppingCost
+			eligibleShoppingCost := request.VoucherEligibleShoppingCost(false)
+			if eligibleShoppingCost == 0 {
+				return nil, nil, models.ErrVoucherNoEligibleProducts
+			}
+			if eligibleShoppingCost < voucher.MinimumPurchase {
 				return nil, nil, errors.New("voucher_id: minimum purchase not reached")
 			}
 			if voucher.QuotaPerBuyer > 0 {

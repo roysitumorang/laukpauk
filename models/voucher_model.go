@@ -2,6 +2,7 @@ package models
 
 import (
 	"errors"
+	"fmt"
 	"net/url"
 	"strings"
 	"time"
@@ -13,6 +14,15 @@ import (
 
 var ErrVoucherNotFound = errors.New("voucher not found")
 var ErrUniqueVoucherCodeViolation = errors.New("code: already exists")
+
+// ErrVoucherNoEligibleProducts: every product of the order is excluded from the voucher
+var ErrVoucherNoEligibleProducts = errors.New("voucher_id: no eligible products")
+
+// ErrVoucherExcludedProductNotFound: an excluded product id isn't an active product
+var ErrVoucherExcludedProductNotFound = errors.New("excluded_product_ids: product not found")
+
+// MaxVoucherExcludedProducts is how many products one voucher may exclude
+const MaxVoucherExcludedProducts = 1000
 
 var VoucherCodeRegex = coregex.MustCompile("^[a-zA-Z0-9-]+$")
 
@@ -132,6 +142,20 @@ type Voucher struct {
 	DeletionReason     *string               `json:"deletion_reason"`
 	Usages             int64                 `json:"usages"`
 	UserIDs            []uuid.UUID           `json:"-"`
+	// the products the voucher doesn't apply to, with all their variants: they count toward neither the minimum
+	// purchase nor the discount. ExcludedProductIDs is what the seller sends; the details answer both it and
+	// ExcludedProducts, the buyer list ExcludedProductIDs (to check the cart), the seller list neither.
+	ExcludedProductsCount int64                     `json:"excluded_products_count"`
+	ExcludedProductIDs    []uuid.UUID               `json:"excluded_product_ids,omitzero"`
+	ExcludedProducts      []*VoucherExcludedProduct `json:"excluded_products,omitzero"`
+}
+
+// VoucherExcludedProduct is a product a voucher doesn't apply to
+type VoucherExcludedProduct struct {
+	ProductID           uuid.UUID    `json:"product_id"`
+	ProductName         string       `json:"product_name"`
+	ProductPhoto        string       `json:"product_photo"`
+	ProductRecordStatus RecordStatus `json:"product_record_status"`
 }
 
 func (q *Voucher) Validate() (err error) {
@@ -211,10 +235,36 @@ func (q *Voucher) Validate() (err error) {
 		return errors.New("effective_end_date: should exceed effective_start_date")
 	}
 	q.Description = strings.TrimSpace(q.Description)
+	if err := q.validateExcludedProductIDs(); err != nil {
+		return err
+	}
 	q.Populate()
 	if q.Photo = strings.TrimSpace(q.Photo); q.Photo == "" {
 		return errors.New("photo: is required")
 	}
+	return nil
+}
+
+// validateExcludedProductIDs drops repeated product ids and counts them
+func (q *Voucher) validateExcludedProductIDs() error {
+	productIDs := make([]uuid.UUID, 0, len(q.ExcludedProductIDs))
+	seen := make(map[uuid.UUID]struct{}, len(q.ExcludedProductIDs))
+	for _, productID := range q.ExcludedProductIDs {
+		if productID.Compare(uuid.Nil()) == 0 {
+			return errors.New("excluded_product_ids: is invalid")
+		}
+		if _, ok := seen[productID]; ok {
+			continue
+		}
+		seen[productID] = struct{}{}
+		productIDs = append(productIDs, productID)
+	}
+	if len(productIDs) > MaxVoucherExcludedProducts {
+		return fmt.Errorf("excluded_product_ids: at most %d products", MaxVoucherExcludedProducts)
+	}
+	q.ExcludedProductIDs = productIDs
+	q.ExcludedProductsCount = int64(len(productIDs))
+	q.ExcludedProducts = nil
 	return nil
 }
 

@@ -210,6 +210,9 @@ type TransactionItem struct {
 	// every unit (set by checkout only, never from the request)
 	PromotionItemID   *uuid.UUID `json:"promotion_item_id"`
 	PromotionDiscount int64      `json:"promotion_discount"`
+	// the item's product is excluded from the order's voucher: its subtotal counts toward neither the voucher's
+	// minimum purchase nor its discount (set by checkout only, never from the request)
+	ExcludedFromVoucher bool `json:"excluded_from_voucher"`
 }
 
 // UnitPrice is what one unit costs when quantity units are bought: the promotion item's promo price, else the
@@ -291,6 +294,23 @@ func (q *Transaction) CalculateShoppingCost() {
 	q.RevisedShoppingCost = q.ShoppingCost
 }
 
+// VoucherEligibleShoppingCost sums the subtotals (the revised ones with revised) of the items not excluded from the
+// voucher: what counts toward its minimum purchase and caps its shopping cost discount.
+func (q *Transaction) VoucherEligibleShoppingCost(revised bool) int64 {
+	var eligibleShoppingCost int64
+	for _, item := range q.Items {
+		if item.ExcludedFromVoucher {
+			continue
+		}
+		if revised {
+			eligibleShoppingCost += item.RevisedSubtotal
+		} else {
+			eligibleShoppingCost += item.Subtotal
+		}
+	}
+	return eligibleShoppingCost
+}
+
 // CalculateDiscount applies, in order: the promotion (shopping cost only), the points or the voucher, then the
 // wallet.
 func (q *Transaction) CalculateDiscount() {
@@ -315,7 +335,9 @@ func (q *Transaction) CalculateDiscount() {
 		q.PointsDiscount -= pointsAmount
 	} else if q.VoucherID != nil && q.VoucherType != nil {
 		if *q.VoucherType == VoucherTypeShoppingCost {
-			q.DiscountedShoppingCost = max(0, q.DiscountedShoppingCost-q.VoucherDiscount)
+			// at most the subtotal of the items the voucher applies to
+			voucherDeduction := min(q.VoucherDiscount, q.VoucherEligibleShoppingCost(false))
+			q.DiscountedShoppingCost = max(0, q.DiscountedShoppingCost-voucherDeduction)
 		} else {
 			q.DiscountedDeliveryEstimatedCost = max(0, q.DeliveryEstimatedCost-q.VoucherDiscount)
 		}
@@ -368,7 +390,9 @@ func (q *Transaction) Revise() {
 		}
 	} else if q.VoucherID != nil && q.VoucherType != nil {
 		if *q.VoucherType == VoucherTypeShoppingCost {
-			q.RevisedDiscountedShoppingCost = max(0, q.RevisedDiscountedShoppingCost-q.VoucherDiscount)
+			// at most the revised subtotal of the items the voucher applies to
+			voucherDeduction := min(q.VoucherDiscount, q.VoucherEligibleShoppingCost(true))
+			q.RevisedDiscountedShoppingCost = max(0, q.RevisedDiscountedShoppingCost-voucherDeduction)
 		} else {
 			q.DiscountedDeliveryEstimatedCost = max(0, q.DeliveryEstimatedCost-q.VoucherDiscount)
 		}

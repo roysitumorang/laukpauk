@@ -229,6 +229,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 	walletRepository := repositories.NewWalletRepository(dbRead, dbWrite)
 	payoutRepository := repositories.NewPayoutRepository(dbRead, dbWrite)
 	voucherRepository := repositories.NewVoucherRepository(dbRead, dbWrite)
+	voucherExcludedProductRepository := repositories.NewVoucherExcludedProductRepository(dbRead, dbWrite)
 	pointEarningCapRepository := repositories.NewPointEarningCapRepository(dbRead, dbWrite)
 	pointSpendingCapRepository := repositories.NewPointSpendingCapRepository(dbRead, dbWrite)
 	transactionRepository := repositories.NewTransactionRepository(dbRead, dbWrite)
@@ -295,7 +296,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 	)
 	walletService := services.NewWalletService(walletRepository, transactionRepository)
 	payoutService := services.NewPayoutService(payoutRepository, walletRepository, userRepository, settingRepository)
-	voucherService := services.NewVoucherService(voucherRepository)
+	voucherService := services.NewVoucherService(voucherRepository, voucherExcludedProductRepository, productRepository)
 	pointEarningCapService := services.NewPointEarningCapService(pointEarningCapRepository)
 	pointSpendingCapService := services.NewPointSpendingCapService(pointSpendingCapRepository)
 	transactionService := services.NewTransactionService(
@@ -307,6 +308,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		settingRepository,
 		voucherRepository,
 		giftRepository,
+		voucherExcludedProductRepository,
 		promotionRepository,
 		pointSpendingCapRepository,
 		pointEarningCapRepository,

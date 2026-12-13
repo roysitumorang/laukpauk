@@ -192,6 +192,13 @@ func (q *voucherController) V1SellerCreate(c fiber.Ctx) (err error) {
 			JSON(c)
 	}
 	nowNano := models.NanoTime{Time: time.Now()}
+	request.ID = saved.ID
+	if err = q.voucherService.ReplaceExcludedProducts(ctx, tx, request, nowNano); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplaceExcludedProducts")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
 	for _, photo := range photos {
 		if photo.Filename != saved.Photo {
 			photo.RecordStatus = models.RecordStatusDeleted
@@ -214,6 +221,9 @@ func (q *voucherController) V1SellerCreate(c fiber.Ctx) (err error) {
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
 			JSON(c)
+	}
+	if err = q.voucherService.FindExcludedProducts(ctx, saved); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindExcludedProducts")
 	}
 	return helper.NewResponse(fiber.StatusCreated).
 		SetMessage("voucher created successfully").
@@ -244,6 +254,12 @@ func (q *voucherController) V1SellerShow(c fiber.Ctx) (err error) {
 	}
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindVoucher")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err = q.voucherService.FindExcludedProducts(ctx, voucher); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindExcludedProducts")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
 			JSON(c)
@@ -386,6 +402,12 @@ func (q *voucherController) V1SellerUpdate(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	if err = q.voucherService.ReplaceExcludedProducts(ctx, tx, request, request.UpdatedAt); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplaceExcludedProducts")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
 	if saved.Photo != voucher.Photo {
 		nowNano := models.NanoTime{Time: time.Now()}
 		for _, photo := range photos {
@@ -411,6 +433,9 @@ func (q *voucherController) V1SellerUpdate(c fiber.Ctx) (err error) {
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
 			JSON(c)
+	}
+	if err = q.voucherService.FindExcludedProducts(ctx, saved); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindExcludedProducts")
 	}
 	return helper.NewResponse(fiber.StatusOK).
 		SetMessage("voucher updated successfully").
@@ -540,6 +565,13 @@ func (q *voucherController) V1BuyerIndex(c fiber.Ctx) (err error) {
 			response = append(response, voucher)
 		}
 	}
+	// the app checks a voucher against the cart: the items of these products don't count
+	if err = q.voucherService.FindExcludedProductIDs(ctx, response); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindExcludedProductIDs")
+		return helper.NewResponse(fiber.StatusBadRequest).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
 	return helper.NewResponse(fiber.StatusOK).
 		SetData(response).
 		JSON(c)
@@ -590,6 +622,12 @@ func (q *voucherController) V1BuyerShow(c fiber.Ctx) (err error) {
 	if response.Usages = mapVouchersUsages[response.ID]; response.Usages >= response.QuotaPerBuyer {
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrVoucherNotFound.Error()).
+			JSON(c)
+	}
+	if err = q.voucherService.FindExcludedProducts(ctx, response); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindExcludedProducts")
+		return helper.NewResponse(fiber.StatusBadRequest).
+			SetMessage(err.Error()).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).

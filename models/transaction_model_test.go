@@ -75,6 +75,7 @@ func TestCalculateDiscountPromotionComesOffTheShoppingCost(t *testing.T) {
 	voucherType := VoucherTypeShoppingCost
 	voucherID := uuid.Nil()
 	q := Transaction{
+		Items:                 []*TransactionItem{{Subtotal: 50000}},
 		ShoppingCost:          50000,
 		DeliveryEstimatedCost: 8000,
 		PromotionID:           &promotionID,
@@ -155,5 +156,77 @@ func TestTransactionRevisionValidate(t *testing.T) {
 		if err := (&TransactionRevision{Items: items}).Validate(); err == nil {
 			t.Fatalf("%s: no error", name)
 		}
+	}
+}
+
+// The items whose products a voucher excludes neither reach its minimum purchase nor take its discount.
+func TestVoucherEligibleShoppingCost(t *testing.T) {
+	q := Transaction{Items: []*TransactionItem{
+		{Subtotal: 30000, RevisedSubtotal: 20000},
+		{Subtotal: 15000, RevisedSubtotal: 15000, ExcludedFromVoucher: true},
+		{Subtotal: 5000, RevisedSubtotal: 0},
+	}}
+	if got := q.VoucherEligibleShoppingCost(false); got != 35000 {
+		t.Fatalf("VoucherEligibleShoppingCost(false) = %d, want 35000", got)
+	}
+	if got := q.VoucherEligibleShoppingCost(true); got != 20000 {
+		t.Fatalf("VoucherEligibleShoppingCost(true) = %d, want 20000", got)
+	}
+}
+
+func TestCalculateDiscountShoppingVoucherCappedByEligibleItems(t *testing.T) {
+	voucherID := uuid.New()
+	voucherType := VoucherTypeShoppingCost
+	q := Transaction{
+		Items: []*TransactionItem{
+			{SellingPrice: 4000, Quantity: 1},
+			{SellingPrice: 50000, Quantity: 1, ExcludedFromVoucher: true},
+		},
+		DeliveryEstimatedCost: 8000,
+		VoucherID:             &voucherID,
+		VoucherType:           &voucherType,
+		VoucherDiscount:       10000,
+	}
+	q.CalculateShoppingCost()
+	q.CalculateDiscount()
+	// only the 4.000 item takes the voucher
+	if q.DiscountedShoppingCost != 50000 || q.PaymentAmount != 58000 {
+		t.Fatalf("DiscountedShoppingCost = %d, PaymentAmount = %d, want 50000 and 58000", q.DiscountedShoppingCost, q.PaymentAmount)
+	}
+}
+
+func TestCalculateDiscountDeliveryVoucherIgnoresExclusions(t *testing.T) {
+	voucherID := uuid.New()
+	voucherType := VoucherTypeDeliveryCost
+	q := Transaction{
+		Items:                 []*TransactionItem{{SellingPrice: 50000, Quantity: 1, ExcludedFromVoucher: true}},
+		DeliveryEstimatedCost: 8000,
+		VoucherID:             &voucherID,
+		VoucherType:           &voucherType,
+		VoucherDiscount:       5000,
+	}
+	q.CalculateShoppingCost()
+	q.CalculateDiscount()
+	if q.DiscountedDeliveryEstimatedCost != 3000 {
+		t.Fatalf("DiscountedDeliveryEstimatedCost = %d, want 3000", q.DiscountedDeliveryEstimatedCost)
+	}
+}
+
+func TestReviseShoppingVoucherCappedByRevisedEligibleItems(t *testing.T) {
+	voucherID := uuid.New()
+	voucherType := VoucherTypeShoppingCost
+	q := Transaction{
+		Items: []*TransactionItem{
+			{SellingPrice: 6000, Quantity: 2, RevisedQuantity: 1},
+			{SellingPrice: 30000, Quantity: 1, RevisedQuantity: 1, ExcludedFromVoucher: true},
+		},
+		VoucherID:       &voucherID,
+		VoucherType:     &voucherType,
+		VoucherDiscount: 10000,
+	}
+	q.Revise()
+	// 36.000 revised, of which the voucher takes at most the 6.000 eligible
+	if q.RevisedDiscountedShoppingCost != 30000 {
+		t.Fatalf("RevisedDiscountedShoppingCost = %d, want 30000", q.RevisedDiscountedShoppingCost)
 	}
 }
