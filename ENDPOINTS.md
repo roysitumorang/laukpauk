@@ -29,6 +29,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 - [NotificationApi](#notificationapi) (4)
 - [PaymentApi](#paymentapi) (2)
 - [ProductApi](#productapi) (8)
+- [SearchApi](#searchapi) (4)
 - [PromoApi](#promoapi) (2)
 - [PushApi](#pushapi) (2)
 - [RecipeApi](#recipeapi) (3)
@@ -86,6 +87,10 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 | GET | `buyer/products/recently_viewed` | yes | `ProductApi.recentlyViewed` |
 | DELETE | `buyer/products/recently_viewed` | yes | `ProductApi.clearRecentlyViewed` |
 | GET | `buyer/products/buy_again` | yes | `ProductApi.buyAgain` |
+| GET | `buyer/search_histories` | yes | `SearchApi.histories` |
+| POST | `buyer/search_histories` | yes | `SearchApi.keep` |
+| DELETE | `buyer/search_histories` | yes | `SearchApi.clear` |
+| DELETE | `buyer/search_histories/{id}` | yes | `SearchApi.remove` |
 | GET | `buyer/promotions` | yes | `PromoApi.promotions` |
 | GET | `buyer/promotions/{id}` | yes | `PromoApi.promotion` |
 | POST | `buyer/notification_targets` | yes | `PushApi.saveNotificationTarget` |
@@ -1483,6 +1488,8 @@ App method: `ProductApi.buyerProducts`.
 
 Products for the home page "Produk" block, the product grid ("Lihat semua") and the product search (the grid's search box and the header search screen). Query: `limit` (products per page, the app sends 10) and `q` (search text, only when searching). The backend lowercases `q`, collapses its spaces and caps it at 100 characters; a product matches by the words of its name, category or description (stemmed for Indonesian), by a part of its name, or by a name close in spelling ("bayem" finds "Bayam"), and a search lists the best matches first (exact name, name starting with `q`, name containing it, then word and spelling matches; ties go to pinned, then most viewed products). `sort_by` can override that order: `relevance`, `lowest_selling_price:asc` (cheapest first), `hits:desc` (most viewed first), `id:desc` (newest first) or `name`. The app sends no `sort_by`. The page is in the backend's `data` envelope: `rows`, `next` (full URL of the next page, `null` on the last page), `current` and `limit`. The app uses `id`, `name`, `photo_url` (`http://` is loaded over `https://`), `category_name`, `description`, `ready_stock`, `product_type` (1 = paket, opens the pack detail) and `lowest_selling_price` (the tile price; 0 = no price). The other fields are ignored.
 
+
+A signed-in buyer's JWT is optional here: with it, the default (relevance) order lifts the products the buyer bought (+0.5) or viewed (+0.3) and products of their categories (+0.2), on top of a search's relevance, or alone without `q`; an explicit `sort_by` is unchanged. A missing, invalid or expired JWT is a guest, never 401. Listing keeps no search history: the app posts a submitted search to `POST buyer/search_histories` ([laukpauk#195](https://github.com/roysitumorang/laukpauk/pull/195)).
 Request:
 
 ```http
@@ -1713,6 +1720,92 @@ Authorization: Bearer <JWT>
 ```
 
 Response (`ProductResponses.BuyerProducts`): as `GET buyer/products/recently_viewed`.
+
+
+## SearchApi
+
+The signed-in buyer's search history on the server ([laukpauk#195](https://github.com/roysitumorang/laukpauk/pull/195)); a guest's stays on the phone. Searches are kept by their normalized keyword (lowercased, spaces collapsed), 12 months after the last one, and deleted with the account.
+
+### `GET buyer/search_histories`
+
+App method: `SearchApi.histories`.
+
+The last 20 searches, last first, in `data.rows`. The app shows `keyword` and `last_searched_at` (RFC 3339), and keeps `id` to remove one.
+
+Request:
+
+```http
+GET buyer/search_histories
+Authorization: Bearer <JWT>
+```
+
+Response (`SearchResponses.Histories`):
+
+```json
+{
+  "status_code": 200,
+  "status": "OK",
+  "message": "",
+  "data": {
+    "rows": [
+      {
+        "id": "string",
+        "keyword": "string",
+        "searches": 0,
+        "last_searched_at": "string"
+      }
+    ]
+  }
+}
+```
+
+### `POST buyer/search_histories`
+
+App method: `SearchApi.keep`.
+
+Keeps a submitted search (the keyboard's search action; typing alone keeps nothing). A blank `keyword` answers 400. Answers the history as `GET buyer/search_histories`.
+
+Request:
+
+```http
+POST buyer/search_histories
+Authorization: Bearer <JWT>
+Content-Type: application/json
+
+{"keyword": "string"}
+```
+
+Response (`SearchResponses.Histories`): as `GET buyer/search_histories`.
+
+### `DELETE buyer/search_histories`
+
+App method: `SearchApi.clear`.
+
+"Hapus" of the history: forgets every search. Answers 204.
+
+Request:
+
+```http
+DELETE buyer/search_histories
+Authorization: Bearer <JWT>
+```
+
+Response: `204 No Content`.
+
+### `DELETE buyer/search_histories/{id}`
+
+App method: `SearchApi.remove`.
+
+The "x" of a search: forgets it. Answers 204; 404 when it isn't the buyer's.
+
+Request:
+
+```http
+DELETE buyer/search_histories/01a1f1aa-c5ff-73dc-9618-01b224bed65f
+Authorization: Bearer <JWT>
+```
+
+Response: `204 No Content`.
 
 ## PromoApi
 
