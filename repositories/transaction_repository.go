@@ -19,6 +19,15 @@ import (
 )
 
 type TransactionRepository interface {
+	// AnonymizeUserTransactions clears a deleted buyer's orders of what identifies them (recipient, note, delivery
+	// address and point, complaint, cancellation reason) and points them all to deliveryAddressID; amounts, items and
+	// dates stay. Answers how many orders changed.
+	AnonymizeUserTransactions(
+		ctx context.Context,
+		tx pgx.Tx,
+		userID,
+		deliveryAddressID uuid.UUID,
+	) (int64, error)
 	// FindDeliveryAddressIDs answers the delivery addresses the user's orders were sent to.
 	FindDeliveryAddressIDs(
 		ctx context.Context,
@@ -2217,4 +2226,36 @@ func (q *transactionRepository) FindDeliveryAddressIDs(
 		return nil, err
 	}
 	return response, nil
+}
+
+func (q *transactionRepository) AnonymizeUserTransactions(
+	ctx context.Context,
+	tx pgx.Tx,
+	userID,
+	deliveryAddressID uuid.UUID,
+) (int64, error) {
+	ctxt := "TransactionRepository-AnonymizeUserTransactions"
+	result, err := tx.Exec(
+		ctx,
+		`UPDATE transactions SET
+			recipient_name = ''
+			, recipient_mobile_phone = ''
+			, buyer_note = ''
+			, delivery_address_id = $2
+			, delivery_destination_latitude = '0'
+			, delivery_destination_longitude = '0'
+			, delivery_street_address = ''
+			, delivery_street_address_note = ''
+			, complaint = CASE WHEN complaint IS NULL THEN NULL ELSE '' END
+			, cancellation_reason = CASE WHEN cancellation_reason IS NULL THEN NULL ELSE '' END
+		WHERE user_id = $1
+			AND (recipient_name <> '' OR delivery_address_id <> $2)`,
+		userID,
+		deliveryAddressID,
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

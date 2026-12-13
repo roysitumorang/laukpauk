@@ -123,6 +123,16 @@ func main() {
 							return err
 						}
 						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("cron: entry added with ID %d", entryID), ctxt, "")
+						// what deleted accounts keep ends once it may (number hash, then messages, then order details)
+						if entryID, err = c.AddFunc("35 1 * * *", func() {
+							if _, err := service.AccountDeletionService.CleanUpDeletedAccounts(ctx); err != nil {
+								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCleanUpDeletedAccounts")
+							}
+						}); err != nil {
+							helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrAddFunc")
+							return err
+						}
+						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("cron: entry added with ID %d", entryID), ctxt, "")
 						if entryID, err = c.AddFunc("* * * * *", func() {
 							if _, err := service.JsonWebTokenService.AutoDeleteExpiredJsonWebTokens(ctx); err != nil {
 								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAutoDeleteExpiredJsonWebTokens")
@@ -205,6 +215,30 @@ func main() {
 					}
 					duration := time.Since(now)
 					helper.Log(ctx, slog.LevelInfo, helper.Sprintf("delivery plan date updated successfully in %s", duration.String()), ctxt, "")
+					return nil
+				},
+			}, {
+				Name:  "account",
+				Usage: "account cleanup: end what deleted accounts keep, once it may go (also daily)",
+				Action: func(ctx context.Context, cmd *cli.Command) error {
+					if cmd.Args().First() != "cleanup" {
+						return errors.New("requires a parameter: cleanup")
+					}
+					if err := helper.InitHelper(); err != nil {
+						helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrInitHelper")
+						return err
+					}
+					service, err := router.MakeHandler(ctx)
+					if err != nil {
+						helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrMakeHandler")
+						return err
+					}
+					cleanup, err := service.AccountDeletionService.CleanUpDeletedAccounts(ctx)
+					if err != nil {
+						helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCleanUpDeletedAccounts")
+						return err
+					}
+					helper.Log(ctx, slog.LevelInfo, helper.Sprintf("deleted accounts: %d number hashes, %d notifications, %d messages, %d orders cleared", cleanup.MobilePhoneHashes, cleanup.Notifications, cleanup.Messages, cleanup.Transactions), ctxt, "")
 					return nil
 				},
 			}, {

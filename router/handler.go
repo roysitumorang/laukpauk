@@ -217,6 +217,8 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		jsonWebTokenRepository,
 		photoRepository,
 		settingRepository,
+		notificationRepository,
+		messageRepository,
 	)
 	productCategoryService := services.NewProductCategoryService(productCategoryRepository)
 	productService := services.NewProductService(productRepository)

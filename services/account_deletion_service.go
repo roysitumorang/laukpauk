@@ -15,6 +15,14 @@ import (
 	"github.com/roysitumorang/laukpauk/repositories"
 )
 
+// How long a deleted account's records are kept (counted from the deletion): financial records (orders, wallet,
+// points, payouts: PP 80/2019 art. 25 and UU KUP art. 28(11), at least 10 years) and the rest (notifications,
+// WhatsApp messages: PP 80/2019, at least 5 years).
+const (
+	FinancialRecordRetentionYears = 10
+	OtherRecordRetentionYears     = 5
+)
+
 // AccountDeletionReason is the deletion_reason of a deleted account and of its kept delivery addresses.
 const AccountDeletionReason = "account deleted"
 
@@ -27,9 +35,25 @@ type (
 		// targets), saved addresses no order was sent to, and photos go. The mobile phone is kept only as a hash,
 		// blocking it for the setting's deleted_mobile_phone_block_in_days.
 		DeleteBuyer(ctx context.Context, userID uuid.UUID) error
+		// CleanUpDeletedAccounts ends what deleted accounts keep, once it may go (daily, and the CLI's
+		// "account cleanup"): the number's hash after the setting's deleted_mobile_phone_block_in_days; the
+		// notifications and WhatsApp messages after OtherRecordRetentionYears (PP 80/2019: at least 5 years for
+		// e-commerce data not about money); what identifies the buyer on their orders (recipient, note, delivery
+		// address and point, complaint, cancellation reason), and their kept addresses, after
+		// FinancialRecordRetentionYears (PP 80/2019 and UU KUP: at least 10 years for financial records). Amounts,
+		// items and dates stay.
+		CleanUpDeletedAccounts(ctx context.Context) (*AccountCleanup, error)
 		// MobilePhoneBlocked answers whether a (normalized, E.164) mobile phone belongs to an account deleted within
 		// the setting's deleted_mobile_phone_block_in_days.
 		MobilePhoneBlocked(ctx context.Context, mobilePhone string) (bool, error)
+	}
+
+	// AccountCleanup counts what a cleanup changed.
+	AccountCleanup struct {
+		MobilePhoneHashes int64
+		Notifications     int64
+		Messages          int64
+		Transactions      int64
 	}
 
 	accountDeletionService struct {
@@ -40,6 +64,8 @@ type (
 		jsonWebTokenRepository    repositories.JsonWebTokenRepository
 		photoRepository           repositories.PhotoRepository
 		settingRepository         repositories.SettingRepository
+		notificationRepository    repositories.NotificationRepository
+		messageRepository         repositories.MessageRepository
 	}
 )
 
@@ -51,6 +77,8 @@ func NewAccountDeletionService(
 	jsonWebTokenRepository repositories.JsonWebTokenRepository,
 	photoRepository repositories.PhotoRepository,
 	settingRepository repositories.SettingRepository,
+	notificationRepository repositories.NotificationRepository,
+	messageRepository repositories.MessageRepository,
 ) AccountDeletionService {
 	return &accountDeletionService{
 		userRepository:            userRepository,
@@ -60,6 +88,8 @@ func NewAccountDeletionService(
 		jsonWebTokenRepository:    jsonWebTokenRepository,
 		photoRepository:           photoRepository,
 		settingRepository:         settingRepository,
+		notificationRepository:    notificationRepository,
+		messageRepository:         messageRepository,
 	}
 }
 
@@ -195,4 +225,85 @@ func (q *accountDeletionService) DeleteBuyer(ctx context.Context, userID uuid.UU
 		}
 	}
 	return nil
+}
+
+func (q *accountDeletionService) CleanUpDeletedAccounts(ctx context.Context) (*AccountCleanup, error) {
+	ctxt := "AccountDeletionService-CleanUpDeletedAccounts"
+	setting, err := q.settingRepository.FindSetting(ctx)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
+		return nil, err
+	}
+	now := time.Now()
+	var response AccountCleanup
+	if response.MobilePhoneHashes, err = q.userRepository.ClearDeletedMobilePhoneHashes(
+		ctx,
+		models.NanoTime{Time: now.AddDate(0, 0, -int(max(setting.DeletedMobilePhoneBlockInDays, 0)))},
+	); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrClearDeletedMobilePhoneHashes")
+		return nil, err
+	}
+	userIDs, err := q.userRepository.FindDeletedUserIDs(ctx, models.NanoTime{Time: now.AddDate(-OtherRecordRetentionYears, 0, 0)})
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDeletedUserIDs")
+		return nil, err
+	}
+	if response.Notifications, err = q.notificationRepository.DeleteUserNotifications(ctx, userIDs...); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteUserNotifications")
+		return nil, err
+	}
+	if response.Messages, err = q.messageRepository.DeleteUserMessages(ctx, userIDs...); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteUserMessages")
+		return nil, err
+	}
+	if userIDs, err = q.userRepository.FindDeletedUserIDs(ctx, models.NanoTime{Time: now.AddDate(-FinancialRecordRetentionYears, 0, 0)}); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDeletedUserIDs")
+		return nil, err
+	}
+	for _, userID := range userIDs {
+		n, err := q.anonymizeOrders(ctx, userID)
+		if err != nil {
+			return nil, err
+		}
+		response.Transactions += n
+	}
+	return &response, nil
+}
+
+// anonymizeOrders clears a deleted buyer's orders of what identifies them, all pointing to one address, which is
+// cleared too; their other addresses go (the unique user + destination leaves room for one cleared address only).
+func (q *accountDeletionService) anonymizeOrders(ctx context.Context, userID uuid.UUID) (int64, error) {
+	ctxt := "AccountDeletionService-anonymizeOrders"
+	tx, err := repositories.BeginTx(ctx)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		return 0, err
+	}
+	defer func(ctx context.Context) {
+		if errRollback := tx.Rollback(ctx); errRollback != nil && !errors.Is(errRollback, pgx.ErrTxClosed) {
+			helper.Log(ctx, slog.LevelError, errRollback.Error(), ctxt, "ErrRollback")
+		}
+	}(ctx)
+	addressIDs, err := q.transactionRepository.FindDeliveryAddressIDs(ctx, tx, userID)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDeliveryAddressIDs")
+		return 0, err
+	}
+	if len(addressIDs) == 0 {
+		return 0, nil
+	}
+	n, err := q.transactionRepository.AnonymizeUserTransactions(ctx, tx, userID, addressIDs[0])
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAnonymizeUserTransactions")
+		return 0, err
+	}
+	if err = q.deliveryAddressRepository.AnonymizeUserDeliveryAddresses(ctx, tx, userID, addressIDs[0]); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAnonymizeUserDeliveryAddresses")
+		return 0, err
+	}
+	if err = tx.Commit(ctx); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		return 0, err
+	}
+	return n, nil
 }
