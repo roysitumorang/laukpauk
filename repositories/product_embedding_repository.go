@@ -42,6 +42,11 @@ type ProductEmbeddingRepository interface {
 		productID uuid.UUID,
 		similarities []*models.ProductSimilarity,
 	) error
+	// FindProductSimilarities answers the similar products of productIDs, by product then rank
+	FindProductSimilarities(
+		ctx context.Context,
+		productIDs ...uuid.UUID,
+	) ([]*models.ProductSimilarity, error)
 	// FindSimilarProductIDs answers the similar products of productID, best first
 	FindSimilarProductIDs(
 		ctx context.Context,
@@ -231,6 +236,47 @@ func (q *productEmbeddingRepository) FindSimilarProductIDs(
 			return nil, err
 		}
 		response = append(response, similarProductID)
+	}
+	if err = rows.Err(); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
+		return nil, err
+	}
+	return response, nil
+}
+
+func (q *productEmbeddingRepository) FindProductSimilarities(
+	ctx context.Context,
+	productIDs ...uuid.UUID,
+) ([]*models.ProductSimilarity, error) {
+	ctxt := "ProductEmbeddingRepository-FindProductSimilarities"
+	if len(productIDs) == 0 {
+		return nil, nil
+	}
+	var sb strings.Builder
+	_, _ = sb.WriteString("SELECT product_id, similar_product_id, rank, score FROM product_similarities WHERE product_id IN (")
+	params := make([]any, len(productIDs))
+	for i, productID := range productIDs {
+		if i > 0 {
+			_, _ = sb.WriteString(",")
+		}
+		params[i] = productID
+		_, _ = fmt.Fprintf(&sb, "$%d", i+1)
+	}
+	_, _ = sb.WriteString(") ORDER BY product_id, rank")
+	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, err
+	}
+	defer rows.Close()
+	var response []*models.ProductSimilarity
+	for rows.Next() {
+		var similarity models.ProductSimilarity
+		if err = rows.Scan(&similarity.ProductID, &similarity.SimilarProductID, &similarity.Rank, &similarity.Score); err != nil {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			return nil, err
+		}
+		response = append(response, &similarity)
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
