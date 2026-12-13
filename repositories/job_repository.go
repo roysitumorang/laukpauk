@@ -142,6 +142,7 @@ func (q *jobRepository) ClaimJobs(
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
 		return nil, err
 	}
+	defer rows.Close()
 	var (
 		jobs   []*models.Job
 		jobIDs []uuid.UUID
@@ -155,7 +156,6 @@ func (q *jobRepository) ClaimJobs(
 			&job.RecordID,
 			&job.Attempts,
 		); err != nil {
-			rows.Close()
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
 			return nil, err
 		}
@@ -163,6 +163,7 @@ func (q *jobRepository) ClaimJobs(
 		jobs = append(jobs, &job)
 		jobIDs = append(jobIDs, job.ID)
 	}
+	// closed before the UPDATE: the transaction's connection can't send a query while the rows are open
 	rows.Close()
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrRows")
