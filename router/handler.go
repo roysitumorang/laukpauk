@@ -45,6 +45,7 @@ type Service struct {
 	PayoutService             services.PayoutService
 	VoucherService            services.VoucherService
 	PointEarningCapService    services.PointEarningCapService
+	SearchService             services.SearchService
 	PointSpendingCapService   services.PointSpendingCapService
 	TransactionService        services.TransactionService
 	JsonWebTokenService       services.JsonWebTokenService
@@ -208,6 +209,8 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 	contentRepository := repositories.NewContentRepository(dbRead, dbWrite)
 	contentItemRepository := repositories.NewContentItemRepository(dbRead, dbWrite)
 	photoRepository := repositories.NewPhotoRepository(dbRead, dbWrite)
+	searchSynonymRepository := repositories.NewSearchSynonymRepository(dbRead, dbWrite)
+	searchMissRepository := repositories.NewSearchMissRepository(dbRead, dbWrite)
 	userService := services.NewUserService(userRepository)
 	accountDeletionService := services.NewAccountDeletionService(
 		userRepository,
@@ -221,7 +224,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		messageRepository,
 	)
 	productCategoryService := services.NewProductCategoryService(productCategoryRepository)
-	productService := services.NewProductService(productRepository)
+	productService := services.NewProductService(productRepository, searchSynonymRepository)
 	productVariantService := services.NewProductVariantService(productVariantRepository, productRepository, promotionItemRepository)
 	messageService := services.NewMessageService(
 		messageRepository,
@@ -286,6 +289,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 	pointEarningService := services.NewPointEarningService(pointEarningRepository)
 	promotionService := services.NewPromotionService(promotionRepository, promotionItemRepository, productVariantRepository, promotionItemBuyerRepository)
 	photoService := services.NewPhotoService(photoRepository)
+	searchService := services.NewSearchService(searchSynonymRepository, searchMissRepository)
 	return &Service{
 		DbWrite:                   dbWrite,
 		Migrator:                  migrator,
@@ -325,6 +329,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		PromotionService:          promotionService,
 		ContentService:            services.NewContentService(contentRepository, contentItemRepository, productRepository),
 		PhotoService:              photoService,
+		SearchService:             searchService,
 	}, nil
 }
 

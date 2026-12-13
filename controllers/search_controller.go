@@ -1,0 +1,320 @@
+package controllers
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"strings"
+	"time"
+	"uuid"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/jackc/pgx/v5"
+	"github.com/roysitumorang/laukpauk/helper"
+	"github.com/roysitumorang/laukpauk/middlewares"
+	"github.com/roysitumorang/laukpauk/models"
+	"github.com/roysitumorang/laukpauk/repositories"
+	"github.com/roysitumorang/laukpauk/sanitizers"
+	"github.com/roysitumorang/laukpauk/services"
+)
+
+// searchController lets the seller keep the product search's synonym groups and see the searches that found nothing
+type searchController struct {
+	searchService       services.SearchService
+	jsonWebTokenService services.JsonWebTokenService
+	userService         services.UserService
+}
+
+func NewSearchController(
+	searchService services.SearchService,
+	jsonWebTokenService services.JsonWebTokenService,
+	userService services.UserService,
+) *searchController {
+	return &searchController{
+		searchService:       searchService,
+		jsonWebTokenService: jsonWebTokenService,
+		userService:         userService,
+	}
+}
+
+func (q *searchController) Mount(r fiber.Router) {
+	sellerKeyAuth := middlewares.KeyAuthMiddleware(models.RoleSeller, q.userService, q.jsonWebTokenService)
+	r.Group("/v1/seller/synonyms", sellerKeyAuth).
+		Get("", q.V1SellerSynonymIndex).
+		Post("", q.V1SellerSynonymCreate).
+		Get("/:id", q.V1SellerSynonymShow).
+		Put("/:id", q.V1SellerSynonymUpdate).
+		Delete("/:id", q.V1SellerSynonymDelete)
+	r.Group("/v1/seller/misses", sellerKeyAuth).
+		Get("", q.V1SellerMissIndex).
+		Delete("/:id", q.V1SellerMissDelete)
+}
+
+func (q *searchController) V1SellerSynonymIndex(c fiber.Ctx) (err error) {
+	ctx := c.Context()
+	ctxt := "SearchController-V1SellerSynonymIndex"
+	request, err := sanitizers.FindSearchSynonyms(ctx, c)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSearchSynonyms")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	rows, pagination, err := q.searchService.FindSearchSynonyms(ctx, request)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSearchSynonyms")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	pagination.Rows = make([]any, len(rows))
+	for i := range rows {
+		pagination.Rows[i] = rows[i]
+	}
+	return helper.NewResponse(fiber.StatusOK).
+		SetData(pagination).
+		JSON(c)
+}
+
+func (q *searchController) V1SellerSynonymCreate(c fiber.Ctx) (err error) {
+	ctx := c.Context()
+	ctxt := "SearchController-V1SellerSynonymCreate"
+	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
+	request, statusCode, err := sanitizers.ValidateSearchSynonym(ctx, c)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateSearchSynonym")
+		return helper.NewResponse(statusCode).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	now := models.NanoTime{Time: time.Now()}
+	request.ID = uuid.Nil()
+	request.CreatedBy = currentUser.ID
+	request.CreatedAt = now
+	request.UpdatedBy = currentUser.ID
+	request.UpdatedAt = now
+	return q.saveSynonym(c, request, "search synonym created successfully")
+}
+
+func (q *searchController) V1SellerSynonymShow(c fiber.Ctx) (err error) {
+	searchSynonym, response := q.findSynonym(c)
+	if searchSynonym == nil {
+		return response
+	}
+	return helper.NewResponse(fiber.StatusOK).
+		SetData(searchSynonym).
+		JSON(c)
+}
+
+func (q *searchController) V1SellerSynonymUpdate(c fiber.Ctx) (err error) {
+	ctx := c.Context()
+	ctxt := "SearchController-V1SellerSynonymUpdate"
+	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
+	searchSynonym, response := q.findSynonym(c)
+	if searchSynonym == nil {
+		return response
+	}
+	request, statusCode, err := sanitizers.ValidateSearchSynonym(ctx, c)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateSearchSynonym")
+		return helper.NewResponse(statusCode).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	searchSynonym.Words = request.Words
+	searchSynonym.UpdatedBy = currentUser.ID
+	searchSynonym.UpdatedAt = models.NanoTime{Time: time.Now()}
+	return q.saveSynonym(c, searchSynonym, "search synonym updated successfully")
+}
+
+func (q *searchController) V1SellerSynonymDelete(c fiber.Ctx) (err error) {
+	ctx := c.Context()
+	ctxt := "SearchController-V1SellerSynonymDelete"
+	searchSynonym, response := q.findSynonym(c)
+	if searchSynonym == nil {
+		return response
+	}
+	tx, err := repositories.BeginTx(ctx)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	defer func(ctx context.Context) {
+		if err = tx.Rollback(ctx); errors.Is(err, pgx.ErrTxClosed) {
+			err = nil
+		}
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
+		}
+	}(ctx)
+	if err = q.searchService.DeleteSearchSynonym(ctx, tx, searchSynonym.ID); errors.Is(err, models.ErrSearchSynonymNotFound) {
+		return helper.NewResponse(fiber.StatusNotFound).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteSearchSynonym")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err = tx.Commit(ctx); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	return helper.NewResponse(fiber.StatusOK).
+		SetMessage("search synonym deleted successfully").
+		SetData(searchSynonym).
+		JSON(c)
+}
+
+func (q *searchController) V1SellerMissIndex(c fiber.Ctx) (err error) {
+	ctx := c.Context()
+	ctxt := "SearchController-V1SellerMissIndex"
+	request, err := sanitizers.FindSearchMisses(ctx, c)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSearchMisses")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	rows, pagination, err := q.searchService.FindSearchMisses(ctx, request)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSearchMisses")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	pagination.Rows = make([]any, len(rows))
+	for i := range rows {
+		pagination.Rows[i] = rows[i]
+	}
+	return helper.NewResponse(fiber.StatusOK).
+		SetData(pagination).
+		JSON(c)
+}
+
+func (q *searchController) V1SellerMissDelete(c fiber.Ctx) (err error) {
+	ctx := c.Context()
+	ctxt := "SearchController-V1SellerMissDelete"
+	searchMissID, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+		return helper.NewResponse(fiber.StatusNotFound).
+			SetMessage(models.ErrSearchMissNotFound.Error()).
+			JSON(c)
+	}
+	tx, err := repositories.BeginTx(ctx)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	defer func(ctx context.Context) {
+		if err = tx.Rollback(ctx); errors.Is(err, pgx.ErrTxClosed) {
+			err = nil
+		}
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
+		}
+	}(ctx)
+	if err = q.searchService.DeleteSearchMiss(ctx, tx, searchMissID); errors.Is(err, models.ErrSearchMissNotFound) {
+		return helper.NewResponse(fiber.StatusNotFound).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteSearchMiss")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err = tx.Commit(ctx); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	return helper.NewResponse(fiber.StatusNoContent).
+		SendStatus(c)
+}
+
+// findSynonym finds the synonym group of the :id param, or answers 404
+func (q *searchController) findSynonym(c fiber.Ctx) (*models.SearchSynonym, error) {
+	ctx := c.Context()
+	ctxt := "SearchController-findSynonym"
+	searchSynonymID, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+		return nil, helper.NewResponse(fiber.StatusNotFound).
+			SetMessage(models.ErrSearchSynonymNotFound.Error()).
+			JSON(c)
+	}
+	searchSynonym, err := q.searchService.FindSearchSynonym(
+		ctx,
+		models.NewSearchSynonymFilter().
+			WithSearchSynonymIDs(searchSynonymID),
+	)
+	if errors.Is(err, models.ErrSearchSynonymNotFound) {
+		return nil, helper.NewResponse(fiber.StatusNotFound).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSearchSynonym")
+		return nil, helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	return searchSynonym, nil
+}
+
+// saveSynonym saves request in a transaction; a word already in another group answers 422
+func (q *searchController) saveSynonym(c fiber.Ctx, request *models.SearchSynonym, message string) (err error) {
+	ctx := c.Context()
+	ctxt := "SearchController-saveSynonym"
+	tx, err := repositories.BeginTx(ctx)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	defer func(ctx context.Context) {
+		if err = tx.Rollback(ctx); errors.Is(err, pgx.ErrTxClosed) {
+			err = nil
+		}
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
+		}
+	}(ctx)
+	saved, err := q.searchService.SaveSearchSynonym(ctx, tx, request)
+	if errors.Is(err, models.ErrSearchSynonymNotFound) {
+		return helper.NewResponse(fiber.StatusNotFound).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err != nil {
+		if !strings.HasPrefix(err.Error(), "words: ") {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSaveSearchSynonym")
+		}
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err = tx.Commit(ctx); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	return helper.NewResponse(fiber.StatusOK).
+		SetMessage(message).
+		SetData(saved).
+		JSON(c)
+}

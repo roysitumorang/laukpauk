@@ -30,6 +30,7 @@ type productController struct {
 	jsonWebTokenService    services.JsonWebTokenService
 	settingService         services.SettingService
 	photoService           services.PhotoService
+	searchService          services.SearchService
 }
 
 func NewProductController(
@@ -42,6 +43,7 @@ func NewProductController(
 	jsonWebTokenService services.JsonWebTokenService,
 	settingService services.SettingService,
 	photoService services.PhotoService,
+	searchService services.SearchService,
 ) *productController {
 	return &productController{
 		productCategoryService: productCategoryService,
@@ -53,6 +55,7 @@ func NewProductController(
 		jsonWebTokenService:    jsonWebTokenService,
 		settingService:         settingService,
 		photoService:           photoService,
+		searchService:          searchService,
 	}
 }
 
@@ -676,6 +679,10 @@ func (q *productController) V1BuyerIndex(c fiber.Ctx) (err error) {
 			row.HideBasePrices()
 		}
 		infiniteScroll.Rows[i] = row
+	}
+	if request.Keyword != "" && request.NextRowNo == nil && len(infiniteScroll.Rows) == 0 {
+		// a search that found nothing, for the seller's report; failing to count it doesn't fail the search
+		_ = q.searchService.RecordSearchMiss(ctx, request.Keyword)
 	}
 	return helper.NewResponse(fiber.StatusOK).
 		SetData(infiniteScroll).

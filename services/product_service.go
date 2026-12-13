@@ -48,15 +48,41 @@ type ProductService interface {
 }
 
 type productService struct {
-	productRepository repositories.ProductRepository
+	productRepository       repositories.ProductRepository
+	searchSynonymRepository repositories.SearchSynonymRepository
 }
 
 func NewProductService(
 	productRepository repositories.ProductRepository,
+	searchSynonymRepository repositories.SearchSynonymRepository,
 ) ProductService {
 	return &productService{
-		productRepository: productRepository,
+		productRepository:       productRepository,
+		searchSynonymRepository: searchSynonymRepository,
 	}
+}
+
+// withKeywordVariants adds the synonyms of the request's keyword (see models.ProductKeywordVariants)
+func (q *productService) withKeywordVariants(
+	ctx context.Context,
+	request *models.ProductFilter,
+) error {
+	ctxt := "ProductService-withKeywordVariants"
+	keyword := models.NormalizeProductKeyword(request.Keyword)
+	if keyword == "" {
+		return nil
+	}
+	groups, _, _, err := q.searchSynonymRepository.FindSearchSynonyms(
+		ctx,
+		models.NewSearchSynonymFilter().
+			WithWords(models.ProductKeywordPhrases(keyword)...),
+	)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSearchSynonyms")
+		return err
+	}
+	request.WithKeywordVariants(models.ProductKeywordVariants(keyword, groups)...)
+	return nil
 }
 
 func (q *productService) FindProducts(
@@ -64,6 +90,10 @@ func (q *productService) FindProducts(
 	request *models.ProductFilter,
 ) ([]*models.Product, *models.Pagination, error) {
 	ctxt := "ProductService-FindProducts"
+	if err := q.withKeywordVariants(ctx, request); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrWithKeywordVariants")
+		return nil, nil, err
+	}
 	products, total, pages, err := q.productRepository.FindProducts(ctx, request)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProducts")
@@ -94,6 +124,10 @@ func (q *productService) InfiniteScrollProducts(
 	request *models.ProductFilter,
 ) (*models.InfiniteScroll, error) {
 	ctxt := "ProductService-InfiniteScrollProducts"
+	if err := q.withKeywordVariants(ctx, request); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrWithKeywordVariants")
+		return nil, err
+	}
 	products, nextRowNo, err := q.productRepository.InfiniteScrollProducts(ctx, request)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrInfiniteScrollProducts")
