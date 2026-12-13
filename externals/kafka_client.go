@@ -1,6 +1,7 @@
 package externals
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
@@ -25,12 +26,23 @@ type KafkaTopic struct {
 }
 
 func NewKafkaClient(ctx context.Context, brokers []string) (*KafkaClient, error) {
+	return newKafkaClient(ctx, brokers, config.AppName, models.SliceTopics...)
+}
+
+// NewKafkaRetryClient consumes models.KafkaRetryTopic(attempts), in its own consumer group: its records wait their
+// delay, which would hold up the other topics
+func NewKafkaRetryClient(ctx context.Context, brokers []string, attempts int) (*KafkaClient, error) {
+	topic := models.KafkaRetryTopic(attempts)
+	return newKafkaClient(ctx, brokers, config.AppName+"-"+topic, topic)
+}
+
+func newKafkaClient(ctx context.Context, brokers []string, group string, topics ...string) (*KafkaClient, error) {
 	ctxt := "KafkaClient-NewKafkaClient"
 	client, err := kgo.NewClient(
 		kgo.SeedBrokers(brokers...),
-		kgo.ConsumerGroup(config.AppName),
+		kgo.ConsumerGroup(group),
 		kgo.AllowAutoTopicCreation(),
-		kgo.ConsumeTopics(models.SliceTopics...),
+		kgo.ConsumeTopics(topics...),
 		kgo.DisableAutoCommit(),
 		kgo.BlockRebalanceOnPoll(),
 		kgo.RequiredAcks(kgo.AllISRAcks()),
@@ -51,7 +63,17 @@ func (s *KafkaClient) Ping(ctx context.Context) (err error) {
 	return
 }
 
+// Publish sends each payload to the topic it names
 func (s *KafkaClient) Publish(ctx context.Context, request ...models.TopicPayload) (err error) {
+	return s.publish(ctx, "", request...)
+}
+
+// PublishTo sends the payloads to topic (a retry or dead-letter topic), which they don't name
+func (s *KafkaClient) PublishTo(ctx context.Context, topic string, request ...models.TopicPayload) (err error) {
+	return s.publish(ctx, topic, request...)
+}
+
+func (s *KafkaClient) publish(ctx context.Context, topic string, request ...models.TopicPayload) (err error) {
 	ctxt := "KafkaClient-Publish"
 	if len(request) == 0 {
 		return
@@ -71,7 +93,7 @@ func (s *KafkaClient) Publish(ctx context.Context, request ...models.TopicPayloa
 		}
 		wg.Add(1)
 		record := &kgo.Record{
-			Topic: message.Topic.String(),
+			Topic: cmp.Or(topic, message.Topic.String()),
 			Value: payload,
 		}
 		s.client.Produce(ctx, record, func(result *kgo.Record, err error) {
@@ -106,4 +128,8 @@ func (s *KafkaClient) CommitUncommittedOffsets(ctx context.Context) (err error) 
 
 func (s *KafkaClient) AllowRebalance() {
 	s.client.AllowRebalance()
+}
+
+func (s *KafkaClient) Close() {
+	s.client.Close()
 }

@@ -24,6 +24,9 @@ type TopicPayload struct {
 	Topic Topic      `json:"topic"`
 	Event TopicEvent `json:"event"`
 	ID    uuid.UUID  `json:"id"`
+	// Kafka only: the failed attempts so far and the last error, on a retry or dead-letter topic
+	Attempts int    `json:"attempts,omitempty"`
+	Error    string `json:"error,omitempty"`
 }
 
 var SliceTopics = []string{

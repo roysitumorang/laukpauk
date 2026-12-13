@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"uuid"
 
 	"github.com/goccy/go-json/v2"
 	"github.com/gofiber/fiber/v3"
@@ -22,12 +23,17 @@ import (
 	"github.com/roysitumorang/laukpauk/models"
 	"github.com/roysitumorang/laukpauk/repositories"
 	"github.com/roysitumorang/laukpauk/services"
+	"golang.org/x/sync/errgroup"
 )
 
 type Service struct {
 	DbWrite                   *pgxpool.Pool
 	Migrator                  *migrations.Migrator
+	JobQueueDriver            string
 	KafkaClient               *externals.KafkaClient
+	KafkaRetryClients         []*externals.KafkaClient
+	Publisher                 services.Publisher
+	JobQueueService           services.JobQueueService
 	FcmClient                 *externals.FcmClient
 	WhatsappClient            *externals.WhatsappClient
 	RoutesApiClient           *externals.RoutesApiClient
@@ -91,24 +97,44 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		}
 	}
 	migrator := migrations.NewMigrator(dbWrite)
-	kafkaClient, err := externals.NewKafkaClient(ctx, strings.Split(os.Getenv("KAFKA_BROKERS"), ","))
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewKafkaClient")
-		return nil, err
-	}
-	if err = kafkaClient.Ping(ctx); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrPing")
-		return nil, err
-	}
-	messages := make([]models.TopicPayload, len(models.SliceTopics))
-	for i, topic := range models.SliceTopics {
-		messages[i] = models.TopicPayload{
-			Topic: models.Topic(topic),
+	// env JOB_QUEUE_DRIVER: kafka (the default) or postgres, the jobs table
+	jobQueueDriver := cmp.Or(os.Getenv("JOB_QUEUE_DRIVER"), models.JobQueueDriverKafka)
+	var (
+		kafkaClient       *externals.KafkaClient
+		kafkaRetryClients []*externals.KafkaClient
+	)
+	if jobQueueDriver == models.JobQueueDriverKafka {
+		if kafkaClient, err = externals.NewKafkaClient(ctx, strings.Split(os.Getenv("KAFKA_BROKERS"), ",")); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewKafkaClient")
+			return nil, err
 		}
-	}
-	if err = kafkaClient.Publish(ctx, messages...); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrPublish")
-		return nil, err
+		if err = kafkaClient.Ping(ctx); err != nil {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrPing")
+			return nil, err
+		}
+		messages := make([]models.TopicPayload, len(models.SliceTopics))
+		for i, topic := range models.SliceTopics {
+			messages[i] = models.TopicPayload{
+				Topic: models.Topic(topic),
+			}
+		}
+		if err = kafkaClient.Publish(ctx, messages...); err != nil {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrPublish")
+			return nil, err
+		}
+		// a failed job waits on a retry topic per attempt; an empty payload creates the topic
+		for attempts := 1; attempts < models.JobMaxAttempts; attempts++ {
+			kafkaRetryClient, err := externals.NewKafkaRetryClient(ctx, strings.Split(os.Getenv("KAFKA_BROKERS"), ","), attempts)
+			if err != nil {
+				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewKafkaRetryClient")
+				return nil, err
+			}
+			kafkaRetryClients = append(kafkaRetryClients, kafkaRetryClient)
+			if err = kafkaClient.PublishTo(ctx, models.KafkaRetryTopic(attempts), models.TopicPayload{}); err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrPublishTo")
+				return nil, err
+			}
+		}
 	}
 	externalApiCallTimeoutDuration, err := time.ParseDuration(os.Getenv("EXTERNAL_API_CALL_TIMEOUT_DURATION"))
 	if err != nil {
@@ -229,6 +255,11 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 	productHistoryRepository := repositories.NewProductHistoryRepository(dbRead, dbWrite)
 	searchHistoryRepository := repositories.NewSearchHistoryRepository(dbRead, dbWrite)
 	productPairRepository := repositories.NewProductPairRepository(dbRead, dbWrite)
+	jobQueueService := services.NewJobQueueService(repositories.NewJobRepository(dbWrite))
+	var publisher services.Publisher = jobQueueService
+	if kafkaClient != nil {
+		publisher = kafkaClient
+	}
 	userService := services.NewUserService(userRepository)
 	accountDeletionService := services.NewAccountDeletionService(
 		userRepository,
@@ -248,7 +279,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 	productVariantService := services.NewProductVariantService(productVariantRepository, productRepository, promotionItemRepository)
 	messageService := services.NewMessageService(
 		messageRepository,
-		kafkaClient,
+		publisher,
 		whatsappClient,
 		os.Getenv("WHATSAPP_ACCOUNT_LOCKED_TEMPLATE_NAME"),
 		os.Getenv("WHATSAPP_ACCOUNT_LOCKED_TEMPLATE_LANGUAGE"),
@@ -288,7 +319,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		productHistoryRepository,
 		paymentGateways,
 		paymentGateway,
-		kafkaClient,
+		publisher,
 	)
 	jsonWebTokenService := services.NewJsonWebTokenService(jsonWebTokenRepository)
 	notificationTargetService := services.NewNotificationTargetService(notificationTargetRepository)
@@ -301,7 +332,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		notificationRepository,
 		notificationTargetRepository,
 		userRepository,
-		kafkaClient,
+		publisher,
 		fcmClient,
 	)
 	recipeService := services.NewRecipeService(recipeRepository)
@@ -315,7 +346,11 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 	return &Service{
 		DbWrite:                   dbWrite,
 		Migrator:                  migrator,
+		JobQueueDriver:            jobQueueDriver,
 		KafkaClient:               kafkaClient,
+		KafkaRetryClients:         kafkaRetryClients,
+		Publisher:                 publisher,
+		JobQueueService:           jobQueueService,
 		FcmClient:                 fcmClient,
 		WhatsappClient:            whatsappClient,
 		RoutesApiClient:           routesApiClient,
@@ -357,7 +392,25 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 }
 
 func (q *Service) Consume(ctx context.Context) error {
-	ctxt := "Router-Consume"
+	if q.JobQueueDriver == models.JobQueueDriverPostgres {
+		return q.JobQueueService.Consume(ctx, q.handleJob)
+	}
+	var g errgroup.Group
+	g.Go(func() error {
+		return q.consumeKafka(ctx)
+	})
+	for i, kafkaRetryClient := range q.KafkaRetryClients {
+		g.Go(func() error {
+			return q.consumeKafkaRetries(ctx, kafkaRetryClient, i+1)
+		})
+	}
+	return g.Wait()
+}
+
+// consumeKafka handles the records of the topics, then commits them: records polled but not committed when the
+// process stops are consumed again. A failed job goes to the first retry topic.
+func (q *Service) consumeKafka(ctx context.Context) error {
+	ctxt := "Router-ConsumeKafka"
 	defer func() {
 		if r := recover(); r != nil {
 			err, ok := r.(error)
@@ -377,28 +430,108 @@ func (q *Service) Consume(ctx context.Context) error {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrPollFetches")
 			return err
 		}
-		records := fetches.Records()
+		for _, record := range fetches.Records() {
+			now := time.Now()
+			var message models.TopicPayload
+			if err := json.Unmarshal(record.Value, &message); err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrUnmarshal")
+				continue
+			}
+			if err := q.handleJob(ctx, message); err != nil {
+				q.retryKafkaJob(ctx, message, 1, err)
+			}
+			duration := time.Since(now)
+			helper.Log(ctx, slog.LevelInfo, helper.Sprintf("consumed message on topic %s[%d]@%d: %s in %s", record.Topic, record.Partition, record.Offset, record.Value, duration.String()), ctxt, "")
+		}
 		if err := q.KafkaClient.CommitUncommittedOffsets(ctx); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCommitUncommittedOffsets")
 			return err
 		}
 		q.KafkaClient.AllowRebalance()
-		for _, record := range records {
-			now := time.Now()
+	}
+}
+
+// consumeKafkaRetries handles the jobs of models.KafkaRetryTopic(attempts), each models.JobRetryDelay(attempts) after
+// it failed; all of a topic's records wait the same delay, so they come due in order
+func (q *Service) consumeKafkaRetries(ctx context.Context, kafkaRetryClient *externals.KafkaClient, attempts int) error {
+	ctxt := "Router-ConsumeKafkaRetries"
+	defer func() {
+		if r := recover(); r != nil {
+			err, ok := r.(error)
+			if !ok {
+				err = fmt.Errorf("%v", r)
+			}
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrRecover")
+		}
+	}()
+	delay := models.JobRetryDelay(attempts)
+	for {
+		fetches := kafkaRetryClient.PollFetches(ctx)
+		if fetches.IsClientClosed() {
+			return nil
+		}
+		if errs := fetches.Errors(); len(errs) > 0 {
+			err := errors.New(fmt.Sprint(errs))
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrPollFetches")
+			return err
+		}
+		for _, record := range fetches.Records() {
 			var message models.TopicPayload
-			err := json.Unmarshal(record.Value, &message)
-			if err != nil {
+			if err := json.Unmarshal(record.Value, &message); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrUnmarshal")
-			} else {
-				if err = q.MessageService.ConsumeMessage(ctx, message.Topic, message); err != nil {
-					helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrConsumeMessage")
-				}
-				if err = q.NotificationService.ConsumeMessage(ctx, message.Topic, message); err != nil {
-					helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrConsumeMessage")
+				continue
+			}
+			// the empty payload creating the topic
+			if message.ID.Compare(uuid.Nil()) == 0 {
+				continue
+			}
+			if wait := time.Until(record.Timestamp.Add(delay)); wait > 0 {
+				timer := time.NewTimer(wait)
+				select {
+				case <-ctx.Done():
+					timer.Stop()
+					// not committed: consumed again on the next start
+					return nil
+				case <-timer.C:
 				}
 			}
-			duration := time.Since(now)
-			helper.Log(ctx, slog.LevelInfo, helper.Sprintf("consumed message on topic %s[%d]@%d: %s in %s", record.Topic, record.Partition, record.Offset, record.Value, duration.String()), ctxt, "")
+			now := time.Now()
+			if err := q.handleJob(ctx, message); err != nil {
+				q.retryKafkaJob(ctx, message, attempts+1, err)
+				continue
+			}
+			helper.Log(ctx, slog.LevelInfo, helper.Sprintf("consumed job on topic %s (%s %s) at attempt %d in %s", message.Topic, message.Event, message.ID, attempts+1, time.Since(now)), ctxt, "")
 		}
+		if err := kafkaRetryClient.CommitUncommittedOffsets(ctx); err != nil {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCommitUncommittedOffsets")
+			return err
+		}
+		kafkaRetryClient.AllowRebalance()
 	}
+}
+
+// retryKafkaJob sends a job whose attempts-th run failed to the retry topic of that attempt, or to the dead-letter
+// topic after models.JobMaxAttempts
+func (q *Service) retryKafkaJob(ctx context.Context, message models.TopicPayload, attempts int, err error) {
+	ctxt := "Router-RetryKafkaJob"
+	message.Attempts = attempts
+	message.Error = err.Error()
+	topic := models.KafkaDeadTopic
+	if attempts < models.JobMaxAttempts {
+		topic = models.KafkaRetryTopic(attempts)
+		helper.Log(ctx, slog.LevelError, helper.Sprintf("job on topic %s (%s %s) attempt %d failed: %s", message.Topic, message.Event, message.ID, attempts, err), ctxt, "ErrHandle")
+	} else {
+		helper.Log(ctx, slog.LevelError, helper.Sprintf("job on topic %s (%s %s) failed for good after %d attempts: %s", message.Topic, message.Event, message.ID, attempts, err), ctxt, "ErrHandle")
+	}
+	if err := q.KafkaClient.PublishTo(ctx, topic, message); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrPublishTo")
+	}
+}
+
+// handleJob passes a job of the PostgreSQL queue to its topic's consumer
+func (q *Service) handleJob(ctx context.Context, message models.TopicPayload) error {
+	return errors.Join(
+		q.MessageService.ConsumeMessage(ctx, message.Topic, message),
+		q.NotificationService.ConsumeMessage(ctx, message.Topic, message),
+	)
 }

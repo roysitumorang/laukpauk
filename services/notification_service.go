@@ -56,7 +56,7 @@ type notificationService struct {
 	notificationRepository       repositories.NotificationRepository
 	notificationTargetRepository repositories.NotificationTargetRepository
 	userRepository               repositories.UserRepository
-	kafkaClient                  *externals.KafkaClient
+	publisher                    Publisher
 	fcmClient                    *externals.FcmClient
 }
 
@@ -64,14 +64,14 @@ func NewNotificationService(
 	notificationRepository repositories.NotificationRepository,
 	notificationTargetRepository repositories.NotificationTargetRepository,
 	userRepository repositories.UserRepository,
-	kafkaClient *externals.KafkaClient,
+	publisher Publisher,
 	fcmClient *externals.FcmClient,
 ) NotificationService {
 	return &notificationService{
 		notificationRepository:       notificationRepository,
 		notificationTargetRepository: notificationTargetRepository,
 		userRepository:               userRepository,
-		kafkaClient:                  kafkaClient,
+		publisher:                    publisher,
 		fcmClient:                    fcmClient,
 	}
 }
