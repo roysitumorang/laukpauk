@@ -28,7 +28,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 - [HomeApi](#homeapi) (5)
 - [NotificationApi](#notificationapi) (4)
 - [PaymentApi](#paymentapi) (2)
-- [ProductApi](#productapi) (4)
+- [ProductApi](#productapi) (8)
 - [PromoApi](#promoapi) (2)
 - [PushApi](#pushapi) (2)
 - [RecipeApi](#recipeapi) (3)
@@ -82,6 +82,10 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 | GET | `buyer/products?product_category_id={id}` | no | `ProductApi.buyerProductsInCategory` |
 | GET | `data.next` of `buyer/products` | no | `ProductApi.buyerProductsPage` |
 | GET | `buyer/products/{id}` | no | `ProductApi.buyerProduct` |
+| POST | `buyer/products/{id}/views` | yes | `ProductApi.view` |
+| GET | `buyer/products/recently_viewed` | yes | `ProductApi.recentlyViewed` |
+| DELETE | `buyer/products/recently_viewed` | yes | `ProductApi.clearRecentlyViewed` |
+| GET | `buyer/products/buy_again` | yes | `ProductApi.buyAgain` |
 | GET | `buyer/promotions` | yes | `PromoApi.promotions` |
 | GET | `buyer/promotions/{id}` | yes | `PromoApi.promotion` |
 | POST | `buyer/notification_targets` | yes | `PushApi.saveNotificationTarget` |
@@ -1629,6 +1633,86 @@ Response (`ProductResponses.BuyerProductDetail`):
   "app": "laukpauk"
 }
 ```
+
+
+### `POST buyer/products/{id}/views`
+
+App method: `ProductApi.view`.
+
+Counts a view of the product's detail for "Terakhir dilihat". The app sends it once per opening of the detail, and only when signed in; a failure is ignored. No body. Answers 204; 404 for a missing or inactive product, 401 without a JWT. Views are kept 12 months after the last one and deleted with the account ([laukpauk#193](https://github.com/roysitumorang/laukpauk/pull/193)).
+
+Request:
+
+```http
+POST buyer/products/01a1f1aa-c5ff-73dc-9618-01b224bed65f/views
+Authorization: Bearer <JWT>
+```
+
+Response: `204 No Content`.
+
+### `GET buyer/products/recently_viewed`
+
+App method: `ProductApi.recentlyViewed`.
+
+"Terakhir dilihat" on the home page: the signed-in buyer's viewed products that are still active, last viewed first. `limit` is 1 to 50 (10 by default; the app sends 10). The products are in `data.rows`, as in `GET buyer/products` but without `next`; the app reads the same fields as there. The block is hidden when `rows` is empty.
+
+Request:
+
+```http
+GET buyer/products/recently_viewed?limit=10
+Authorization: Bearer <JWT>
+```
+
+Response (`ProductResponses.BuyerProducts`):
+
+```json
+{
+  "status_code": 200,
+  "status": "OK",
+  "message": "",
+  "data": {
+    "rows": [
+      {
+        "id": "string",
+        "name": "string",
+        "photo_url": "string",
+        "ready_stock": true,
+        "lowest_selling_price": 0
+      }
+    ]
+  }
+}
+```
+
+### `DELETE buyer/products/recently_viewed`
+
+App method: `ProductApi.clearRecentlyViewed`.
+
+"Hapus" of "Terakhir dilihat": forgets every product the signed-in buyer viewed. No body. Answers 204.
+
+Request:
+
+```http
+DELETE buyer/products/recently_viewed
+Authorization: Bearer <JWT>
+```
+
+Response: `204 No Content`.
+
+### `GET buyer/products/buy_again`
+
+App method: `ProductApi.buyAgain`.
+
+"Beli lagi" on the home page: the still-active products of the signed-in buyer's completed orders (items out of stock or revised to nothing left out), last bought first. `limit` and the answer as `GET buyer/products/recently_viewed`. The history is deleted with the account.
+
+Request:
+
+```http
+GET buyer/products/buy_again?limit=10
+Authorization: Bearer <JWT>
+```
+
+Response (`ProductResponses.BuyerProducts`): as `GET buyer/products/recently_viewed`.
 
 ## PromoApi
 
