@@ -888,13 +888,19 @@ func (q *productRepository) buildCondition(request *models.ProductFilter, sb *st
 		sb.Reset()
 		_, _ = fmt.Fprintf(
 			sb,
+			// the exact and prefix arrays are redundant with the parts here, but every param must appear in the
+			// statement for its type (COUNT(1) runs this condition without the rank)
 			`(search_vector @@ (%[1]s)
+				OR search_name = ANY ($%[5]d::text[])
+				OR search_name LIKE ANY ($%[6]d::text[])
 				OR search_name LIKE ANY ($%[2]d::text[])
 				OR word_similarity($%[3]d::text, search_name) >= %[4]s)`,
 			tsquery,
 			n,
 			k,
 			productNameSimilarityThreshold,
+			n-2,
+			n-1,
 		)
 		conds = append(conds, sb.String())
 		sb.Reset()
