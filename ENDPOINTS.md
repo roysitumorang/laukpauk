@@ -28,7 +28,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 - [HomeApi](#homeapi) (5)
 - [NotificationApi](#notificationapi) (4)
 - [PaymentApi](#paymentapi) (2)
-- [ProductApi](#productapi) (8)
+- [ProductApi](#productapi) (9)
 - [SearchApi](#searchapi) (4)
 - [PromoApi](#promoapi) (2)
 - [PushApi](#pushapi) (2)
@@ -87,6 +87,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 | GET | `buyer/products/recently_viewed` | yes | `ProductApi.recentlyViewed` |
 | DELETE | `buyer/products/recently_viewed` | yes | `ProductApi.clearRecentlyViewed` |
 | GET | `buyer/products/buy_again` | yes | `ProductApi.buyAgain` |
+| GET | `buyer/products/bought_together` | no | `ProductApi.boughtTogether` |
 | GET | `buyer/search_histories` | yes | `SearchApi.histories` |
 | POST | `buyer/search_histories` | yes | `SearchApi.keep` |
 | DELETE | `buyer/search_histories` | yes | `SearchApi.clear` |
@@ -1567,7 +1568,7 @@ GET https://sadia.id/v1/buyer/products?limit=10&next_row_no=11
 
 App method: `ProductApi.buyerProduct`.
 
-The product detail screen, for every `product_type` (paket included: packs are products, [laukpauk-mobile#78](https://github.com/roysitumorang/laukpauk-mobile/pull/78)). The same answer backs the "Pilihan Satuan" sheet of every "Beli" button (its `variants` are the units and prices; the chosen one is added with `POST buyer/cart`), the price of a tile that no list priced (`lowest_selling_price`), and "Produk Serupa" (`other_products`: up to 10 ready-stock products most similar to this one by their name, category and description, as embedded by the self-hosted model, then the newest of its category when fewer; missing when there are none) ([laukpauk-mobile#79](https://github.com/roysitumorang/laukpauk-mobile/pull/79)). The product is in the backend's `data` envelope, with its active `variants`. The app shows `photo_url`, `name`, `category_name`, `description`, `ready_stock` (false hides "Beli") and per variant `stock_unit`, `sale_price`, `selling_price` (struck through when discounted), `discount_type` (0 = fixed amount "cash", 1 = percentage "persentase"), `discount_rate`, `discount_amount`, `discount_minimum_quantity` and `description`. A missing or inactive product answers 404. The other fields are ignored.
+The product detail screen, for every `product_type` (paket included: packs are products, [laukpauk-mobile#78](https://github.com/roysitumorang/laukpauk-mobile/pull/78)). The same answer backs the "Pilihan Satuan" sheet of every "Beli" button (its `variants` are the units and prices; the chosen one is added with `POST buyer/cart`), the price of a tile that no list priced (`lowest_selling_price`), and "Produk Serupa" (`other_products`: up to 10 ready-stock products most similar to this one by their name, category and description, as embedded by the self-hosted model, then the newest of its category when fewer; missing when there are none) ([laukpauk-mobile#79](https://github.com/roysitumorang/laukpauk-mobile/pull/79)), and "Sering dibeli bersamaan" (`bought_together`: up to 10 ready-stock products most often in the same completed orders of the last 180 days, missing when there are none; [laukpauk#199](https://github.com/roysitumorang/laukpauk/pull/199)). The product is in the backend's `data` envelope, with its active `variants`. The app shows `photo_url`, `name`, `category_name`, `description`, `ready_stock` (false hides "Beli") and per variant `stock_unit`, `sale_price`, `selling_price` (struck through when discounted), `discount_type` (0 = fixed amount "cash", 1 = percentage "persentase"), `discount_rate`, `discount_amount`, `discount_minimum_quantity` and `description`. A missing or inactive product answers 404. The other fields are ignored.
 
 Request:
 
@@ -1721,6 +1722,21 @@ Authorization: Bearer <JWT>
 
 Response (`ProductResponses.BuyerProducts`): as `GET buyer/products/recently_viewed`.
 
+
+
+### `GET buyer/products/bought_together`
+
+App method: `ProductApi.boughtTogether`.
+
+"Sering dibeli bersamaan" of the cart: the active, ready-stock products most often bought with `product_ids` (the cart's products, comma-separated, at most 50), best first, without them; a product paired with several of them ranks by their sum. Up to 10, in `data.rows` as `GET buyer/products/recently_viewed`. No JWT needed. Invalid ids answer 400. The block is hidden when `rows` is empty.
+
+Request:
+
+```http
+GET buyer/products/bought_together?product_ids=01a1f1aa-c5ff-73dc-9618-01b224bed65f,01a1f1ab-0d2c-7a31-8e44-5b9f2c6d7e81
+```
+
+Response (`ProductResponses.BuyerProducts`): as `GET buyer/products/recently_viewed`.
 
 ## SearchApi
 
