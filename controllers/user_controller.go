@@ -7,6 +7,7 @@ import (
 	"errors"
 	"html/template"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 	"uuid"
@@ -686,7 +687,8 @@ func (q *userController) V1BuyerDeleteWithWhatsapp(c fiber.Ctx) error {
 		models.NewUserFilter().
 			WithRoles(models.RoleBuyer).
 			WithLogin(request.Login).
-			WithStatuses(models.UserStatusActive),
+			// a banned buyer may delete the account too (its number then blocked for good)
+			WithStatuses(models.UserStatusActive, models.UserStatusDeactivated),
 	)
 	if errors.Is(err, models.ErrUserNotFound) {
 		return helper.NewResponse(fiber.StatusAccepted).
@@ -1107,12 +1109,17 @@ func (q *userController) requestWhatsappCode(c fiber.Ctx, role string, purpose m
 			JSON(c)
 	}
 	now := time.Now().In(time.Local)
+	// a buyer the seller deactivated (banned) may still delete the account
+	statuses := []string{models.UserStatusActive}
+	if purpose == models.OtpPurposeAccountDeletion {
+		statuses = append(statuses, models.UserStatusDeactivated)
+	}
 	user, err := q.userService.FindUser(
 		ctx,
 		models.NewUserFilter().
 			WithRoles(role).
 			WithLogin(request.Login).
-			WithStatuses(models.UserStatusActive),
+			WithStatuses(statuses...),
 	)
 	if errors.Is(err, models.ErrUserNotFound) {
 		return helper.NewResponse(fiber.StatusOK).
@@ -1148,7 +1155,7 @@ func (q *userController) requestWhatsappCode(c fiber.Ctx, role string, purpose m
 			JSON(c)
 	}
 	if user == nil ||
-		user.Status != models.UserStatusActive ||
+		!slices.Contains(statuses, user.Status) ||
 		(purpose == models.OtpPurposeUnlock &&
 			(user.LockedAt == nil || !user.LockedAt.Add(helper.GetLoginLockoutDuration()).After(now))) {
 		return helper.NewResponse(fiber.StatusOK).

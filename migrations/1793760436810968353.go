@@ -62,6 +62,8 @@ func init() {
 					-- secret): the number can't sign up again, or become a buyer's new number, for the setting's
 					-- deleted_mobile_phone_block_in_days after deactivated_at (the deletion); '' otherwise
 					, deleted_mobile_phone_hash text NOT NULL DEFAULT ''
+					-- the number of an account deleted while the seller had deactivated it (banned) never signs up again
+					, deleted_mobile_phone_blocked_permanently bool NOT NULL DEFAULT false
 					, CONSTRAINT users_username_required CHECK (username <> '' OR status = 'deleted')
 				);`,
 			); err != nil {
