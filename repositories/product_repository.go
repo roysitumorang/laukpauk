@@ -17,6 +17,13 @@ import (
 	"github.com/roysitumorang/laukpauk/pools"
 )
 
+// productNameSimilarityThreshold is the least word_similarity (pg_trgm) of a keyword to a product name that still
+// matches: 0.5 finds one-letter typos of short names ("bayem" → "Bayam Hijau") without unrelated names
+const productNameSimilarityThreshold = "0.5"
+
+// likeEscaper escapes the wildcards of a LIKE pattern (the default escape character is \)
+var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+
 type ProductRepository interface {
 	FindProducts(
 		ctx context.Context,
@@ -79,7 +86,7 @@ func (q *productRepository) FindProducts(
 		pools.BuilderPool.Put(sb)
 	}()
 	sb.Reset()
-	condition, params := q.buildCondition(request, sb)
+	condition, rank, params := q.buildCondition(request, sb)
 	sb.Reset()
 	_, _ = fmt.Fprintf(sb, "SELECT COUNT(1) FROM products %s", condition)
 	query := sb.String()
@@ -98,17 +105,8 @@ func (q *productRepository) FindProducts(
 		"id",
 	)
 	sb.Reset()
-	sortBy := request.Sortings
-	if len(sortBy) == 0 {
-		sortBy = append(sortBy, models.DefaultSortBy)
-	}
 	_, _ = sb.WriteString("ORDER BY")
-	for i, item := range sortBy {
-		if i > 0 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " %s %s", item.Field, item.Direction)
-	}
+	q.writeSortings(request.Sortings, rank, sb)
 	orderBy := sb.String()
 	sb.Reset()
 	_, _ = fmt.Fprintf(sb, "%s %s", query, orderBy)
@@ -219,7 +217,7 @@ func (q *productRepository) InfiniteScrollProducts(
 		pools.BuilderPool.Put(sb)
 	}()
 	sb.Reset()
-	condition, params := q.buildCondition(request, sb)
+	condition, rank, params := q.buildCondition(request, sb)
 	sb.Reset()
 	_, _ = fmt.Fprintf(sb, "SELECT COUNT(1) FROM products %s", condition)
 	query := sb.String()
@@ -236,16 +234,7 @@ func (q *productRepository) InfiniteScrollProducts(
 	}
 	sb.Reset()
 	_, _ = sb.WriteString("WITH p AS (SELECT ROW_NUMBER() OVER (ORDER BY")
-	sortBy := request.Sortings
-	if len(sortBy) == 0 {
-		sortBy = append(sortBy, models.DefaultSortBy)
-	}
-	for i, item := range sortBy {
-		if i > 0 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " %s %s", item.Field, item.Direction)
-	}
+	q.writeSortings(request.Sortings, rank, sb)
 	// a deferred join: the rows are numbered and the page taken over ids only, then only the page's rows are read
 	_, _ = fmt.Fprintf(sb, ") AS rn, id FROM products %s), page AS (SELECT rn, id FROM p", condition)
 	if request.NextRowNo != nil {
@@ -338,7 +327,7 @@ func (q *productRepository) FindProduct(
 		pools.BuilderPool.Put(sb)
 	}()
 	sb.Reset()
-	condition, params := q.buildCondition(request, sb)
+	condition, _, params := q.buildCondition(request, sb)
 	sb.Reset()
 	_, _ = fmt.Fprintf(
 		sb,
@@ -760,7 +749,39 @@ func (q *productRepository) ReplacePhoto(
 	return err
 }
 
-func (q *productRepository) buildCondition(request *models.ProductFilter, sb *strings.Builder) (condition string, params []any) {
+// writeSortings writes the ORDER BY items of sortBy (id desc when empty). relevance, given the rank expression of a
+// keyword, ranks the best matches first, then products in stock, pinned and most viewed; without a keyword it is skipped.
+func (q *productRepository) writeSortings(sortBy []models.Sorting, rank string, sb *strings.Builder) {
+	var n int
+	for _, item := range sortBy {
+		if item.Field == models.SortingFieldRelevance {
+			if rank == "" {
+				continue
+			}
+			if n > 0 {
+				_, _ = sb.WriteString(",")
+			}
+			_, _ = fmt.Fprintf(sb, " %s DESC, ready_stock DESC, pinned DESC, hits DESC", rank)
+			n++
+			continue
+		}
+		if n > 0 {
+			_, _ = sb.WriteString(",")
+		}
+		_, _ = fmt.Fprintf(sb, " %s %s", item.Field, item.Direction)
+		n++
+	}
+	if n == 0 {
+		_, _ = fmt.Fprintf(sb, " %s %s", models.DefaultSortBy.Field, models.DefaultSortBy.Direction)
+	} else {
+		// a stable order across pages when the sortings tie
+		_, _ = fmt.Fprintf(sb, ", id %s", models.DefaultSortBy.Direction)
+	}
+}
+
+// buildCondition returns the WHERE clause of request, its params and, for a keyword, the expression ranking the matches
+// (see writeSortings)
+func (q *productRepository) buildCondition(request *models.ProductFilter, sb *strings.Builder) (condition, rank string, params []any) {
 	var conds []string
 	if len(request.ProductCategoryIDs) > 0 {
 		sb.Reset()
@@ -835,13 +856,39 @@ func (q *productRepository) buildCondition(request *models.ProductFilter, sb *st
 			conds = append(conds, "NOT ready_stock")
 		}
 	}
-	if request.Keyword != "" {
+	if keyword := models.NormalizeProductKeyword(request.Keyword); keyword != "" {
+		// a product matches by its words (name, category and description, stemmed for Indonesian), by a part of its
+		// name, or by a name close in spelling (typos: "bayem" finds "Bayam"); see the products search columns
+		params = append(params, keyword, likeEscaper.Replace(keyword))
+		k, e := len(params)-1, len(params)
 		sb.Reset()
-		_, _ = fmt.Fprintf(sb, "%%%s%%", request.Keyword)
-		params = append(params, sb.String())
-		sb.Reset()
-		_, _ = fmt.Fprintf(sb, "name LIKE $%d", len(params))
+		_, _ = fmt.Fprintf(
+			sb,
+			`(search_vector @@ websearch_to_tsquery('indonesian', $%[1]d::text)
+				OR search_name LIKE '%%' || $%[2]d::text || '%%'
+				OR word_similarity($%[1]d::text, search_name) >= %[3]s)`,
+			k,
+			e,
+			productNameSimilarityThreshold,
+		)
 		conds = append(conds, sb.String())
+		sb.Reset()
+		// the name first (equal, then starting with, then containing the keyword), then the word matches weighted
+		// name > category > description, then the closeness in spelling
+		_, _ = fmt.Fprintf(
+			sb,
+			`(CASE
+				WHEN search_name = $%[1]d::text THEN 3
+				WHEN search_name LIKE $%[2]d::text || '%%' THEN 2
+				WHEN search_name LIKE '%%' || $%[2]d::text || '%%' THEN 1
+				ELSE 0
+			END
+			+ ts_rank(search_vector, websearch_to_tsquery('indonesian', $%[1]d::text))
+			+ word_similarity($%[1]d::text, search_name))`,
+			k,
+			e,
+		)
+		rank = sb.String()
 	}
 	if len(conds) > 0 {
 		sb.Reset()

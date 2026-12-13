@@ -12,8 +12,36 @@ import (
 var ErrProductNotFound = errors.New("product not found")
 var ErrUniqueProductNameViolation = errors.New("name: already exists")
 var MapProductSortings = map[string]struct{}{
-	SortingFieldID:   {},
-	SortingFieldName: {},
+	SortingFieldID:                 {},
+	SortingFieldName:               {},
+	SortingFieldRelevance:          {},
+	SortingFieldLowestSellingPrice: {},
+	SortingFieldHits:               {},
+}
+
+// sort_by values of products besides id and name: relevance (best match of q first, whatever the direction; without q,
+// the default order), lowest_selling_price (cheapest first when asc) and hits (most viewed first when desc)
+const (
+	SortingFieldRelevance          = "relevance"
+	SortingFieldLowestSellingPrice = "lowest_selling_price"
+	SortingFieldHits               = "hits"
+)
+
+// MaxProductKeywordLength caps a search keyword, in characters
+const MaxProductKeywordLength = 100
+
+// NormalizeProductKeyword lowercases a search keyword, collapses its whitespace and caps its length
+func NormalizeProductKeyword(keyword string) string {
+	keyword = strings.Join(strings.Fields(strings.ToLower(keyword)), " ")
+	if runes := []rune(keyword); len(runes) > MaxProductKeywordLength {
+		keyword = strings.TrimSpace(string(runes[:MaxProductKeywordLength]))
+	}
+	return keyword
+}
+
+var RelevanceSortBy = Sorting{
+	Field:     SortingFieldRelevance,
+	Direction: SortingDirectionDesc,
 }
 
 type Product struct {
