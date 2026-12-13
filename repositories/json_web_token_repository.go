@@ -79,25 +79,23 @@ func (q *jsonWebTokenRepository) FindJsonWebTokens(
 	query = strings.ReplaceAll(
 		query,
 		"COUNT(1)",
-		`id
-		, user_id
-		, user_agent
-		, created_at
-		, expired_at`,
+		"id",
 	)
 	sb.Reset()
-	_, _ = sb.WriteString(query)
 	sortBy := request.Sortings
 	if len(sortBy) == 0 {
 		sortBy = append(sortBy, models.DefaultSortBy)
 	}
-	_, _ = sb.WriteString(" ORDER BY")
+	_, _ = sb.WriteString("ORDER BY")
 	for i, item := range sortBy {
 		if i > 0 {
 			_, _ = sb.WriteString(",")
 		}
 		_, _ = fmt.Fprintf(sb, " %s %s", item.Field, item.Direction)
 	}
+	orderBy := sb.String()
+	sb.Reset()
+	_, _ = fmt.Fprintf(sb, "%s %s", query, orderBy)
 	pages := int64(1)
 	var offset int64
 	if request.Limit > 0 {
@@ -120,6 +118,21 @@ func (q *jsonWebTokenRepository) FindJsonWebTokens(
 		offset = request.Page * request.Limit
 		_, _ = fmt.Fprintf(sb, " LIMIT %d OFFSET %d", request.Limit, offset)
 	}
+	query = sb.String()
+	sb.Reset()
+	_, _ = fmt.Fprintf(
+		sb,
+		`SELECT
+			id
+			, user_id
+			, user_agent
+			, created_at
+			, expired_at
+		FROM json_web_tokens
+		JOIN (%s) USING (id) %s`,
+		query,
+		orderBy,
+	)
 	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = nil

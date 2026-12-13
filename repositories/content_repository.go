@@ -113,7 +113,7 @@ func (q *contentRepository) FindContents(
 		return nil, 0, 0, nil
 	}
 	sb.Reset()
-	_, _ = fmt.Fprintf(sb, "SELECT %s FROM contents %s ORDER BY", contentColumns, condition)
+	_, _ = sb.WriteString("ORDER BY")
 	sortBy := request.Sortings
 	if len(sortBy) == 0 {
 		sortBy = []models.Sorting{{Field: "screen", Direction: models.SortingDirectionAsc}, {Field: "position", Direction: models.SortingDirectionAsc}}
@@ -124,6 +124,9 @@ func (q *contentRepository) FindContents(
 		}
 		_, _ = fmt.Fprintf(sb, " %s %s", item.Field, item.Direction)
 	}
+	orderBy := sb.String()
+	sb.Reset()
+	_, _ = fmt.Fprintf(sb, "SELECT id FROM contents %s %s", condition, orderBy)
 	pages := int64(1)
 	var offset int64
 	if request.Limit > 0 {
@@ -146,6 +149,10 @@ func (q *contentRepository) FindContents(
 		offset = request.Page * request.Limit
 		_, _ = fmt.Fprintf(sb, " LIMIT %d OFFSET %d", request.Limit, offset)
 	}
+	// a deferred join: the page's ids first, then only their rows
+	query := sb.String()
+	sb.Reset()
+	_, _ = fmt.Fprintf(sb, "SELECT %s FROM contents JOIN (%s) USING (id) %s", contentColumns, query, orderBy)
 	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
