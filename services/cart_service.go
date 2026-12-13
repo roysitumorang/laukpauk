@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/roysitumorang/laukpauk/helper"
@@ -29,15 +30,21 @@ type (
 	}
 
 	cartService struct {
-		cartRepository repositories.CartRepository
+		cartRepository    repositories.CartRepository
+		giftRepository    repositories.GiftRepository
+		settingRepository repositories.SettingRepository
 	}
 )
 
 func NewCartService(
 	cartRepository repositories.CartRepository,
+	giftRepository repositories.GiftRepository,
+	settingRepository repositories.SettingRepository,
 ) CartService {
 	return &cartService{
-		cartRepository: cartRepository,
+		cartRepository:    cartRepository,
+		giftRepository:    giftRepository,
+		settingRepository: settingRepository,
 	}
 }
 
@@ -77,10 +84,87 @@ func (q *cartService) FindCart(
 ) (*models.Cart, error) {
 	ctxt := "CartService-FindCart"
 	response, err := q.cartRepository.FindCart(ctx, request)
-	if err != nil && !errors.Is(err, models.ErrCartNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindCart")
+	if err != nil {
+		if !errors.Is(err, models.ErrCartNotFound) {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindCart")
+		}
+		return response, err
 	}
-	return response, err
+	if err = q.attachGift(ctx, response); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAttachGift")
+		return nil, err
+	}
+	return response, nil
+}
+
+// attachGift answers the cart's gift with it; with gifts off (setting.gift_enabled false), the cart shows none
+func (q *cartService) attachGift(ctx context.Context, cart *models.Cart) error {
+	cart.Gift = nil
+	if cart.GiftID == nil {
+		return nil
+	}
+	setting, err := q.settingRepository.FindSetting(ctx)
+	if err != nil {
+		return err
+	}
+	if !setting.GiftEnabled {
+		cart.GiftID = nil
+		return nil
+	}
+	gift, err := q.giftRepository.FindGift(ctx, models.NewGiftFilter().WithGiftIDs(*cart.GiftID))
+	if errors.Is(err, models.ErrGiftNotFound) {
+		cart.GiftID = nil
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	cart.Gift = gift
+	return nil
+}
+
+// checkGift is the legacy cart check (giftChecking, on every change of the cart), see models.CartGiftCheck
+func (q *cartService) checkGift(ctx context.Context, request *models.Cart) error {
+	setting, err := q.settingRepository.FindSetting(ctx)
+	if err != nil {
+		return err
+	}
+	var current *models.Gift
+	if setting.GiftEnabled && request.UserID != nil {
+		cart, err := q.cartRepository.FindCart(ctx, models.NewCartFilter().WithUserIDs(*request.UserID))
+		if err != nil && !errors.Is(err, models.ErrCartNotFound) {
+			return err
+		}
+		if cart != nil && cart.GiftID != nil {
+			if current, err = q.giftRepository.FindGift(ctx, models.NewGiftFilter().WithGiftIDs(*cart.GiftID)); err != nil {
+				if !errors.Is(err, models.ErrGiftNotFound) {
+					return err
+				}
+				current = nil
+			}
+		}
+	}
+	now := request.UpdatedAt
+	if now.IsZero() {
+		now = models.NanoTime{Time: time.Now()}
+	}
+	shoppingCost := request.ShoppingCost()
+	gift, err := models.CartGiftCheck(setting.GiftEnabled, current, shoppingCost, now, func() (*models.Gift, error) {
+		gift, err := q.giftRepository.FindCartGift(ctx, shoppingCost, now)
+		if errors.Is(err, models.ErrGiftNotFound) {
+			return nil, nil
+		}
+		return gift, err
+	})
+	if err != nil {
+		return err
+	}
+	request.Gift = gift
+	request.GiftID = nil
+	if gift != nil {
+		request.GiftID = &gift.ID
+	}
+	return nil
 }
 
 func (q *cartService) SaveCart(
@@ -88,10 +172,16 @@ func (q *cartService) SaveCart(
 	tx pgx.Tx,
 	request *models.Cart,
 ) (*models.Cart, error) {
-	ctxt := "CartService-CreateCart"
+	ctxt := "CartService-SaveCart"
+	if err := q.checkGift(ctx, request); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCheckGift")
+		return nil, err
+	}
 	response, err := q.cartRepository.SaveCart(ctx, tx, request)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSaveCart")
+		return nil, err
 	}
-	return response, err
+	response.Gift = request.Gift
+	return response, nil
 }

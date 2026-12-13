@@ -191,6 +191,10 @@ func (q *transactionRepository) FindTransactions(
 			, voucher_discount
 			, promotion_id
 			, promotion_code
+			, gift_id
+			, gift_name
+			, gift_description
+			, gift_photo
 			, promotion_discount
 			, points_discounted
 			, points_discount
@@ -315,6 +319,10 @@ func (q *transactionRepository) FindTransactions(
 			&transaction.VoucherDiscount,
 			&transaction.PromotionID,
 			&transaction.PromotionCode,
+			&transaction.GiftID,
+			&transaction.GiftName,
+			&transaction.GiftDescription,
+			&transaction.GiftPhoto,
 			&transaction.PromotionDiscount,
 			&transaction.PointsDiscounted,
 			&transaction.PointsDiscount,
@@ -499,6 +507,10 @@ func (q *transactionRepository) findTransaction(
 			, voucher_discount
 			, promotion_id
 			, promotion_code
+			, gift_id
+			, gift_name
+			, gift_description
+			, gift_photo
 			, promotion_discount
 			, points_discounted
 			, points_discount
@@ -583,6 +595,10 @@ func (q *transactionRepository) findTransaction(
 		&response.VoucherDiscount,
 		&response.PromotionID,
 		&response.PromotionCode,
+		&response.GiftID,
+		&response.GiftName,
+		&response.GiftDescription,
+		&response.GiftPhoto,
 		&response.PromotionDiscount,
 		&response.PointsDiscounted,
 		&response.PointsDiscount,
@@ -748,6 +764,10 @@ func (q *transactionRepository) CreateTransaction(
 			, voucher_discount
 			, promotion_id
 			, promotion_code
+			, gift_id
+			, gift_name
+			, gift_description
+			, gift_photo
 			, promotion_discount
 			, points_discounted
 			, points_discount
@@ -781,7 +801,8 @@ func (q *transactionRepository) CreateTransaction(
 			, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20
 			, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30
 			, $31, $32, $33, $34, $35, $36, $37, $38, $39, $40
-			, $41, $42, $43, $44, $45, $46, $47, $48
+			, $41, $42, $43, $44, $45, $46, $47, $48, $49, $50
+			, $51, $52
 		)
 		RETURNING id
 			, parent_id
@@ -804,6 +825,10 @@ func (q *transactionRepository) CreateTransaction(
 			, voucher_discount
 			, promotion_id
 			, promotion_code
+			, gift_id
+			, gift_name
+			, gift_description
+			, gift_photo
 			, promotion_discount
 			, points_discounted
 			, points_discount
@@ -878,6 +903,10 @@ func (q *transactionRepository) CreateTransaction(
 		request.VoucherDiscount,
 		request.PromotionID,
 		request.PromotionCode,
+		request.GiftID,
+		request.GiftName,
+		request.GiftDescription,
+		request.GiftPhoto,
 		request.PromotionDiscount,
 		request.PointsDiscounted,
 		request.PointsDiscount,
@@ -928,6 +957,10 @@ func (q *transactionRepository) CreateTransaction(
 		&response.VoucherDiscount,
 		&response.PromotionID,
 		&response.PromotionCode,
+		&response.GiftID,
+		&response.GiftName,
+		&response.GiftDescription,
+		&response.GiftPhoto,
 		&response.PromotionDiscount,
 		&response.PointsDiscounted,
 		&response.PointsDiscount,
@@ -1169,6 +1202,10 @@ func (q *transactionRepository) UpdateTransaction(
 			, voucher_discount
 			, promotion_id
 			, promotion_code
+			, gift_id
+			, gift_name
+			, gift_description
+			, gift_photo
 			, promotion_discount
 			, points_discounted
 			, points_discount
@@ -1249,6 +1286,10 @@ func (q *transactionRepository) UpdateTransaction(
 		&response.VoucherDiscount,
 		&response.PromotionID,
 		&response.PromotionCode,
+		&response.GiftID,
+		&response.GiftName,
+		&response.GiftDescription,
+		&response.GiftPhoto,
 		&response.PromotionDiscount,
 		&response.PointsDiscounted,
 		&response.PointsDiscount,
@@ -1597,6 +1638,10 @@ func (q *transactionRepository) UpdateTransaction(
 				, voucher_discount
 				, promotion_id
 				, promotion_code
+				, gift_id
+				, gift_name
+				, gift_description
+				, gift_photo
 				, promotion_discount
 				, points_discounted
 				, points_discount
@@ -1675,6 +1720,10 @@ func (q *transactionRepository) UpdateTransaction(
 			&response.VoucherDiscount,
 			&response.PromotionID,
 			&response.PromotionCode,
+			&response.GiftID,
+			&response.GiftName,
+			&response.GiftDescription,
+			&response.GiftPhoto,
 			&response.PromotionDiscount,
 			&response.PointsDiscounted,
 			&response.PointsDiscount,

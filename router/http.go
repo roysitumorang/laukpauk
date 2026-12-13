@@ -324,6 +324,13 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 		q.SettingService,
 		q.PhotoService,
 	).Mount(app.Group("/vouchers"))
+	controllers.NewGiftController(
+		q.GiftService,
+		q.SettingService,
+		q.PhotoService,
+		q.JsonWebTokenService,
+		q.UserService,
+	).Mount(app.Group("/gifts"))
 	controllers.NewPointEarningCapController(
 		q.PointEarningCapService,
 		q.JsonWebTokenService,

@@ -21,6 +21,9 @@ type Cart struct {
 	CreatedAt     NanoTime    `json:"-"`
 	UpdatedAt     NanoTime    `json:"-"`
 	Items         []*CartItem `json:"items"`
+	// the gift the cart reached (see Gift), checked again on every change of the cart; Gift is answered with the cart
+	GiftID *uuid.UUID `json:"gift_id"`
+	Gift   *Gift      `json:"gift"`
 	// SkipUnavailable (request only): leave out the items whose variant is gone or out of stock instead of
 	// answering 400; they are listed in SkippedProductVariantIDs.
 	SkipUnavailable          bool        `json:"skip_unavailable,omitempty"`
@@ -68,6 +71,24 @@ type CartItem struct {
 	Note                    string       `json:"note"`
 	CreatedAt               NanoTime     `json:"-"`
 	UpdatedAt               NanoTime     `json:"-"`
+}
+
+// UnitPrice is what one unit costs at the item's quantity, as TransactionItem.UnitPrice without a promotion: the
+// variant's discounted price from its minimum quantity (no minimum: from 1 unit), else its selling price
+func (q *CartItem) UnitPrice() int64 {
+	if q.DiscountAmount > 0 && q.Quantity >= max(1, q.DiscountMinimumQuantity) {
+		return max(0, q.SellingPrice-q.DiscountAmount)
+	}
+	return q.SellingPrice
+}
+
+// ShoppingCost sums the items' unit price times quantity: what a gift's minimum purchase is checked against
+func (q *Cart) ShoppingCost() int64 {
+	var shoppingCost int64
+	for _, item := range q.Items {
+		shoppingCost += item.UnitPrice() * item.Quantity
+	}
+	return shoppingCost
 }
 
 func (q *CartItem) ProductPhotoPath(baseURLs ...string) string {

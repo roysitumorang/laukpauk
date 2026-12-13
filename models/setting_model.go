@@ -15,10 +15,12 @@ import (
 var ErrSettingNotFound = errors.New("setting not found")
 
 type Setting struct {
-	ID                                   uuid.UUID       `json:"-"`
-	VacationMode                         bool            `json:"vacation_mode"`
-	VacationEndDate                      *NanoTime       `json:"vacation_end_date"`
-	VoucherEnabled                       bool            `json:"voucher_enabled"`
+	ID              uuid.UUID `json:"-"`
+	VacationMode    bool      `json:"vacation_mode"`
+	VacationEndDate *NanoTime `json:"vacation_end_date"`
+	VoucherEnabled  bool      `json:"voucher_enabled"`
+	// GiftEnabled: a cart reaching a gift's minimum purchase gets the gift, which goes with the order
+	GiftEnabled                          bool            `json:"gift_enabled"`
 	ReferralPointsEnabled                bool            `json:"referral_points_enabled"`
 	ReferralPointsMinimumShoppingCost    int64           `json:"referral_points_minimum_shopping_cost"`
 	ReferrerPointsAmount                 int64           `json:"referrer_points_amount"`

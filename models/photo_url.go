@@ -116,6 +116,16 @@ func (q TransactionItem) MarshalJSONTo(encoder *jsontext.Encoder) error {
 	return writeWithURLs(encoder, base(q), "product_photo_url", helper.PhotoURL(q.ProductPhoto))
 }
 
+func (q Gift) MarshalJSONTo(encoder *jsontext.Encoder) error {
+	type base Gift
+	return writeWithURLs(encoder, base(q), "photo_url", optionalPhotoURL(q.Photo))
+}
+
+func (q Transaction) MarshalJSONTo(encoder *jsontext.Encoder) error {
+	type base Transaction
+	return writeWithURLs(encoder, base(q), "gift_photo_url", optionalPhotoURL(q.GiftPhoto))
+}
+
 func (q Setting) MarshalJSONTo(encoder *jsontext.Encoder) error {
 	type base Setting
 	return writeWithURLs(encoder, base(q), "seller_default_photo_url", helper.PhotoURL(q.SellerDefaultPhoto), "buyer_default_photo_url", helper.PhotoURL(q.BuyerDefaultPhoto), "banner_default_photo_url", helper.PhotoURL(q.BannerDefaultPhoto), "product_category_default_photo_url", helper.PhotoURL(q.ProductCategoryDefaultPhoto), "product_default_photo_url", helper.PhotoURL(q.ProductDefaultPhoto), "voucher_default_photo_url", helper.PhotoURL(q.VoucherDefaultPhoto), "recipe_default_photo_url", helper.PhotoURL(q.RecipeDefaultPhoto))
