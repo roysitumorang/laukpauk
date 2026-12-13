@@ -77,6 +77,7 @@ func (q *productController) Mount(r fiber.Router) {
 		Get("/recently_viewed", buyerKeyAuth, q.V1BuyerRecentlyViewed).
 		Delete("/recently_viewed", buyerKeyAuth, q.V1BuyerClearRecentlyViewed).
 		Get("/buy_again", buyerKeyAuth, q.V1BuyerBuyAgain).
+		Get("/for_you", buyerKeyAuth, q.V1BuyerForYou).
 		Get("/bought_together", q.V1BuyerBoughtTogether).
 		Post("/:id/views", buyerKeyAuth, q.V1BuyerView).
 		Get("/:id", q.V1BuyerShow)
@@ -107,6 +108,22 @@ func (q *productController) V1BuyerBuyAgain(c fiber.Ctx) (err error) {
 	rows, err := q.productService.FindPurchasedProducts(ctx, currentUser.ID, productHistoryLimit(c))
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPurchasedProducts")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	return q.productHistoryResponse(c, rows)
+}
+
+// V1BuyerForYou lists "Untuk Anda" for the signed-in buyer (ProductService.FindForYou); limit as
+// V1BuyerRecentlyViewed
+func (q *productController) V1BuyerForYou(c fiber.Ctx) (err error) {
+	ctx := c.Context()
+	ctxt := "ProductController-V1BuyerForYou"
+	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
+	rows, err := q.productService.FindForYou(ctx, currentUser.ID, productHistoryLimit(c))
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindForYou")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
 			JSON(c)

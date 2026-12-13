@@ -42,6 +42,11 @@ type ProductService interface {
 		ctx context.Context,
 		productIDs ...uuid.UUID,
 	) ([]*models.Product, error)
+	FindForYou(
+		ctx context.Context,
+		userID uuid.UUID,
+		limit int64,
+	) ([]*models.Product, error)
 	Personalize(
 		ctx context.Context,
 		request *models.ProductFilter,
@@ -148,6 +153,108 @@ func (q *productService) RefreshProductPairs(ctx context.Context) (int, error) {
 		return 0, err
 	}
 	return len(pairs), nil
+}
+
+// FindForYou answers up to limit active, ready-stock products for the signed-in buyer's "Untuk Anda" (see
+// models.ForYouSeedLimit): paired with or similar to what they bought and viewed, then the most bought lately; never
+// a product among their seeds
+func (q *productService) FindForYou(
+	ctx context.Context,
+	userID uuid.UUID,
+	limit int64,
+) ([]*models.Product, error) {
+	ctxt := "ProductService-FindForYou"
+	purchased, err := q.productHistoryRepository.FindPurchasedProductIDs(ctx, userID, models.ForYouSeedLimit)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPurchasedProductIDs")
+		return nil, err
+	}
+	viewed, err := q.productHistoryRepository.FindViewedProductIDs(ctx, userID, models.ForYouSeedLimit)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindViewedProductIDs")
+		return nil, err
+	}
+	seeds := slices.Clone(purchased)
+	for _, productID := range viewed {
+		if !slices.Contains(seeds, productID) {
+			seeds = append(seeds, productID)
+		}
+	}
+	scores := map[uuid.UUID]float64{}
+	var order []uuid.UUID
+	add := func(productID uuid.UUID, score float64) {
+		if slices.Contains(seeds, productID) {
+			return
+		}
+		if _, ok := scores[productID]; !ok {
+			order = append(order, productID)
+		}
+		scores[productID] += score
+	}
+	pairs, err := q.productPairRepository.FindProductPairs(ctx, purchased...)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProductPairs")
+		return nil, err
+	}
+	for _, pair := range pairs {
+		add(pair.PairedProductID, models.ForYouPairWeight*pair.Score)
+	}
+	similarities, err := q.productEmbeddingRepository.FindProductSimilarities(ctx, seeds...)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProductSimilarities")
+		return nil, err
+	}
+	for _, similarity := range similarities {
+		add(similarity.SimilarProductID, models.ForYouSimilarWeight*(1-float64(similarity.Rank-1)/models.MaxProductSimilarities))
+	}
+	slices.SortStableFunc(order, func(a, b uuid.UUID) int {
+		return cmp.Compare(scores[b], scores[a])
+	})
+	var response []*models.Product
+	if len(order) > 0 {
+		products, _, _, err := q.productRepository.FindProducts(
+			ctx,
+			models.NewProductFilter().
+				WithRecordStatuses(models.RecordStatusActive).
+				WithReadyStock(new(true)).
+				WithProductIDs(order...),
+		)
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProducts")
+			return nil, err
+		}
+		byID := make(map[uuid.UUID]*models.Product, len(products))
+		for _, product := range products {
+			byID[product.ID] = product
+		}
+		for _, productID := range order {
+			if product, ok := byID[productID]; ok && int64(len(response)) < limit {
+				response = append(response, product)
+			}
+		}
+	}
+	if int64(len(response)) < limit {
+		// the most bought lately (then the newest) fill the rest
+		excludedIDs := slices.Clone(seeds)
+		for _, product := range response {
+			excludedIDs = append(excludedIDs, product.ID)
+		}
+		filter := models.NewProductFilter().
+			WithRecordStatuses(models.RecordStatusActive).
+			WithReadyStock(new(true)).
+			WithSortings(models.Sorting{Field: models.SortingFieldOrders30Days, Direction: models.SortingDirectionDesc}).
+			WithLimit(limit - int64(len(response)))
+		if len(excludedIDs) > 0 {
+			filter.WithExcludedProductIDs(excludedIDs...)
+		}
+		popular, _, _, err := q.productRepository.FindProducts(ctx, filter)
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProducts")
+			return nil, err
+		}
+		response = append(response, popular...)
+	}
+	return response, nil
 }
 
 // FindBoughtTogether answers up to models.BoughtTogetherLimit active, ready-stock products often bought with

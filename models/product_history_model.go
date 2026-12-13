@@ -18,3 +18,13 @@ const (
 	// PersonalizationHistoryLimit is how many of the last bought and of the last viewed products count
 	PersonalizationHistoryLimit = 50
 )
+
+// "Untuk Anda": products a signed-in buyer hasn't bought or viewed lately, found from the last
+// ForYouSeedLimit bought and viewed products (the seeds). A product scores the "Sering dibeli bersamaan" scores of
+// the bought seeds pairing it (ForYouPairWeight each), plus ForYouSimilarWeight times (1 - (rank-1)/
+// MaxProductSimilarities) for each seed it is similar to; the most bought lately fill what's left.
+const (
+	ForYouSeedLimit     = 20
+	ForYouPairWeight    = 1.0
+	ForYouSimilarWeight = 0.5
+)
