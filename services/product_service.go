@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -13,6 +14,26 @@ import (
 )
 
 type ProductService interface {
+	RecordProductView(
+		ctx context.Context,
+		userID,
+		productID uuid.UUID,
+	) error
+	FindViewedProducts(
+		ctx context.Context,
+		userID uuid.UUID,
+		limit int64,
+	) ([]*models.Product, error)
+	FindPurchasedProducts(
+		ctx context.Context,
+		userID uuid.UUID,
+		limit int64,
+	) ([]*models.Product, error)
+	ClearProductViews(
+		ctx context.Context,
+		userID uuid.UUID,
+	) error
+	CleanUpProductViews(ctx context.Context) (int64, error)
 	FindSimilarProducts(
 		ctx context.Context,
 		product *models.Product,
@@ -56,18 +77,121 @@ type productService struct {
 	productRepository          repositories.ProductRepository
 	searchSynonymRepository    repositories.SearchSynonymRepository
 	productEmbeddingRepository repositories.ProductEmbeddingRepository
+	productHistoryRepository   repositories.ProductHistoryRepository
 }
 
 func NewProductService(
 	productRepository repositories.ProductRepository,
 	searchSynonymRepository repositories.SearchSynonymRepository,
 	productEmbeddingRepository repositories.ProductEmbeddingRepository,
+	productHistoryRepository repositories.ProductHistoryRepository,
 ) ProductService {
 	return &productService{
 		productRepository:          productRepository,
 		searchSynonymRepository:    searchSynonymRepository,
 		productEmbeddingRepository: productEmbeddingRepository,
+		productHistoryRepository:   productHistoryRepository,
 	}
+}
+
+func (q *productService) RecordProductView(
+	ctx context.Context,
+	userID,
+	productID uuid.UUID,
+) error {
+	ctxt := "ProductService-RecordProductView"
+	err := q.productHistoryRepository.RecordProductView(ctx, userID, productID, models.NanoTime{Time: time.Now()})
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRecordProductView")
+	}
+	return err
+}
+
+// FindViewedProducts answers the active products userID viewed, last viewed first ("Terakhir dilihat")
+func (q *productService) FindViewedProducts(
+	ctx context.Context,
+	userID uuid.UUID,
+	limit int64,
+) ([]*models.Product, error) {
+	ctxt := "ProductService-FindViewedProducts"
+	productIDs, err := q.productHistoryRepository.FindViewedProductIDs(ctx, userID, limit)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindViewedProductIDs")
+		return nil, err
+	}
+	return q.activeProductsInOrder(ctx, productIDs)
+}
+
+// FindPurchasedProducts answers the active products userID bought in completed orders, last bought first ("Beli lagi")
+func (q *productService) FindPurchasedProducts(
+	ctx context.Context,
+	userID uuid.UUID,
+	limit int64,
+) ([]*models.Product, error) {
+	ctxt := "ProductService-FindPurchasedProducts"
+	productIDs, err := q.productHistoryRepository.FindPurchasedProductIDs(ctx, userID, limit)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPurchasedProductIDs")
+		return nil, err
+	}
+	return q.activeProductsInOrder(ctx, productIDs)
+}
+
+// activeProductsInOrder answers the active ones of productIDs, in their order
+func (q *productService) activeProductsInOrder(
+	ctx context.Context,
+	productIDs []uuid.UUID,
+) ([]*models.Product, error) {
+	ctxt := "ProductService-activeProductsInOrder"
+	if len(productIDs) == 0 {
+		return nil, nil
+	}
+	products, _, _, err := q.productRepository.FindProducts(
+		ctx,
+		models.NewProductFilter().
+			WithRecordStatuses(models.RecordStatusActive).
+			WithProductIDs(productIDs...),
+	)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProducts")
+		return nil, err
+	}
+	byID := make(map[uuid.UUID]*models.Product, len(products))
+	for _, product := range products {
+		byID[product.ID] = product
+	}
+	response := make([]*models.Product, 0, len(products))
+	for _, productID := range productIDs {
+		if product, ok := byID[productID]; ok {
+			response = append(response, product)
+		}
+	}
+	return response, nil
+}
+
+func (q *productService) ClearProductViews(
+	ctx context.Context,
+	userID uuid.UUID,
+) error {
+	ctxt := "ProductService-ClearProductViews"
+	if _, err := q.productHistoryRepository.DeleteUserProductViews(ctx, nil, userID); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteUserProductViews")
+		return err
+	}
+	return nil
+}
+
+// CleanUpProductViews deletes the views not repeated for models.ProductViewRetentionMonths (daily)
+func (q *productService) CleanUpProductViews(ctx context.Context) (int64, error) {
+	ctxt := "ProductService-CleanUpProductViews"
+	count, err := q.productHistoryRepository.DeleteProductViewsBefore(
+		ctx,
+		models.NanoTime{Time: time.Now().AddDate(0, -models.ProductViewRetentionMonths, 0)},
+	)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteProductViewsBefore")
+	}
+	return count, err
 }
 
 // FindSimilarProducts answers up to models.SimilarProductsLimit active, ready-stock products for the detail of

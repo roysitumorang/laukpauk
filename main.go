@@ -143,6 +143,16 @@ func main() {
 							return err
 						}
 						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("cron: entry added with ID %d", entryID), ctxt, "")
+						// product views not repeated for a year go (models.ProductViewRetentionMonths)
+						if entryID, err = c.AddFunc("45 1 * * *", func() {
+							if _, err := service.ProductService.CleanUpProductViews(ctx); err != nil {
+								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCleanUpProductViews")
+							}
+						}); err != nil {
+							helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrAddFunc")
+							return err
+						}
+						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("cron: entry added with ID %d", entryID), ctxt, "")
 						// products (de)activated or back in the catalog enter the similar products of the others
 						if entryID, err = c.AddFunc("15 2 * * *", func() {
 							if err := service.ProductEmbeddingService.RefreshSimilarities(ctx); err != nil {

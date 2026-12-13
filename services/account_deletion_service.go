@@ -66,6 +66,7 @@ type (
 		settingRepository         repositories.SettingRepository
 		notificationRepository    repositories.NotificationRepository
 		messageRepository         repositories.MessageRepository
+		productHistoryRepository  repositories.ProductHistoryRepository
 	}
 )
 
@@ -79,6 +80,7 @@ func NewAccountDeletionService(
 	settingRepository repositories.SettingRepository,
 	notificationRepository repositories.NotificationRepository,
 	messageRepository repositories.MessageRepository,
+	productHistoryRepository repositories.ProductHistoryRepository,
 ) AccountDeletionService {
 	return &accountDeletionService{
 		userRepository:            userRepository,
@@ -90,6 +92,7 @@ func NewAccountDeletionService(
 		settingRepository:         settingRepository,
 		notificationRepository:    notificationRepository,
 		messageRepository:         messageRepository,
+		productHistoryRepository:  productHistoryRepository,
 	}
 }
 
@@ -175,6 +178,15 @@ func (q *accountDeletionService) DeleteBuyer(ctx context.Context, userID uuid.UU
 	}
 	if err = q.deliveryAddressRepository.DeleteUserDeliveryAddresses(ctx, tx, userID, keptAddressIDs, AccountDeletionReason, now); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteUserDeliveryAddresses")
+		return err
+	}
+	// what the buyer viewed and bought (the orders themselves are kept, anonymized later)
+	if _, err = q.productHistoryRepository.DeleteUserProductViews(ctx, tx, userID); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteUserProductViews")
+		return err
+	}
+	if _, err = q.productHistoryRepository.DeleteUserProductPurchases(ctx, tx, userID); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteUserProductPurchases")
 		return err
 	}
 	// the sessions, and with them (ON DELETE CASCADE) the devices' notification targets

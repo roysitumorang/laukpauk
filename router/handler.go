@@ -226,6 +226,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 	searchSynonymRepository := repositories.NewSearchSynonymRepository(dbRead, dbWrite)
 	searchMissRepository := repositories.NewSearchMissRepository(dbRead, dbWrite)
 	productEmbeddingRepository := repositories.NewProductEmbeddingRepository(dbRead, dbWrite)
+	productHistoryRepository := repositories.NewProductHistoryRepository(dbRead, dbWrite)
 	userService := services.NewUserService(userRepository)
 	accountDeletionService := services.NewAccountDeletionService(
 		userRepository,
@@ -237,9 +238,10 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		settingRepository,
 		notificationRepository,
 		messageRepository,
+		productHistoryRepository,
 	)
 	productCategoryService := services.NewProductCategoryService(productCategoryRepository)
-	productService := services.NewProductService(productRepository, searchSynonymRepository, productEmbeddingRepository)
+	productService := services.NewProductService(productRepository, searchSynonymRepository, productEmbeddingRepository, productHistoryRepository)
 	productVariantService := services.NewProductVariantService(productVariantRepository, productRepository, promotionItemRepository)
 	messageService := services.NewMessageService(
 		messageRepository,
@@ -280,6 +282,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		notificationRepository,
 		promotionItemRepository,
 		promotionItemBuyerRepository,
+		productHistoryRepository,
 		paymentGateways,
 		paymentGateway,
 		kafkaClient,

@@ -109,6 +109,7 @@ type transactionService struct {
 	notificationRepository       repositories.NotificationRepository
 	promotionItemRepository      repositories.PromotionItemRepository
 	promotionItemBuyerRepository repositories.PromotionItemBuyerRepository
+	productHistoryRepository     repositories.ProductHistoryRepository
 	// every gateway an order can be paid through, and the one new orders use (PAYMENT_GATEWAY)
 	paymentGateways map[models.PaymentGateway]externals.PaymentGateway
 	paymentGateway  models.PaymentGateway
@@ -135,6 +136,7 @@ func NewTransactionService(
 	notificationRepository repositories.NotificationRepository,
 	promotionItemRepository repositories.PromotionItemRepository,
 	promotionItemBuyerRepository repositories.PromotionItemBuyerRepository,
+	productHistoryRepository repositories.ProductHistoryRepository,
 	paymentGateways map[models.PaymentGateway]externals.PaymentGateway,
 	paymentGateway models.PaymentGateway,
 	kafkaClient *externals.KafkaClient,
@@ -159,6 +161,7 @@ func NewTransactionService(
 		notificationRepository:       notificationRepository,
 		promotionItemRepository:      promotionItemRepository,
 		promotionItemBuyerRepository: promotionItemBuyerRepository,
+		productHistoryRepository:     productHistoryRepository,
 		paymentGateways:              paymentGateways,
 		paymentGateway:               paymentGateway,
 		kafkaClient:                  kafkaClient,
@@ -1466,6 +1469,29 @@ func (q *transactionService) refundBalances(ctx context.Context, tx pgx.Tx, tran
 	return nil
 }
 
+// recordPurchases counts the products of a completed transaction in the buyer's purchases ("Beli lagi"): its items
+// but those out of stock or revised to nothing
+func (q *transactionService) recordPurchases(
+	ctx context.Context,
+	tx pgx.Tx,
+	transaction *models.Transaction,
+	completedAt time.Time,
+) error {
+	ctxt := "TransactionService-recordPurchases"
+	productIDs := make([]uuid.UUID, 0, len(transaction.Items))
+	for _, item := range transaction.Items {
+		if item.OutOfStock || item.RevisedQuantity <= 0 {
+			continue
+		}
+		productIDs = append(productIDs, item.ProductID)
+	}
+	err := q.productHistoryRepository.RecordProductPurchases(ctx, tx, transaction.UserID, productIDs, models.NanoTime{Time: completedAt})
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRecordProductPurchases")
+	}
+	return err
+}
+
 func (q *transactionService) CompleteTransaction(
 	ctx context.Context,
 	request *models.Transaction,
@@ -1508,6 +1534,10 @@ func (q *transactionService) CompleteTransaction(
 	response, err := q.transactionRepository.UpdateTransaction(ctx, tx, request)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateTransaction")
+		return nil, err
+	}
+	if err = q.recordPurchases(ctx, tx, request, now); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRecordPurchases")
 		return nil, err
 	}
 	if buyer, ok := mapBuyers[response.UserID]; ok && buyer.ReferrerID == nil && response.ReferrerID != nil {
@@ -1672,6 +1702,10 @@ func (q *transactionService) AutoCompleteTransactions(ctx context.Context) error
 		response, err := q.transactionRepository.UpdateTransaction(ctx, tx, transaction)
 		if err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateTransaction")
+			return err
+		}
+		if err = q.recordPurchases(ctx, tx, transaction, now); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRecordPurchases")
 			return err
 		}
 		for _, event := range []models.TransactionEvent{models.TransactionEventCompleted, models.TransactionEventAutoCompleted} {
