@@ -51,6 +51,7 @@ func (q *searchController) Mount(r fiber.Router) {
 	buyerKeyAuth := middlewares.KeyAuthMiddleware(models.RoleBuyer, q.userService, q.jsonWebTokenService)
 	r.Group("/v1/buyer/histories", buyerKeyAuth).
 		Get("", q.V1BuyerHistoryIndex).
+		Post("", q.V1BuyerHistoryCreate).
 		Delete("", q.V1BuyerHistoryClear).
 		Delete("/:id", q.V1BuyerHistoryDelete)
 }
@@ -73,6 +74,35 @@ func (q *searchController) V1BuyerHistoryIndex(c fiber.Ctx) (err error) {
 	return helper.NewResponse(fiber.StatusOK).
 		SetData(map[string]any{"rows": rows}).
 		JSON(c)
+}
+
+// V1BuyerHistoryCreate keeps a search the signed-in buyer submitted ({"keyword": "..."}, normalized; 400 when blank)
+// in their history, and answers their history as V1BuyerHistoryIndex
+func (q *searchController) V1BuyerHistoryCreate(c fiber.Ctx) (err error) {
+	ctx := c.Context()
+	ctxt := "SearchController-V1BuyerHistoryCreate"
+	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
+	var request struct {
+		Keyword string `json:"keyword"`
+	}
+	if err = c.Bind().Body(&request); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBody")
+		return helper.NewResponse(fiber.StatusBadRequest).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if models.NormalizeProductKeyword(request.Keyword) == "" {
+		return helper.NewResponse(fiber.StatusBadRequest).
+			SetMessage("keyword: is required").
+			JSON(c)
+	}
+	if err = q.searchService.RecordSearchHistory(ctx, currentUser.ID, request.Keyword); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRecordSearchHistory")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	return q.V1BuyerHistoryIndex(c)
 }
 
 // V1BuyerHistoryClear deletes every search of the signed-in buyer

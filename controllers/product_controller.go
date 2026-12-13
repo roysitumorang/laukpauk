@@ -776,8 +776,8 @@ func (q *productController) V1BuyerIndex(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	// a signed-in buyer (an optional JWT) sees familiar products first in the relevance order, and their searches
-	// go to their search history
+	// a signed-in buyer (an optional JWT) sees familiar products first in the relevance order (the search history
+	// is kept by POST /v1/buyer/search_histories: the app searches while the buyer types)
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	if currentUser != nil && slices.ContainsFunc(request.Sortings, func(s models.Sorting) bool {
 		return s.Field == models.SortingFieldRelevance
@@ -788,10 +788,6 @@ func (q *productController) V1BuyerIndex(c fiber.Ctx) (err error) {
 				SetMessage(err.Error()).
 				JSON(c)
 		}
-	}
-	if currentUser != nil && request.Keyword != "" && request.NextRowNo == nil {
-		// failing to keep it doesn't fail the search
-		_ = q.searchService.RecordSearchHistory(ctx, currentUser.ID, request.Keyword)
 	}
 	infiniteScroll, err := q.productService.InfiniteScrollProducts(
 		ctx,
