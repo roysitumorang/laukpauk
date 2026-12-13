@@ -25,6 +25,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 - [CartApi](#cartapi) (2)
 - [CheckoutApi](#checkoutapi) (1)
 - [DeliveryApi](#deliveryapi) (3)
+- [GiftApi](#giftapi) (1)
 - [HomeApi](#homeapi) (5)
 - [NotificationApi](#notificationapi) (4)
 - [PaymentApi](#paymentapi) (2)
@@ -117,6 +118,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 | PUT | `buyer/users/me` | yes | `UserApi.updateMe` |
 | GET | `buyer/vouchers` | yes | `VoucherApi.buyerVouchers` |
 | GET | `buyer/vouchers/{id}` | yes | `VoucherApi.buyerVoucher` |
+| GET | `buyer/gifts` | yes | `GiftApi.buyerGifts` |
 
 ## AccountApi
 
@@ -734,6 +736,8 @@ App method: `CartApi.buyerCart`.
 
 The signed-in buyer's cart. The Keranjang screen shows it (signed out: an empty cart without a request), the header badge shows its `quantity`, and every change ("Beli" on the product detail, a new quantity, delete, "Bersihkan Keranjang") reads it before `POST buyer/cart`. Each item carries its product variant's attributes. The app shows `product_photo`, `product_name` (opens the product `product_id`), `quantity` and `stock_unit`, the unit price — `sale_price` when `quantity` ≥ `discount_minimum_quantity` and there is a discount (`selling_price` struck through), otherwise `selling_price` — the line total (unit price × quantity), and a warning when `product_ready_stock` is false; the subtotal is the sum of the line totals. A buyer without a cart gets an empty one (all-zero `id`, no `items`).
 
+`gift` is the gift the cart reached (`gift_id` its id), or null. The backend checks it on every `POST buyer/cart`, as the legacy backend did: a cart without a gift gets the oldest gift valid now whose `minimum_purchase` its shopping cost reaches; a cart's gift stays while the cost still reaches it and it is still valid, otherwise it goes (another one only at the next change). The order takes the cart's gift. While `gift_enabled` of `GET buyer/setting` is false, carts neither get nor show one. Keranjang shows it under the items as "Kamu dapat hadiah": its `photo_url` (a gift icon when null), `name` and `description`.
+
 Request:
 
 ```http
@@ -774,7 +778,20 @@ Response (`CartResponses.BuyerCartEnvelope`):
         "description": "string",
         "quantity": 3
       }
-    ]
+    ],
+    "gift_id": "string",
+    "gift": {
+      "id": "string",
+      "record_status": 0,
+      "name": "Payung Lipat",
+      "photo": "payung.webp",
+      "photo_url": "https://sadia.id/images/payung.webp",
+      "description": "Untuk musim hujan",
+      "minimum_purchase": 150000,
+      "valid_from": "2026-12-01T00:00:00+07:00",
+      "valid_until": "2026-12-31T23:59:59+07:00",
+      "quota": 25
+    }
   }
 }
 ```
@@ -951,6 +968,51 @@ Response (`DeliveryResponses.PlaceSearch`):
       "address": "Jl. Pasar Baru, Jakarta",
       "latitude": "-6.1659849",
       "longitude": "106.8285261"
+    }
+  ]
+}
+```
+
+## GiftApi
+
+### `GET buyer/gifts`
+
+App method: `GiftApi.buyerGifts`.
+
+The home page's gift alert (legacy `GiftAlert`): once per app launch, 3 seconds after Beranda shows, a signed-in buyer sees the gifts valid now in a dialog, one page per gift (`photo_url` or a gift icon, `name`, `description`, "Belanja minimal" `minimum_purchase`), closed with "Tutup". Nothing shows when `data` is empty. The gifts are those valid now (`valid_from` ≤ now ≤ `valid_until`), the lowest `minimum_purchase` first; `[]` while `gift_enabled` is false. `GET buyer/gifts/{id}` answers one of them (404 otherwise); the app doesn't call it.
+
+Request:
+
+```http
+GET buyer/gifts
+Authorization: Bearer <JWT>
+```
+
+Response (`GiftResponses.Gifts`):
+
+```json
+{
+  "status_code": 200,
+  "status": "OK",
+  "message": "",
+  "data": [
+    {
+      "id": "string",
+      "record_status": 0,
+      "name": "Payung Lipat",
+      "photo": null,
+      "photo_url": null,
+      "description": "Untuk musim hujan",
+      "minimum_purchase": 150000,
+      "valid_from": "2026-12-01T00:00:00+07:00",
+      "valid_until": "2026-12-31T23:59:59+07:00",
+      "quota": 25,
+      "created_by": "string",
+      "created_at": "2026-11-30T10:00:00+07:00",
+      "updated_by": "string",
+      "updated_at": "2026-11-30T10:00:00+07:00",
+      "deleted_by": null,
+      "deleted_at": null
     }
   ]
 }
@@ -2117,7 +2179,7 @@ The store settings (no sign-in needed). Checkout's delivery cost is `distance_km
 - `referral_points_enabled` and `referrer_points_amount`: the points a referral code earns its owner, shown on Akun and Kode Referal.
 - `referee_points`: the friend's points, named in the share text only when above 0.
 
-The app reads those, `voucher_enabled`, `delivery_cost_per_km` and `delivery_max_distance_km`.
+The app reads those, `voucher_enabled`, `delivery_cost_per_km` and `delivery_max_distance_km`. `gift_enabled` tells whether carts get gifts; the app doesn't need it, as the backend then answers no gift.
 
 Request:
 
@@ -2136,6 +2198,7 @@ Response (`SettingResponses.Buyer`):
     "vacation_mode": false,
     "vacation_end_date": null,
     "voucher_enabled": true,
+    "gift_enabled": false,
     "referral_points_enabled": true,
     "referral_points_minimum_shopping_cost": 60000,
     "referrer_points_amount": 25000,
@@ -2222,6 +2285,11 @@ Response (`BuyerTransactionResponses.Page`):
         "payment_status": 1,
         "created_at": "2026-11-25T21:00:00+07:00",
         "cancellation_reason": null,
+        "gift_id": "string",
+        "gift_name": "Payung Lipat",
+        "gift_description": "Untuk musim hujan",
+        "gift_photo": "payung.webp",
+        "gift_photo_url": "https://sadia.id/images/payung.webp",
         "revised_payment_amount": 45000,
         "revision_refund": 5000,
         "cancellation_refund": 0,
@@ -2258,7 +2326,7 @@ The next page, requested as is when the list is scrolled to the end. Same respon
 
 App method: `TransactionApi.buyerTransaction`.
 
-"Detail Transaksi" and its "Daftar Belanjaan" (also opened from the order success screen), and Repeat Order ("Pesan Lagi" on a completed or cancelled order, in Pesanan Saya and Detail Transaksi; it replaced `Transaksi/belanjaUlang`, the cancelled order's "Belanja Ulang"), which shows its `reference_number` and, for each item with a `product_variant_id`, the name, `quantity`, `stock_unit`, `subtotal` and `buyer_note`; "Masukkan ke keranjang" adds those items with `POST buyer/cart` ([laukpauk-mobile#85](https://github.com/roysitumorang/laukpauk-mobile/pull/85), [#86](https://github.com/roysitumorang/laukpauk-mobile/pull/86)). Detail Transaksi shows the status, `reference_number`, `payment_channel_name`, `buyer_note`, `delivery_street_address` (+ `delivery_street_address_note`), the delivery day and time, and the breakdown: items total (`shopping_cost`), the voucher on the shopping or delivery cost (`voucher_type`), points, wallet, delivery cost, `payment_amount`, and when different the revised total and `revision_refund` ("Selisih Revisi ke Dompet": what the seller's revisions took off, credited to the wallet when the order completes); while unpaid also `payment_virtual_account_number` and `payment_due_date`. Cancelled orders show `cancellation_reason`, and what the cancellation gave back: `cancellation_refund` ("Dana dikembalikan ke dompet": the payment when paid, plus the wallet the order used) and `points_refund` ("Poin dikembalikan"), saved on the order when it is cancelled, with the wallet and points history rows they add up to, so they match Histori Dompet and Histori Poin; the box is hidden when both are 0. Each item shows its name, quantity and unit, `revised_subtotal` (struck through when `out_of_stock`), the revised quantity when it changed, and the buyer's and seller's notes. `404` shows "not found".
+"Detail Transaksi" and its "Daftar Belanjaan" (also opened from the order success screen), and Repeat Order ("Pesan Lagi" on a completed or cancelled order, in Pesanan Saya and Detail Transaksi; it replaced `Transaksi/belanjaUlang`, the cancelled order's "Belanja Ulang"), which shows its `reference_number` and, for each item with a `product_variant_id`, the name, `quantity`, `stock_unit`, `subtotal` and `buyer_note`; "Masukkan ke keranjang" adds those items with `POST buyer/cart` ([laukpauk-mobile#85](https://github.com/roysitumorang/laukpauk-mobile/pull/85), [#86](https://github.com/roysitumorang/laukpauk-mobile/pull/86)). Detail Transaksi shows the status, `reference_number`, `payment_channel_name`, `buyer_note`, the gift that came with the order under "Hadiah" (`gift_photo_url` or a gift icon, `gift_name`, `gift_description`; a copy taken from the cart at checkout, hidden when `gift_name` is null), `delivery_street_address` (+ `delivery_street_address_note`), the delivery day and time, and the breakdown: items total (`shopping_cost`), the voucher on the shopping or delivery cost (`voucher_type`), points, wallet, delivery cost, `payment_amount`, and when different the revised total and `revision_refund` ("Selisih Revisi ke Dompet": what the seller's revisions took off, credited to the wallet when the order completes); while unpaid also `payment_virtual_account_number` and `payment_due_date`. Cancelled orders show `cancellation_reason`, and what the cancellation gave back: `cancellation_refund` ("Dana dikembalikan ke dompet": the payment when paid, plus the wallet the order used) and `points_refund` ("Poin dikembalikan"), saved on the order when it is cancelled, with the wallet and points history rows they add up to, so they match Histori Dompet and Histori Poin; the box is hidden when both are 0. Each item shows its name, quantity and unit, `revised_subtotal` (struck through when `out_of_stock`), the revised quantity when it changed, and the buyer's and seller's notes. `404` shows "not found".
 
 Request:
 
