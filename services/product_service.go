@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/roysitumorang/laukpauk/helper"
@@ -12,6 +13,10 @@ import (
 )
 
 type ProductService interface {
+	FindSimilarProducts(
+		ctx context.Context,
+		product *models.Product,
+	) ([]*models.Product, error)
 	FindProducts(
 		ctx context.Context,
 		request *models.ProductFilter,
@@ -48,18 +53,80 @@ type ProductService interface {
 }
 
 type productService struct {
-	productRepository       repositories.ProductRepository
-	searchSynonymRepository repositories.SearchSynonymRepository
+	productRepository          repositories.ProductRepository
+	searchSynonymRepository    repositories.SearchSynonymRepository
+	productEmbeddingRepository repositories.ProductEmbeddingRepository
 }
 
 func NewProductService(
 	productRepository repositories.ProductRepository,
 	searchSynonymRepository repositories.SearchSynonymRepository,
+	productEmbeddingRepository repositories.ProductEmbeddingRepository,
 ) ProductService {
 	return &productService{
-		productRepository:       productRepository,
-		searchSynonymRepository: searchSynonymRepository,
+		productRepository:          productRepository,
+		searchSynonymRepository:    searchSynonymRepository,
+		productEmbeddingRepository: productEmbeddingRepository,
 	}
+}
+
+// FindSimilarProducts answers up to models.SimilarProductsLimit active, ready-stock products for the detail of
+// product ("Produk Serupa"): its similar products (product_similarities) in their order, then, when fewer, the newest
+// of its category
+func (q *productService) FindSimilarProducts(
+	ctx context.Context,
+	product *models.Product,
+) ([]*models.Product, error) {
+	ctxt := "ProductService-FindSimilarProducts"
+	similarIDs, err := q.productEmbeddingRepository.FindSimilarProductIDs(ctx, product.ID)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSimilarProductIDs")
+		return nil, err
+	}
+	var response []*models.Product
+	if len(similarIDs) > 0 {
+		similar, _, _, err := q.productRepository.FindProducts(
+			ctx,
+			models.NewProductFilter().
+				WithRecordStatuses(models.RecordStatusActive).
+				WithReadyStock(new(true)).
+				WithProductIDs(similarIDs...),
+		)
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProducts")
+			return nil, err
+		}
+		byID := make(map[uuid.UUID]*models.Product, len(similar))
+		for _, item := range similar {
+			byID[item.ID] = item
+		}
+		for _, similarID := range similarIDs {
+			if item, ok := byID[similarID]; ok && len(response) < models.SimilarProductsLimit {
+				response = append(response, item)
+			}
+		}
+	}
+	if len(response) < models.SimilarProductsLimit {
+		excludedIDs := []uuid.UUID{product.ID}
+		for _, item := range response {
+			excludedIDs = append(excludedIDs, item.ID)
+		}
+		sameCategory, _, _, err := q.productRepository.FindProducts(
+			ctx,
+			models.NewProductFilter().
+				WithRecordStatuses(models.RecordStatusActive).
+				WithReadyStock(new(true)).
+				WithProductCategoryIDs(product.ProductCategoryID).
+				WithExcludedProductIDs(excludedIDs...).
+				WithLimit(int64(models.SimilarProductsLimit-len(response))),
+		)
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProducts")
+			return nil, err
+		}
+		response = append(response, sameCategory...)
+	}
+	return response, nil
 }
 
 // withKeywordVariants adds the synonyms of the request's keyword (see models.ProductKeywordVariants)

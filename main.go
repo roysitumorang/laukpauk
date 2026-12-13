@@ -133,6 +133,26 @@ func main() {
 							return err
 						}
 						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("cron: entry added with ID %d", entryID), ctxt, "")
+						// products whose text changed are embedded, then the similar products refreshed
+						if entryID, err = c.AddFunc("* * * * *", func() {
+							if _, err := service.ProductEmbeddingService.EmbedProducts(ctx); err != nil {
+								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrEmbedProducts")
+							}
+						}); err != nil {
+							helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrAddFunc")
+							return err
+						}
+						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("cron: entry added with ID %d", entryID), ctxt, "")
+						// products (de)activated or back in the catalog enter the similar products of the others
+						if entryID, err = c.AddFunc("15 2 * * *", func() {
+							if err := service.ProductEmbeddingService.RefreshSimilarities(ctx); err != nil {
+								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRefreshSimilarities")
+							}
+						}); err != nil {
+							helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrAddFunc")
+							return err
+						}
+						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("cron: entry added with ID %d", entryID), ctxt, "")
 						if entryID, err = c.AddFunc("* * * * *", func() {
 							if _, err := service.JsonWebTokenService.AutoDeleteExpiredJsonWebTokens(ctx); err != nil {
 								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAutoDeleteExpiredJsonWebTokens")
@@ -239,6 +259,55 @@ func main() {
 						return err
 					}
 					helper.Log(ctx, slog.LevelInfo, helper.Sprintf("deleted accounts: %d number hashes, %d notifications, %d messages, %d orders cleared", cleanup.MobilePhoneHashes, cleanup.Notifications, cleanup.Messages, cleanup.Transactions), ctxt, "")
+					return nil
+				},
+			}, {
+				Name:  "product",
+				Usage: "product embed|reembed|similar: embed the products whose text changed (also every minute) | embed every product again, after EMBEDDING_MODEL changed | recompute the similar products (also daily)",
+				Action: func(ctx context.Context, cmd *cli.Command) error {
+					action := cmd.Args().First()
+					if action != "embed" && action != "reembed" && action != "similar" {
+						return errors.New("requires a parameter: embed | reembed | similar")
+					}
+					now := time.Now()
+					if err := helper.InitHelper(); err != nil {
+						helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrInitHelper")
+						return err
+					}
+					service, err := router.MakeHandler(ctx)
+					if err != nil {
+						helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrMakeHandler")
+						return err
+					}
+					if action == "similar" {
+						if err = service.ProductEmbeddingService.RefreshSimilarities(ctx); err != nil {
+							helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRefreshSimilarities")
+							return err
+						}
+						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("similar products refreshed in %s", time.Since(now).String()), ctxt, "")
+						return nil
+					}
+					if action == "reembed" {
+						count, err := service.ProductEmbeddingService.ResetProductEmbeddings(ctx)
+						if err != nil {
+							helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrResetProductEmbeddings")
+							return err
+						}
+						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("%d products to embed again", count), ctxt, "")
+					}
+					// a command embeds the whole backlog, batch after batch
+					var total int
+					for {
+						embedded, err := service.ProductEmbeddingService.EmbedProducts(ctx)
+						if err != nil {
+							helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrEmbedProducts")
+							return err
+						}
+						if total += embedded; embedded == 0 {
+							break
+						}
+					}
+					helper.Log(ctx, slog.LevelInfo, helper.Sprintf("%d products embedded in %s", total, time.Since(now).String()), ctxt, "")
 					return nil
 				},
 			}, {

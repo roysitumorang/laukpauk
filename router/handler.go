@@ -1,6 +1,7 @@
 package router
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -46,6 +47,7 @@ type Service struct {
 	VoucherService            services.VoucherService
 	PointEarningCapService    services.PointEarningCapService
 	SearchService             services.SearchService
+	ProductEmbeddingService   services.ProductEmbeddingService
 	PointSpendingCapService   services.PointSpendingCapService
 	TransactionService        services.TransactionService
 	JsonWebTokenService       services.JsonWebTokenService
@@ -129,6 +131,18 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		os.Getenv("GOOGLE_API_KEY"),
 		externalApiCallTimeoutDuration,
 	)
+	// the self-hosted embedding model for similar products; none without EMBEDDING_API_ENDPOINT
+	var embeddingClient *externals.EmbeddingClient
+	if endpoint := os.Getenv("EMBEDDING_API_ENDPOINT"); endpoint != "" {
+		// a batch on a CPU takes longer than other calls: EMBEDDING_TIMEOUT_DURATION, else a minute
+		embeddingTimeoutDuration, _ := time.ParseDuration(os.Getenv("EMBEDDING_TIMEOUT_DURATION"))
+		embeddingClient = externals.NewEmbeddingClient(
+			endpoint,
+			cmp.Or(os.Getenv("EMBEDDING_MODEL"), "embeddinggemma"),
+			os.Getenv("EMBEDDING_API_KEY"),
+			cmp.Or(embeddingTimeoutDuration, time.Minute),
+		)
+	}
 	routesApiClient := externals.NewRoutesApiClient(
 		os.Getenv("ROUTES_API_ENDPOINT"),
 		os.Getenv("GOOGLE_API_KEY"),
@@ -211,6 +225,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 	photoRepository := repositories.NewPhotoRepository(dbRead, dbWrite)
 	searchSynonymRepository := repositories.NewSearchSynonymRepository(dbRead, dbWrite)
 	searchMissRepository := repositories.NewSearchMissRepository(dbRead, dbWrite)
+	productEmbeddingRepository := repositories.NewProductEmbeddingRepository(dbRead, dbWrite)
 	userService := services.NewUserService(userRepository)
 	accountDeletionService := services.NewAccountDeletionService(
 		userRepository,
@@ -224,7 +239,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		messageRepository,
 	)
 	productCategoryService := services.NewProductCategoryService(productCategoryRepository)
-	productService := services.NewProductService(productRepository, searchSynonymRepository)
+	productService := services.NewProductService(productRepository, searchSynonymRepository, productEmbeddingRepository)
 	productVariantService := services.NewProductVariantService(productVariantRepository, productRepository, promotionItemRepository)
 	messageService := services.NewMessageService(
 		messageRepository,
@@ -290,6 +305,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 	promotionService := services.NewPromotionService(promotionRepository, promotionItemRepository, productVariantRepository, promotionItemBuyerRepository)
 	photoService := services.NewPhotoService(photoRepository)
 	searchService := services.NewSearchService(searchSynonymRepository, searchMissRepository)
+	productEmbeddingService := services.NewProductEmbeddingService(embeddingClient, productRepository, productEmbeddingRepository)
 	return &Service{
 		DbWrite:                   dbWrite,
 		Migrator:                  migrator,
@@ -330,6 +346,7 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		ContentService:            services.NewContentService(contentRepository, contentItemRepository, productRepository),
 		PhotoService:              photoService,
 		SearchService:             searchService,
+		ProductEmbeddingService:   productEmbeddingService,
 	}, nil
 }
 

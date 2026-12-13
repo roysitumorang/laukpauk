@@ -65,8 +65,11 @@ type Product struct {
 	DeletedAt           *NanoTime         `json:"deleted_at"`
 	DeletionReason      *string           `json:"deletion_reason"`
 	Variants            []*ProductVariant `json:"variants"`
-	// buyer product detail only: up to 10 other ready-stock products of the same category
+	// buyer product detail only ("Produk Serupa"): up to 10 active, ready-stock products most similar to this one
+	// (product_similarities), then of its category when fewer
 	OtherProducts []*Product `json:"other_products,omitempty"`
+	// the hash of the text to embed (products.embedding_text_hash), for ProductEmbeddingService only
+	EmbeddingTextHash string `json:"-"`
 }
 
 func (q *Product) Validate() error {

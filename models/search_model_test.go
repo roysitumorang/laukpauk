@@ -53,3 +53,16 @@ func TestSearchSynonymValidate(t *testing.T) {
 		t.Error("a 4-word entry accepted")
 	}
 }
+
+func TestVectorLiteral(t *testing.T) {
+	if got := VectorLiteral([]float32{0.5, -1, 0.125}); got != "[0.5,-1,0.125]" {
+		t.Errorf("VectorLiteral = %s", got)
+	}
+}
+
+func TestProductEmbeddingText(t *testing.T) {
+	got := ProductEmbeddingText(&Product{Name: "Bayam", ProductCategoryName: "Sayuran", Description: "Segar"})
+	if got != "title: Bayam | text: Sayuran. Segar" {
+		t.Errorf("ProductEmbeddingText = %s", got)
+	}
+}

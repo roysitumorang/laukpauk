@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"uuid"
 
 	"github.com/govalues/decimal"
 	"github.com/jackc/pgerrcode"
@@ -26,6 +27,27 @@ const productNameSimilarityThreshold = "0.5"
 var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 
 type ProductRepository interface {
+	// FindProductsToEmbed answers up to limit active products whose text changed since they were last embedded (or
+	// never were), with their EmbeddingTextHash
+	FindProductsToEmbed(
+		ctx context.Context,
+		limit int64,
+	) ([]*models.Product, error)
+	// MarkProductEmbedded records that the text of hash embeddingTextHash was embedded
+	MarkProductEmbedded(
+		ctx context.Context,
+		tx pgx.Tx,
+		productID uuid.UUID,
+		embeddingTextHash string,
+	) error
+	// ResetProductEmbeddings marks every product to embed again (another model)
+	ResetProductEmbeddings(
+		ctx context.Context,
+	) (int64, error)
+	// FindActiveProductCategoryIDs answers the category of every active product
+	FindActiveProductCategoryIDs(
+		ctx context.Context,
+	) (map[uuid.UUID]uuid.UUID, error)
 	FindProducts(
 		ctx context.Context,
 		request *models.ProductFilter,
@@ -936,4 +958,115 @@ func (q *productRepository) buildCondition(request *models.ProductFilter, sb *st
 		condition = sb.String()
 	}
 	return
+}
+
+func (q *productRepository) FindProductsToEmbed(
+	ctx context.Context,
+	limit int64,
+) ([]*models.Product, error) {
+	ctxt := "ProductRepository-FindProductsToEmbed"
+	rows, err := q.dbRead.Query(
+		ctx,
+		`SELECT
+			id
+			, product_category_id
+			, product_category_name
+			, name
+			, description
+			, embedding_text_hash
+		FROM products
+		WHERE embedded_text_hash <> embedding_text_hash
+			AND record_status = $1
+		ORDER BY id
+		LIMIT $2`,
+		models.RecordStatusActive,
+		limit,
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, err
+	}
+	defer rows.Close()
+	var response []*models.Product
+	for rows.Next() {
+		var product models.Product
+		if err = rows.Scan(
+			&product.ID,
+			&product.ProductCategoryID,
+			&product.ProductCategoryName,
+			&product.Name,
+			&product.Description,
+			&product.EmbeddingTextHash,
+		); err != nil {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			return nil, err
+		}
+		response = append(response, &product)
+	}
+	if err = rows.Err(); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
+		return nil, err
+	}
+	return response, nil
+}
+
+func (q *productRepository) MarkProductEmbedded(
+	ctx context.Context,
+	tx pgx.Tx,
+	productID uuid.UUID,
+	embeddingTextHash string,
+) error {
+	ctxt := "ProductRepository-MarkProductEmbedded"
+	if _, err := tx.Exec(
+		ctx,
+		"UPDATE products SET embedded_text_hash = $1 WHERE id = $2",
+		embeddingTextHash,
+		productID,
+	); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+		return err
+	}
+	return nil
+}
+
+func (q *productRepository) ResetProductEmbeddings(
+	ctx context.Context,
+) (int64, error) {
+	ctxt := "ProductRepository-ResetProductEmbeddings"
+	tag, err := q.dbWrite.Exec(ctx, "UPDATE products SET embedded_text_hash = '' WHERE embedded_text_hash <> ''")
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+		return 0, err
+	}
+	return tag.RowsAffected(), nil
+}
+
+func (q *productRepository) FindActiveProductCategoryIDs(
+	ctx context.Context,
+) (map[uuid.UUID]uuid.UUID, error) {
+	ctxt := "ProductRepository-FindActiveProductCategoryIDs"
+	rows, err := q.dbRead.Query(
+		ctx,
+		"SELECT id, product_category_id FROM products WHERE record_status = $1",
+		models.RecordStatusActive,
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, err
+	}
+	defer rows.Close()
+	response := map[uuid.UUID]uuid.UUID{}
+	for rows.Next() {
+		var productID, productCategoryID uuid.UUID
+		if err = rows.Scan(&productID, &productCategoryID); err != nil {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			return nil, err
+		}
+		response[productID] = productCategoryID
+	}
+	if err = rows.Err(); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
+		return nil, err
+	}
+	return response, nil
 }

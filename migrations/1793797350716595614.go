@@ -44,6 +44,12 @@ func init() {
 						|| setweight(to_tsvector('indonesian', product_category_name), 'B')
 						|| setweight(to_tsvector('indonesian', description), 'C')
 					) STORED
+					-- similar products (see ProductEmbeddingService): a hash of the text embedded (name, category and
+					-- description), and the hash of the text last embedded; they differ until the product is embedded
+					, embedding_text_hash text COLLATE "C" GENERATED ALWAYS AS (
+						md5((name COLLATE "C") || '|' || (product_category_name COLLATE "C") || '|' || description)
+					) STORED
+					, embedded_text_hash text COLLATE "C" NOT NULL DEFAULT ''
 				);`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
@@ -136,6 +142,14 @@ func init() {
 			if _, err = tx.Exec(
 				ctx,
 				`CREATE INDEX products_lowest_selling_price_idx ON products (lowest_selling_price);`,
+			); err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+				return
+			}
+			if _, err = tx.Exec(
+				ctx,
+				// the products to embed (again)
+				`CREATE INDEX products_embedding_stale_idx ON products (id) WHERE embedded_text_hash <> embedding_text_hash;`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 			}
