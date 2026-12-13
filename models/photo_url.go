@@ -111,6 +111,11 @@ func (q RecipeItem) MarshalJSONTo(encoder *jsontext.Encoder) error {
 	return writeWithURLs(encoder, base(q), "product_photo_url", helper.PhotoURL(q.ProductPhoto))
 }
 
+func (q VoucherExcludedProduct) MarshalJSONTo(encoder *jsontext.Encoder) error {
+	type base VoucherExcludedProduct
+	return writeWithURLs(encoder, base(q), "product_photo_url", helper.PhotoURL(q.ProductPhoto))
+}
+
 func (q TransactionItem) MarshalJSONTo(encoder *jsontext.Encoder) error {
 	type base TransactionItem
 	return writeWithURLs(encoder, base(q), "product_photo_url", helper.PhotoURL(q.ProductPhoto))

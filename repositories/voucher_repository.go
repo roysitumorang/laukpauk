@@ -143,6 +143,7 @@ func (q *voucherRepository) FindVouchers(
 			, discount
 			, minimum_purchase
 			, quota_per_buyer
+			, excluded_products_count
 			, effective_start_time
 			, effective_end_time
 			, effective_start_date
@@ -189,6 +190,7 @@ func (q *voucherRepository) FindVouchers(
 			&voucher.Discount,
 			&voucher.MinimumPurchase,
 			&voucher.QuotaPerBuyer,
+			&voucher.ExcludedProductsCount,
 			&voucher.EffectiveStartTime,
 			&voucher.EffectiveEndTime,
 			&voucher.EffectiveStartDate,
@@ -284,6 +286,7 @@ func (q *voucherRepository) FindVoucher(
 			, discount
 			, minimum_purchase
 			, quota_per_buyer
+			, excluded_products_count
 			, effective_start_time
 			, effective_end_time
 			, effective_start_date
@@ -313,6 +316,7 @@ func (q *voucherRepository) FindVoucher(
 		&response.Discount,
 		&response.MinimumPurchase,
 		&response.QuotaPerBuyer,
+		&response.ExcludedProductsCount,
 		&response.EffectiveStartTime,
 		&response.EffectiveEndTime,
 		&response.EffectiveStartDate,
@@ -383,6 +387,7 @@ func (q *voucherRepository) CreateVoucher(
 			, discount
 			, minimum_purchase
 			, quota_per_buyer
+			, excluded_products_count
 			, effective_start_time
 			, effective_end_time
 			, effective_start_date
@@ -394,7 +399,7 @@ func (q *voucherRepository) CreateVoucher(
 			, updated_at
 		) VALUES (
 			$1, $2, $3, $4, $5, $6, $7, $8, $9,
-			$10, $11, $12, $13, $14, $15, $16, $17, $18
+			$10, $11, $12, $13, $14, $15, $16, $17, $18, $19
 		)
 		RETURNING id
 			, record_status
@@ -407,6 +412,7 @@ func (q *voucherRepository) CreateVoucher(
 			, discount
 			, minimum_purchase
 			, quota_per_buyer
+			, excluded_products_count
 			, effective_start_time
 			, effective_end_time
 			, effective_start_date
@@ -428,6 +434,7 @@ func (q *voucherRepository) CreateVoucher(
 		request.Discount,
 		request.MinimumPurchase,
 		request.QuotaPerBuyer,
+		request.ExcludedProductsCount,
 		request.EffectiveStartTime,
 		request.EffectiveEndTime,
 		request.EffectiveStartDate,
@@ -449,6 +456,7 @@ func (q *voucherRepository) CreateVoucher(
 		&response.Discount,
 		&response.MinimumPurchase,
 		&response.QuotaPerBuyer,
+		&response.ExcludedProductsCount,
 		&response.EffectiveStartTime,
 		&response.EffectiveEndTime,
 		&response.EffectiveStartDate,
@@ -495,6 +503,7 @@ func (q *voucherRepository) UpdateVoucher(
 			, discount
 			, minimum_purchase
 			, quota_per_buyer
+			, excluded_products_count
 			, effective_start_time
 			, effective_end_time
 			, effective_start_date
@@ -523,6 +532,7 @@ func (q *voucherRepository) UpdateVoucher(
 		&response.Discount,
 		&response.MinimumPurchase,
 		&response.QuotaPerBuyer,
+		&response.ExcludedProductsCount,
 		&response.EffectiveStartTime,
 		&response.EffectiveEndTime,
 		&response.EffectiveStartDate,
@@ -628,6 +638,13 @@ func (q *voucherRepository) UpdateVoucher(
 		}
 		_, _ = fmt.Fprintf(sb, " quota_per_buyer = $%d", n)
 	}
+	if response.ExcludedProductsCount != request.ExcludedProductsCount {
+		params = append(params, request.ExcludedProductsCount)
+		if n = len(params); n > 1 {
+			_, _ = sb.WriteString(",")
+		}
+		_, _ = fmt.Fprintf(sb, " excluded_products_count = $%d", n)
+	}
 	if !response.EffectiveStartTime.Equal(request.EffectiveStartTime.Time) {
 		params = append(params, request.EffectiveStartTime)
 		if n = len(params); n > 1 {
@@ -723,6 +740,7 @@ func (q *voucherRepository) UpdateVoucher(
 				, discount
 				, minimum_purchase
 				, quota_per_buyer
+				, excluded_products_count
 				, effective_start_time
 				, effective_end_time
 				, effective_start_date
@@ -749,6 +767,7 @@ func (q *voucherRepository) UpdateVoucher(
 			&response.Discount,
 			&response.MinimumPurchase,
 			&response.QuotaPerBuyer,
+			&response.ExcludedProductsCount,
 			&response.EffectiveStartTime,
 			&response.EffectiveEndTime,
 			&response.EffectiveStartDate,

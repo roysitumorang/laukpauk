@@ -853,7 +853,8 @@ func newInvoice(transaction *models.Transaction) *invoice {
 	} else if transaction.VoucherID != nil && transaction.VoucherType != nil && transaction.VoucherDiscount > 0 {
 		label, used := "Potongan voucher ongkir", min(transaction.VoucherDiscount, transaction.DeliveryEstimatedCost)
 		if *transaction.VoucherType == models.VoucherTypeShoppingCost {
-			label, used = "Potongan voucher belanja", min(transaction.VoucherDiscount, max(0, transaction.ShoppingCost-transaction.PromotionDiscount))
+			// at most the subtotal of the items the voucher applies to, as CalculateDiscount takes it
+			label, used = "Potongan voucher belanja", min(transaction.VoucherDiscount, max(0, transaction.ShoppingCost-transaction.PromotionDiscount), transaction.VoucherEligibleShoppingCost(false))
 		}
 		discounts += used
 		response.Totals = append(response.Totals, invoiceLine{Label: label, Amount: rupiah(-used)})
