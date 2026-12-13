@@ -54,16 +54,20 @@ SQL
 
 Valkey (or Redis) on `localhost:6379`: `REDIS_URL=redis://localhost:6379`.
 
-Push notifications and WhatsApp messages go through a job queue, picked by `JOB_QUEUE_DRIVER`:
+Push notifications and WhatsApp messages go through a job queue, picked by `JOB_QUEUE_DRIVER`. Either way a failed job runs again after 10s, 40s, 1m30s and 2m40s, and a job cut off by a stop or a crash runs again:
 
-- `postgres`: a `jobs` table in the database above, nothing else to install. A failed job runs again after 10s, 40s, 1m30s and 2m40s; after 5 attempts it stays in the table as failed for 7 days (`failed_at`, `last_error`).
-- `kafka` (the default when empty): Kafka as a single KRaft node is enough; with Docker, for example:
+- `postgres`: a `jobs` table in the database above, nothing else to install. After 5 attempts a job stays in the table as failed for 7 days (`failed_at`, `last_error`); a job claimed by a worker that stopped is due again after 5 minutes.
+- `kafka` (the default when empty): a failed job waits on the topics `job-retry-1` to `job-retry-4`; after 5 attempts it goes to `job-dead` (with `attempts` and `error`), kept for the broker's retention (7 days by default). Records are committed once handled, so the ones in hand at a stop are consumed again at the next start. Kafka as a single KRaft node is enough; with Docker, for example:
 
   ```sh
   docker run -d --name kafka --restart unless-stopped -p 9092:9092 apache/kafka:latest
   ```
 
-  `KAFKA_BROKERS=localhost:9092` (comma-separated for more brokers).
+  `KAFKA_BROKERS=localhost:9092` (comma-separated for more brokers). To look at the failed jobs:
+
+  ```sh
+  docker exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic job-dead --from-beginning
+  ```
 
 Switching is a restart. Before switching, let the old queue empty: jobs still in Kafka or in the `jobs` table aren't moved.
 

@@ -27,3 +27,12 @@ func TestJobPayload(t *testing.T) {
 		t.Errorf("Payload() = %+v", got)
 	}
 }
+
+func TestKafkaRetryTopic(t *testing.T) {
+	if got := KafkaRetryTopic(1); got != "job-retry-1" {
+		t.Errorf("KafkaRetryTopic(1) = %s", got)
+	}
+	if got := KafkaRetryTopic(JobMaxAttempts - 1); got != "job-retry-4" {
+		t.Errorf("KafkaRetryTopic(JobMaxAttempts-1) = %s", got)
+	}
+}

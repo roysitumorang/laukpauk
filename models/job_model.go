@@ -1,6 +1,7 @@
 package models
 
 import (
+	"strconv"
 	"time"
 	"uuid"
 )
@@ -24,6 +25,16 @@ const (
 	// JobFailedRetentionDays is how long a failed job stays in the table, to be looked into
 	JobFailedRetentionDays = 7
 )
+
+// The Kafka driver's retries: a job failed for the n-th time goes to KafkaRetryTopic(n), consumed JobRetryDelay(n)
+// after; after JobMaxAttempts it goes to KafkaDeadTopic, kept for the broker's retention (log.retention.hours, 7
+// days by default) and consumed by nobody.
+const KafkaDeadTopic = "job-dead"
+
+// KafkaRetryTopic is the topic of the jobs whose attempts-th run failed, 1 to JobMaxAttempts-1
+func KafkaRetryTopic(attempts int) string {
+	return "job-retry-" + strconv.Itoa(attempts)
+}
 
 // Job is a TopicPayload waiting in the jobs table
 type Job struct {
