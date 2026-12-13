@@ -172,6 +172,10 @@ func main() {
 							if _, err := service.SearchService.CleanUpSearchHistories(ctx); err != nil {
 								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCleanUpSearchHistories")
 							}
+							// and searches that found nothing, not repeated for 90 days (models.SearchMissRetentionDays)
+							if _, err := service.SearchService.CleanUpSearchMisses(ctx); err != nil {
+								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCleanUpSearchMisses")
+							}
 						}); err != nil {
 							helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrAddFunc")
 							return err
@@ -360,6 +364,36 @@ func main() {
 						}
 					}
 					helper.Log(ctx, slog.LevelInfo, helper.Sprintf("%d products embedded in %s", total, time.Since(now).String()), ctxt, "")
+					return nil
+				},
+			}, {
+				Name:  "search",
+				Usage: "search cleanup: delete buyers' searches not repeated for 12 months and searches that found nothing not repeated for 90 days (also daily)",
+				Action: func(ctx context.Context, cmd *cli.Command) error {
+					if cmd.Args().First() != "cleanup" {
+						return errors.New("requires a parameter: cleanup")
+					}
+					now := time.Now()
+					if err := helper.InitHelper(); err != nil {
+						helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrInitHelper")
+						return err
+					}
+					service, err := router.MakeHandler(ctx)
+					if err != nil {
+						helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrMakeHandler")
+						return err
+					}
+					histories, err := service.SearchService.CleanUpSearchHistories(ctx)
+					if err != nil {
+						helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCleanUpSearchHistories")
+						return err
+					}
+					misses, err := service.SearchService.CleanUpSearchMisses(ctx)
+					if err != nil {
+						helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCleanUpSearchMisses")
+						return err
+					}
+					helper.Log(ctx, slog.LevelInfo, helper.Sprintf("search cleanup: %d histories, %d misses deleted in %s", histories, misses, time.Since(now).String()), ctxt, "")
 					return nil
 				},
 			}, {

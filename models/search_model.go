@@ -271,6 +271,9 @@ func ProductKeywordPhrases(keyword string) []string {
 const (
 	// SearchHistoryRetentionMonths is how long a buyer's search is kept after its last search
 	SearchHistoryRetentionMonths = 12
+	// SearchMissRetentionDays is how long a search that found nothing stays in the seller's report after it was last
+	// searched: older ones were typos or one-offs nobody repeats
+	SearchMissRetentionDays = 90
 	// SearchHistoryLimit is how many of a buyer's last searches the app gets
 	SearchHistoryLimit = 20
 )
