@@ -29,7 +29,7 @@ func init() {
 					, product_variant_id UUID NOT NULL REFERENCES product_variants (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, stock_unit text NOT NULL COLLATE "case_insensitive"
 					, weight_in_grams bigint NOT NULL
-					, base_price bigint NOT NULL
+					, cost_price bigint NOT NULL
 					, selling_price bigint NOT NULL
 					, discount_type smallint NOT NULL
 					, discount_rate bigint NOT NULL

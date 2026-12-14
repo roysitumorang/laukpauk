@@ -58,7 +58,7 @@ type CartItem struct {
 	ProductPhoto            string       `json:"product_photo"`
 	ProductReadyStock       bool         `json:"product_ready_stock"`
 	StockUnit               string       `json:"stock_unit"`
-	BasePrice               int64        `json:"base_price,omitempty"`
+	CostPrice               int64        `json:"-"` // never answered: buyers see the cart
 	SellingPrice            int64        `json:"selling_price"`
 	DiscountType            DiscountType `json:"discount_type"`
 	DiscountTypeName        string       `json:"discount_type_name"`

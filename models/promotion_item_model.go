@@ -43,7 +43,7 @@ type PromotionItem struct {
 	ProductVariantID        uuid.UUID    `json:"product_variant_id"`
 	StockUnit               string       `json:"stock_unit"`
 	WeightInGrams           int64        `json:"weight_in_grams"`
-	BasePrice               int64        `json:"-"`
+	CostPrice               int64        `json:"-"`
 	SellingPrice            int64        `json:"selling_price"`
 	DiscountType            DiscountType `json:"discount_type"`
 	DiscountRate            int64        `json:"discount_rate"`
@@ -105,7 +105,7 @@ func (q *PromotionItem) SetProductVariant(productVariant *ProductVariant) error 
 	q.ProductReadyStock = productVariant.ProductReadyStock
 	q.StockUnit = productVariant.StockUnit
 	q.WeightInGrams = productVariant.WeightInGrams
-	q.BasePrice = productVariant.BasePrice
+	q.CostPrice = productVariant.CostPrice
 	q.SellingPrice = productVariant.SellingPrice
 	q.DiscountType = productVariant.DiscountType
 	q.DiscountRate = productVariant.DiscountRate

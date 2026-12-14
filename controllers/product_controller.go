@@ -185,11 +185,11 @@ func (q *productController) V1BuyerView(c fiber.Ctx) (err error) {
 		SendStatus(c)
 }
 
-// productHistoryResponse answers rows as {"rows": [...]}, without base prices
+// productHistoryResponse answers rows as {"rows": [...]}, without cost prices
 func (q *productController) productHistoryResponse(c fiber.Ctx, rows []*models.Product) error {
 	response := make([]any, len(rows))
 	for i, row := range rows {
-		row.HideBasePrices()
+		row.HideCostPrices()
 		response[i] = row
 	}
 	return helper.NewResponse(fiber.StatusOK).
@@ -822,7 +822,7 @@ func (q *productController) V1BuyerIndex(c fiber.Ctx) (err error) {
 	for i := range infiniteScroll.Rows {
 		row, ok := infiniteScroll.Rows[i].(*models.Product)
 		if ok {
-			row.HideBasePrices()
+			row.HideCostPrices()
 		}
 		infiniteScroll.Rows[i] = row
 	}
@@ -1033,11 +1033,11 @@ func (q *productController) V1BuyerShow(c fiber.Ctx) (err error) {
 			JSON(c)
 	}
 	for _, product := range boughtTogether {
-		product.HideBasePrices()
+		product.HideCostPrices()
 	}
 	response.BoughtTogether = boughtTogether
 	return helper.NewResponse(fiber.StatusOK).
-		SetData(response.HideBasePrices()).
+		SetData(response.HideCostPrices()).
 		JSON(c)
 }
 

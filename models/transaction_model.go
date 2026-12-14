@@ -195,7 +195,7 @@ type TransactionItem struct {
 	ProductName             string     `json:"product_name"`
 	ProductPhoto            string     `json:"product_photo"`
 	StockUnit               string     `json:"stock_unit"`
-	BasePrice               int64      `json:"-"`
+	CostPrice               int64      `json:"-"`
 	SellingPrice            int64      `json:"selling_price"`
 	DiscountMinimumQuantity int64      `json:"discount_minimum_quantity"`
 	DiscountAmount          int64      `json:"discount_amount"`

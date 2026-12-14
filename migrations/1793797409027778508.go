@@ -27,7 +27,7 @@ func init() {
 					, product_ready_stock bool NOT NULL
 					, stock_unit text NOT NULL COLLATE "case_insensitive"
 					, weight_in_grams bigint NOT NULL
-					, base_price bigint NOT NULL
+					, cost_price bigint NOT NULL
 					, selling_price bigint NOT NULL
 					, discount_type smallint NOT NULL
 					, discount_rate bigint NOT NULL

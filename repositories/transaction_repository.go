@@ -279,7 +279,7 @@ func (q *transactionRepository) FindTransactions(
 			, product_name
 			, product_photo
 			, stock_unit
-			, base_price
+			, cost_price
 			, selling_price
 			, discount_minimum_quantity
 			, discount_amount
@@ -420,7 +420,7 @@ func (q *transactionRepository) FindTransactions(
 			&transactionItem.ProductName,
 			&transactionItem.ProductPhoto,
 			&transactionItem.StockUnit,
-			&transactionItem.BasePrice,
+			&transactionItem.CostPrice,
 			&transactionItem.SellingPrice,
 			&transactionItem.DiscountMinimumQuantity,
 			&transactionItem.DiscountAmount,
@@ -673,7 +673,7 @@ func (q *transactionRepository) findTransaction(
 			, product_name
 			, product_photo
 			, stock_unit
-			, base_price
+			, cost_price
 			, selling_price
 			, discount_minimum_quantity
 			, discount_amount
@@ -710,7 +710,7 @@ func (q *transactionRepository) findTransaction(
 			&transactionItem.ProductName,
 			&transactionItem.ProductPhoto,
 			&transactionItem.StockUnit,
-			&transactionItem.BasePrice,
+			&transactionItem.CostPrice,
 			&transactionItem.SellingPrice,
 			&transactionItem.DiscountMinimumQuantity,
 			&transactionItem.DiscountAmount,
@@ -1052,7 +1052,7 @@ func (q *transactionRepository) CreateTransaction(
 			, product_name
 			, product_photo
 			, stock_unit
-			, base_price
+			, cost_price
 			, selling_price
 			, discount_minimum_quantity
 			, discount_amount
@@ -1078,7 +1078,7 @@ func (q *transactionRepository) CreateTransaction(
 			&requestItem.ProductName,
 			&requestItem.ProductPhoto,
 			&requestItem.StockUnit,
-			&requestItem.BasePrice,
+			&requestItem.CostPrice,
 			&requestItem.SellingPrice,
 			&requestItem.DiscountMinimumQuantity,
 			&requestItem.DiscountAmount,
@@ -1110,7 +1110,7 @@ func (q *transactionRepository) CreateTransaction(
 			, product_name
 			, product_photo
 			, stock_unit
-			, base_price
+			, cost_price
 			, selling_price
 			, discount_minimum_quantity
 			, discount_amount
@@ -1144,7 +1144,7 @@ func (q *transactionRepository) CreateTransaction(
 			&transactionItem.ProductName,
 			&transactionItem.ProductPhoto,
 			&transactionItem.StockUnit,
-			&transactionItem.BasePrice,
+			&transactionItem.CostPrice,
 			&transactionItem.SellingPrice,
 			&transactionItem.DiscountMinimumQuantity,
 			&transactionItem.DiscountAmount,
@@ -1803,7 +1803,7 @@ func (q *transactionRepository) UpdateTransaction(
 				, product_name
 				, product_photo
 				, stock_unit
-				, base_price
+				, cost_price
 				, selling_price
 				, discount_minimum_quantity
 				, discount_amount
@@ -1831,7 +1831,7 @@ func (q *transactionRepository) UpdateTransaction(
 			&itemResponse.ProductName,
 			&itemResponse.ProductPhoto,
 			&itemResponse.StockUnit,
-			&itemResponse.BasePrice,
+			&itemResponse.CostPrice,
 			&itemResponse.SellingPrice,
 			&itemResponse.DiscountMinimumQuantity,
 			&itemResponse.DiscountAmount,
@@ -1895,7 +1895,7 @@ func (q *transactionRepository) UpdateTransaction(
 				, product_name
 				, product_photo
 				, stock_unit
-				, base_price
+				, cost_price
 				, selling_price
 				, discount_minimum_quantity
 				, discount_amount
@@ -1919,7 +1919,7 @@ func (q *transactionRepository) UpdateTransaction(
 			&itemResponse.ProductName,
 			&itemResponse.ProductPhoto,
 			&itemResponse.StockUnit,
-			&itemResponse.BasePrice,
+			&itemResponse.CostPrice,
 			&itemResponse.SellingPrice,
 			&itemResponse.DiscountMinimumQuantity,
 			&itemResponse.DiscountAmount,

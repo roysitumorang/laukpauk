@@ -140,7 +140,7 @@ func (q *productVariantRepository) FindProductVariants(
 			, product_ready_stock
 			, stock_unit
 			, weight_in_grams
-			, base_price
+			, cost_price
 			, selling_price
 			, discount_type
 			, discount_rate
@@ -183,7 +183,7 @@ func (q *productVariantRepository) FindProductVariants(
 			&productVariant.ProductReadyStock,
 			&productVariant.StockUnit,
 			&productVariant.WeightInGrams,
-			&productVariant.BasePrice,
+			&productVariant.CostPrice,
 			&productVariant.SellingPrice,
 			&productVariant.DiscountType,
 			&productVariant.DiscountRate,
@@ -239,7 +239,7 @@ func (q *productVariantRepository) FindProductVariant(
 			, product_ready_stock
 			, stock_unit
 			, weight_in_grams
-			, base_price
+			, cost_price
 			, selling_price
 			, discount_type
 			, discount_rate
@@ -269,7 +269,7 @@ func (q *productVariantRepository) FindProductVariant(
 		&response.ProductReadyStock,
 		&response.StockUnit,
 		&response.WeightInGrams,
-		&response.BasePrice,
+		&response.CostPrice,
 		&response.SellingPrice,
 		&response.DiscountType,
 		&response.DiscountRate,
@@ -314,7 +314,7 @@ func (q *productVariantRepository) CreateProductVariant(
 			, product_ready_stock
 			, stock_unit
 			, weight_in_grams
-			, base_price
+			, cost_price
 			, selling_price
 			, discount_type
 			, discount_rate
@@ -337,7 +337,7 @@ func (q *productVariantRepository) CreateProductVariant(
 			, product_ready_stock
 			, stock_unit
 			, weight_in_grams
-			, base_price
+			, cost_price
 			, selling_price
 			, discount_type
 			, discount_rate
@@ -361,7 +361,7 @@ func (q *productVariantRepository) CreateProductVariant(
 		request.ProductReadyStock,
 		request.StockUnit,
 		request.WeightInGrams,
-		request.BasePrice,
+		request.CostPrice,
 		request.SellingPrice,
 		request.DiscountType,
 		request.DiscountRate,
@@ -384,7 +384,7 @@ func (q *productVariantRepository) CreateProductVariant(
 		&response.ProductReadyStock,
 		&response.StockUnit,
 		&response.WeightInGrams,
-		&response.BasePrice,
+		&response.CostPrice,
 		&response.SellingPrice,
 		&response.DiscountType,
 		&response.DiscountRate,
@@ -432,7 +432,7 @@ func (q *productVariantRepository) UpdateProductVariant(
 			, product_ready_stock
 			, stock_unit
 			, weight_in_grams
-			, base_price
+			, cost_price
 			, selling_price
 			, discount_type
 			, discount_rate
@@ -462,7 +462,7 @@ func (q *productVariantRepository) UpdateProductVariant(
 		&response.ProductReadyStock,
 		&response.StockUnit,
 		&response.WeightInGrams,
-		&response.BasePrice,
+		&response.CostPrice,
 		&response.SellingPrice,
 		&response.DiscountType,
 		&response.DiscountRate,
@@ -557,12 +557,12 @@ func (q *productVariantRepository) UpdateProductVariant(
 		}
 		_, _ = fmt.Fprintf(sb, " weight_in_grams = $%d", n)
 	}
-	if response.BasePrice != request.BasePrice {
-		params = append(params, request.BasePrice)
+	if response.CostPrice != request.CostPrice {
+		params = append(params, request.CostPrice)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
 		}
-		_, _ = fmt.Fprintf(sb, " base_price = $%d", n)
+		_, _ = fmt.Fprintf(sb, " cost_price = $%d", n)
 	}
 	if response.SellingPrice != request.SellingPrice {
 		params = append(params, request.SellingPrice)
@@ -674,7 +674,7 @@ func (q *productVariantRepository) UpdateProductVariant(
 			, product_ready_stock
 			, stock_unit
 			, weight_in_grams
-			, base_price
+			, cost_price
 			, selling_price
 			, discount_type
 			, discount_rate
@@ -702,7 +702,7 @@ func (q *productVariantRepository) UpdateProductVariant(
 		&response.ProductReadyStock,
 		&response.StockUnit,
 		&response.WeightInGrams,
-		&response.BasePrice,
+		&response.CostPrice,
 		&response.SellingPrice,
 		&response.DiscountType,
 		&response.DiscountRate,

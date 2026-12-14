@@ -82,12 +82,12 @@ func contentTx(ctx context.Context, ctxt string, fn func(tx pgx.Tx) error) error
 	return tx.Commit(ctx)
 }
 
-// contentHideBasePrices hides the items' products' base prices.
-func contentHideBasePrices(contents ...*models.Content) {
+// contentHideCostPrices hides the items' products' cost prices.
+func contentHideCostPrices(contents ...*models.Content) {
 	for _, content := range contents {
 		for _, item := range content.Items {
 			if item.Product != nil {
-				item.Product.HideBasePrices()
+				item.Product.HideCostPrices()
 			}
 		}
 	}
@@ -171,7 +171,7 @@ func (q *contentController) V1SellerShow(c fiber.Ctx) (err error) {
 	if err = q.contentService.WithItems(c.Context(), false, 0, content); err != nil {
 		return contentFail(c, fiber.StatusUnprocessableEntity, err)
 	}
-	contentHideBasePrices(content)
+	contentHideCostPrices(content)
 	return helper.NewResponse(fiber.StatusOK).
 		SetData(content).
 		JSON(c)
@@ -418,7 +418,7 @@ func (q *contentController) V1BuyerIndex(c fiber.Ctx) (err error) {
 	if err = q.contentService.WithItems(ctx, true, min(limit, 100), contents...); err != nil {
 		return contentFail(c, fiber.StatusUnprocessableEntity, err)
 	}
-	contentHideBasePrices(contents...)
+	contentHideCostPrices(contents...)
 	response := []*models.Content{}
 	for _, content := range contents {
 		if len(content.Items) > 0 {
@@ -439,7 +439,7 @@ func (q *contentController) V1BuyerShow(c fiber.Ctx) (err error) {
 	if err = q.contentService.WithItems(c.Context(), true, 0, content); err != nil {
 		return contentFail(c, fiber.StatusUnprocessableEntity, err)
 	}
-	contentHideBasePrices(content)
+	contentHideCostPrices(content)
 	return helper.NewResponse(fiber.StatusOK).
 		SetData(content).
 		JSON(c)
