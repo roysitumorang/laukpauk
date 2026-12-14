@@ -155,7 +155,7 @@ Also set at least `ENV`, `PORT`, `TZ=Asia/Jakarta`, `DOMAIN`, `PHOTO_DIRECTORY`,
 Users send their sign-in, unlock, password reset and deletion codes, and get the account-locked warning, through `MESSAGING_CHANNEL`: `whatsapp` (the default, the WhatsApp Cloud API) or `telegram`, switched with a restart. For Telegram, create a bot with @BotFather, set `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` and `TELEGRAM_WEBHOOK_SECRET_TOKEN`, then, once the backend runs at `DOMAIN`:
 
 ```sh
-./laukpauk telegram set_webhook   # points the bot at DOMAIN/telegram/v1/webhook
+./laukpauk telegram set_webhook   # points the bot at DOMAIN/v1/telegram/webhook
 ```
 
 The first time, the bot asks the user to share their contact; only their own number counts, and it must be the account's. Set the store's Telegram number for "Hubungi Kami" in the seller app's settings (`telegram_phone_number`).
@@ -216,6 +216,6 @@ Put a reverse proxy with TLS (nginx, Caddy) in front of `PORT`, serving `DOMAIN`
 | `laukpauk search cleanup` | deletes buyers' searches not repeated for 12 months and searches that found nothing not repeated for 90 days (also daily) |
 | `laukpauk account cleanup` | ends what deleted accounts keep, once allowed (also daily) |
 | `laukpauk transaction autocomplete` / `accumulate_points` | completes orders due / adds the points of finished periods to buyers |
-| `laukpauk telegram set_webhook` | points the Telegram bot at `DOMAIN/telegram/v1/webhook` (`MESSAGING_CHANNEL=telegram`) |
+| `laukpauk telegram set_webhook` | points the Telegram bot at `DOMAIN/v1/telegram/webhook` (`MESSAGING_CHANNEL=telegram`) |
 | `laukpauk delivery_plan update` | moves the delivery plans' dates forward |
 | `laukpauk version` | prints the version |

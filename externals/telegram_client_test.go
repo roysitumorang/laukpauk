@@ -82,10 +82,10 @@ func TestTelegramErrors(t *testing.T) {
 func TestTelegramSetWebhook(t *testing.T) {
 	srv, path, payload := telegramServer(t, `{"ok":true,"result":true}`)
 	q := NewTelegramClient(srv.URL, "123:abc", "laukpauk_bot", "s3cret", time.Second)
-	if err := q.SetWebhook(context.Background(), "https://example.com/telegram/v1/webhook"); err != nil {
+	if err := q.SetWebhook(context.Background(), "https://example.com/v1/telegram/webhook"); err != nil {
 		t.Fatal(err)
 	}
-	if *path != "/bot123:abc/setWebhook" || (*payload)["secret_token"] != "s3cret" || (*payload)["url"] != "https://example.com/telegram/v1/webhook" {
+	if *path != "/bot123:abc/setWebhook" || (*payload)["secret_token"] != "s3cret" || (*payload)["url"] != "https://example.com/v1/telegram/webhook" {
 		t.Errorf("path %s payload %v", *path, *payload)
 	}
 }

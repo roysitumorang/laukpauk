@@ -203,6 +203,8 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 				{From: "/v1/buyer/photos/*", To: "/photos/v1/buyer/$1"},
 				{From: "/v1/buyer/payment_channels", To: "/payment_channels/v1/buyer"},
 				{From: "/v1/payments/*", To: "/payments/v1/$1"},
+				// the Telegram bot's webhook under /v1, where reverse proxies already send the API
+				{From: "/v1/telegram/webhook", To: "/telegram/v1/webhook"},
 				{From: "/v1/payments/*/*", To: "/payments/v1/$1/$2"},
 				{From: "/v1/buyer/recipes", To: "/recipes/v1/buyer"},
 				{From: "/v1/buyer/recipes/*", To: "/recipes/v1/buyer/$1"},
@@ -463,7 +465,8 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 		q.MessageService,
 		q.UserService,
 	).Mount(app.Group("/whatsapp"))
-	// the Telegram bot's webhook (MESSAGING_CHANNEL telegram); `laukpauk telegram set_webhook` points the bot here
+	// the Telegram bot's webhook (MESSAGING_CHANNEL telegram), also /v1/telegram/webhook; `laukpauk telegram
+	// set_webhook` points the bot at that alias
 	if q.MessagingChannel == models.MessagingChannelTelegram {
 		controllers.NewTelegramController(
 			q.TelegramClient,
