@@ -86,19 +86,26 @@ func main() {
 							entryID cron.EntryID
 							err     error
 						)
-						// every job runs every minute
+						// the quick every-minute jobs, one after another: one database connection at a time instead of a
+						// burst at every minute (the embedding, which waits for the model, runs on its own below)
 						if entryID, err = c.AddFunc("* * * * *", func() {
 							if err := service.TransactionService.AutoCompleteTransactions(ctx); err != nil {
 								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAutoCompleteTransactions")
 							}
-						}); err != nil {
-							helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrAddFunc")
-							return err
-						}
-						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("cron: entry added with ID %d", entryID), ctxt, "")
-						if entryID, err = c.AddFunc("* * * * *", func() {
 							if err := service.TransactionService.AutoCancelOverdueTransactions(ctx); err != nil {
 								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAutoCancelOverdueTransactions")
+							}
+							if err := service.DeliveryPlanService.AutoUpdateDate(ctx); err != nil {
+								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAutoUpdateDate")
+							}
+							// the PostgreSQL job queue: jobs whose worker stopped run again
+							if service.JobQueueDriver == models.JobQueueDriverPostgres {
+								if _, err := service.JobQueueService.RecoverStuckJobs(ctx); err != nil {
+									helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRecoverStuckJobs")
+								}
+							}
+							if _, err := service.JsonWebTokenService.AutoDeleteExpiredJsonWebTokens(ctx); err != nil {
+								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAutoDeleteExpiredJsonWebTokens")
 							}
 						}); err != nil {
 							helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrAddFunc")
@@ -109,15 +116,6 @@ func main() {
 						if entryID, err = c.AddFunc("5 0 * * *", func() {
 							if err := service.TransactionService.AccumulatePointEarnings(ctx); err != nil {
 								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAccumulatePointEarnings")
-							}
-						}); err != nil {
-							helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrAddFunc")
-							return err
-						}
-						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("cron: entry added with ID %d", entryID), ctxt, "")
-						if entryID, err = c.AddFunc("* * * * *", func() {
-							if err := service.DeliveryPlanService.AutoUpdateDate(ctx); err != nil {
-								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAutoUpdateDate")
 							}
 						}); err != nil {
 							helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrAddFunc")
@@ -192,17 +190,8 @@ func main() {
 							return err
 						}
 						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("cron: entry added with ID %d", entryID), ctxt, "")
-						// the PostgreSQL job queue: jobs whose worker stopped run again, failed ones go after a week
+						// the PostgreSQL job queue: failed jobs go after a week
 						if service.JobQueueDriver == models.JobQueueDriverPostgres {
-							if entryID, err = c.AddFunc("* * * * *", func() {
-								if _, err := service.JobQueueService.RecoverStuckJobs(ctx); err != nil {
-									helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRecoverStuckJobs")
-								}
-							}); err != nil {
-								helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrAddFunc")
-								return err
-							}
-							helper.Log(ctx, slog.LevelInfo, helper.Sprintf("cron: entry added with ID %d", entryID), ctxt, "")
 							if entryID, err = c.AddFunc("50 1 * * *", func() {
 								if _, err := service.JobQueueService.CleanUpFailedJobs(ctx); err != nil {
 									helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCleanUpFailedJobs")
@@ -213,15 +202,6 @@ func main() {
 							}
 							helper.Log(ctx, slog.LevelInfo, helper.Sprintf("cron: entry added with ID %d", entryID), ctxt, "")
 						}
-						if entryID, err = c.AddFunc("* * * * *", func() {
-							if _, err := service.JsonWebTokenService.AutoDeleteExpiredJsonWebTokens(ctx); err != nil {
-								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAutoDeleteExpiredJsonWebTokens")
-							}
-						}); err != nil {
-							helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrAddFunc")
-							return err
-						}
-						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("cron: entry added with ID %d", entryID), ctxt, "")
 						c.Start()
 						helper.Log(ctx, slog.LevelInfo, "cron: scheduled tasks running!...", ctxt, "")
 						return nil
@@ -246,7 +226,7 @@ func main() {
 						helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrInitHelper")
 						return err
 					}
-					service, err := router.MakeHandler(ctx)
+					service, err := router.MakeHandler(ctx, router.ForCommandLine())
 					if err != nil {
 						helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrMakeHandler")
 						return err
@@ -284,7 +264,7 @@ func main() {
 						helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrInitHelper")
 						return err
 					}
-					service, err := router.MakeHandler(ctx)
+					service, err := router.MakeHandler(ctx, router.ForCommandLine())
 					if err != nil {
 						helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrMakeHandler")
 						return err
@@ -308,7 +288,7 @@ func main() {
 						helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrInitHelper")
 						return err
 					}
-					service, err := router.MakeHandler(ctx)
+					service, err := router.MakeHandler(ctx, router.ForCommandLine())
 					if err != nil {
 						helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrMakeHandler")
 						return err
@@ -334,7 +314,7 @@ func main() {
 						helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrInitHelper")
 						return err
 					}
-					service, err := router.MakeHandler(ctx)
+					service, err := router.MakeHandler(ctx, router.ForCommandLine())
 					if err != nil {
 						helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrMakeHandler")
 						return err
@@ -400,7 +380,7 @@ func main() {
 						helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrInitHelper")
 						return err
 					}
-					service, err := router.MakeHandler(ctx)
+					service, err := router.MakeHandler(ctx, router.ForCommandLine())
 					if err != nil {
 						helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrMakeHandler")
 						return err
@@ -430,7 +410,7 @@ func main() {
 						helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrInitHelper")
 						return err
 					}
-					service, err := router.MakeHandler(ctx)
+					service, err := router.MakeHandler(ctx, router.ForCommandLine())
 					if err != nil {
 						helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrMakeHandler")
 						return err
@@ -457,7 +437,7 @@ func main() {
 						helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrInitHelper")
 						return err
 					}
-					service, err := router.MakeHandler(ctx)
+					service, err := router.MakeHandler(ctx, router.ForCommandLine())
 					if err != nil {
 						helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrMakeHandler")
 						return err
