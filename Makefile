@@ -1,6 +1,7 @@
 PROJECTNAME=$(shell basename "$(PWD)")
 GOBASE=$(shell pwd)
-PORT_HTTP=`cat .env | grep ^PORT= | sed -e 's/^PORT=//'`
+# PORT of .env (expanded once by make: a backtick value would nest inside the recipes' own backticks)
+PORT_HTTP:=$(shell sed -n 's/^PORT=//p' .env 2>/dev/null | tail -n 1 | tr -d '"\r ')
 
 .PHONY: all build
 
@@ -27,7 +28,8 @@ run: build stop
 # SIGTERM, then wait (at most 30 s, more than SHUTDOWN_TIMEOUT's default 20 s) for the running requests, jobs and
 # tasks to finish and the process to exit, so `make run` can take the port again
 stop:
-	@-pids=`lsof -t -i :$(PORT_HTTP)`; \
+	@-if [ -z "$(PORT_HTTP)" ]; then echo " > PORT isn't set in .env"; exit 1; fi; \
+	pids=$$(lsof -t -i :$(PORT_HTTP)); \
 	if [ -n "$$pids" ]; then \
 		kill $$pids; \
 		for i in $$(seq 1 60); do kill -0 $$pids 2>/dev/null || break; sleep 0.5; done; \
