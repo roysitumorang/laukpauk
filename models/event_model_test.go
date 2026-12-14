@@ -1,6 +1,9 @@
 package models
 
-import "testing"
+import (
+	"testing"
+	"uuid"
+)
 
 func TestOtpStateEvent(t *testing.T) {
 	for state, want := range map[OtpState]string{
@@ -41,5 +44,23 @@ func TestNewEvent(t *testing.T) {
 	}
 	if event.Name != "code" || string(event.Data) != `{"state":"confirmed"}` {
 		t.Errorf("NewEvent = %s %s", event.Name, event.Data)
+	}
+}
+
+func TestTransactionEventData(t *testing.T) {
+	id, err := uuid.Parse("0193e8a0-0000-7000-8000-000000000001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	event, err := NewEvent(EventNameTransaction, TransactionEventData{ID: id, Event: string(TransactionEventShipped), UnreadNotifications: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"id":"0193e8a0-0000-7000-8000-000000000001","event":"shipped","unread_notifications":3}`
+	if string(event.Data) != want {
+		t.Errorf("data %s, want %s", event.Data, want)
+	}
+	if got := UserEventChannel(id); got != "user:0193e8a0-0000-7000-8000-000000000001" {
+		t.Errorf("UserEventChannel = %q", got)
 	}
 }

@@ -119,6 +119,7 @@ type transactionService struct {
 	paymentGateways map[models.PaymentGateway]externals.PaymentGateway
 	paymentGateway  models.PaymentGateway
 	publisher       Publisher
+	eventService    EventService
 }
 
 func NewTransactionService(
@@ -147,6 +148,7 @@ func NewTransactionService(
 	paymentGateways map[models.PaymentGateway]externals.PaymentGateway,
 	paymentGateway models.PaymentGateway,
 	publisher Publisher,
+	eventService EventService,
 ) TransactionService {
 	return &transactionService{
 		transactionRepository:            transactionRepository,
@@ -174,6 +176,7 @@ func NewTransactionService(
 		paymentGateways:                  paymentGateways,
 		paymentGateway:                   paymentGateway,
 		publisher:                        publisher,
+		eventService:                     eventService,
 	}
 }
 
@@ -412,6 +415,110 @@ func (q *transactionService) PublishNotifications(ctx context.Context, notificat
 	}
 	if err := q.publisher.Publish(ctx, messages...); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrPublish")
+	}
+	q.publishTransactionEvents(ctx, notificationIDs)
+}
+
+// publishTransactionEvents tells the event streams (GET /v1/buyer/events, /v1/seller/events) of the committed
+// transaction notifications: each recipient, and the transaction's buyer even when the notification went to the
+// sellers (a payment), learn which transaction changed, what happened and their unread count. A failure is logged;
+// the apps reload on their own now and then.
+func (q *transactionService) publishTransactionEvents(ctx context.Context, notificationIDs []uuid.UUID) {
+	ctxt := "TransactionService-publishTransactionEvents"
+	if q.eventService == nil {
+		return
+	}
+	notifications, _, _, err := q.notificationRepository.FindNotifications(
+		ctx,
+		models.NewNotificationFilter().
+			WithNotificationIDs(notificationIDs...).
+			WithNotificationTypes(models.NotificationTypeTransaction).
+			WithLimit(int64(len(notificationIDs))),
+	)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindNotifications")
+		return
+	}
+	type recipient struct {
+		userID        uuid.UUID
+		transactionID uuid.UUID
+	}
+	// one event per user and transaction, whatever happened: the first notification's event names it
+	events := map[recipient]string{}
+	var recipients []recipient
+	add := func(userID, transactionID uuid.UUID, event string) {
+		key := recipient{userID: userID, transactionID: transactionID}
+		if _, ok := events[key]; !ok {
+			events[key] = event
+			recipients = append(recipients, key)
+		}
+	}
+	var transactionIDs []uuid.UUID
+	seen := map[uuid.UUID]bool{}
+	for _, notification := range notifications {
+		if notification.LinkID == nil {
+			continue
+		}
+		add(notification.UserID, *notification.LinkID, notification.Params["event"])
+		if !seen[*notification.LinkID] {
+			seen[*notification.LinkID] = true
+			transactionIDs = append(transactionIDs, *notification.LinkID)
+		}
+	}
+	if len(transactionIDs) == 0 {
+		return
+	}
+	transactions, _, _, err := q.transactionRepository.FindTransactions(
+		ctx,
+		models.NewTransactionFilter().
+			WithTransactionIDs(transactionIDs...).
+			WithLimit(int64(len(transactionIDs))),
+	)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindTransactions")
+		return
+	}
+	for _, transaction := range transactions {
+		for _, notification := range notifications {
+			if notification.LinkID != nil && *notification.LinkID == transaction.ID {
+				add(transaction.UserID, transaction.ID, notification.Params["event"])
+				break
+			}
+		}
+	}
+	userIDs := make([]uuid.UUID, 0, len(recipients))
+	seen = map[uuid.UUID]bool{}
+	for _, recipient := range recipients {
+		if !seen[recipient.userID] {
+			seen[recipient.userID] = true
+			userIDs = append(userIDs, recipient.userID)
+		}
+	}
+	users, _, _, err := q.userRepository.FindUsers(
+		ctx,
+		models.NewUserFilter().
+			WithUserIDs(userIDs...).
+			WithLimit(int64(len(userIDs))),
+	)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUsers")
+		return
+	}
+	unreadNotifications := make(map[uuid.UUID]int64, len(users))
+	for _, user := range users {
+		unreadNotifications[user.ID] = user.UnreadNotifications
+	}
+	for _, recipient := range recipients {
+		event, err := models.NewEvent(models.EventNameTransaction, models.TransactionEventData{
+			ID:                  recipient.transactionID,
+			Event:               events[recipient],
+			UnreadNotifications: unreadNotifications[recipient.userID],
+		})
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewEvent")
+			return
+		}
+		_ = q.eventService.Publish(ctx, models.UserEventChannel(recipient.userID), event)
 	}
 }
 

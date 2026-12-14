@@ -14,14 +14,20 @@ import (
 	"github.com/valkey-io/valkey-go"
 )
 
-// eventChannelPrefix: the Valkey pub/sub channels of the events, one per event channel
-const eventChannelPrefix = "laukpauk:events:"
+const (
+	// eventChannelPrefix: the Valkey pub/sub channels of the events, one per event channel
+	eventChannelPrefix = "laukpauk:events:"
+	// eventTicketPrefix + a ticket's HMAC: the Valkey key of the ticket, holding its owner
+	eventTicketPrefix = "laukpauk:event_ticket:"
+)
 
 var (
 	// ErrEventServiceStopped: the server is stopping, a stream can't start
 	ErrEventServiceStopped = errors.New("event service stopped")
 	// ErrTooManyEventStreams: the owner has the most streams allowed open already
 	ErrTooManyEventStreams = errors.New("too many event streams")
+	// ErrEventTicketInvalid: the ticket is unknown, expired or used already
+	ErrEventTicketInvalid = errors.New("invalid event ticket")
 )
 
 type (
@@ -36,6 +42,12 @@ type (
 		Run(stop context.Context) error
 		// Done is closed once the server stops: the streams end
 		Done() <-chan struct{}
+		// CreateTicket is a ticket that opens one event stream of owner within models.EventTicketDuration, for an
+		// EventSource, which can't send the JWT
+		CreateTicket(ctx context.Context, owner string) (*models.EventTicket, error)
+		// UseTicket answers the owner of ticket and spends it; ErrEventTicketInvalid when it's unknown, expired or
+		// spent
+		UseTicket(ctx context.Context, ticket string) (string, error)
 	}
 
 	// EventBroker carries the events between servers (Valkey pub/sub; another in tests)
@@ -43,6 +55,10 @@ type (
 		Publish(ctx context.Context, channel, message string) error
 		// Receive hands every message of every channel to handle until ctx ends or the connection fails
 		Receive(ctx context.Context, handle func(channel, message string)) error
+		// Put keeps value at key for ttl
+		Put(ctx context.Context, key, value string, ttl time.Duration) error
+		// Take answers the value at key and removes it at once, "" when there is none
+		Take(ctx context.Context, key string) (string, error)
 	}
 
 	// EventSubscription: Events has the channel's events until Close, or until the server stops
@@ -95,6 +111,45 @@ func (q *valkeyEventBroker) Receive(ctx context.Context, handle func(channel, me
 			handle(strings.TrimPrefix(message.Channel, eventChannelPrefix), message.Message)
 		},
 	)
+}
+
+func (q *valkeyEventBroker) Put(ctx context.Context, key, value string, ttl time.Duration) error {
+	return q.client.Do(ctx, q.client.B().Set().Key(key).Value(value).Px(ttl).Build()).Error()
+}
+
+func (q *valkeyEventBroker) Take(ctx context.Context, key string) (string, error) {
+	value, err := q.client.Do(ctx, q.client.B().Getdel().Key(key).Build()).ToString()
+	if valkey.IsValkeyNil(err) {
+		return "", nil
+	}
+	return value, err
+}
+
+func (q *eventService) CreateTicket(ctx context.Context, owner string) (*models.EventTicket, error) {
+	ctxt := "EventService-CreateTicket"
+	ticket := helper.RandomString(models.EventTicketLength)
+	expiredAt := time.Now().Add(models.EventTicketDuration)
+	if err := q.broker.Put(ctx, eventTicketPrefix+helper.ComputeHMAC(ticket), owner, models.EventTicketDuration); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrPut")
+		return nil, err
+	}
+	return &models.EventTicket{Ticket: ticket, ExpiredAt: expiredAt}, nil
+}
+
+func (q *eventService) UseTicket(ctx context.Context, ticket string) (string, error) {
+	ctxt := "EventService-UseTicket"
+	if len(ticket) != models.EventTicketLength {
+		return "", ErrEventTicketInvalid
+	}
+	owner, err := q.broker.Take(ctx, eventTicketPrefix+helper.ComputeHMAC(ticket))
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrTake")
+		return "", err
+	}
+	if owner == "" {
+		return "", ErrEventTicketInvalid
+	}
+	return owner, nil
 }
 
 func (q *eventService) Publish(ctx context.Context, channel string, event *models.Event) error {

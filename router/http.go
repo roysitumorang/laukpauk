@@ -119,6 +119,10 @@ func (q *Service) HTTPServerMain(stop context.Context, logger *slog.Logger, shut
 		rewrite.New(rewrite.Config{
 			RuleList: []rewrite.Rule{
 				{From: "/v1/events/codes/*", To: "/events/v1/codes/$1"},
+				{From: "/v1/buyer/events", To: "/events/v1/buyer"},
+				{From: "/v1/buyer/events/ticket", To: "/events/v1/buyer/ticket"},
+				{From: "/v1/seller/events", To: "/events/v1/seller"},
+				{From: "/v1/seller/events/ticket", To: "/events/v1/seller/ticket"},
 				{From: "/v1/seller/product_categories", To: "/product_categories/v1/seller"},
 				{From: "/v1/seller/product_categories/*", To: "/product_categories/v1/seller/$1"},
 				{From: "/v1/seller/product_categories/*/*", To: "/product_categories/v1/seller/$1/$2"},
@@ -504,10 +508,11 @@ func (q *Service) HTTPServerMain(stop context.Context, logger *slog.Logger, shut
 		q.UserService,
 		q.JsonWebTokenService,
 	).Mount(app.Group("/photos"))
-	// the event streams (server-sent events): /v1/events/codes/:challenge
+	// the event streams (server-sent events): /v1/events/codes/:challenge, /v1/buyer/events, /v1/seller/events
 	controllers.NewEventController(
 		q.EventService,
 		q.UserService,
+		q.JsonWebTokenService,
 	).Mount(app.Group("/events"))
 	app.Use(func(c fiber.Ctx) error {
 		return helper.NewResponse(fiber.StatusNotFound).
