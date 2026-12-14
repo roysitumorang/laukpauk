@@ -432,7 +432,7 @@ func main() {
 				},
 			}, {
 				Name:  "telegram",
-				Usage: "telegram set_webhook: point the Telegram bot (MESSAGING_CHANNEL telegram) at DOMAIN/telegram/v1/webhook",
+				Usage: "telegram set_webhook: point the Telegram bot (MESSAGING_CHANNEL telegram) at DOMAIN/v1/telegram/webhook",
 				Action: func(ctx context.Context, cmd *cli.Command) error {
 					if cmd.Args().First() != "set_webhook" {
 						return errors.New("requires a parameter: set_webhook")
@@ -449,7 +449,8 @@ func main() {
 					if service.MessagingChannel != models.MessagingChannelTelegram {
 						return errors.New("env MESSAGING_CHANNEL must be telegram")
 					}
-					webhookURL := strings.TrimRight(os.Getenv("DOMAIN"), "/") + "/telegram/v1/webhook"
+					// /v1/telegram/webhook: the alias of /telegram/v1/webhook under /v1, which the API's proxy already forwards
+					webhookURL := strings.TrimRight(os.Getenv("DOMAIN"), "/") + "/v1/telegram/webhook"
 					if err = service.TelegramClient.SetWebhook(ctx, webhookURL); err != nil {
 						helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSetWebhook")
 						return err
