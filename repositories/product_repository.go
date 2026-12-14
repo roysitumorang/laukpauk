@@ -19,10 +19,6 @@ import (
 	"github.com/roysitumorang/laukpauk/pools"
 )
 
-// productNameSimilarityThreshold is the least word_similarity (pg_trgm) of a keyword to a product name that still
-// matches: 0.5 finds one-letter typos of short names ("bayem" → "Bayam Hijau") without unrelated names
-const productNameSimilarityThreshold = "0.5"
-
 // likeEscaper escapes the wildcards of a LIKE pattern (the default escape character is \)
 var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 
@@ -946,8 +942,9 @@ func (q *productRepository) buildCondition(request *models.ProductFilter, sb *st
 		}
 	}
 	if keyword := models.NormalizeProductKeyword(request.Keyword); keyword != "" {
-		// a product matches by its words (name, category and description, stemmed for Indonesian), by a part of its
-		// name, or by a name close in spelling (typos: "bayem" finds "Bayam"); see the products search columns. The
+		// a product matches by its words (name, category and description, stemmed for Indonesian), by a word of its
+		// name starting with a keyword, or by a word one typo away (models.ProductKeywordTypoPatterns: "bayem" finds
+		// "Bayam", "bayam" no longer finds "Ayam"); see the products search columns. The
 		// keyword's variants (synonyms) match by words and parts of names too.
 		keywords := []string{keyword}
 		for _, variant := range request.KeywordVariants {
@@ -955,11 +952,16 @@ func (q *productRepository) buildCondition(request *models.ProductFilter, sb *st
 				keywords = append(keywords, variant)
 			}
 		}
-		prefixes, parts := make([]string, len(keywords)), make([]string, len(keywords))
+		prefixes := make([]string, len(keywords))
 		for i, item := range keywords {
-			escaped := likeEscaper.Replace(item)
-			prefixes[i] = escaped + "%"
-			parts[i] = "%" + escaped + "%"
+			prefixes[i] = likeEscaper.Replace(item) + "%"
+		}
+		// a word of the name starting with a keyword ("ayam" not inside "bayam"), and a word one typo away from the
+		// typed keyword's (an empty array matches nothing)
+		wordStarts := models.ProductKeywordWordStarts(keywords)
+		typos := models.ProductKeywordTypoPatterns(keyword)
+		if typos == nil {
+			typos = []string{}
 		}
 		sb.Reset()
 		for i, item := range keywords {
@@ -971,35 +973,34 @@ func (q *productRepository) buildCondition(request *models.ProductFilter, sb *st
 		}
 		tsquery := sb.String()
 		k := len(params) - len(keywords) + 1
-		params = append(params, keywords, prefixes, parts)
-		n := len(params)
+		params = append(params, keywords, prefixes, wordStarts, typos)
+		n := len(params) - 1
 		sb.Reset()
 		_, _ = fmt.Fprintf(
 			sb,
-			// the exact and prefix arrays are redundant with the parts here, but every param must appear in the
+			// the exact and prefix arrays are redundant with the word starts here, but every param must appear in the
 			// statement for its type (COUNT(1) runs this condition without the rank)
 			`(search_vector @@ (%[1]s)
-				OR search_name = ANY ($%[5]d::text[])
-				OR search_name LIKE ANY ($%[6]d::text[])
-				OR search_name LIKE ANY ($%[2]d::text[])
-				OR word_similarity($%[3]d::text, search_name) >= %[4]s)`,
+				OR search_name = ANY ($%[4]d::text[])
+				OR search_name LIKE ANY ($%[5]d::text[])
+				OR search_name ~ ANY ($%[2]d::text[])
+				OR search_name ~ ANY ($%[3]d::text[]))`,
 			tsquery,
 			n,
-			k,
-			productNameSimilarityThreshold,
+			n+1,
 			n-2,
 			n-1,
 		)
 		conds = append(conds, sb.String())
 		sb.Reset()
-		// the name first (equal, then starting with, then containing a keyword), then the word matches weighted
-		// name > category > description, then the closeness in spelling to the keyword typed
+		// the name first (equal, then starting with, then with a word starting with a keyword), then the word matches
+		// weighted name > category > description, then the closeness in spelling to the keyword typed
 		_, _ = fmt.Fprintf(
 			sb,
 			`(CASE
 				WHEN search_name = ANY ($%[1]d::text[]) THEN 3
 				WHEN search_name LIKE ANY ($%[2]d::text[]) THEN 2
-				WHEN search_name LIKE ANY ($%[3]d::text[]) THEN 1
+				WHEN search_name ~ ANY ($%[3]d::text[]) THEN 1
 				ELSE 0
 			END
 			+ ts_rank(search_vector, %[4]s)

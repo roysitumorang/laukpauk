@@ -3,6 +3,8 @@ package models
 import (
 	"errors"
 	"net/url"
+	"regexp"
+	"slices"
 	"strings"
 	"uuid"
 
@@ -242,4 +244,62 @@ func (q *Product) HideBasePrices() *Product {
 		}
 	}
 	return q
+}
+
+// productKeywordTypoMinLength is the shortest word of a keyword whose typos still match: a shorter one, one letter
+// off, is another word
+const productKeywordTypoMinLength = 4
+
+// ProductKeywordWordStarts are regular expressions (PostgreSQL) of names having a word that starts with a keyword:
+// "ayam" finds "Ayam Goreng" and "Paha Ayam", not "Bayam"
+func ProductKeywordWordStarts(keywords []string) []string {
+	response := make([]string, len(keywords))
+	for i, keyword := range keywords {
+		response[i] = `\m` + regexp.QuoteMeta(keyword)
+	}
+	return response
+}
+
+// ProductKeywordTypoPatterns are regular expressions (PostgreSQL), one per word of the keyword of at least
+// productKeywordTypoMinLength letters, of names having a word one typo away from it: a letter changed, missing, added
+// or swapped with the next, the first letter kept ("bayem" finds "Bayam"; "bayam" doesn't find "Ayam", nor "ayam"
+// "Bayam")
+func ProductKeywordTypoPatterns(keyword string) []string {
+	var response []string
+	seen := map[string]struct{}{}
+	for _, word := range strings.Fields(keyword) {
+		letters := []rune(word)
+		if len(letters) < productKeywordTypoMinLength {
+			continue
+		}
+		if _, ok := seen[word]; ok {
+			continue
+		}
+		seen[word] = struct{}{}
+		quote := func(rs []rune) string { return regexp.QuoteMeta(string(rs)) }
+		variants := map[string]struct{}{}
+		for i := 1; i <= len(letters); i++ {
+			head, tail := letters[:i], letters[i:]
+			// a letter added after the first i
+			variants[quote(head)+"."+quote(tail)] = struct{}{}
+			if i == len(letters) {
+				break
+			}
+			// the letter at i changed, or missing
+			variants[quote(head)+"."+quote(letters[i+1:])] = struct{}{}
+			variants[quote(head)+quote(letters[i+1:])] = struct{}{}
+			// the letters at i and i+1 swapped
+			if i+1 < len(letters) {
+				swapped := append(append(append([]rune{}, head...), letters[i+1], letters[i]), letters[i+2:]...)
+				variants[quote(swapped)] = struct{}{}
+			}
+		}
+		alternatives := make([]string, 0, len(variants))
+		for variant := range variants {
+			alternatives = append(alternatives, variant)
+		}
+		slices.Sort(alternatives)
+		response = append(response, `\m(`+strings.Join(alternatives, "|")+`)\M`)
+	}
+	return response
 }
