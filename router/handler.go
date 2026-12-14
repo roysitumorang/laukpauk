@@ -30,6 +30,7 @@ type Service struct {
 	DbWrite                   *pgxpool.Pool
 	Migrator                  *migrations.Migrator
 	JobQueueDriver            string
+	SimilarProductsSource     string
 	KafkaClient               *externals.KafkaClient
 	KafkaRetryClients         []*externals.KafkaClient
 	Publisher                 services.Publisher
@@ -327,7 +328,12 @@ func MakeHandler(ctx context.Context, opts ...HandlerOption) (*Service, error) {
 		searchHistoryRepository,
 	)
 	productCategoryService := services.NewProductCategoryService(productCategoryRepository)
-	productService := services.NewProductService(productRepository, searchSynonymRepository, productEmbeddingRepository, productHistoryRepository, transactionRepository, productPairRepository)
+	// env SIMILAR_PRODUCTS_SOURCE: where "Produk Serupa" comes from (embedding, the default; postgres; category)
+	similarProductsSource := cmp.Or(os.Getenv("SIMILAR_PRODUCTS_SOURCE"), models.SimilarProductsSourceEmbedding)
+	if !models.ValidSimilarProductsSource(similarProductsSource) {
+		return nil, errors.New("env SIMILAR_PRODUCTS_SOURCE must be embedding, postgres or category")
+	}
+	productService := services.NewProductService(productRepository, searchSynonymRepository, productEmbeddingRepository, productHistoryRepository, transactionRepository, productPairRepository, similarProductsSource)
 	productVariantService := services.NewProductVariantService(productVariantRepository, productRepository, promotionItemRepository)
 	messageService := services.NewMessageService(
 		messageRepository,
@@ -402,6 +408,7 @@ func MakeHandler(ctx context.Context, opts ...HandlerOption) (*Service, error) {
 		DbWrite:                   dbWrite,
 		Migrator:                  migrator,
 		JobQueueDriver:            jobQueueDriver,
+		SimilarProductsSource:     similarProductsSource,
 		KafkaClient:               kafkaClient,
 		KafkaRetryClients:         kafkaRetryClients,
 		Publisher:                 publisher,

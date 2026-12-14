@@ -79,6 +79,17 @@ Switching is a restart. Before switching, let the old queue empty: jobs still in
 
 ## 4. Ollama and the embedding model
 
+"Produk Serupa" (similar products on the product detail) has three sources, picked by `SIMILAR_PRODUCTS_SOURCE` and switched with a restart:
+
+| `SIMILAR_PRODUCTS_SOURCE` | Similar products | Needs |
+|---|---|---|
+| `embedding` (the default when empty) | the closest products by embedding, topped up with the same category | the model below |
+| `postgres` | products whose names are alike (pg_trgm), whose words match the name (full-text), of the same category, and often bought with it ("Sering dibeli bersamaan") | nothing more |
+| `category` | products of the same category | nothing more |
+
+Only `embedding` embeds products (every minute) and refreshes their similarities (daily); with the others, skip this step and `product embed`.
+
+
 Similar products ("Produk Serupa" on the product detail) come from product embeddings made by a model on this server: product names, categories and descriptions never leave it. Without the model the backend still runs, and the product detail lists products of the same category instead.
 
 Install Ollama; its installer adds a systemd service listening on `127.0.0.1:11434` only:
@@ -146,7 +157,7 @@ Run from the folder holding `.env`:
 ```sh
 ./laukpauk migration run         # tables, settings and the first seller account
 ./laukpauk payment_channel sync  # the payment gateway's payment methods
-./laukpauk product embed         # embed the products and compute their similar products
+./laukpauk product embed         # embed the products and compute their similar products (SIMILAR_PRODUCTS_SOURCE=embedding)
 ```
 
 `product embed` can run any time; the backend also embeds changed products every minute. After changing `EMBEDDING_MODEL`, run `./laukpauk product reembed`.

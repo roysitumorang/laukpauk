@@ -27,6 +27,15 @@ const productNameSimilarityThreshold = "0.5"
 var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 
 type ProductRepository interface {
+	// FindProductsSimilarByWords answers up to limit active, ready products other than the product, scored by how
+	// alike their names are (pg_trgm similarity), how well their words match the name's (full-text rank, 0 to 1) and
+	// models.SimilarProductsCategoryBonus for the same category; the best first (the PostgreSQL source of similar
+	// products)
+	FindProductsSimilarByWords(
+		ctx context.Context,
+		product *models.Product,
+		limit int,
+	) ([]*models.ScoredProductID, error)
 	// FindProductsToEmbed answers up to limit active products whose text changed since they were last embedded (or
 	// never were), with their EmbeddingTextHash
 	FindProductsToEmbed(
@@ -1157,4 +1166,58 @@ func (q *productRepository) SetProductsPopularity(
 		return err
 	}
 	return nil
+}
+
+func (q *productRepository) FindProductsSimilarByWords(
+	ctx context.Context,
+	product *models.Product,
+	limit int,
+) ([]*models.ScoredProductID, error) {
+	ctxt := "ProductRepository-FindProductsSimilarByWords"
+	// $3: any word of the name; empty, nothing matches by words (to_tsquery('') matches nothing)
+	rows, err := q.dbRead.Query(
+		ctx,
+		`SELECT
+			id
+			, similarity(search_name, lower($2::text COLLATE "C"))
+				+ ts_rank(search_vector, to_tsquery('indonesian', $3), 32)
+				+ CASE WHEN product_category_id = $4 THEN $5::float8 ELSE 0 END
+		FROM products
+		WHERE record_status = $6
+			AND ready_stock
+			AND id <> $1
+			AND (
+				search_name % lower($2::text COLLATE "C")
+				OR search_vector @@ to_tsquery('indonesian', $3)
+				OR product_category_id = $4
+			)
+		ORDER BY 2 DESC, id
+		LIMIT $7`,
+		product.ID,
+		product.Name,
+		models.SimilarProductsTsQuery(product.Name),
+		product.ProductCategoryID,
+		models.SimilarProductsCategoryBonus,
+		models.RecordStatusActive,
+		limit,
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, err
+	}
+	defer rows.Close()
+	var response []*models.ScoredProductID
+	for rows.Next() {
+		var candidate models.ScoredProductID
+		if err = rows.Scan(&candidate.ProductID, &candidate.Score); err != nil {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			return nil, err
+		}
+		response = append(response, &candidate)
+	}
+	if err = rows.Err(); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrRows")
+		return nil, err
+	}
+	return response, nil
 }

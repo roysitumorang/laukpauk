@@ -98,6 +98,8 @@ type productService struct {
 	productHistoryRepository   repositories.ProductHistoryRepository
 	transactionRepository      repositories.TransactionRepository
 	productPairRepository      repositories.ProductPairRepository
+	// env SIMILAR_PRODUCTS_SOURCE: where "Produk Serupa" comes from (models.SimilarProductsSourceEmbedding...)
+	similarProductsSource string
 }
 
 func NewProductService(
@@ -107,8 +109,10 @@ func NewProductService(
 	productHistoryRepository repositories.ProductHistoryRepository,
 	transactionRepository repositories.TransactionRepository,
 	productPairRepository repositories.ProductPairRepository,
+	similarProductsSource string,
 ) ProductService {
 	return &productService{
+		similarProductsSource:      similarProductsSource,
 		productRepository:          productRepository,
 		searchSynonymRepository:    searchSynonymRepository,
 		productEmbeddingRepository: productEmbeddingRepository,
@@ -493,10 +497,28 @@ func (q *productService) FindSimilarProducts(
 	product *models.Product,
 ) ([]*models.Product, error) {
 	ctxt := "ProductService-FindSimilarProducts"
-	similarIDs, err := q.productEmbeddingRepository.FindSimilarProductIDs(ctx, product.ID)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSimilarProductIDs")
-		return nil, err
+	// by SIMILAR_PRODUCTS_SOURCE; the same category tops up what they find, and is all the category source shows
+	var similarIDs []uuid.UUID
+	switch q.similarProductsSource {
+	case models.SimilarProductsSourcePostgres:
+		byWords, err := q.productRepository.FindProductsSimilarByWords(ctx, product, models.SimilarProductsCandidates)
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProductsSimilarByWords")
+			return nil, err
+		}
+		pairs, err := q.productPairRepository.FindProductPairs(ctx, product.ID)
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProductPairs")
+			return nil, err
+		}
+		similarIDs = models.RankSimilarProducts(product.ID, byWords, pairs)
+	case models.SimilarProductsSourceCategory:
+	default:
+		var err error
+		if similarIDs, err = q.productEmbeddingRepository.FindSimilarProductIDs(ctx, product.ID); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSimilarProductIDs")
+			return nil, err
+		}
 	}
 	var response []*models.Product
 	if len(similarIDs) > 0 {
