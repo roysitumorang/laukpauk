@@ -83,18 +83,26 @@ func (q *Service) HTTPServerMain(stop context.Context, logger *slog.Logger, shut
 		},
 	})
 	basicAuth := middlewares.BasicAuthMiddleware()
+	requestLogger := slogfiber.NewWithConfig(
+		logger,
+		slogfiber.Config{
+			WithUserAgent: true,
+			WithRequestID: true,
+			WithClientIP:  true,
+		},
+	)
 	middlewares := []any{
 		recover.New(recover.Config{
 			EnableStackTrace: true,
 		}),
-		slogfiber.NewWithConfig(
-			logger,
-			slogfiber.Config{
-				WithUserAgent: true,
-				WithRequestID: true,
-				WithClientIP:  true,
-			},
-		),
+		// the request log reads the response body, which for an event stream would wait for the stream to end
+		// before the stream could even start: event streams aren't logged
+		func(c fiber.Ctx) error {
+			if models.EventStreamPath(c.Path()) {
+				return c.Next()
+			}
+			return requestLogger(c)
+		},
 		requestid.New(requestid.Config{
 			Next:      nil,
 			Header:    fiber.HeaderXRequestID,
