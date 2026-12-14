@@ -77,8 +77,7 @@ func (q *eventController) V1CodeEvents(c fiber.Ctx) error {
 	}
 	otpChallenge := helper.ComputeHMAC(challenge)
 	user, err := q.userService.FindUser(ctx, models.NewUserFilter().WithOtpChallenge(otpChallenge))
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+	if err != nil && !errors.Is(err, models.ErrUserNotFound) {
 		return helper.NewResponse(fiber.StatusInternalServerError).SetMessage(err.Error()).JSON(c)
 	}
 	if user == nil || user.OtpPurpose == nil {
@@ -112,11 +111,9 @@ func (q *eventController) codeEvents(
 	otpChallenge string,
 ) error {
 	ctx := stream.Context()
-	ctxt := "EventController-codeEvents"
 	// the state after subscribing: a code confirmed in between is seen here or as an event
 	user, err := q.userService.FindUser(ctx, models.NewUserFilter().WithOtpChallenge(otpChallenge))
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+	if err != nil && !errors.Is(err, models.ErrUserNotFound) {
 		return err
 	}
 	state := models.OtpStateMismatch
