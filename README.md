@@ -168,7 +168,7 @@ EMBEDDING_API_ENDPOINT=http://localhost:11434/v1/embeddings
 EMBEDDING_MODEL=embeddinggemma
 ```
 
-Also set at least `ENV`, `PORT`, `TZ=Asia/Jakarta`, `DOMAIN`, `PHOTO_DIRECTORY`, the WhatsApp Cloud API (or a Telegram bot, below), Firebase (`GOOGLE_APPLICATION_CREDENTIALS`, the service account JSON file, and `FIREBASE_PROJECT_ID`), `GOOGLE_API_KEY` (Routes, Geocoding and Places (New) APIs) and the payment gateway of `PAYMENT_GATEWAY`.
+Also set at least `ENV`, `PORT`, `TZ=Asia/Jakarta`, `DOMAIN` (the backend's own public address with `https://`, e.g. `https://api.laukpauk.id`: see below), `PHOTO_DIRECTORY`, the WhatsApp Cloud API (or a Telegram bot, below), Firebase (`GOOGLE_APPLICATION_CREDENTIALS`, the service account JSON file, and `FIREBASE_PROJECT_ID`), `GOOGLE_API_KEY` (Routes, Geocoding and Places (New) APIs) and the payment gateway of `PAYMENT_GATEWAY`.
 
 ### WhatsApp or Telegram
 
@@ -234,7 +234,11 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now laukpauk
 ```
 
-Put a reverse proxy with TLS (nginx, Caddy) in front of `PORT`, serving `DOMAIN`, and add the webhooks in the payment gateway's and Meta's dashboards (see `.env.sample`).
+Put a reverse proxy with TLS (nginx, Caddy) in front of `PORT`, serving `DOMAIN`, and add the webhooks in the payment gateway's and Meta's dashboards (see `.env.sample`). `DOMAIN` must be the host the proxy sends to the backend, not one that redirects: a webhook doesn't follow redirects. With a bare domain redirected to `www` and the backend on `api.`, `DOMAIN=https://example.com` sends the Telegram webhook into the redirect (`getWebhookInfo` shows `Wrong response from the webhook: 301 Moved Permanently`), so set `DOMAIN=https://api.example.com`, restart, and run `./laukpauk telegram set_webhook` again. To see where Telegram sends the updates and its last error:
+
+```sh
+curl -s "https://api.telegram.org/bot$(sed -n 's/^TELEGRAM_BOT_TOKEN=//p' .env)/getWebhookInfo"
+```
 
 ## Commands
 
