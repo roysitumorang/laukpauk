@@ -16,6 +16,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 - **Responses** are JSON. The examples list only the fields the app reads (from its response classes), with type placeholders: `"string"`, `0`, `0.0`, `true`.
 - **Photos:** every photo comes twice: `photo` is the stored file name (what a save sends back, e.g. `PUT buyer/users/me`) and `photo_url` its full URL, which the app shows. A product's photo copied into a row (cart, order, promotion and recipe items) comes as `product_photo` + `product_photo_url`. An optional photo (content items, notifications) has `photo_url: null` when there is none. `photo_url` is `PHOTO_BASE_URL` (else `DOMAIN`) + `/` + `PHOTO_DIRECTORY` + `/` + the file name ([laukpauk#177](https://github.com/roysitumorang/laukpauk/pull/177)).
 - **Overloads:** where the app calls a path both with and without a trailing `/{id}`, both forms are listed.
+- **WhatsApp or Telegram:** the backend's `MESSAGING_CHANNEL` decides where users send their codes, either `whatsapp` (the default) or `telegram` ([laukpauk#215](https://github.com/roysitumorang/laukpauk/pull/215)). Every code answer carries `channel` and `link`; the app's code panel names that app and opens `link` ([laukpauk-mobile#114](https://github.com/roysitumorang/laukpauk-mobile/pull/114)). `link` is a wa.me message holding the code, or `https://t.me/<bot>?start=<code>`. `whatsapp` holds the same link, for older apps. The first time someone uses Telegram, the store's bot asks them to share their own contact. That proves the number, and from then on the codes they send count as soon as they arrive. `GET buyer/setting` answers `messaging_channel` and `telegram_phone_number` for screens with no code yet.
 
 ## Contents
 
@@ -233,6 +234,8 @@ Response:
   "data": {
     "code": "691886",
     "challenge": "<43 random characters>",
+    "channel": "whatsapp",
+    "link": "https://wa.me/628116099887?text=Halo+Laukpauk%2C+ini+kode+saya%3A+691886",
     "whatsapp": "https://wa.me/628116099887?text=Halo+Laukpauk%2C+ini+kode+saya%3A+691886",
     "expired_at": "2026-12-09T10:42:00+07:00"
   }
@@ -435,6 +438,8 @@ Response to a right password when a code is needed:
   "data": {
     "code": "691886",
     "challenge": "<43 random characters>",
+    "channel": "whatsapp",
+    "link": "https://wa.me/628116099887?text=Halo+Laukpauk%2C+ini+kode+saya%3A+691886",
     "whatsapp": "https://wa.me/628116099887?text=Halo+Laukpauk%2C+ini+kode+saya%3A+691886",
     "expired_at": "2026-12-09T10:42:00+07:00"
   }
@@ -573,6 +578,8 @@ Response:
   "data": {
     "code": "691886",
     "challenge": "<43 random characters>",
+    "channel": "whatsapp",
+    "link": "https://wa.me/628116099887?text=Halo+Laukpauk%2C+ini+kode+saya%3A+691886",
     "whatsapp": "https://wa.me/628116099887?text=Halo+Laukpauk%2C+ini+kode+saya%3A+691886",
     "expired_at": "2026-12-09T10:42:00+07:00"
   }
@@ -2174,6 +2181,7 @@ App method: `SettingApi.buyerSetting`.
 The store settings (no sign-in needed). Checkout's delivery cost is `distance_km` of the delivery address (`GET buyer/delivery_addresses`, the address at the saved delivery point) times `delivery_cost_per_km`; it also gives ([laukpauk-mobile#82](https://github.com/roysitumorang/laukpauk-mobile/pull/82)):
 
 - `whatsapp_phone_number`: "Hubungi Kami" and "Konfirmasi pembayaran" open `https://wa.me/<its digits>`.
+- `messaging_channel` (`whatsapp` or `telegram`, the backend's `MESSAGING_CHANNEL`, not stored) and `telegram_phone_number` (E.164, or empty): when the channel is `telegram` and the store has a Telegram number, "Hubungi Kami" opens `https://t.me/+<its digits>` ("Chat Kami dari Telegram"). "Konfirmasi pembayaran" stays on WhatsApp ([laukpauk-mobile#114](https://github.com/roysitumorang/laukpauk-mobile/pull/114)).
 - `bank_account_number` and `bank_account_holder`: the bank transfer screen of an order.
 - `privacy_policy_url`: "Kebijakan Privasi".
 - `referral_points_enabled` and `referrer_points_amount`: the points a referral code earns its owner, shown on Akun and Kode Referal.
@@ -2210,6 +2218,8 @@ Response (`SettingResponses.Buyer`):
     "delivery_cost_per_km": 5000,
     "delivery_max_distance_km": 20,
     "whatsapp_phone_number": "+6281234567890",
+    "telegram_phone_number": "",
+    "messaging_channel": "whatsapp",
     "bank_account_number": "1234567890",
     "bank_account_holder": "PT Laukpauk",
     "privacy_policy_url": "https://laukpauk.id/kebijakan-privasi",
