@@ -693,7 +693,7 @@ func (q *transactionService) CreateTransaction(
 			// prices come from the variant only: discount_amount sent with the request is ignored
 			item.DiscountMinimumQuantity = productVariant.DiscountMinimumQuantity
 			item.DiscountAmount = productVariant.DiscountAmount
-			item.BasePrice = productVariant.BasePrice
+			item.CostPrice = productVariant.CostPrice
 			item.SellingPrice = productVariant.SellingPrice
 			item.PromotionItemID = nil
 			item.PromotionDiscount = 0

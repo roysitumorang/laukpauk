@@ -25,7 +25,7 @@ type ProductVariant struct {
 	ProductReadyStock       bool         `json:"product_ready_stock"`
 	StockUnit               string       `json:"stock_unit"`
 	WeightInGrams           int64        `json:"weight_in_grams"`
-	BasePrice               int64        `json:"base_price"`
+	CostPrice               int64        `json:"cost_price"`
 	SellingPrice            int64        `json:"selling_price"`
 	DiscountType            DiscountType `json:"discount_type"`
 	DiscountTypeName        string       `json:"discount_type_name"`
@@ -53,14 +53,14 @@ func (q *ProductVariant) Validate() error {
 	if q.WeightInGrams < 1 {
 		return errors.New("weight_in_grams: requires a positive integer minimum 1")
 	}
-	if q.BasePrice < 1 {
-		return errors.New("base_price: requires a positive integer minimum 1")
+	if q.CostPrice < 1 {
+		return errors.New("cost_price: requires a positive integer minimum 1")
 	}
 	if q.SellingPrice < 1 {
 		return errors.New("selling_price: requires a positive integer minimum 1")
 	}
-	if q.BasePrice > q.SellingPrice {
-		return errors.New("selling_price: should exceed or equal base_price")
+	if q.CostPrice > q.SellingPrice {
+		return errors.New("selling_price: should exceed or equal cost_price")
 	}
 	switch q.DiscountType {
 	case DiscountTypeFixedAmount:

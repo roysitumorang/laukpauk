@@ -27,7 +27,7 @@ func init() {
 					, product_photo text NOT NULL
 					, product_ready_stock bool NOT NULL
 					, stock_unit text NOT NULL COLLATE "natural_sort"
-					, base_price bigint NOT NULL
+					, cost_price bigint NOT NULL
 					, selling_price bigint NOT NULL
 					, discount_type smallint NOT NULL
 					, discount_rate bigint NOT NULL

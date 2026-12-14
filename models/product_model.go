@@ -236,11 +236,11 @@ func (q *ProductFilter) WithUrlValues(urlValues url.Values) *ProductFilter {
 	return q
 }
 
-// HideBasePrices clears the variants' base (cost) prices, which only sellers see.
-func (q *Product) HideBasePrices() *Product {
+// HideCostPrices clears the variants' cost prices, which only sellers see.
+func (q *Product) HideCostPrices() *Product {
 	for _, variant := range q.Variants {
 		if variant != nil {
-			variant.BasePrice = 0
+			variant.CostPrice = 0
 		}
 	}
 	return q

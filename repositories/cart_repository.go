@@ -154,7 +154,7 @@ func (q *cartRepository) FindCarts(
 			, product_photo
 			, product_ready_stock
 			, stock_unit
-			, base_price
+			, cost_price
 			, selling_price
 			, discount_type
 			, discount_rate
@@ -223,7 +223,7 @@ func (q *cartRepository) FindCarts(
 			&cartItem.ProductPhoto,
 			&cartItem.ProductReadyStock,
 			&cartItem.StockUnit,
-			&cartItem.BasePrice,
+			&cartItem.CostPrice,
 			&cartItem.SellingPrice,
 			&cartItem.DiscountType,
 			&cartItem.DiscountRate,
@@ -306,7 +306,7 @@ func (q *cartRepository) FindCart(
 			, product_photo
 			, product_ready_stock
 			, stock_unit
-			, base_price
+			, cost_price
 			, selling_price
 			, discount_type
 			, discount_rate
@@ -344,7 +344,7 @@ func (q *cartRepository) FindCart(
 			&cartItem.ProductPhoto,
 			&cartItem.ProductReadyStock,
 			&cartItem.StockUnit,
-			&cartItem.BasePrice,
+			&cartItem.CostPrice,
 			&cartItem.SellingPrice,
 			&cartItem.DiscountType,
 			&cartItem.DiscountRate,
@@ -490,7 +490,7 @@ func (q *cartRepository) SaveCart(
 			, product_photo
 			, product_ready_stock
 			, stock_unit
-			, base_price
+			, cost_price
 			, selling_price
 			, discount_type
 			, discount_rate
@@ -514,7 +514,7 @@ func (q *cartRepository) SaveCart(
 			, product_photo = $7
 			, product_ready_stock = $8
 			, stock_unit = $9
-			, base_price = $10
+			, cost_price = $10
 			, selling_price = $11
 			, discount_type = $12
 			, discount_rate = $13
@@ -535,7 +535,7 @@ func (q *cartRepository) SaveCart(
 			, product_photo
 			, product_ready_stock
 			, stock_unit
-			, base_price
+			, cost_price
 			, selling_price
 			, discount_type
 			, discount_rate
@@ -565,7 +565,7 @@ func (q *cartRepository) SaveCart(
 			oldCartItem.ProductPhoto,
 			oldCartItem.ProductReadyStock,
 			oldCartItem.StockUnit,
-			oldCartItem.BasePrice,
+			oldCartItem.CostPrice,
 			oldCartItem.SellingPrice,
 			oldCartItem.DiscountType,
 			oldCartItem.DiscountRate,
@@ -588,7 +588,7 @@ func (q *cartRepository) SaveCart(
 			&newCartItem.ProductPhoto,
 			&newCartItem.ProductReadyStock,
 			&newCartItem.StockUnit,
-			&newCartItem.BasePrice,
+			&newCartItem.CostPrice,
 			&newCartItem.SellingPrice,
 			&newCartItem.DiscountType,
 			&newCartItem.DiscountRate,

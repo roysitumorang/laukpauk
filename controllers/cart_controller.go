@@ -127,7 +127,7 @@ func (q *cartController) V1BuyerSave(c fiber.Ctx) (err error) {
 		cartItem.ProductPhoto = productVariant.ProductPhoto
 		cartItem.ProductReadyStock = productVariant.ProductReadyStock
 		cartItem.StockUnit = productVariant.StockUnit
-		cartItem.BasePrice = productVariant.BasePrice
+		cartItem.CostPrice = productVariant.CostPrice
 		cartItem.SellingPrice = productVariant.SellingPrice
 		cartItem.DiscountType = productVariant.DiscountType
 		cartItem.DiscountRate = productVariant.DiscountRate

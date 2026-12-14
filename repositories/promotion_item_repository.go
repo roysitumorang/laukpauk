@@ -87,7 +87,7 @@ const promotionItemColumns = `id
 	, product_variant_id
 	, stock_unit
 	, weight_in_grams
-	, base_price
+	, cost_price
 	, selling_price
 	, discount_type
 	, discount_rate
@@ -124,7 +124,7 @@ func scanPromotionItem(row pgx.Row, item *models.PromotionItem) error {
 		&item.ProductVariantID,
 		&item.StockUnit,
 		&item.WeightInGrams,
-		&item.BasePrice,
+		&item.CostPrice,
 		&item.SellingPrice,
 		&item.DiscountType,
 		&item.DiscountRate,
@@ -334,7 +334,7 @@ func (q *promotionItemRepository) CreatePromotionItem(
 				, product_variant_id
 				, stock_unit
 				, weight_in_grams
-				, base_price
+				, cost_price
 				, selling_price
 				, discount_type
 				, discount_rate
@@ -370,7 +370,7 @@ func (q *promotionItemRepository) CreatePromotionItem(
 			request.ProductVariantID,
 			request.StockUnit,
 			request.WeightInGrams,
-			request.BasePrice,
+			request.CostPrice,
 			request.SellingPrice,
 			request.DiscountType,
 			request.DiscountRate,
@@ -423,7 +423,7 @@ func (q *promotionItemRepository) UpdatePromotionItem(
 				, product_ready_stock = $7
 				, stock_unit = $8
 				, weight_in_grams = $9
-				, base_price = $10
+				, cost_price = $10
 				, selling_price = $11
 				, discount_type = $12
 				, discount_rate = $13
@@ -453,7 +453,7 @@ func (q *promotionItemRepository) UpdatePromotionItem(
 			request.ProductReadyStock,
 			request.StockUnit,
 			request.WeightInGrams,
-			request.BasePrice,
+			request.CostPrice,
 			request.SellingPrice,
 			request.DiscountType,
 			request.DiscountRate,

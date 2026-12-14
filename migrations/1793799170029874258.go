@@ -24,7 +24,7 @@ func init() {
 				, product_name text NOT NULL
 				, product_photo text NOT NULL
 				, stock_unit text NOT NULL
-				, base_price bigint NOT NULL
+				, cost_price bigint NOT NULL
 				, selling_price bigint NOT NULL
 				, discount_minimum_quantity bigint NOT NULL
 				, discount_amount bigint NOT NULL
