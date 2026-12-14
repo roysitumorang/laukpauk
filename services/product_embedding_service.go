@@ -94,6 +94,15 @@ func (q *productEmbeddingService) embedBatch(ctx context.Context, products []*mo
 		texts[i] = models.ProductEmbeddingText(product)
 	}
 	embeddings, err := q.embeddingClient.Embed(ctx, texts, models.ProductEmbeddingDimensions)
+	// a batch too slow for the timeout (a CPU, long descriptions) goes again as two halves, down to one product
+	if errors.Is(err, externals.ErrEmbeddingTimeout) && len(products) > 1 {
+		half := len(products) / 2
+		helper.Log(ctx, slog.LevelWarn, helper.Sprintf("embedding %d products timed out: trying %d and %d", len(products), half, len(products)-half), ctxt, "ErrEmbed")
+		if err = q.embedBatch(ctx, products[:half]); err != nil {
+			return err
+		}
+		return q.embedBatch(ctx, products[half:])
+	}
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrEmbed")
 		return err
