@@ -26,7 +26,8 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 - [CartApi](#cartapi) (2)
 - [CheckoutApi](#checkoutapi) (1)
 - [DeliveryApi](#deliveryapi) (3)
-- [EventStream](#eventstream) (1)
+- [EventApi](#eventapi) (1)
+- [EventStream](#eventstream) (2)
 - [GiftApi](#giftapi) (1)
 - [HomeApi](#homeapi) (5)
 - [NotificationApi](#notificationapi) (4)
@@ -41,7 +42,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 - [UserApi](#userapi) (9)
 - [VoucherApi](#voucherapi) (2)
 
-59 endpoint definitions in total.
+61 endpoint definitions in total.
 
 ## Index
 
@@ -71,7 +72,9 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 | GET | `buyer/delivery_plans/now` | yes | `DeliveryApi.deliveryPlanNow` |
 | GET | `buyer/geocode` | yes | `DeliveryApi.reverseGeocode` |
 | GET | `buyer/places` | yes | `DeliveryApi.searchPlaces` |
+| POST | `buyer/events/ticket` | yes | `EventApi.buyerTicket` |
 | GET | `events/codes/{challenge}` | no | `EventStream.open` (`WhatsappCodePanel`) |
+| GET | `buyer/events` | no (a ticket) | `EventStream.open` (`EventRepository`) |
 | GET | `buyer/banners` | no | `HomeApi.getBanner` |
 | GET | `buyer/contents` | no | `HomeApi.getContents` |
 | GET | `buyer/contents/{id}` | no | `HomeApi.getContent` |
@@ -982,9 +985,64 @@ Response (`DeliveryResponses.PlaceSearch`):
 }
 ```
 
+## EventApi
+
+### `POST buyer/events/ticket`
+
+App method: `EventApi.buyerTicket`, from `EventRepository`.
+
+A ticket that opens one [`GET buyer/events`](#get-buyerevents) within a minute. An event stream can't carry the JWT the way other requests do, and a JWT in a URL would end up in logs. The ticket opens one stream only, so a dropped stream needs a new ticket. Answers `201` with `ticket` (43 characters) and `expired_at`.
+
+Response:
+
+```json
+{
+  "data": {
+    "ticket": "7Gk2pQx9mN4vR8sT1wY6zB3cD5fH2jK9LmNpQrStUvW",
+    "expired_at": "2026-12-15T10:31:00+07:00"
+  }
+}
+```
+
 ## EventStream
 
 Not a Retrofit interface: `data/remote/EventStream.java` opens server-sent event streams with the app's OkHttp client (okhttp-sse) and hands their events to the main thread. A stream only says that something changed; the screen then calls its usual endpoint, and keeps polling now and then in case an event is lost. When a stream can't be opened (an older backend answers `404`, or the connection fails), the screen polls as often as before ([laukpauk-mobile#119](https://github.com/roysitumorang/laukpauk-mobile/pull/119)).
+
+### `GET buyer/events`
+
+App method: `EventStream.open`, from `EventRepository`.
+
+The signed-in buyer's event stream, opened with `?ticket=` from [`POST buyer/events/ticket`](#post-buyereventsticket) ([laukpauk-mobile#120](https://github.com/roysitumorang/laukpauk-mobile/pull/120)).
+
+- **Events:** `transaction`, with data `id` (the order), `event` (what happened: `paid`, `processed`, `shipped`, `completed`, `cancelled`, `late_payment_refunded`, ...) and `unread_notifications` (the buyer's count after it). One comes with each notification about the buyer's order, and also when the sellers were notified: a payment, a cancellation request, a receipt or a complaint.
+- **Who listens:**
+  - `EventRepository` keeps one stream open while a listening screen is started.
+  - Detail Transaksi reloads its order when the order changes. This replaced the payment simulation's reload loop.
+  - The order success screen shows the payment again.
+  - Pesanan Saya reloads its list.
+  - The bell badge takes `unread_notifications`.
+- **Reconnecting:**
+  - A dropped or ended stream is opened again with a new ticket: after 3 seconds, then twice as long each time, up to a minute.
+  - Once the stream is back, the screens reload, as events may have been missed.
+  - The backend ends a stream after 30 minutes, so a signed-out buyer's stream doesn't last.
+- **Errors:**
+  - `401`: the ticket is unknown, expired or spent, or the account is no longer an active buyer.
+  - `429`: the buyer has 5 streams open already.
+  - `503`: the backend is stopping.
+
+Response:
+
+```
+HTTP/1.1 200 OK
+Content-Type: text/event-stream
+
+retry: 3000
+
+event: transaction
+data: {"id":"0193e8a0-5c3b-7c1e-9a51-2f4d6b8e0a17","event":"paid","unread_notifications":4}
+
+:
+```
 
 ### `GET events/codes/{challenge}`
 
