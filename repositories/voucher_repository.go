@@ -806,6 +806,7 @@ func (q *voucherRepository) UpdateVoucher(
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
 		return nil, err
 	}
+	defer rows.Close()
 	mapBuyerIDs := map[uuid.UUID]struct{}{}
 	var buyerID uuid.UUID
 	for rows.Next() {

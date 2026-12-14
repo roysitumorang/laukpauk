@@ -74,8 +74,35 @@ type Service struct {
 	PhotoService              services.PhotoService
 }
 
-func MakeHandler(ctx context.Context) (*Service, error) {
+// CommandLineMaxConnections is the database pool of a command (laukpauk migration, product embed, ...): a few
+// connections, whatever DB_MAX_CONNECTIONS says, so a command never competes with the running server for them
+const CommandLineMaxConnections = 2
+
+// ReservedConnections are the server's connections PostgreSQL keeps for commands, psql and backups: the server's
+// pools may take max_connections minus these
+const ReservedConnections = 10
+
+type handlerOptions struct {
+	commandLine bool
+}
+
+// HandlerOption changes what MakeHandler opens
+type HandlerOption func(*handlerOptions)
+
+// ForCommandLine: the handler of a command, not the server: CommandLineMaxConnections connections per pool, shown as
+// <app>-cli in pg_stat_activity
+func ForCommandLine() HandlerOption {
+	return func(q *handlerOptions) {
+		q.commandLine = true
+	}
+}
+
+func MakeHandler(ctx context.Context, opts ...HandlerOption) (*Service, error) {
 	ctxt := "Router-MakeHandler"
+	var options handlerOptions
+	for _, opt := range opts {
+		opt(&options)
+	}
 	maxConns64, err := strconv.ParseInt(os.Getenv("DB_MAX_CONNECTIONS"), 10, 32)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrParseInt")
@@ -85,16 +112,38 @@ func MakeHandler(ctx context.Context) (*Service, error) {
 		return nil, errors.New("db: env DB_MAX_CONNECTIONS requires a positive integer")
 	}
 	maxConns := int32(maxConns64)
-	dbRead, err := config.CreateDbConnection(ctx, os.Getenv("DB_READ_URL"), maxConns)
+	applicationName := cmp.Or(config.AppName, "laukpauk")
+	if options.commandLine {
+		maxConns = min(maxConns, CommandLineMaxConnections)
+		applicationName += "-cli"
+	}
+	dbRead, err := config.CreateDbConnection(ctx, os.Getenv("DB_READ_URL"), maxConns, applicationName)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCreateDbConnection")
 		return nil, err
 	}
 	dbWrite := dbRead
+	pools := int32(1)
 	if os.Getenv("DB_WRITE_URL") != os.Getenv("DB_READ_URL") {
-		if dbWrite, err = config.CreateDbConnection(ctx, os.Getenv("DB_WRITE_URL"), maxConns); err != nil {
+		if dbWrite, err = config.CreateDbConnection(ctx, os.Getenv("DB_WRITE_URL"), maxConns, applicationName); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCreateDbConnection")
 			return nil, err
+		}
+		pools++
+	}
+	// the server's pools must leave PostgreSQL ReservedConnections of its max_connections (both URLs are taken to
+	// reach the same server, the strictest case)
+	if !options.commandLine {
+		var maxConnections int32
+		if err = dbWrite.QueryRow(ctx, "SELECT setting::integer FROM pg_settings WHERE name = 'max_connections'").Scan(&maxConnections); err != nil {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			return nil, err
+		}
+		if budget := maxConnections - ReservedConnections; maxConns*pools > budget {
+			return nil, fmt.Errorf(
+				"db: env DB_MAX_CONNECTIONS %d × %d pool(s) exceeds max_connections %d minus %d reserved: set it to at most %d (10 to 20 is plenty)",
+				maxConns, pools, maxConnections, ReservedConnections, max(1, budget/pools),
+			)
 		}
 	}
 	migrator := migrations.NewMigrator(dbWrite)

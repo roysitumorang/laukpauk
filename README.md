@@ -50,6 +50,12 @@ SQL
 
 `DB_WRITE_URL` and `DB_READ_URL` are then `postgres://laukpauk:change-me@localhost:5432/laukpauk?sslmode=disable` (the read URL may point to a replica).
 
+`DB_MAX_CONNECTIONS` caps each connection pool of the server: one pool when both URLs are the same string, two when they differ. 10 to 20 is plenty; requests wait for a free connection rather than fail. The server refuses to start when its pools could take more than PostgreSQL's `max_connections` (100 by default) minus 10 kept for commands, psql and backups. Commands (`./laukpauk migration run`, `product embed`, ...) open 2 connections per pool and show as `laukpauk-cli` in `pg_stat_activity`:
+
+```sql
+SELECT application_name, state, count(*) FROM pg_stat_activity GROUP BY 1, 2 ORDER BY 3 DESC;
+```
+
 ## 3. Valkey and the job queue
 
 Valkey (or Redis) on `localhost:6379`: `REDIS_URL=redis://localhost:6379`.
