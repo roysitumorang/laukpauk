@@ -92,6 +92,10 @@ func main() {
 					g.Go(func() error {
 						return service.Consume(stop, work)
 					})
+					// the events for the event streams; a stop ends the streams, so the server needn't wait for them
+					g.Go(func() error {
+						return service.EventService.Run(stop)
+					})
 					g.Go(func() error {
 						ctx := work
 						c := cron.New(cron.WithChain(

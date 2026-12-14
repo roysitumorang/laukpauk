@@ -106,6 +106,14 @@ func init() {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 				return
 			}
+			// a code's event stream finds its account by the challenge's HMAC
+			if _, err = tx.Exec(
+				ctx,
+				`CREATE INDEX users_otp_challenge_idx ON users (otp_challenge) WHERE otp_challenge IS NOT NULL;`,
+			); err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+				return
+			}
 			if _, err = tx.Exec(
 				ctx,
 				`CREATE INDEX users_status_idx ON users (status);`,

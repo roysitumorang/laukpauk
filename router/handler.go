@@ -44,6 +44,7 @@ type Service struct {
 	RoutesApiClient           *externals.RoutesApiClient
 	GoogleMapsClient          *externals.GoogleMapsClient
 	Storage                   fiber.Storage
+	EventService              services.EventService
 	UserService               services.UserService
 	AccountDeletionService    services.AccountDeletionService
 	ProductCategoryService    services.ProductCategoryService
@@ -377,7 +378,9 @@ func MakeHandler(ctx context.Context, opts ...HandlerOption) (*Service, error) {
 	if kafkaClient != nil {
 		publisher = kafkaClient
 	}
-	userService := services.NewUserService(userRepository, messagingChannel, telegramClient)
+	// the event streams (server-sent events) of every server get their events through Valkey pub/sub
+	eventService := services.NewEventService(services.NewValkeyEventBroker(storage.Conn()))
+	userService := services.NewUserService(userRepository, messagingChannel, telegramClient, eventService)
 	telegramService := services.NewTelegramService(telegramClient, telegramChatRepository, userService, storage)
 	accountDeletionService := services.NewAccountDeletionService(
 		userRepository,
@@ -497,6 +500,7 @@ func MakeHandler(ctx context.Context, opts ...HandlerOption) (*Service, error) {
 		RoutesApiClient:           routesApiClient,
 		GoogleMapsClient:          googleMapsClient,
 		Storage:                   storage,
+		EventService:              eventService,
 		UserService:               userService,
 		AccountDeletionService:    accountDeletionService,
 		ProductCategoryService:    productCategoryService,
