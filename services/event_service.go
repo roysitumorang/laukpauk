@@ -114,7 +114,7 @@ func (q *valkeyEventBroker) Receive(ctx context.Context, handle func(channel, me
 }
 
 func (q *valkeyEventBroker) Put(ctx context.Context, key, value string, ttl time.Duration) error {
-	return q.client.Do(ctx, q.client.B().Set().Key(key).Value(value).Px(ttl.Milliseconds()).Build()).Error()
+	return q.client.Do(ctx, q.client.B().Set().Key(key).Value(value).Px(ttl).Build()).Error()
 }
 
 func (q *valkeyEventBroker) Take(ctx context.Context, key string) (string, error) {
