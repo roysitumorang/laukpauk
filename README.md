@@ -71,10 +71,17 @@ Push notifications and WhatsApp messages go through a job queue, picked by `JOB_
 
   `KAFKA_BROKERS=localhost:9092` (comma-separated for more brokers).
 
-  `KAFKA_CONSUMER` picks how the servers share the job topics:
+  `KAFKA_CONSUMER` picks how the servers share the job topics (any other value refuses to start):
 
   - `group` (the default when empty): a consumer group (`laukpauk`). Each partition goes to one server, so more servers than partitions sit idle, and a server joining or leaving pauses the others briefly.
-  - `share`: a share group (`laukpauk-share`, [KIP-932](https://cwiki.apache.org/confluence/display/KAFKA/KIP-932%3A+Queues+for+Kafka), Kafka 4.2 or later). Every server takes jobs from every partition; a job is locked to the server that took it until it acknowledges it, and handed to another one if that server stops or doesn't acknowledge it within the broker's `share.record.lock.duration.ms` (30 seconds by default). A server holds 20 jobs at a time.
+  - `share`: a share group (`laukpauk-share`, [KIP-932](https://cwiki.apache.org/confluence/display/KAFKA/KIP-932%3A+Queues+for+Kafka), Kafka 4.2 or later). Every server takes jobs from every partition; a job is locked to the server that took it until it acknowledges it, and handed to another one if that server stops or doesn't acknowledge it within the broker's `share.record.lock.duration.ms` (30 seconds by default). A server holds 20 jobs at a time and handles `KAFKA_SHARE_WORKERS` of them at once (1 to 20, 4 by default), so the jobs of a batch run in any order.
+
+    Share groups must be on in the cluster (the `share.version` feature: on in a new cluster of a recent Kafka, as in the `apache/kafka` image, but a cluster upgraded from an older Kafka keeps it off until it's upgraded). The server checks at start and refuses to start without it. To look, and to turn it on:
+
+    ```sh
+    docker exec kafka /opt/kafka/bin/kafka-features.sh --bootstrap-server localhost:9092 describe
+    docker exec kafka /opt/kafka/bin/kafka-features.sh --bootstrap-server localhost:9092 upgrade --feature share.version=1
+    ```
 
   The retry topics use consumer groups either way, as their jobs wait their delay in order. Before the share group's first member joins, the server sets its `share.auto.offset.reset`: `earliest` on a new install, `latest` when the consumer group read the topics before. So switching from `group` to `share` is a restart of every server, after letting the queue empty, like switching drivers. To look at the share group:
 

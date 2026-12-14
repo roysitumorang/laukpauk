@@ -36,3 +36,16 @@ func TestKafkaRetryTopic(t *testing.T) {
 		t.Errorf("KafkaRetryTopic(JobMaxAttempts-1) = %s", got)
 	}
 }
+
+func TestParseKafkaShareWorkers(t *testing.T) {
+	for value, want := range map[string]int{"": DefaultKafkaShareWorkers, "1": 1, "8": 8, "20": 20} {
+		if got, err := ParseKafkaShareWorkers(value); err != nil || got != want {
+			t.Errorf("ParseKafkaShareWorkers(%q) = %d, %v; want %d", value, got, err, want)
+		}
+	}
+	for _, value := range []string{"0", "-1", "21", "four", " 4"} {
+		if _, err := ParseKafkaShareWorkers(value); err == nil {
+			t.Errorf("ParseKafkaShareWorkers(%q) took it", value)
+		}
+	}
+}
