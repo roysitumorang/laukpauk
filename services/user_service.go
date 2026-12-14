@@ -10,6 +10,7 @@ import (
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/roysitumorang/laukpauk/externals"
 	"github.com/roysitumorang/laukpauk/helper"
 	"github.com/roysitumorang/laukpauk/models"
 	"github.com/roysitumorang/laukpauk/repositories"
@@ -84,14 +85,22 @@ type UserService interface {
 }
 
 type userService struct {
-	userRepository repositories.UserRepository
+	userRepository   repositories.UserRepository
+	messagingChannel string
+	telegramClient   *externals.TelegramClient
 }
 
+// NewUserService: messagingChannel (env MESSAGING_CHANNEL) says where users send their codes; telegramClient makes
+// the bot's links in Telegram mode
 func NewUserService(
 	userRepository repositories.UserRepository,
+	messagingChannel string,
+	telegramClient *externals.TelegramClient,
 ) UserService {
 	return &userService{
-		userRepository: userRepository,
+		userRepository:   userRepository,
+		messagingChannel: messagingChannel,
+		telegramClient:   telegramClient,
 	}
 }
 
@@ -240,11 +249,20 @@ func (q *userService) StartOtp(
 		user.OtpExpiredAt = &expiredAt
 		user.OtpConfirmedAt = nil
 	}
+	// the code goes to the store's WhatsApp number, or to its Telegram bot
+	channel := models.MessagingChannelWhatsapp
+	link := "https://wa.me/" + strings.TrimPrefix(whatsappPhoneNumber, "+") +
+		"?text=" + url.QueryEscape("Halo Laukpauk, ini kode saya: "+code)
+	if q.messagingChannel == models.MessagingChannelTelegram && q.telegramClient != nil {
+		channel = models.MessagingChannelTelegram
+		link = q.telegramClient.CodeLink(code)
+	}
 	return &models.WhatsappCode{
 		Code:      code,
 		Challenge: challenge,
-		Whatsapp: "https://wa.me/" + strings.TrimPrefix(whatsappPhoneNumber, "+") +
-			"?text=" + url.QueryEscape("Halo Laukpauk, ini kode saya: "+code),
+		Channel:   channel,
+		Link:      link,
+		Whatsapp:  link,
 		ExpiredAt: expiredAt,
 	}
 }

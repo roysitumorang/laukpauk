@@ -20,40 +20,44 @@ type Setting struct {
 	VacationEndDate *NanoTime `json:"vacation_end_date"`
 	VoucherEnabled  bool      `json:"voucher_enabled"`
 	// GiftEnabled: a cart reaching a gift's minimum purchase gets the gift, which goes with the order
-	GiftEnabled                          bool            `json:"gift_enabled"`
-	ReferralPointsEnabled                bool            `json:"referral_points_enabled"`
-	ReferralPointsMinimumShoppingCost    int64           `json:"referral_points_minimum_shopping_cost"`
-	ReferrerPointsAmount                 int64           `json:"referrer_points_amount"`
-	ReferrerPointsSlots                  []int64         `json:"referrer_points_slots"`
-	RefereePoints                        int64           `json:"referee_points"`
-	PointsAccumulationWindowInDays       int16           `json:"points_accumulation_window_in_days"`
-	DeletedMobilePhoneBlockInDays        int16           `json:"deleted_mobile_phone_block_in_days"`
-	DeliveryOriginLongitude              decimal.Decimal `json:"delivery_origin_longitude"`
-	DeliveryOriginLatitude               decimal.Decimal `json:"delivery_origin_latitude"`
-	DeliveryCostPerKM                    int64           `json:"delivery_cost_per_km"`
-	DeliveryMaxDistanceKM                int64           `json:"delivery_max_distance_km"`
-	WhatsappPhoneNumber                  string          `json:"whatsapp_phone_number"`
-	BankAccountNumber                    string          `json:"bank_account_number"`
-	BankAccountHolder                    string          `json:"bank_account_holder"`
-	PrivacyPolicyURL                     string          `json:"privacy_policy_url"`
-	MinimumPayoutAmount                  int64           `json:"minimum_payout_amount"`
-	PaymentTerms                         Duration        `json:"payment_terms"`
-	MaximumDeliveryTime                  Duration        `json:"maximum_delivery_time"`
-	TransactionAutoCancellationEnabled   bool            `json:"transaction_auto_cancellation_enabled"`
-	TransactionAutoCancellationWindowMin *NanoTime       `json:"transaction_auto_cancellation_window_min"`
-	TransactionAutoCancellationWindowMax *NanoTime       `json:"transaction_auto_cancellation_window_max"`
-	OtpRequiredForLogin                  bool            `json:"otp_required_for_login"`
-	SellerDefaultPhoto                   string          `json:"seller_default_photo"`
-	BuyerDefaultPhoto                    string          `json:"buyer_default_photo"`
-	BannerDefaultPhoto                   string          `json:"banner_default_photo"`
-	ProductCategoryDefaultPhoto          string          `json:"product_category_default_photo"`
-	ProductDefaultPhoto                  string          `json:"product_default_photo"`
-	VoucherDefaultPhoto                  string          `json:"voucher_default_photo"`
-	RecipeDefaultPhoto                   string          `json:"recipe_default_photo"`
-	CreatedBy                            uuid.UUID       `json:"-"`
-	CreatedAt                            NanoTime        `json:"-"`
-	UpdatedBy                            uuid.UUID       `json:"-"`
-	UpdatedAt                            NanoTime        `json:"-"`
+	GiftEnabled                       bool            `json:"gift_enabled"`
+	ReferralPointsEnabled             bool            `json:"referral_points_enabled"`
+	ReferralPointsMinimumShoppingCost int64           `json:"referral_points_minimum_shopping_cost"`
+	ReferrerPointsAmount              int64           `json:"referrer_points_amount"`
+	ReferrerPointsSlots               []int64         `json:"referrer_points_slots"`
+	RefereePoints                     int64           `json:"referee_points"`
+	PointsAccumulationWindowInDays    int16           `json:"points_accumulation_window_in_days"`
+	DeletedMobilePhoneBlockInDays     int16           `json:"deleted_mobile_phone_block_in_days"`
+	DeliveryOriginLongitude           decimal.Decimal `json:"delivery_origin_longitude"`
+	DeliveryOriginLatitude            decimal.Decimal `json:"delivery_origin_latitude"`
+	DeliveryCostPerKM                 int64           `json:"delivery_cost_per_km"`
+	DeliveryMaxDistanceKM             int64           `json:"delivery_max_distance_km"`
+	WhatsappPhoneNumber               string          `json:"whatsapp_phone_number"`
+	// TelegramPhoneNumber: the store's Telegram number for "Hubungi Kami" in Telegram mode (E.164, or empty)
+	TelegramPhoneNumber string `json:"telegram_phone_number"`
+	// MessagingChannel is env MESSAGING_CHANNEL (whatsapp or telegram), answered with the setting, never stored
+	MessagingChannel                     string    `json:"messaging_channel"`
+	BankAccountNumber                    string    `json:"bank_account_number"`
+	BankAccountHolder                    string    `json:"bank_account_holder"`
+	PrivacyPolicyURL                     string    `json:"privacy_policy_url"`
+	MinimumPayoutAmount                  int64     `json:"minimum_payout_amount"`
+	PaymentTerms                         Duration  `json:"payment_terms"`
+	MaximumDeliveryTime                  Duration  `json:"maximum_delivery_time"`
+	TransactionAutoCancellationEnabled   bool      `json:"transaction_auto_cancellation_enabled"`
+	TransactionAutoCancellationWindowMin *NanoTime `json:"transaction_auto_cancellation_window_min"`
+	TransactionAutoCancellationWindowMax *NanoTime `json:"transaction_auto_cancellation_window_max"`
+	OtpRequiredForLogin                  bool      `json:"otp_required_for_login"`
+	SellerDefaultPhoto                   string    `json:"seller_default_photo"`
+	BuyerDefaultPhoto                    string    `json:"buyer_default_photo"`
+	BannerDefaultPhoto                   string    `json:"banner_default_photo"`
+	ProductCategoryDefaultPhoto          string    `json:"product_category_default_photo"`
+	ProductDefaultPhoto                  string    `json:"product_default_photo"`
+	VoucherDefaultPhoto                  string    `json:"voucher_default_photo"`
+	RecipeDefaultPhoto                   string    `json:"recipe_default_photo"`
+	CreatedBy                            uuid.UUID `json:"-"`
+	CreatedAt                            NanoTime  `json:"-"`
+	UpdatedBy                            uuid.UUID `json:"-"`
+	UpdatedAt                            NanoTime  `json:"-"`
 }
 
 func (q *Setting) Validate() error {
@@ -68,6 +72,16 @@ func (q *Setting) Validate() error {
 		return errors.New("whatsapp_phone_number: is invalid")
 	}
 	q.WhatsappPhoneNumber = phonenumbers.Format(whatsappPhoneNumber, phonenumbers.E164)
+	if q.TelegramPhoneNumber = strings.TrimSpace(q.TelegramPhoneNumber); q.TelegramPhoneNumber != "" {
+		telegramPhoneNumber, err := phonenumbers.Parse(q.TelegramPhoneNumber, "ID")
+		if err != nil {
+			return fmt.Errorf("telegram_phone_number: %w", err)
+		}
+		if !phonenumbers.IsValidNumber(telegramPhoneNumber) {
+			return errors.New("telegram_phone_number: is invalid")
+		}
+		q.TelegramPhoneNumber = phonenumbers.Format(telegramPhoneNumber, phonenumbers.E164)
+	}
 	if q.BankAccountNumber = strings.TrimSpace(q.BankAccountNumber); q.BankAccountNumber == "" {
 		return errors.New("bank_account_number: is required")
 	}

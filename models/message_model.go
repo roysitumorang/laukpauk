@@ -47,10 +47,12 @@ type Message struct {
 	Body              string      `json:"-"`
 	DeliveryStatus    *string     `json:"-"`
 	ProviderMessageID *string     `json:"-"`
-	CreatedBy         *uuid.UUID  `json:"-"`
-	CreatedAt         NanoTime    `json:"-"`
-	UpdatedAt         NanoTime    `json:"-"`
-	SentAt            *NanoTime   `json:"-"`
+	// Channel is what sent it (MessagingChannelWhatsapp, MessagingChannelTelegram); nil until sent
+	Channel   *string    `json:"-"`
+	CreatedBy *uuid.UUID `json:"-"`
+	CreatedAt NanoTime   `json:"-"`
+	UpdatedAt NanoTime   `json:"-"`
+	SentAt    *NanoTime  `json:"-"`
 }
 
 func (q *Message) Validate() error {

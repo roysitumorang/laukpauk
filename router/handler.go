@@ -37,6 +37,9 @@ type Service struct {
 	JobQueueService           services.JobQueueService
 	FcmClient                 *externals.FcmClient
 	WhatsappClient            *externals.WhatsappClient
+	MessagingChannel          string
+	TelegramClient            *externals.TelegramClient
+	TelegramService           services.TelegramService
 	RoutesApiClient           *externals.RoutesApiClient
 	GoogleMapsClient          *externals.GoogleMapsClient
 	Storage                   fiber.Storage
@@ -202,6 +205,25 @@ func MakeHandler(ctx context.Context, opts ...HandlerOption) (*Service, error) {
 		os.Getenv("WHATSAPP_WEBHOOK_VERIFY_TOKEN"),
 		externalApiCallTimeoutDuration,
 	)
+	// env MESSAGING_CHANNEL: where users send their codes and get messages (whatsapp, the default; telegram)
+	messagingChannel := cmp.Or(os.Getenv("MESSAGING_CHANNEL"), models.MessagingChannelWhatsapp)
+	if !models.ValidMessagingChannel(messagingChannel) {
+		return nil, errors.New("env MESSAGING_CHANNEL must be whatsapp or telegram")
+	}
+	telegramClient := externals.NewTelegramClient(
+		os.Getenv("TELEGRAM_BASE_URL"),
+		os.Getenv("TELEGRAM_BOT_TOKEN"),
+		os.Getenv("TELEGRAM_BOT_USERNAME"),
+		os.Getenv("TELEGRAM_WEBHOOK_SECRET_TOKEN"),
+		externalApiCallTimeoutDuration,
+	)
+	if messagingChannel == models.MessagingChannelTelegram {
+		for _, key := range []string{"TELEGRAM_BOT_TOKEN", "TELEGRAM_BOT_USERNAME", "TELEGRAM_WEBHOOK_SECRET_TOKEN"} {
+			if os.Getenv(key) == "" {
+				return nil, fmt.Errorf("env %s is required with MESSAGING_CHANNEL telegram", key)
+			}
+		}
+	}
 	googleMapsClient := externals.NewGoogleMapsClient(
 		os.Getenv("GOOGLE_GEOCODING_API_ENDPOINT"),
 		os.Getenv("GOOGLE_PLACES_API_ENDPOINT"),
@@ -269,6 +291,7 @@ func MakeHandler(ctx context.Context, opts ...HandlerOption) (*Service, error) {
 	})
 	repositories.SetDbWrite(dbWrite)
 	userRepository := repositories.NewUserRepository(dbRead, dbWrite)
+	telegramChatRepository := repositories.NewTelegramChatRepository(dbRead, dbWrite)
 	productCategoryRepository := repositories.NewProductCategoryRepository(dbRead, dbWrite)
 	productRepository := repositories.NewProductRepository(dbRead, dbWrite)
 	productVariantRepository := repositories.NewProductVariantRepository(dbRead, dbWrite)
@@ -313,7 +336,8 @@ func MakeHandler(ctx context.Context, opts ...HandlerOption) (*Service, error) {
 	if kafkaClient != nil {
 		publisher = kafkaClient
 	}
-	userService := services.NewUserService(userRepository)
+	userService := services.NewUserService(userRepository, messagingChannel, telegramClient)
+	telegramService := services.NewTelegramService(telegramClient, telegramChatRepository, userService, storage)
 	accountDeletionService := services.NewAccountDeletionService(
 		userRepository,
 		transactionRepository,
@@ -326,6 +350,7 @@ func MakeHandler(ctx context.Context, opts ...HandlerOption) (*Service, error) {
 		messageRepository,
 		productHistoryRepository,
 		searchHistoryRepository,
+		telegramChatRepository,
 	)
 	productCategoryService := services.NewProductCategoryService(productCategoryRepository)
 	// env SIMILAR_PRODUCTS_SOURCE: where "Produk Serupa" comes from (embedding, the default; postgres; category)
@@ -341,8 +366,11 @@ func MakeHandler(ctx context.Context, opts ...HandlerOption) (*Service, error) {
 		whatsappClient,
 		os.Getenv("WHATSAPP_ACCOUNT_LOCKED_TEMPLATE_NAME"),
 		os.Getenv("WHATSAPP_ACCOUNT_LOCKED_TEMPLATE_LANGUAGE"),
+		messagingChannel,
+		telegramClient,
+		telegramChatRepository,
 	)
-	settingService := services.NewSettingService(settingRepository)
+	settingService := services.NewSettingService(settingRepository, messagingChannel)
 	deliveryPlanService := services.NewDeliveryPlanService(deliveryPlanRepository)
 	pointService := services.NewPointService(
 		pointRepository,
@@ -415,6 +443,9 @@ func MakeHandler(ctx context.Context, opts ...HandlerOption) (*Service, error) {
 		JobQueueService:           jobQueueService,
 		FcmClient:                 fcmClient,
 		WhatsappClient:            whatsappClient,
+		MessagingChannel:          messagingChannel,
+		TelegramClient:            telegramClient,
+		TelegramService:           telegramService,
 		RoutesApiClient:           routesApiClient,
 		GoogleMapsClient:          googleMapsClient,
 		Storage:                   storage,

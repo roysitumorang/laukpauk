@@ -24,6 +24,8 @@ func init() {
 					, body text NOT NULL
 					, delivery_status text
 					, provider_message_id text
+					-- what sent it: whatsapp or telegram (env MESSAGING_CHANNEL at the time); null until sent
+					, channel text
 					, created_by UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, created_at bigint NOT NULL
 					, updated_at bigint NOT NULL

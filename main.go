@@ -26,6 +26,7 @@ import (
 	"errors"
 	"log/slog"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/robfig/cron/v3"
@@ -427,6 +428,33 @@ func main() {
 						return err
 					}
 					helper.Log(ctx, slog.LevelInfo, helper.Sprintf("%d payment channels synced in %s", n, time.Since(now).String()), ctxt, "")
+					return nil
+				},
+			}, {
+				Name:  "telegram",
+				Usage: "telegram set_webhook: point the Telegram bot (MESSAGING_CHANNEL telegram) at DOMAIN/telegram/v1/webhook",
+				Action: func(ctx context.Context, cmd *cli.Command) error {
+					if cmd.Args().First() != "set_webhook" {
+						return errors.New("requires a parameter: set_webhook")
+					}
+					if err := helper.InitHelper(); err != nil {
+						helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrInitHelper")
+						return err
+					}
+					service, err := router.MakeHandler(ctx, router.ForCommandLine())
+					if err != nil {
+						helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrMakeHandler")
+						return err
+					}
+					if service.MessagingChannel != models.MessagingChannelTelegram {
+						return errors.New("env MESSAGING_CHANNEL must be telegram")
+					}
+					webhookURL := strings.TrimRight(os.Getenv("DOMAIN"), "/") + "/telegram/v1/webhook"
+					if err = service.TelegramClient.SetWebhook(ctx, webhookURL); err != nil {
+						helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSetWebhook")
+						return err
+					}
+					helper.Log(ctx, slog.LevelInfo, helper.Sprintf("telegram webhook set to %s", webhookURL), ctxt, "")
 					return nil
 				},
 			}, {

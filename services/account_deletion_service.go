@@ -68,6 +68,7 @@ type (
 		messageRepository         repositories.MessageRepository
 		productHistoryRepository  repositories.ProductHistoryRepository
 		searchHistoryRepository   repositories.SearchHistoryRepository
+		telegramChatRepository    repositories.TelegramChatRepository
 	}
 )
 
@@ -83,6 +84,7 @@ func NewAccountDeletionService(
 	messageRepository repositories.MessageRepository,
 	productHistoryRepository repositories.ProductHistoryRepository,
 	searchHistoryRepository repositories.SearchHistoryRepository,
+	telegramChatRepository repositories.TelegramChatRepository,
 ) AccountDeletionService {
 	return &accountDeletionService{
 		userRepository:            userRepository,
@@ -96,6 +98,7 @@ func NewAccountDeletionService(
 		messageRepository:         messageRepository,
 		productHistoryRepository:  productHistoryRepository,
 		searchHistoryRepository:   searchHistoryRepository,
+		telegramChatRepository:    telegramChatRepository,
 	}
 }
 
@@ -235,6 +238,11 @@ func (q *accountDeletionService) DeleteBuyer(ctx context.Context, userID uuid.UU
 	}
 	// a buyer the seller deactivated (banned) may delete the account, but its number never signs up again
 	blockedPermanently := user.Status == models.UserStatusDeactivated
+	// the Telegram chats that proved the number go with it
+	if _, err = q.telegramChatRepository.DeleteTelegramChats(ctx, tx, user.MobilePhone); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteTelegramChats")
+		return err
+	}
 	if err = q.userRepository.AnonymizeUser(ctx, tx, userID, mobilePhoneHash(user.MobilePhone), setting.BuyerDefaultPhoto, blockedPermanently, now); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAnonymizeUser")
 		return err

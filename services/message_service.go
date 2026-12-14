@@ -56,6 +56,10 @@ type messageService struct {
 	whatsappClient    *externals.WhatsappClient
 	accountLockedTemplateName,
 	accountLockedTemplateLanguage string
+	// env MESSAGING_CHANNEL: messages go out through WhatsApp, or to the Telegram chat that proved the number
+	messagingChannel       string
+	telegramClient         *externals.TelegramClient
+	telegramChatRepository repositories.TelegramChatRepository
 }
 
 func NewMessageService(
@@ -64,6 +68,9 @@ func NewMessageService(
 	whatsappClient *externals.WhatsappClient,
 	accountLockedTemplateName,
 	accountLockedTemplateLanguage string,
+	messagingChannel string,
+	telegramClient *externals.TelegramClient,
+	telegramChatRepository repositories.TelegramChatRepository,
 ) MessageService {
 	return &messageService{
 		messageRepository:             messageRepository,
@@ -71,6 +78,9 @@ func NewMessageService(
 		whatsappClient:                whatsappClient,
 		accountLockedTemplateName:     accountLockedTemplateName,
 		accountLockedTemplateLanguage: accountLockedTemplateLanguage,
+		messagingChannel:              messagingChannel,
+		telegramClient:                telegramClient,
+		telegramChatRepository:        telegramChatRepository,
 	}
 }
 
@@ -179,27 +189,39 @@ func (q *messageService) ConsumeMessage(
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindMessage")
 		return err
 	}
-	// a warning starts a conversation, so it needs an approved template; text only arrives within 24 hours of the
-	// user writing to the business number
-	var response *externals.WhatsappResponse
-	if message.MessageType == models.MessageTypeAccountLocked {
-		response, err = q.whatsappClient.SendTemplate(
-			ctx,
-			message.MobilePhone,
-			q.accountLockedTemplateName,
-			q.accountLockedTemplateLanguage,
-		)
+	var providerMessageID, deliveryStatus string
+	if q.messagingChannel == models.MessagingChannelTelegram {
+		providerMessageID, err = q.sendTelegram(ctx, message)
+		deliveryStatus = externals.TelegramStatusSent
 	} else {
-		response, err = q.whatsappClient.SendText(ctx, message.MobilePhone, message.Body, false)
+		// a warning starts a conversation, so it needs an approved template; text only arrives within 24 hours of
+		// the user writing to the business number
+		var response *externals.WhatsappResponse
+		if message.MessageType == models.MessageTypeAccountLocked {
+			response, err = q.whatsappClient.SendTemplate(
+				ctx,
+				message.MobilePhone,
+				q.accountLockedTemplateName,
+				q.accountLockedTemplateLanguage,
+			)
+		} else {
+			response, err = q.whatsappClient.SendText(ctx, message.MobilePhone, message.Body, false)
+		}
+		if err == nil {
+			providerMessageID = response.MessageID()
+		}
+		deliveryStatus = externals.WhatsappStatusAccepted
 	}
 	now := models.NanoTime{Time: time.Now()}
+	message.Channel = new(q.channel())
 	if err != nil {
-		// not resent: a number without WhatsApp, a refused message or a missing setting fails the same way
+		// not resent: a number without WhatsApp (or without a Telegram chat), a refused message or a missing setting
+		// fails the same way
 		helper.Log(ctx, slog.LevelError, helper.Sprintf("message %s to %s: %s", message.ID, message.MobilePhone, err.Error()), ctxt, "ErrSend")
 		message.DeliveryStatus = new(externals.WhatsappStatusFailed)
 	} else {
-		message.ProviderMessageID = new(response.MessageID())
-		message.DeliveryStatus = new(externals.WhatsappStatusAccepted)
+		message.ProviderMessageID = &providerMessageID
+		message.DeliveryStatus = &deliveryStatus
 		message.SentAt = &now
 	}
 	message.UpdatedAt = now
@@ -225,6 +247,28 @@ func (q *messageService) ConsumeMessage(
 		return err
 	}
 	return nil
+}
+
+// channel is MESSAGING_CHANNEL, whatsapp when unset
+func (q *messageService) channel() string {
+	if q.messagingChannel == models.MessagingChannelTelegram {
+		return models.MessagingChannelTelegram
+	}
+	return models.MessagingChannelWhatsapp
+}
+
+// sendTelegram sends the message to the Telegram chat that proved its number: an account locked warning as
+// models.TelegramAccountLockedText (Telegram has no templates), any other message as its body
+func (q *messageService) sendTelegram(ctx context.Context, message *models.Message) (string, error) {
+	chatID, err := q.telegramChatRepository.FindChatID(ctx, message.MobilePhone)
+	if err != nil {
+		return "", err
+	}
+	text := message.Body
+	if message.MessageType == models.MessageTypeAccountLocked {
+		text = models.TelegramAccountLockedText
+	}
+	return q.telegramClient.SendText(ctx, chatID, text)
 }
 
 // UpdateDeliveryStatus stores a WhatsApp delivery status on the message sent as providerMessageID. Statuses only

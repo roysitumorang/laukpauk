@@ -34,6 +34,7 @@ import (
 	_ "github.com/roysitumorang/laukpauk/docs"
 	"github.com/roysitumorang/laukpauk/helper"
 	"github.com/roysitumorang/laukpauk/middlewares"
+	"github.com/roysitumorang/laukpauk/models"
 	"github.com/roysitumorang/laukpauk/pools"
 	slogfiber "github.com/samber/slog-fiber"
 	"github.com/shamaton/msgpack/v3"
@@ -462,6 +463,13 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 		q.MessageService,
 		q.UserService,
 	).Mount(app.Group("/whatsapp"))
+	// the Telegram bot's webhook (MESSAGING_CHANNEL telegram); `laukpauk telegram set_webhook` points the bot here
+	if q.MessagingChannel == models.MessagingChannelTelegram {
+		controllers.NewTelegramController(
+			q.TelegramClient,
+			q.TelegramService,
+		).Mount(app.Group("/telegram"))
+	}
 	controllers.NewPhotoController(
 		q.PhotoService,
 		q.UserService,

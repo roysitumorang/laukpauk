@@ -65,6 +65,7 @@ func (q *settingRepository) FindSetting(
 			, delivery_cost_per_km
 			, delivery_max_distance_km
 			, whatsapp_phone_number
+			, telegram_phone_number
 			, bank_account_number
 			, bank_account_holder
 			, privacy_policy_url
@@ -105,6 +106,7 @@ func (q *settingRepository) FindSetting(
 		&response.DeliveryCostPerKM,
 		&response.DeliveryMaxDistanceKM,
 		&response.WhatsappPhoneNumber,
+		&response.TelegramPhoneNumber,
 		&response.BankAccountNumber,
 		&response.BankAccountHolder,
 		&response.PrivacyPolicyURL,
@@ -164,6 +166,7 @@ func (q *settingRepository) UpdateSetting(
 			, delivery_cost_per_km
 			, delivery_max_distance_km
 			, whatsapp_phone_number
+			, telegram_phone_number
 			, bank_account_number
 			, bank_account_holder
 			, privacy_policy_url
@@ -205,6 +208,7 @@ func (q *settingRepository) UpdateSetting(
 		&response.DeliveryCostPerKM,
 		&response.DeliveryMaxDistanceKM,
 		&response.WhatsappPhoneNumber,
+		&response.TelegramPhoneNumber,
 		&response.BankAccountNumber,
 		&response.BankAccountHolder,
 		&response.PrivacyPolicyURL,
@@ -360,6 +364,13 @@ func (q *settingRepository) UpdateSetting(
 			_, _ = sb.WriteString(",")
 		}
 		_, _ = fmt.Fprintf(sb, " whatsapp_phone_number = $%d", n)
+	}
+	if response.TelegramPhoneNumber != request.TelegramPhoneNumber {
+		params = append(params, request.TelegramPhoneNumber)
+		if n = len(params); n > 1 {
+			_, _ = sb.WriteString(",")
+		}
+		_, _ = fmt.Fprintf(sb, " telegram_phone_number = $%d", n)
 	}
 	if response.BankAccountNumber != request.BankAccountNumber {
 		params = append(params, request.BankAccountNumber)
@@ -521,6 +532,7 @@ func (q *settingRepository) UpdateSetting(
 			, delivery_cost_per_km
 			, delivery_max_distance_km
 			, whatsapp_phone_number
+			, telegram_phone_number
 			, bank_account_number
 			, bank_account_holder
 			, privacy_policy_url
@@ -562,6 +574,7 @@ func (q *settingRepository) UpdateSetting(
 		&response.DeliveryCostPerKM,
 		&response.DeliveryMaxDistanceKM,
 		&response.WhatsappPhoneNumber,
+		&response.TelegramPhoneNumber,
 		&response.BankAccountNumber,
 		&response.BankAccountHolder,
 		&response.PrivacyPolicyURL,

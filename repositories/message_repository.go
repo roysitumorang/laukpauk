@@ -144,6 +144,7 @@ func (q *messageRepository) FindMessages(
 			, body
 			, delivery_status
 			, provider_message_id
+			, channel
 			, created_by
 			, created_at
 			, updated_at
@@ -173,6 +174,7 @@ func (q *messageRepository) FindMessages(
 			&message.Body,
 			&message.DeliveryStatus,
 			&message.ProviderMessageID,
+			&message.Channel,
 			&message.CreatedBy,
 			&message.CreatedAt,
 			&message.UpdatedAt,
@@ -215,6 +217,7 @@ func (q *messageRepository) FindMessage(
 			, body
 			, delivery_status
 			, provider_message_id
+			, channel
 			, created_by
 			, created_at
 			, updated_at
@@ -231,6 +234,7 @@ func (q *messageRepository) FindMessage(
 		&response.Body,
 		&response.DeliveryStatus,
 		&response.ProviderMessageID,
+		&response.Channel,
 		&response.CreatedBy,
 		&response.CreatedAt,
 		&response.UpdatedAt,
@@ -271,6 +275,7 @@ func (q *messageRepository) CreateMessage(
 			, body
 			, delivery_status
 			, provider_message_id
+			, channel
 			, created_by
 			, created_at
 			, updated_at
@@ -290,6 +295,7 @@ func (q *messageRepository) CreateMessage(
 		&response.Body,
 		&response.DeliveryStatus,
 		&response.ProviderMessageID,
+		&response.Channel,
 		&response.CreatedBy,
 		&response.CreatedAt,
 		&response.UpdatedAt,
@@ -318,6 +324,7 @@ func (q *messageRepository) UpdateMessage(
 			, body
 			, delivery_status
 			, provider_message_id
+			, channel
 			, created_by
 			, created_at
 			, updated_at
@@ -334,6 +341,7 @@ func (q *messageRepository) UpdateMessage(
 		&response.Body,
 		&response.DeliveryStatus,
 		&response.ProviderMessageID,
+		&response.Channel,
 		&response.CreatedBy,
 		&response.CreatedAt,
 		&response.UpdatedAt,
@@ -375,6 +383,14 @@ func (q *messageRepository) UpdateMessage(
 		}
 		_, _ = fmt.Fprintf(sb, " provider_message_id = $%d", n)
 	}
+	if (response.Channel == nil) != (request.Channel == nil) ||
+		(response.Channel != nil && request.Channel != nil && *response.Channel != *request.Channel) {
+		params = append(params, request.Channel)
+		if n = len(params); n > 1 {
+			_, _ = sb.WriteString(",")
+		}
+		_, _ = fmt.Fprintf(sb, " channel = $%d", n)
+	}
 	if !response.UpdatedAt.Equal(request.UpdatedAt.Time) {
 		params = append(params, request.UpdatedAt)
 		if n = len(params); n > 1 {
@@ -406,6 +422,7 @@ func (q *messageRepository) UpdateMessage(
 			, body
 			, delivery_status
 			, provider_message_id
+			, channel
 			, created_by
 			, created_at
 			, updated_at
@@ -420,6 +437,7 @@ func (q *messageRepository) UpdateMessage(
 		&response.Body,
 		&response.DeliveryStatus,
 		&response.ProviderMessageID,
+		&response.Channel,
 		&response.CreatedBy,
 		&response.CreatedAt,
 		&response.UpdatedAt,

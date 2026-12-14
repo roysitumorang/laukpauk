@@ -32,7 +32,7 @@
   <h1>Hapus akun pembeli</h1>
   <p>Di halaman ini Anda bisa menghapus akun aplikasi Laukpauk Anda tanpa membuka aplikasinya.</p>
   <p><strong>Yang dihapus:</strong> nama, nomor HP, username, foto, alamat tersimpan, riwayat produk yang Anda lihat dan beli, riwayat pencarian, dan semua sesi masuk Anda.</p>
-  <p><strong>Yang disimpan</strong> sebagai catatan transaksi, sesuai ketentuan perpajakan dan perdagangan elektronik: riwayat pesanan, dompet, poin dan penarikan dana, selama 10 tahun. Nama penerima, nomor HP, catatan dan alamat pengiriman pada pesanan ikut disimpan lalu dihapus setelah 10 tahun itu. Notifikasi dan pesan WhatsApp Anda disimpan 5 tahun lalu dihapus.</p>
+  <p><strong>Yang disimpan</strong> sebagai catatan transaksi, sesuai ketentuan perpajakan dan perdagangan elektronik: riwayat pesanan, dompet, poin dan penarikan dana, selama 10 tahun. Nama penerima, nomor HP, catatan dan alamat pengiriman pada pesanan ikut disimpan lalu dihapus setelah 10 tahun itu. Notifikasi dan pesan {{.MessagingApp}} Anda disimpan 5 tahun lalu dihapus.</p>
   <p><strong>Akun yang dinonaktifkan</strong> oleh Laukpauk tetap bisa dihapus di halaman ini, tetapi nomor HP-nya tidak bisa dipakai mendaftar lagi.</p>
   <p><strong>Syarat:</strong></p>
   <ul>
@@ -47,13 +47,13 @@
     <label for="login">Nomor HP atau username akun</label>
     <input id="login" name="login" type="text" autocomplete="username" required>
     <label class="check"><input id="understood" type="checkbox" required> Saya mengerti akun saya dihapus permanen.</label>
-    <button class="danger" id="send" type="submit">Kirim kode lewat WhatsApp</button>
+    <button class="danger" id="send" type="submit">Kirim kode lewat {{.MessagingApp}}</button>
   </form>
 
   <section id="waiting" class="hidden">
-    <p>Kirim kode ini dari WhatsApp nomor akun Anda. Akun dihapus begitu kodenya kami terima.</p>
+    <p>Kirim kode ini dari {{.MessagingApp}} nomor akun Anda. Akun dihapus begitu kodenya kami terima.</p>
     <div class="code" id="code"></div>
-    <a class="button wa" id="whatsapp" href="#" target="_blank" rel="noopener">Buka WhatsApp</a>
+    <a class="button wa" id="whatsapp" href="#" target="_blank" rel="noopener">Buka {{.MessagingApp}}</a>
     <p class="muted" id="expires"></p>
   </section>
 
@@ -109,7 +109,7 @@
       form.className = 'hidden';
       waiting.className = '';
       document.getElementById('code').textContent = data.code;
-      document.getElementById('whatsapp').href = data.whatsapp;
+      document.getElementById('whatsapp').href = data.link || data.whatsapp;
       document.getElementById('expires').textContent = 'Kode berlaku sampai ' + new Date(data.expired_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + '.';
       poll(login, data.challenge);
     }).catch(function () {
