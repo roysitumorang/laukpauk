@@ -12,7 +12,7 @@ require (
 	github.com/gofiber/contrib/v3/monitor v1.2.10
 	github.com/gofiber/contrib/v3/sentry v1.1.21
 	github.com/gofiber/contrib/v3/swaggo v1.0.21
-	github.com/gofiber/fiber/v3 v3.7.0
+	github.com/gofiber/fiber/v3 v3.8.0
 	github.com/gofiber/storage/valkey v0.5.1
 	github.com/gofiber/utils/v2 v2.6.6
 	github.com/golang-jwt/jwt/v5 v5.4.0
@@ -57,7 +57,7 @@ require (
 	github.com/jackc/pgpassfile v1.0.0 // indirect
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
 	github.com/jackc/puddle/v2 v2.2.4 // indirect
-	github.com/klauspost/compress v1.20.5 // indirect
+	github.com/klauspost/compress v1.21.0 // indirect
 	github.com/lufia/plan9stats v0.0.0-20261101121723-be84dd9509a0 // indirect
 	github.com/mattn/go-colorable v0.1.16 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
