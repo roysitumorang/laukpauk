@@ -9,8 +9,10 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/sse"
 	"github.com/roysitumorang/laukpauk/helper"
+	"github.com/roysitumorang/laukpauk/middlewares"
 	"github.com/roysitumorang/laukpauk/models"
 	"github.com/roysitumorang/laukpauk/services"
+	"uuid"
 )
 
 // otpChallengeLength: a code's challenge (helper.RandomString(43) in UserService.StartOtp)
@@ -20,22 +22,159 @@ const otpChallengeLength = 43
 // asking every few seconds. A stream only signals: the app then asks the usual endpoint, and keeps that asking as
 // its fallback when a stream can't be opened.
 type eventController struct {
-	eventService services.EventService
-	userService  services.UserService
+	eventService        services.EventService
+	userService         services.UserService
+	jsonWebTokenService services.JsonWebTokenService
 }
 
 func NewEventController(
 	eventService services.EventService,
 	userService services.UserService,
+	jsonWebTokenService services.JsonWebTokenService,
 ) *eventController {
 	return &eventController{
-		eventService: eventService,
-		userService:  userService,
+		eventService:        eventService,
+		userService:         userService,
+		jsonWebTokenService: jsonWebTokenService,
 	}
 }
 
 func (q *eventController) Mount(r fiber.Router) {
 	r.Get("/v1/codes/:challenge", q.V1CodeEvents)
+	buyerKeyAuth := middlewares.KeyAuthMiddleware(models.RoleBuyer, q.userService, q.jsonWebTokenService)
+	r.Post("/v1/buyer/ticket", buyerKeyAuth, q.V1BuyerTicket)
+	r.Get("/v1/buyer", q.V1BuyerEvents)
+	sellerKeyAuth := middlewares.KeyAuthMiddleware(models.RoleSeller, q.userService, q.jsonWebTokenService)
+	r.Post("/v1/seller/ticket", sellerKeyAuth, q.V1SellerTicket)
+	r.Get("/v1/seller", q.V1SellerEvents)
+}
+
+// V1BuyerTicket answers a ticket that opens one GET /v1/buyer/events of the signed-in buyer within a minute: an
+// EventSource can't send the JWT, and a JWT in a URL would end up in logs.
+//
+//	@Summary	A ticket for the buyer's event stream
+//	@Tags		events
+//	@Produce	json
+//	@Security	BearerAuth
+//	@Success	201	{object}	helper.Response{data=models.EventTicket}
+//	@Router		/v1/buyer/events/ticket [post]
+func (q *eventController) V1BuyerTicket(c fiber.Ctx) error {
+	return q.ticket(c, models.RoleBuyer)
+}
+
+// V1SellerTicket answers a ticket that opens one GET /v1/seller/events of the signed-in seller within a minute.
+//
+//	@Summary	A ticket for the seller's event stream
+//	@Tags		events
+//	@Produce	json
+//	@Security	BearerAuth
+//	@Success	201	{object}	helper.Response{data=models.EventTicket}
+//	@Router		/v1/seller/events/ticket [post]
+func (q *eventController) V1SellerTicket(c fiber.Ctx) error {
+	return q.ticket(c, models.RoleSeller)
+}
+
+// V1BuyerEvents streams the signed-in buyer's events: "transaction" (data models.TransactionEventData) whenever an
+// order of theirs changes, so the order screens reload it. Open it with a ticket from POST /v1/buyer/events/ticket;
+// a new one is needed to reconnect. The stream ends after 30 minutes, or when the server stops: open another.
+// 401: the ticket is unknown, expired or used; 429: the buyer has 5 streams open already.
+//
+//	@Summary	The buyer's events
+//	@Tags		events
+//	@Produce	text/event-stream
+//	@Param		ticket	query		string	true	"from POST /v1/buyer/events/ticket"
+//	@Success	200		{string}	string	"event: transaction, data: {\"id\": \"...\", \"event\": \"shipped\", \"unread_notifications\": 3}"
+//	@Failure	401		{object}	helper.Response
+//	@Failure	429		{object}	helper.Response
+//	@Router		/v1/buyer/events [get]
+func (q *eventController) V1BuyerEvents(c fiber.Ctx) error {
+	return q.userEvents(c, models.RoleBuyer)
+}
+
+// V1SellerEvents streams the signed-in seller's events: "transaction" (data models.TransactionEventData) for a new
+// paid order, a cancellation request, a receipt, a complaint and so on, as their notifications. Like
+// /v1/buyer/events, with a ticket from POST /v1/seller/events/ticket.
+//
+//	@Summary	The seller's events
+//	@Tags		events
+//	@Produce	text/event-stream
+//	@Param		ticket	query		string	true	"from POST /v1/seller/events/ticket"
+//	@Success	200		{string}	string	"event: transaction, data: {\"id\": \"...\", \"event\": \"paid\", \"unread_notifications\": 3}"
+//	@Failure	401		{object}	helper.Response
+//	@Failure	429		{object}	helper.Response
+//	@Router		/v1/seller/events [get]
+func (q *eventController) V1SellerEvents(c fiber.Ctx) error {
+	return q.userEvents(c, models.RoleSeller)
+}
+
+func (q *eventController) ticket(c fiber.Ctx, role string) error {
+	ctx := c.Context()
+	ctxt := "EventController-ticket"
+	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
+	ticket, err := q.eventService.CreateTicket(ctx, role+":"+currentUser.ID.String())
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateTicket")
+		return helper.NewResponse(fiber.StatusInternalServerError).SetMessage(err.Error()).JSON(c)
+	}
+	return helper.NewResponse(fiber.StatusCreated).SetData(ticket).JSON(c)
+}
+
+// userEvents spends the ticket and streams its user's events, if the user is still active with role
+func (q *eventController) userEvents(c fiber.Ctx, role string) error {
+	ctx := c.Context()
+	ctxt := "EventController-userEvents"
+	invalid := helper.NewResponse(fiber.StatusUnauthorized).SetMessage(services.ErrEventTicketInvalid.Error())
+	owner, err := q.eventService.UseTicket(ctx, c.Query("ticket"))
+	if errors.Is(err, services.ErrEventTicketInvalid) {
+		return invalid.JSON(c)
+	}
+	if err != nil {
+		return helper.NewResponse(fiber.StatusInternalServerError).SetMessage(err.Error()).JSON(c)
+	}
+	ownerRole, ownerID, _ := strings.Cut(owner, ":")
+	userID, err := uuid.Parse(ownerID)
+	if ownerRole != role || err != nil {
+		return invalid.JSON(c)
+	}
+	user, err := q.userService.FindUser(ctx, models.NewUserFilter().WithUserIDs(userID))
+	if errors.Is(err, models.ErrUserNotFound) || (err == nil && (user.Role != role || user.Status != models.UserStatusActive)) {
+		return invalid.JSON(c)
+	}
+	if err != nil {
+		return helper.NewResponse(fiber.StatusInternalServerError).SetMessage(err.Error()).JSON(c)
+	}
+	subscription, err := q.eventService.Subscribe(
+		models.UserEventChannel(userID),
+		userID.String(),
+		models.MaxUserEventStreams,
+	)
+	switch {
+	case errors.Is(err, services.ErrTooManyEventStreams):
+		return helper.NewResponse(fiber.StatusTooManyRequests).SetMessage(err.Error()).JSON(c)
+	case errors.Is(err, services.ErrEventServiceStopped):
+		return helper.NewResponse(fiber.StatusServiceUnavailable).SetMessage(err.Error()).JSON(c)
+	case err != nil:
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSubscribe")
+		return helper.NewResponse(fiber.StatusInternalServerError).SetMessage(err.Error()).JSON(c)
+	}
+	return eventStream(c, subscription, func(_ fiber.Ctx, stream *sse.Stream) error {
+		lifetime := time.NewTimer(models.EventStreamLifetime)
+		defer lifetime.Stop()
+		for {
+			select {
+			case event := <-subscription.Events:
+				if err := stream.Event(sse.Event{Name: event.Name, Data: event.Data}); err != nil {
+					return err
+				}
+			case <-lifetime.C:
+				return nil
+			case <-q.eventService.Done():
+				return nil
+			case <-stream.Done():
+				return stream.Err()
+			}
+		}
+	})
 }
 
 // eventStream serves handler as an event stream of subscription, closed when the stream ends. The stream runs

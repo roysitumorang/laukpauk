@@ -452,6 +452,7 @@ func MakeHandler(ctx context.Context, opts ...HandlerOption) (*Service, error) {
 		paymentGateways,
 		paymentGateway,
 		publisher,
+		eventService,
 	)
 	jsonWebTokenService := services.NewJsonWebTokenService(jsonWebTokenRepository)
 	notificationTargetService := services.NewNotificationTargetService(notificationTargetRepository)
