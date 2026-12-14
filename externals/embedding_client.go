@@ -21,16 +21,23 @@ type EmbeddingClient struct {
 	endpoint,
 	model,
 	apiKey string
-	client *fasthttp.Client
+	timeout time.Duration
+	client  *fasthttp.Client
 }
 
-var ErrEmbedding = errors.New("embedding: request failed")
+var (
+	ErrEmbedding = errors.New("embedding: request failed")
+	// ErrEmbeddingTimeout: the model didn't answer within EMBEDDING_TIMEOUT_DURATION (a slow CPU, or the model still
+	// loading)
+	ErrEmbeddingTimeout = errors.New("embedding: no answer in time")
+)
 
 func NewEmbeddingClient(endpoint, model, apiKey string, timeout time.Duration) *EmbeddingClient {
 	return &EmbeddingClient{
 		endpoint: endpoint,
 		model:    model,
 		apiKey:   apiKey,
+		timeout:  timeout,
 		client: &fasthttp.Client{
 			ReadTimeout:  timeout,
 			WriteTimeout: timeout,
@@ -71,6 +78,9 @@ func (q *EmbeddingClient) Embed(ctx context.Context, texts []string, dimensions 
 	}
 	req.SetBody(body)
 	if err = q.client.Do(req, resp); err != nil {
+		if errors.Is(err, fasthttp.ErrTimeout) {
+			err = fmt.Errorf("%w: %d texts, none within %s (EMBEDDING_TIMEOUT_DURATION) from %s", ErrEmbeddingTimeout, len(texts), q.timeout, q.endpoint)
+		}
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDo")
 		return nil, err
 	}
