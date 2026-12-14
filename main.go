@@ -450,7 +450,15 @@ func main() {
 						return errors.New("env MESSAGING_CHANNEL must be telegram")
 					}
 					// /v1/telegram/webhook: the alias of /telegram/v1/webhook under /v1, which the API's proxy already forwards
-					webhookURL := strings.TrimRight(os.Getenv("DOMAIN"), "/") + "/v1/telegram/webhook"
+					// Telegram only calls HTTPS: a DOMAIN without a scheme (sadia.id) gets https://, an http:// one is refused
+					domain := strings.TrimRight(os.Getenv("DOMAIN"), "/")
+					if strings.HasPrefix(domain, "http://") {
+						return errors.New("env DOMAIN must be https: Telegram only calls HTTPS webhooks")
+					}
+					if !strings.HasPrefix(domain, "https://") {
+						domain = "https://" + domain
+					}
+					webhookURL := domain + "/v1/telegram/webhook"
 					if err = service.TelegramClient.SetWebhook(ctx, webhookURL); err != nil {
 						helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSetWebhook")
 						return err
