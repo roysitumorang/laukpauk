@@ -289,6 +289,11 @@ func (s *KafkaClient) AllowRebalance() {
 	s.client.AllowRebalance()
 }
 
+// Close leaves the group. A consumer group member stopped between a poll and its AllowRebalance (a retry waiting its
+// delay) would block the leave forever: what it holds uncommitted is consumed again by the next member.
 func (s *KafkaClient) Close() {
+	if !s.share {
+		s.client.AllowRebalance()
+	}
 	s.client.Close()
 }
