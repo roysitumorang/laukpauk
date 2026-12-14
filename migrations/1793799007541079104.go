@@ -223,6 +223,14 @@ func init() {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 				return
 			}
+			// the dashboard's statistics count each day's cancellations
+			if _, err = tx.Exec(
+				ctx,
+				`CREATE INDEX transactions_cancelled_at_idx ON transactions (cancelled_at) WHERE cancelled_at IS NOT NULL;`,
+			); err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+				return
+			}
 			if _, err = tx.Exec(
 				ctx,
 				`CREATE INDEX transactions_processed_by_idx ON transactions (processed_by);`,

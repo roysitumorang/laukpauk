@@ -58,6 +58,7 @@ type Service struct {
 	GiftService               services.GiftService
 	PointEarningCapService    services.PointEarningCapService
 	SearchService             services.SearchService
+	StatisticService          services.StatisticService
 	ProductEmbeddingService   services.ProductEmbeddingService
 	PointSpendingCapService   services.PointSpendingCapService
 	TransactionService        services.TransactionService
@@ -431,6 +432,12 @@ func MakeHandler(ctx context.Context, opts ...HandlerOption) (*Service, error) {
 	promotionService := services.NewPromotionService(promotionRepository, promotionItemRepository, productVariantRepository, promotionItemBuyerRepository)
 	photoService := services.NewPhotoService(photoRepository)
 	searchService := services.NewSearchService(searchSynonymRepository, searchMissRepository, searchHistoryRepository)
+	statisticService := services.NewStatisticService(
+		repositories.NewStatisticRepository(dbRead, dbWrite),
+		transactionRepository,
+		userRepository,
+		settingRepository,
+	)
 	productEmbeddingService := services.NewProductEmbeddingService(embeddingClient, productRepository, productEmbeddingRepository)
 	return &Service{
 		DbWrite:                   dbWrite,
@@ -481,6 +488,7 @@ func MakeHandler(ctx context.Context, opts ...HandlerOption) (*Service, error) {
 		ContentService:            services.NewContentService(contentRepository, contentItemRepository, productRepository),
 		PhotoService:              photoService,
 		SearchService:             searchService,
+		StatisticService:          statisticService,
 		ProductEmbeddingService:   productEmbeddingService,
 	}, nil
 }

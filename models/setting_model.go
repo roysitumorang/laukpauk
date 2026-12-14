@@ -20,7 +20,9 @@ type Setting struct {
 	VacationEndDate *NanoTime `json:"vacation_end_date"`
 	VoucherEnabled  bool      `json:"voucher_enabled"`
 	// GiftEnabled: a cart reaching a gift's minimum purchase gets the gift, which goes with the order
-	GiftEnabled                       bool            `json:"gift_enabled"`
+	GiftEnabled bool `json:"gift_enabled"`
+	// BestSellingProductsCount: how many best-selling products the seller dashboard lists (1 to 50)
+	BestSellingProductsCount          int16           `json:"best_selling_products_count"`
 	ReferralPointsEnabled             bool            `json:"referral_points_enabled"`
 	ReferralPointsMinimumShoppingCost int64           `json:"referral_points_minimum_shopping_cost"`
 	ReferrerPointsAmount              int64           `json:"referrer_points_amount"`
@@ -95,6 +97,9 @@ func (q *Setting) Validate() error {
 		(privacyPolicyURL.Scheme != "http" && privacyPolicyURL.Scheme != "https") ||
 		privacyPolicyURL.Host == "" {
 		return errors.New("privacy_policy_url: is invalid")
+	}
+	if q.BestSellingProductsCount < 1 || q.BestSellingProductsCount > MaxBestSellingProductsCount {
+		return errors.New("best_selling_products_count: must be between 1 and 50")
 	}
 	if q.DeletedMobilePhoneBlockInDays < 0 {
 		return errors.New("deleted_mobile_phone_block_in_days: requires zero or a positive integer")

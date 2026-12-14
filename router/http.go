@@ -121,6 +121,7 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 				{From: "/v1/seller/search_synonyms/*", To: "/search/v1/seller/synonyms/$1"},
 				{From: "/v1/seller/search_misses", To: "/search/v1/seller/misses"},
 				{From: "/v1/seller/search_misses/*", To: "/search/v1/seller/misses/$1"},
+				{From: "/v1/seller/dashboard", To: "/statistics/v1/seller/dashboard"},
 				{From: "/v1/seller/point_earning_caps", To: "/point_earning_caps/v1/seller"},
 				{From: "/v1/seller/point_earning_caps/*", To: "/point_earning_caps/v1/seller/$1"},
 				{From: "/v1/seller/point_earning_caps/*/*", To: "/point_earning_caps/v1/seller/$1/$2"},
@@ -295,6 +296,11 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 		q.JsonWebTokenService,
 		q.UserService,
 	).Mount(app.Group("/search"))
+	controllers.NewStatisticController(
+		q.StatisticService,
+		q.JsonWebTokenService,
+		q.UserService,
+	).Mount(app.Group("/statistics"))
 	controllers.NewProductVariantController(
 		q.ProductCategoryService,
 		q.ProductService,

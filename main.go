@@ -146,6 +146,16 @@ func main() {
 							}
 							helper.Log(ctx, slog.LevelInfo, helper.Sprintf("cron: entry added with ID %d", entryID), ctxt, "")
 						}
+						// the seller dashboard's statistics: today's and yesterday's, every few minutes
+						if entryID, err = c.AddFunc(helper.Sprintf("*/%d * * * *", models.StatisticRefreshMinutes), func() {
+							if err := service.StatisticService.RefreshStatistics(ctx); err != nil {
+								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRefreshStatistics")
+							}
+						}); err != nil {
+							helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrAddFunc")
+							return err
+						}
+						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("cron: entry added with ID %d", entryID), ctxt, "")
 						// product popularity: the orders of the last 30 days, after the day's completions
 						if entryID, err = c.AddFunc("20 0 * * *", func() {
 							if _, err := service.ProductService.RefreshPopularity(ctx); err != nil {
@@ -428,6 +438,39 @@ func main() {
 						return err
 					}
 					helper.Log(ctx, slog.LevelInfo, helper.Sprintf("%d payment channels synced in %s", n, time.Since(now).String()), ctxt, "")
+					return nil
+				},
+			}, {
+				Name:  "statistics",
+				Usage: "statistics rebuild [YYYY-MM-DD]: recompute the seller dashboard's statistics of every day from that day (default: the first order's) to today",
+				Action: func(ctx context.Context, cmd *cli.Command) error {
+					if cmd.Args().First() != "rebuild" {
+						return errors.New("requires a parameter: rebuild")
+					}
+					if err := helper.InitHelper(); err != nil {
+						helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrInitHelper")
+						return err
+					}
+					// a day of the store's time zone, set by InitHelper
+					var from *time.Time
+					if value := cmd.Args().Get(1); value != "" {
+						day, err := time.ParseInLocation(models.DateLayout, value, time.Local)
+						if err != nil {
+							return errors.New("the day must be YYYY-MM-DD")
+						}
+						from = &day
+					}
+					service, err := router.MakeHandler(ctx, router.ForCommandLine())
+					if err != nil {
+						helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrMakeHandler")
+						return err
+					}
+					days, err := service.StatisticService.RebuildStatistics(ctx, from)
+					if err != nil {
+						helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRebuildStatistics")
+						return err
+					}
+					helper.Log(ctx, slog.LevelInfo, helper.Sprintf("statistics: %d days recomputed", days), ctxt, "")
 					return nil
 				},
 			}, {
