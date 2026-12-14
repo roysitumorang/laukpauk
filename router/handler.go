@@ -23,6 +23,7 @@ import (
 	"github.com/roysitumorang/laukpauk/models"
 	"github.com/roysitumorang/laukpauk/repositories"
 	"github.com/roysitumorang/laukpauk/services"
+	"github.com/twmb/franz-go/pkg/kgo"
 	"golang.org/x/sync/errgroup"
 )
 
@@ -200,7 +201,16 @@ func MakeHandler(ctx context.Context, opts ...HandlerOption) (*Service, error) {
 		kafkaRetryClients []*externals.KafkaClient
 	)
 	if jobQueueDriver == models.JobQueueDriverKafka {
-		if kafkaClient, err = externals.NewKafkaClient(ctx, strings.Split(os.Getenv("KAFKA_BROKERS"), ",")); err != nil {
+		// env KAFKA_CONSUMER: group (the default) or share
+		switch kafkaConsumer := cmp.Or(os.Getenv("KAFKA_CONSUMER"), models.KafkaConsumerGroup); kafkaConsumer {
+		case models.KafkaConsumerGroup:
+			kafkaClient, err = externals.NewKafkaClient(ctx, strings.Split(os.Getenv("KAFKA_BROKERS"), ","))
+		case models.KafkaConsumerShare:
+			kafkaClient, err = externals.NewKafkaShareClient(ctx, strings.Split(os.Getenv("KAFKA_BROKERS"), ","))
+		default:
+			err = fmt.Errorf("KAFKA_CONSUMER: %q isn't %s or %s", kafkaConsumer, models.KafkaConsumerGroup, models.KafkaConsumerShare)
+		}
+		if err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewKafkaClient")
 			return nil, err
 		}
@@ -557,9 +567,9 @@ func (q *Service) Consume(stop, work context.Context) error {
 	return g.Wait()
 }
 
-// consumeKafka handles the records of the topics, then commits them: records polled but not committed when the
-// process stops are consumed again. A failed job goes to the first retry topic. Once stop is done it polls no more;
-// the batch being handled finishes and is committed.
+// consumeKafka handles the records of the topics, then commits them (in a share group: acknowledges them): records
+// polled but not committed when the process stops are consumed again. A failed job goes to the first retry topic.
+// Once stop is done it polls no more; the batch being handled finishes and is committed.
 func (q *Service) consumeKafka(stop, work context.Context) error {
 	ctxt := "Router-ConsumeKafka"
 	ctx := work
@@ -583,18 +593,31 @@ func (q *Service) consumeKafka(stop, work context.Context) error {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrPollFetches")
 			return err
 		}
+		share := q.KafkaClient.Share()
 		for _, record := range fetches.Records() {
 			now := time.Now()
 			var message models.TopicPayload
 			if err := json.Unmarshal(record.Value, &message); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrUnmarshal")
+				if share {
+					q.KafkaClient.Ack(record, kgo.AckReject)
+				}
 				continue
 			}
 			if err := q.handleJob(ctx, message); err != nil {
 				q.retryKafkaJob(ctx, message, 1, err)
 			}
+			// handled, or waiting on the retry topic
+			if share {
+				q.KafkaClient.Ack(record, kgo.AckAccept)
+			}
 			duration := time.Since(now)
 			helper.Log(ctx, slog.LevelInfo, helper.Sprintf("consumed message on topic %s[%d]@%d: %s in %s", record.Topic, record.Partition, record.Offset, record.Value, duration.String()), ctxt, "")
+		}
+		if share {
+			// a failed flush isn't fatal: an unacknowledged job is handed out again once its lock ends
+			_ = q.KafkaClient.FlushAcks(ctx)
+			continue
 		}
 		if err := q.KafkaClient.CommitUncommittedOffsets(ctx); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCommitUncommittedOffsets")

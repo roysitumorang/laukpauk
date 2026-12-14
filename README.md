@@ -11,7 +11,7 @@ The backend of laukpauk: the API of the buyer app ([laukpauk-mobile](https://git
 | PostgreSQL | 18, with ICU | the database |
 | pgvector | for PostgreSQL 18 | similar products |
 | Valkey (or Redis) | 8 | cache, counters |
-| Kafka | 3.x or 4.x | the job queue, unless `JOB_QUEUE_DRIVER=postgres` |
+| Kafka | 3.x or 4.x (4.2+ for `KAFKA_CONSUMER=share`) | the job queue, unless `JOB_QUEUE_DRIVER=postgres` |
 | Ollama | recent, with `embeddinggemma` | the embedding model of similar products (optional) |
 
 The steps below are for Ubuntu 24.04 on one server.
@@ -69,7 +69,20 @@ Push notifications and WhatsApp messages go through a job queue, picked by `JOB_
   docker run -d --name kafka --restart unless-stopped -p 9092:9092 apache/kafka:latest
   ```
 
-  `KAFKA_BROKERS=localhost:9092` (comma-separated for more brokers). To look at the failed jobs:
+  `KAFKA_BROKERS=localhost:9092` (comma-separated for more brokers).
+
+  `KAFKA_CONSUMER` picks how the servers share the job topics:
+
+  - `group` (the default when empty): a consumer group (`laukpauk`). Each partition goes to one server, so more servers than partitions sit idle, and a server joining or leaving pauses the others briefly.
+  - `share`: a share group (`laukpauk-share`, [KIP-932](https://cwiki.apache.org/confluence/display/KAFKA/KIP-932%3A+Queues+for+Kafka), Kafka 4.2 or later). Every server takes jobs from every partition; a job is locked to the server that took it until it acknowledges it, and handed to another one if that server stops or doesn't acknowledge it within the broker's `share.record.lock.duration.ms` (30 seconds by default). A server holds 20 jobs at a time.
+
+  The retry topics use consumer groups either way, as their jobs wait their delay in order. Before the share group's first member joins, the server sets its `share.auto.offset.reset`: `earliest` on a new install, `latest` when the consumer group read the topics before. So switching from `group` to `share` is a restart of every server, after letting the queue empty, like switching drivers. To look at the share group:
+
+  ```sh
+  docker exec kafka /opt/kafka/bin/kafka-share-groups.sh --bootstrap-server localhost:9092 --describe --group laukpauk-share
+  ```
+
+  To look at the failed jobs:
 
   ```sh
   docker exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic job-dead --from-beginning
