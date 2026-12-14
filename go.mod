@@ -28,6 +28,7 @@ require (
 	github.com/sqids/sqids-go v0.4.1
 	github.com/swaggo/swag v1.16.6
 	github.com/twmb/franz-go v1.22.4
+	github.com/twmb/franz-go/pkg/kmsg v1.15.3
 	github.com/urfave/cli/v3 v3.15.2
 	github.com/valkey-io/valkey-go v1.0.80
 	github.com/valyala/fasthttp v1.83.0
@@ -71,7 +72,6 @@ require (
 	github.com/tinylib/msgp v1.6.5 // indirect
 	github.com/tklauser/go-sysconf v0.4.0 // indirect
 	github.com/tklauser/numcpus v0.12.0 // indirect
-	github.com/twmb/franz-go/pkg/kmsg v1.15.3 // indirect
 	github.com/valyala/bytebufferpool v1.0.0 // indirect
 	github.com/yusufpapurcu/wmi v1.2.4 // indirect
 	go.opentelemetry.io/otel v1.48.0 // indirect

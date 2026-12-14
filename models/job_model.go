@@ -13,6 +13,21 @@ const (
 	JobQueueDriverPostgres = "postgres"
 )
 
+// How the Kafka driver consumes the job topics: env KAFKA_CONSUMER picks a consumer group (the default), where each
+// partition goes to one server, or a share group (KIP-932, Kafka 4.2+), where every server takes jobs from every
+// partition, each job locked to one server until it acknowledges it. The retry topics always use consumer groups:
+// their jobs wait their delay in order.
+const (
+	KafkaConsumerGroup = "group"
+	KafkaConsumerShare = "share"
+	// KafkaShareGroupSuffix: the share group is the consumer group's name plus this, as both kinds of group share
+	// one namespace
+	KafkaShareGroupSuffix = "-share"
+	// KafkaShareMaxRecords is how many jobs a server holds at once in a share group; each stays locked to it for the
+	// broker's share.record.lock.duration.ms (30 seconds by default), so a batch must be handled within that
+	KafkaShareMaxRecords = 20
+)
+
 const (
 	// JobBatchSize is how many due jobs a worker claims at once
 	JobBatchSize = 50
