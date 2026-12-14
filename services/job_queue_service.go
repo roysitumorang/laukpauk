@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"time"
+	"uuid"
 
 	"github.com/roysitumorang/laukpauk/helper"
 	"github.com/roysitumorang/laukpauk/models"
@@ -20,10 +21,12 @@ type Publisher interface {
 type (
 	JobQueueService interface {
 		Publisher
-		// Consume runs the due jobs with handle until ctx ends: a job is deleted once handle succeeds, runs again
-		// later when it fails, and is kept as failed after models.JobMaxAttempts
+		// Consume runs the due jobs with handle until stop is done: a job is deleted once handle succeeds, runs again
+		// later when it fails, and is kept as failed after models.JobMaxAttempts. Jobs run on work, which a stop
+		// doesn't cancel: the job running finishes, the claimed ones not started yet are handed back.
 		Consume(
-			ctx context.Context,
+			stop,
+			work context.Context,
 			handle func(ctx context.Context, payload models.TopicPayload) error,
 		) error
 		// RecoverStuckJobs makes the jobs claimed longer than models.JobLockTimeout ago due again
@@ -65,21 +68,28 @@ func (q *jobQueueService) Publish(ctx context.Context, request ...models.TopicPa
 }
 
 func (q *jobQueueService) Consume(
-	ctx context.Context,
+	stop,
+	work context.Context,
 	handle func(ctx context.Context, payload models.TopicPayload) error,
 ) error {
 	ctxt := "JobQueueService-Consume"
+	ctx := work
 	ticker := time.NewTicker(models.JobPollInterval)
 	defer ticker.Stop()
 	for {
 		// a full batch means more may be due: claim again at once
-		for {
+		for stop.Err() == nil {
 			jobs, err := q.jobRepository.ClaimJobs(ctx, models.JobBatchSize, models.NanoTime{Time: time.Now()})
 			if err != nil {
 				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrClaimJobs")
 				break
 			}
-			for _, job := range jobs {
+			for i, job := range jobs {
+				if stop.Err() != nil {
+					// stopping: the jobs not started go back, due at once for the next worker
+					q.release(ctx, jobs[i:])
+					return nil
+				}
 				q.run(ctx, job, handle)
 			}
 			if len(jobs) < models.JobBatchSize {
@@ -87,11 +97,24 @@ func (q *jobQueueService) Consume(
 			}
 		}
 		select {
-		case <-ctx.Done():
+		case <-stop.Done():
 			return nil
 		case <-ticker.C:
 		case <-q.wake:
 		}
+	}
+}
+
+// release hands back claimed jobs that didn't start: unlocked, their attempt not counted
+func (q *jobQueueService) release(ctx context.Context, jobs []*models.Job) {
+	ctxt := "JobQueueService-release"
+	jobIDs := make([]uuid.UUID, 0, len(jobs))
+	for _, job := range jobs {
+		jobIDs = append(jobIDs, job.ID)
+	}
+	if err := q.jobRepository.ReleaseJobs(ctx, jobIDs...); err != nil {
+		// the lock times out after models.JobLockTimeout: they run then
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReleaseJobs")
 	}
 }
 

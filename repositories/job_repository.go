@@ -3,7 +3,9 @@ package repositories
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
+	"strings"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -29,6 +31,11 @@ type JobRepository interface {
 	DeleteJob(
 		ctx context.Context,
 		jobID uuid.UUID,
+	) error
+	// ReleaseJobs unlocks claimed jobs that didn't run (the worker is stopping), giving back their attempt
+	ReleaseJobs(
+		ctx context.Context,
+		jobIDs ...uuid.UUID,
 	) error
 	// RetryJob unlocks the job to run again at runAt
 	RetryJob(
@@ -186,6 +193,32 @@ func (q *jobRepository) ClaimJobs(
 		return nil, err
 	}
 	return jobs, nil
+}
+
+func (q *jobRepository) ReleaseJobs(
+	ctx context.Context,
+	jobIDs ...uuid.UUID,
+) error {
+	ctxt := "JobRepository-ReleaseJobs"
+	if len(jobIDs) == 0 {
+		return nil
+	}
+	var sb strings.Builder
+	params := make([]any, 0, len(jobIDs))
+	_, _ = sb.WriteString("UPDATE jobs SET locked_at = NULL, attempts = GREATEST(attempts - 1, 0) WHERE locked_at IS NOT NULL AND id IN (")
+	for i, jobID := range jobIDs {
+		if i > 0 {
+			_, _ = sb.WriteString(", ")
+		}
+		params = append(params, jobID)
+		_, _ = fmt.Fprintf(&sb, "$%d", len(params))
+	}
+	_, _ = sb.WriteString(")")
+	if _, err := q.dbWrite.Exec(ctx, sb.String(), params...); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+		return err
+	}
+	return nil
 }
 
 func (q *jobRepository) DeleteJob(

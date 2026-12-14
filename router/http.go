@@ -42,7 +42,11 @@ import (
 
 const DefaultPort uint16 = 8080
 
-func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error {
+// HTTPServerMain serves the API until stop is done, then stops gracefully: no new connections, the requests running
+// get up to shutdownTimeout to finish. One process: Go already uses every core, and the scheduled tasks, job
+// consumers and database pools exist once (prefork copied all of them into every child).
+func (q *Service) HTTPServerMain(stop context.Context, logger *slog.Logger, shutdownTimeout time.Duration) error {
+	ctx := stop
 	ctxt := "Router-HTTPServerMain"
 	debug := helper.GetEnv() == "development"
 	msgpack.SetDecodedTimeAsLocal()
@@ -496,8 +500,18 @@ func (q *Service) HTTPServerMain(ctx context.Context, logger *slog.Logger) error
 		}
 	}
 	listenerPort := helper.Sprintf(":%d", port)
+	app.Hooks().OnPostShutdown(func(err error) error {
+		if err != nil {
+			// the requests still running after shutdownTimeout were cut
+			helper.Log(context.WithoutCancel(ctx), slog.LevelError, err.Error(), ctxt, "ErrShutdown")
+		} else {
+			helper.Log(context.WithoutCancel(ctx), slog.LevelInfo, "http: stopped", ctxt, "")
+		}
+		return nil
+	})
 	err := app.Listen(listenerPort, fiber.ListenConfig{
-		EnablePrefork: !debug,
+		GracefulContext: stop,
+		ShutdownTimeout: shutdownTimeout,
 	})
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrListen")
