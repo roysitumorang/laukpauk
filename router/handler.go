@@ -9,6 +9,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"uuid"
 
@@ -107,11 +108,28 @@ func ShutdownTimeout() (time.Duration, error) {
 // Close releases what the service holds once it stopped: the Kafka clients, the storage and the database pools
 func (q *Service) Close(ctx context.Context) {
 	ctxt := "Router-Close"
+	// the Kafka clients leave their groups together. A leave during a rebalance (another server joining) waits for
+	// it, up to the rebalance timeout: past models.KafkaCloseTimeout the process goes on stopping, and the brokers
+	// drop its members when their sessions end.
+	kafkaClients := q.KafkaRetryClients
 	if q.KafkaClient != nil {
-		q.KafkaClient.Close()
+		kafkaClients = append([]*externals.KafkaClient{q.KafkaClient}, kafkaClients...)
 	}
-	for _, kafkaRetryClient := range q.KafkaRetryClients {
-		kafkaRetryClient.Close()
+	if len(kafkaClients) > 0 {
+		var wg sync.WaitGroup
+		for _, kafkaClient := range kafkaClients {
+			wg.Go(kafkaClient.Close)
+		}
+		closed := make(chan struct{})
+		go func() {
+			wg.Wait()
+			close(closed)
+		}()
+		select {
+		case <-closed:
+		case <-time.After(models.KafkaCloseTimeout):
+			helper.Log(ctx, slog.LevelWarn, helper.Sprintf("kafka: leaving the groups takes over %s, stopping without waiting", models.KafkaCloseTimeout), ctxt, "ErrClose")
+		}
 	}
 	if q.Storage != nil {
 		if err := q.Storage.Close(); err != nil {

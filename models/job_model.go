@@ -31,6 +31,8 @@ const (
 	// DefaultKafkaShareWorkers is how many jobs a server handles at once in a share group (env KAFKA_SHARE_WORKERS,
 	// 1 to KafkaShareMaxRecords)
 	DefaultKafkaShareWorkers = 4
+	// KafkaCloseTimeout is how long a stop waits for the Kafka clients to leave their groups
+	KafkaCloseTimeout = 5 * time.Second
 	// KafkaShareFeature is the broker feature of share groups, at least version 1 when they are on
 	KafkaShareFeature = "share.version"
 )
