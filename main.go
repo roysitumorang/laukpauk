@@ -133,15 +133,18 @@ func main() {
 						}
 						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("cron: entry added with ID %d", entryID), ctxt, "")
 						// products whose text changed are embedded, then the similar products refreshed
-						if entryID, err = c.AddFunc("* * * * *", func() {
-							if _, err := service.ProductEmbeddingService.EmbedProducts(ctx); err != nil {
-								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrEmbedProducts")
+						// only the embedding source of similar products (SIMILAR_PRODUCTS_SOURCE) needs embeddings
+						if service.SimilarProductsSource == models.SimilarProductsSourceEmbedding {
+							if entryID, err = c.AddFunc("* * * * *", func() {
+								if _, err := service.ProductEmbeddingService.EmbedProducts(ctx); err != nil {
+									helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrEmbedProducts")
+								}
+							}); err != nil {
+								helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrAddFunc")
+								return err
 							}
-						}); err != nil {
-							helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrAddFunc")
-							return err
+							helper.Log(ctx, slog.LevelInfo, helper.Sprintf("cron: entry added with ID %d", entryID), ctxt, "")
 						}
-						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("cron: entry added with ID %d", entryID), ctxt, "")
 						// product popularity: the orders of the last 30 days, after the day's completions
 						if entryID, err = c.AddFunc("20 0 * * *", func() {
 							if _, err := service.ProductService.RefreshPopularity(ctx); err != nil {
@@ -181,15 +184,18 @@ func main() {
 						}
 						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("cron: entry added with ID %d", entryID), ctxt, "")
 						// products (de)activated or back in the catalog enter the similar products of the others
-						if entryID, err = c.AddFunc("15 2 * * *", func() {
-							if err := service.ProductEmbeddingService.RefreshSimilarities(ctx); err != nil {
-								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRefreshSimilarities")
+						// only the embedding source of similar products (SIMILAR_PRODUCTS_SOURCE) needs embeddings
+						if service.SimilarProductsSource == models.SimilarProductsSourceEmbedding {
+							if entryID, err = c.AddFunc("15 2 * * *", func() {
+								if err := service.ProductEmbeddingService.RefreshSimilarities(ctx); err != nil {
+									helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRefreshSimilarities")
+								}
+							}); err != nil {
+								helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrAddFunc")
+								return err
 							}
-						}); err != nil {
-							helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrAddFunc")
-							return err
+							helper.Log(ctx, slog.LevelInfo, helper.Sprintf("cron: entry added with ID %d", entryID), ctxt, "")
 						}
-						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("cron: entry added with ID %d", entryID), ctxt, "")
 						// the PostgreSQL job queue: failed jobs go after a week
 						if service.JobQueueDriver == models.JobQueueDriverPostgres {
 							if entryID, err = c.AddFunc("50 1 * * *", func() {
