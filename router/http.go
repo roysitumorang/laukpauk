@@ -52,7 +52,9 @@ func (q *Service) HTTPServerMain(stop context.Context, logger *slog.Logger, shut
 	msgpack.SetDecodedTimeAsLocal()
 	app := fiber.New(fiber.Config{
 		StrictRouting: true,
-		RegexHandler:  coregex.MustCompile,
+		// no flash messages (redirects with data) are used: skip reading their cookie on every request
+		DisableFlashMessages: true,
+		RegexHandler:         coregex.MustCompile,
 		JSONEncoder: func(v any) ([]byte, error) {
 			buffer := pools.BufferPool.Get()
 			defer func() {
