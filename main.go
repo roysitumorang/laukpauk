@@ -497,5 +497,7 @@ func main() {
 	}
 	if err := cmd.Run(ctx, os.Args); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrRun")
+		// a failed command or startup check exits non-zero, so systemd, cron and scripts see the failure
+		os.Exit(1)
 	}
 }
