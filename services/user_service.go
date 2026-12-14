@@ -81,13 +81,19 @@ type UserService interface {
 		mobilePhone,
 		code string,
 		now time.Time,
-	) (int64, error)
+	) ([]string, error)
+	// PublishCodeConfirmed tells the code event streams the codes ConfirmOtp confirmed, once its transaction committed
+	PublishCodeConfirmed(
+		ctx context.Context,
+		otpChallenges []string,
+	)
 }
 
 type userService struct {
 	userRepository   repositories.UserRepository
 	messagingChannel string
 	telegramClient   *externals.TelegramClient
+	eventService     EventService
 }
 
 // NewUserService: messagingChannel (env MESSAGING_CHANNEL) says where users send their codes; telegramClient makes
@@ -96,11 +102,13 @@ func NewUserService(
 	userRepository repositories.UserRepository,
 	messagingChannel string,
 	telegramClient *externals.TelegramClient,
+	eventService EventService,
 ) UserService {
 	return &userService{
 		userRepository:   userRepository,
 		messagingChannel: messagingChannel,
 		telegramClient:   telegramClient,
+		eventService:     eventService,
 	}
 }
 
@@ -302,14 +310,15 @@ func (q *userService) ClearOtp(
 }
 
 // ConfirmOtp marks the waiting, unexpired code of the account with mobilePhone confirmed when code matches it: the
-// webhook got code in a message from that WhatsApp number. It answers how many accounts changed (0 or 1).
+// webhook got code in a message from that WhatsApp number. It answers the challenge HMACs of the codes it confirmed
+// (none when code matched no waiting code), for PublishCodeConfirmed after the commit.
 func (q *userService) ConfirmOtp(
 	ctx context.Context,
 	tx pgx.Tx,
 	mobilePhone,
 	code string,
 	now time.Time,
-) (int64, error) {
+) ([]string, error) {
 	ctxt := "UserService-ConfirmOtp"
 	response, err := q.userRepository.ConfirmOtp(
 		ctx,
@@ -322,4 +331,25 @@ func (q *userService) ConfirmOtp(
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrConfirmOtp")
 	}
 	return response, err
+}
+
+func (q *userService) PublishCodeConfirmed(
+	ctx context.Context,
+	otpChallenges []string,
+) {
+	ctxt := "UserService-PublishCodeConfirmed"
+	if q.eventService == nil {
+		return
+	}
+	event, err := models.NewEvent(models.EventNameCode, models.CodeEventData{State: models.OtpStateConfirmed.String()})
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewEvent")
+		return
+	}
+	// a lost event only delays the app until its next check: the code is confirmed already
+	for _, otpChallenge := range otpChallenges {
+		if otpChallenge != "" {
+			_ = q.eventService.Publish(ctx, models.CodeEventChannel(otpChallenge), event)
+		}
+	}
 }

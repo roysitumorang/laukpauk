@@ -174,6 +174,8 @@ type UserFilter struct {
 	Keyword,
 	Username,
 	MobilePhone,
+	// OtpChallenge: the HMAC of a waiting code's challenge (helper.ComputeHMAC), as stored
+	OtpChallenge,
 	PaginationURL string
 	Locked      bool
 	Sortings    []Sorting
@@ -237,6 +239,12 @@ func (q *UserFilter) WithUsername(username string) *UserFilter {
 
 func (q *UserFilter) WithMobilePhone(mobilePhone string) *UserFilter {
 	q.MobilePhone = mobilePhone
+	return q
+}
+
+// WithOtpChallenge finds the account whose code has this challenge HMAC (helper.ComputeHMAC of the challenge)
+func (q *UserFilter) WithOtpChallenge(otpChallenge string) *UserFilter {
+	q.OtpChallenge = otpChallenge
 	return q
 }
 

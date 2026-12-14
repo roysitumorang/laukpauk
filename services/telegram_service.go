@@ -140,7 +140,8 @@ func (q *telegramService) confirm(ctx context.Context, chatID int64, mobilePhone
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return err
 	}
-	if confirmed > 0 {
+	q.userService.PublishCodeConfirmed(ctx, confirmed)
+	if len(confirmed) > 0 {
 		q.reply(ctx, chatID, models.TelegramReplyCodeAccepted)
 	} else {
 		q.reply(ctx, chatID, models.TelegramReplyCodeUnknown)

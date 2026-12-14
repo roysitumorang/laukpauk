@@ -137,9 +137,10 @@ func (q *whatsappController) V1WebhookReceive(c fiber.Ctx) error {
 							SetMessage(err.Error()).
 							JSON(c)
 					}
+					q.userService.PublishCodeConfirmed(ctx, confirmed)
 					// the user just wrote, so a text reply is allowed; it isn't needed for the code to count
 					reply := "Kode tidak dikenali atau sudah kedaluwarsa. Minta kode baru di aplikasi Laukpauk."
-					if confirmed > 0 {
+					if len(confirmed) > 0 {
 						reply = "Kode diterima. Silakan kembali ke aplikasi Laukpauk."
 					}
 					go func(to string) {

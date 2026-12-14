@@ -109,7 +109,7 @@ type UserRepository interface {
 		mobilePhone,
 		otpSecret string,
 		confirmedAt models.NanoTime,
-	) (int64, error)
+	) ([]string, error)
 }
 
 type userRepository struct {
@@ -510,6 +510,12 @@ func (q *userRepository) buildCondition(request *models.UserFilter, sb *strings.
 		params = append(params, request.MobilePhone)
 		sb.Reset()
 		_, _ = fmt.Fprintf(sb, "mobile_phone = $%d", len(params))
+		conds = append(conds, sb.String())
+	}
+	if request.OtpChallenge != "" {
+		params = append(params, request.OtpChallenge)
+		sb.Reset()
+		_, _ = fmt.Fprintf(sb, "otp_challenge = $%d", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(conds) > 0 {
@@ -1563,16 +1569,17 @@ func (q *userRepository) LockUser(
 }
 
 // ConfirmOtp marks the waiting, unexpired code sent from mobilePhone confirmed when its HMAC is otpSecret: the
-// account's own number, or the new number of a mobile phone change. It answers how many accounts changed.
+// account's own number, or the new number of a mobile phone change. It answers the challenge HMACs of the codes it
+// confirmed (their events' channels), none when no code matched.
 func (q *userRepository) ConfirmOtp(
 	ctx context.Context,
 	tx pgx.Tx,
 	mobilePhone,
 	otpSecret string,
 	confirmedAt models.NanoTime,
-) (int64, error) {
+) ([]string, error) {
 	ctxt := "UserRepository-ConfirmOtp"
-	result, err := tx.Exec(
+	rows, err := tx.Query(
 		ctx,
 		`UPDATE users SET
 			otp_confirmed_at = $3
@@ -1584,16 +1591,31 @@ func (q *userRepository) ConfirmOtp(
 			)
 			AND otp_secret = $2
 			AND otp_expired_at > $3
-			AND otp_confirmed_at IS NULL`,
+			AND otp_confirmed_at IS NULL
+		RETURNING COALESCE(otp_challenge, '')`,
 		mobilePhone,
 		otpSecret,
 		confirmedAt,
 	)
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return 0, err
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, err
 	}
-	return result.RowsAffected(), nil
+	defer rows.Close()
+	var response []string
+	for rows.Next() {
+		var otpChallenge string
+		if err = rows.Scan(&otpChallenge); err != nil {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			return nil, err
+		}
+		response = append(response, otpChallenge)
+	}
+	if err = rows.Err(); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
+		return nil, err
+	}
+	return response, nil
 }
 
 func (q *userRepository) AnonymizeUser(
