@@ -26,6 +26,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 - [CartApi](#cartapi) (2)
 - [CheckoutApi](#checkoutapi) (1)
 - [DeliveryApi](#deliveryapi) (3)
+- [EventStream](#eventstream) (1)
 - [GiftApi](#giftapi) (1)
 - [HomeApi](#homeapi) (5)
 - [NotificationApi](#notificationapi) (4)
@@ -40,7 +41,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 - [UserApi](#userapi) (9)
 - [VoucherApi](#voucherapi) (2)
 
-58 endpoint definitions in total.
+59 endpoint definitions in total.
 
 ## Index
 
@@ -70,6 +71,7 @@ Every backend call the Android app ([roysitumorang/laukpauk_mobile](https://gith
 | GET | `buyer/delivery_plans/now` | yes | `DeliveryApi.deliveryPlanNow` |
 | GET | `buyer/geocode` | yes | `DeliveryApi.reverseGeocode` |
 | GET | `buyer/places` | yes | `DeliveryApi.searchPlaces` |
+| GET | `events/codes/{challenge}` | no | `EventStream.open` (`WhatsappCodePanel`) |
 | GET | `buyer/banners` | no | `HomeApi.getBanner` |
 | GET | `buyer/contents` | no | `HomeApi.getContents` |
 | GET | `buyer/contents/{id}` | no | `HomeApi.getContent` |
@@ -246,7 +248,7 @@ Response:
 
 App method: `AccountApi.confirmMobilePhoneChange`.
 
-Polled every 2 seconds after `POST buyer/users/mobile_phone/change`. Body: `challenge`.
+Polled every 2 seconds (every 15 seconds while the [code's event stream](#get-eventscodeschallenge) is open, and at once when it says the code came) after `POST buyer/users/mobile_phone/change`. Body: `challenge`.
 
 | Answer | When |
 |---|---|
@@ -412,7 +414,7 @@ Sign-in. Body: `login` (string) and `password` (string, base64 of the UTF-8 pass
 When setting `otp_required_for_login` is on, a right password answers `202 otp required` with a code in `data` instead of the JWT ([laukpauk-mobile#74](https://github.com/roysitumorang/laukpauk-mobile/pull/74)):
 - **The code:** `code` (6 digits), `challenge`, `whatsapp` and `expired_at`. `whatsapp` is a `wa.me` link that opens WhatsApp with "Halo Laukpauk, ini kode saya: 123456" to the store's number.
 - **The login screen:** hides the number and password and shows the code with "Kirim lewat WhatsApp", which opens the link. The buyer sends the message from the account's WhatsApp.
-- **Polling:** meanwhile the app polls `POST buyer/users/sign_in/whatsapp` every 2 seconds, which answers the JWT once the message came.
+- **Polling:** meanwhile the app polls `POST buyer/users/sign_in/whatsapp` every 2 seconds (every 15 seconds while the [code's event stream](#get-eventscodeschallenge) is open, and at once when it says the code came), which answers the JWT once the message came.
 - **Expiry:** an expired code offers "Minta Kode Baru", the same sign-in again.
 - **Failed attempts:** a right password alone doesn't reset them.
 
@@ -475,7 +477,7 @@ The app reads the three attributes from `data` (the backend's response envelope)
 
 App method: `AuthApi.signInWhatsapp`.
 
-Polled every 2 seconds after sign-in answered `202` with a code, without a JWT, until the buyer sent the code from the account's WhatsApp. Body: `login` (normalized like sign-in's) and `challenge` (from the `202`).
+Polled every 2 seconds (every 15 seconds while the [code's event stream](#get-eventscodeschallenge) is open, and at once when it says the code came) after sign-in answered `202` with a code, without a JWT, until the buyer sent the code from the account's WhatsApp. Body: `login` (normalized like sign-in's) and `challenge` (from the `202`).
 
 | Answer | When | App |
 |---|---|---|
@@ -590,7 +592,7 @@ Response:
 
 App method: `AuthApi.confirmMobilePhone`.
 
-Polled every 2 seconds after `POST buyer/users/mobile_phone/confirmation`. Body: `challenge`.
+Polled every 2 seconds (every 15 seconds while the [code's event stream](#get-eventscodeschallenge) is open, and at once when it says the code came) after `POST buyer/users/mobile_phone/confirmation`. Body: `challenge`.
 
 | Answer | When |
 |---|---|
@@ -655,7 +657,7 @@ Content-Type: application/json
 
 App method: `AuthApi.unlock`.
 
-Polled every 2 seconds after `POST buyer/users/unlock/request`, without a JWT. Body: `login` and `challenge`.
+Polled every 2 seconds (every 15 seconds while the [code's event stream](#get-eventscodeschallenge) is open, and at once when it says the code came) after `POST buyer/users/unlock/request`, without a JWT. Body: `login` and `challenge`.
 - **Waiting:** `202 waiting for the code from whatsapp`. This is also the answer for an unknown login or a stale challenge, so polling doesn't tell which logins exist.
 - **Unlocked:** `200 account unlocked successfully` (no `data`) once the message came. The app shows "Akun anda sudah dibuka. Silahkan login kembali." and returns to the login screen.
 - **Expired:** `410 code expired`. The app shows the form again with "Minta Kode" and stops polling at `expired_at` anyway.
@@ -706,7 +708,7 @@ Content-Type: application/json
 
 App method: `AuthApi.resetPassword`.
 
-Polled every 2 seconds after `POST buyer/users/password_reset`, without a JWT. Body: `login` (normalized like sign-in's), `challenge` and `password` (the standard base64 of the new password, at least 8 characters).
+Polled every 2 seconds (every 15 seconds while the [code's event stream](#get-eventscodeschallenge) is open, and at once when it says the code came) after `POST buyer/users/password_reset`, without a JWT. Body: `login` (normalized like sign-in's), `challenge` and `password` (the standard base64 of the new password, at least 8 characters).
 - **Waiting:** `202 waiting for the code from whatsapp`. This is also the answer for an unknown login or a stale challenge.
 - **Reset:** `200 password reset successfully` (no `data`) once the message came. The password is set, the account unlocked and all its JWTs deleted. The app shows "Password anda sudah diganti. Silahkan login dengan password baru." and opens the login screen.
 - **Expired:** `410 code expired`. The app shows the form again.
@@ -978,6 +980,47 @@ Response (`DeliveryResponses.PlaceSearch`):
     }
   ]
 }
+```
+
+## EventStream
+
+Not a Retrofit interface: `data/remote/EventStream.java` opens server-sent event streams with the app's OkHttp client (okhttp-sse) and hands their events to the main thread. A stream only says that something changed; the screen then calls its usual endpoint, and keeps polling now and then in case an event is lost. When a stream can't be opened (an older backend answers `404`, or the connection fails), the screen polls as often as before ([laukpauk-mobile#119](https://github.com/roysitumorang/laukpauk-mobile/pull/119)).
+
+### `GET events/codes/{challenge}`
+
+App method: `EventStream.open`, from `WhatsappCodePanel`.
+
+A code's event stream (`text/event-stream`), opened with every code the code panel shows: sign-in, unlock, password reset, phone confirmation, phone change and account deletion. There is no JWT: the `challenge` the code came with, known only to the screen showing it, is the key.
+
+- **Events:** `code`, with data `{"state": "waiting" | "confirmed" | "expired" | "mismatch"}`. The code's state comes at once, then its change: `confirmed` when the message arrived, or `expired` at `expired_at`. The stream ends after any state but `waiting`.
+- **On `confirmed` or `expired`:** the panel polls its endpoint at once (`POST buyer/users/sign_in/whatsapp` and the like), which signs in, resets the password and so on.
+- **While the stream is open:** the panel polls every 15 seconds instead of 2, and never later than the code's `expired_at`.
+- **Heartbeat:** a comment line every 20 seconds keeps the connection open through proxies. The backend sets `X-Accel-Buffering: no`, so nginx passes events on at once.
+- **Errors:** `404` when no code has the challenge (none asked, or replaced by a newer one), `429` when the code already has 3 streams open, `503` while the backend stops. The panel then just polls every 2 seconds.
+
+Request:
+
+```
+GET /v1/events/codes/haw3SHJ5QNE7rH0y2Yb8pQ1kVf0bZ7c9mN4xT6wLs2D HTTP/1.1
+Accept: text/event-stream
+```
+
+Response:
+
+```
+HTTP/1.1 200 OK
+Content-Type: text/event-stream
+Cache-Control: no-cache
+
+retry: 3000
+
+event: code
+data: {"state":"waiting"}
+
+:
+
+event: code
+data: {"state":"confirmed"}
 ```
 
 ## GiftApi
