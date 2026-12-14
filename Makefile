@@ -24,8 +24,15 @@ release:
 run: build stop
 	@-nohup $(GOBASE)/$(PROJECTNAME) run > /dev/null 2>&1 & echo " > $(PROJECTNAME) is available at port $(PORT_HTTP) and PID $$!"
 
+# SIGTERM, then wait (at most 30 s, more than SHUTDOWN_TIMEOUT's default 20 s) for the running requests, jobs and
+# tasks to finish and the process to exit, so `make run` can take the port again
 stop:
-	@-lsof -t -i :$(PORT_HTTP) | xargs --no-run-if-empty kill
+	@-pids=`lsof -t -i :$(PORT_HTTP)`; \
+	if [ -n "$$pids" ]; then \
+		kill $$pids; \
+		for i in $$(seq 1 60); do kill -0 $$pids 2>/dev/null || break; sleep 0.5; done; \
+		echo " > stopped PID $$pids"; \
+	fi
 
 doc:
 	@echo Starting swagger generating

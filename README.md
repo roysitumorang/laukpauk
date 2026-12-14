@@ -180,6 +180,14 @@ Run from the folder holding `.env`:
 
 `GET /ping` answers when it's up. `run` also runs the scheduled jobs (expired tokens, unpaid orders, account cleanup, embeddings, similar products and others), so run one instance only.
 
+`run` is one process (Go uses every core), so the scheduled jobs, the job consumers and the database pools exist once. It stops gracefully on SIGTERM or Ctrl-C (`systemctl stop`, `docker stop`, `make stop`):
+- the HTTP server takes no new connections and lets the running requests finish;
+- the job consumers start no new job: the running one finishes, and the jobs claimed but not started go back to the queue;
+- the scheduled tasks start no new run, and the running ones finish;
+- then the pools and clients close.
+
+All of that waits at most `SHUTDOWN_TIMEOUT` (default `20s`). Keep it below the stop timeout of whatever stops the service: systemd waits 90 s by default; Docker waits 10 s unless you set `stop_grace_period: 30s`.
+
 As a systemd service, `/etc/systemd/system/laukpauk.service`:
 
 ```ini
@@ -193,6 +201,9 @@ WorkingDirectory=/opt/laukpauk
 ExecStart=/opt/laukpauk/laukpauk run
 Restart=always
 RestartSec=5
+# SIGTERM, then up to SHUTDOWN_TIMEOUT to finish requests and jobs
+KillSignal=SIGTERM
+TimeoutStopSec=30
 
 [Install]
 WantedBy=multi-user.target

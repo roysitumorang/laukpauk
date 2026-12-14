@@ -27,6 +27,7 @@ import (
 )
 
 type Service struct {
+	DbRead                    *pgxpool.Pool
 	DbWrite                   *pgxpool.Pool
 	Migrator                  *migrations.Migrator
 	JobQueueDriver            string
@@ -81,6 +82,45 @@ type Service struct {
 // CommandLineMaxConnections is the database pool of a command (laukpauk migration, product embed, ...): a few
 // connections, whatever DB_MAX_CONNECTIONS says, so a command never competes with the running server for them
 const CommandLineMaxConnections = 2
+
+// DefaultShutdownTimeout: how long a stop waits, by default (env SHUTDOWN_TIMEOUT), for running requests, jobs and
+// scheduled tasks to finish before the process exits anyway
+const DefaultShutdownTimeout = 20 * time.Second
+
+// ShutdownTimeout reads env SHUTDOWN_TIMEOUT (a Go duration such as 20s; DefaultShutdownTimeout when empty)
+func ShutdownTimeout() (time.Duration, error) {
+	value := os.Getenv("SHUTDOWN_TIMEOUT")
+	if value == "" {
+		return DefaultShutdownTimeout, nil
+	}
+	timeout, err := time.ParseDuration(value)
+	if err != nil || timeout <= 0 {
+		return 0, errors.New("env SHUTDOWN_TIMEOUT must be a positive duration such as 20s")
+	}
+	return timeout, nil
+}
+
+// Close releases what the service holds once it stopped: the Kafka clients, the storage and the database pools
+func (q *Service) Close(ctx context.Context) {
+	ctxt := "Router-Close"
+	if q.KafkaClient != nil {
+		q.KafkaClient.Close()
+	}
+	for _, kafkaRetryClient := range q.KafkaRetryClients {
+		kafkaRetryClient.Close()
+	}
+	if q.Storage != nil {
+		if err := q.Storage.Close(); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrClose")
+		}
+	}
+	if q.DbWrite != nil && q.DbWrite != q.DbRead {
+		q.DbWrite.Close()
+	}
+	if q.DbRead != nil {
+		q.DbRead.Close()
+	}
+}
 
 // ReservedConnections are the server's connections PostgreSQL keeps for commands, psql and backups: the server's
 // pools may take max_connections minus these
@@ -433,6 +473,7 @@ func MakeHandler(ctx context.Context, opts ...HandlerOption) (*Service, error) {
 	searchService := services.NewSearchService(searchSynonymRepository, searchMissRepository, searchHistoryRepository)
 	productEmbeddingService := services.NewProductEmbeddingService(embeddingClient, productRepository, productEmbeddingRepository)
 	return &Service{
+		DbRead:                    dbRead,
 		DbWrite:                   dbWrite,
 		Migrator:                  migrator,
 		JobQueueDriver:            jobQueueDriver,
@@ -485,26 +526,30 @@ func MakeHandler(ctx context.Context, opts ...HandlerOption) (*Service, error) {
 	}, nil
 }
 
-func (q *Service) Consume(ctx context.Context) error {
+// Consume handles the queued jobs until stop is done: a job already started finishes (on work, which a stop doesn't
+// cancel), no new one starts
+func (q *Service) Consume(stop, work context.Context) error {
 	if q.JobQueueDriver == models.JobQueueDriverPostgres {
-		return q.JobQueueService.Consume(ctx, q.handleJob)
+		return q.JobQueueService.Consume(stop, work, q.handleJob)
 	}
 	var g errgroup.Group
 	g.Go(func() error {
-		return q.consumeKafka(ctx)
+		return q.consumeKafka(stop, work)
 	})
 	for i, kafkaRetryClient := range q.KafkaRetryClients {
 		g.Go(func() error {
-			return q.consumeKafkaRetries(ctx, kafkaRetryClient, i+1)
+			return q.consumeKafkaRetries(stop, work, kafkaRetryClient, i+1)
 		})
 	}
 	return g.Wait()
 }
 
 // consumeKafka handles the records of the topics, then commits them: records polled but not committed when the
-// process stops are consumed again. A failed job goes to the first retry topic.
-func (q *Service) consumeKafka(ctx context.Context) error {
+// process stops are consumed again. A failed job goes to the first retry topic. Once stop is done it polls no more;
+// the batch being handled finishes and is committed.
+func (q *Service) consumeKafka(stop, work context.Context) error {
 	ctxt := "Router-ConsumeKafka"
+	ctx := work
 	defer func() {
 		if r := recover(); r != nil {
 			err, ok := r.(error)
@@ -515,8 +560,9 @@ func (q *Service) consumeKafka(ctx context.Context) error {
 		}
 	}()
 	for {
-		fetches := q.KafkaClient.PollFetches(ctx)
-		if fetches.IsClientClosed() {
+		fetches := q.KafkaClient.PollFetches(stop)
+		// stopping: what this poll brought isn't committed, so it is consumed again on the next start
+		if fetches.IsClientClosed() || stop.Err() != nil {
 			return nil
 		}
 		if errs := fetches.Errors(); len(errs) > 0 {
@@ -547,7 +593,8 @@ func (q *Service) consumeKafka(ctx context.Context) error {
 
 // consumeKafkaRetries handles the jobs of models.KafkaRetryTopic(attempts), each models.JobRetryDelay(attempts) after
 // it failed; all of a topic's records wait the same delay, so they come due in order
-func (q *Service) consumeKafkaRetries(ctx context.Context, kafkaRetryClient *externals.KafkaClient, attempts int) error {
+func (q *Service) consumeKafkaRetries(stop, work context.Context, kafkaRetryClient *externals.KafkaClient, attempts int) error {
+	ctx := work
 	ctxt := "Router-ConsumeKafkaRetries"
 	defer func() {
 		if r := recover(); r != nil {
@@ -560,8 +607,8 @@ func (q *Service) consumeKafkaRetries(ctx context.Context, kafkaRetryClient *ext
 	}()
 	delay := models.JobRetryDelay(attempts)
 	for {
-		fetches := kafkaRetryClient.PollFetches(ctx)
-		if fetches.IsClientClosed() {
+		fetches := kafkaRetryClient.PollFetches(stop)
+		if fetches.IsClientClosed() || stop.Err() != nil {
 			return nil
 		}
 		if errs := fetches.Errors(); len(errs) > 0 {
@@ -582,7 +629,7 @@ func (q *Service) consumeKafkaRetries(ctx context.Context, kafkaRetryClient *ext
 			if wait := time.Until(record.Timestamp.Add(delay)); wait > 0 {
 				timer := time.NewTimer(wait)
 				select {
-				case <-ctx.Done():
+				case <-stop.Done():
 					timer.Stop()
 					// not committed: consumed again on the next start
 					return nil

@@ -26,7 +26,9 @@ import (
 	"errors"
 	"log/slog"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/robfig/cron/v3"
@@ -71,14 +73,27 @@ func main() {
 						helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrMigrate")
 						return err
 					}
-					var g errgroup.Group
+					shutdownTimeout, err := router.ShutdownTimeout()
+					if err != nil {
+						helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrShutdownTimeout")
+						return err
+					}
+					// graceful stop: SIGTERM (systemd, docker, kill) or Ctrl-C ends stop; the HTTP server, the job
+					// consumers and the scheduled tasks then start nothing new and finish what runs, for up to
+					// shutdownTimeout, before the pools close. A part failing (the port taken) stops the others too.
+					signalled, stopSignals := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+					defer stopSignals()
+					g, stop := errgroup.WithContext(signalled)
+					// what runs keeps its context through a stop: a job or task isn't cut halfway
+					work := context.WithoutCancel(ctx)
 					g.Go(func() error {
-						return service.HTTPServerMain(ctx, logger)
+						return service.HTTPServerMain(stop, logger, shutdownTimeout)
 					})
 					g.Go(func() error {
-						return service.Consume(ctx)
+						return service.Consume(stop, work)
 					})
 					g.Go(func() error {
+						ctx := work
 						c := cron.New(cron.WithChain(
 							cron.Recover(cron.DefaultLogger),
 							cron.SkipIfStillRunning(cron.DefaultLogger),
@@ -211,12 +226,39 @@ func main() {
 						}
 						c.Start()
 						helper.Log(ctx, slog.LevelInfo, "cron: scheduled tasks running!...", ctxt, "")
+						<-stop.Done()
+						// no new runs; the ones running finish
+						stopped := c.Stop()
+						select {
+						case <-stopped.Done():
+							helper.Log(ctx, slog.LevelInfo, "cron: stopped", ctxt, "")
+						case <-time.After(shutdownTimeout):
+							helper.Log(ctx, slog.LevelError, "cron: tasks still running after the shutdown timeout", ctxt, "ErrStop")
+						}
 						return nil
 					})
-					if err = g.Wait(); err != nil {
-						helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrWait")
+					done := make(chan error, 1)
+					go func() {
+						done <- g.Wait()
+					}()
+					select {
+					case err = <-done:
+					case <-stop.Done():
+						helper.Log(work, slog.LevelInfo, helper.Sprintf("stopping: waiting up to %s for requests, jobs and tasks", shutdownTimeout), ctxt, "")
+						select {
+						case err = <-done:
+						// the parts each give up after shutdownTimeout; a little more for them to return
+						case <-time.After(shutdownTimeout + 5*time.Second):
+							err = errors.New("stop: gave up waiting for requests, jobs and tasks")
+						}
 					}
-					return err
+					service.Close(work)
+					if err != nil {
+						helper.Capture(work, slog.LevelError, err, ctxt, "ErrWait")
+						return err
+					}
+					helper.Log(work, slog.LevelInfo, "stopped", ctxt, "")
+					return nil
 				},
 			}, {
 				Name:  "migration",
