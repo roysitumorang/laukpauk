@@ -183,3 +183,26 @@ func TestKaseraPhone(t *testing.T) {
 		}
 	}
 }
+
+func TestKaseraSimulatePayment(t *testing.T) {
+	var path string
+	var body map[string]string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path = r.Method + " " + r.URL.Path
+		b, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(b, &body)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+	client := NewKaseraClient(srv.URL, "kp_test_x", kaseraTestSecret, time.Second)
+	if !client.TestMode() || NewKaseraClient(srv.URL, "kp_live_x", kaseraTestSecret, time.Second).TestMode() {
+		t.Fatal("test mode follows the key")
+	}
+	err := client.SimulatePayment(context.Background(), map[string]any{"checkout_url": "https://pay.kasera.id/p/tok_123?lang=id"})
+	if err != nil || path != "POST /api/v1/checkout/tok_123/simulate-payment" || body["outcome"] != "succeeded" {
+		t.Fatalf("%v %s %v", err, path, body)
+	}
+	if err := client.SimulatePayment(context.Background(), map[string]any{}); err == nil {
+		t.Error("no checkout_url: no error")
+	}
+}

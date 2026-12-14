@@ -5,8 +5,10 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -176,11 +178,46 @@ func (q *KaseraClient) do(ctx context.Context, method, path, idempotencyKey stri
 		_ = json.Unmarshal(resp.Body(), &kaseraError)
 		return fmt.Errorf("kasera pay %d %s: %s", resp.StatusCode(), kaseraError.Error.Code, kaseraError.Error.Message)
 	}
+	// an answer nobody reads
+	if response == nil {
+		return nil
+	}
 	if err := json.Unmarshal(resp.Body(), response); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUnmarshal")
 		return err
 	}
 	return nil
+}
+
+// TestMode: the API key is a test key (kp_test_), whose payments can be simulated
+func (q *KaseraClient) TestMode() bool {
+	return strings.HasPrefix(q.apiKey, "kp_test_")
+}
+
+// SimulatePayment pays a test payment: POST /api/v1/checkout/{token}/simulate-payment with outcome succeeded, the
+// token being the end of its checkout_url (…/p/{token}). Kasera then sends the signed payment.paid webhook, which
+// marks the order paid. A live payment answers 404.
+func (q *KaseraClient) SimulatePayment(ctx context.Context, details map[string]any) error {
+	checkoutURL, _ := details["checkout_url"].(string)
+	i := strings.LastIndex(checkoutURL, "/p/")
+	if i < 0 {
+		return errors.New("kasera pay: the payment has no checkout page to simulate")
+	}
+	token := checkoutURL[i+len("/p/"):]
+	if j := strings.IndexAny(token, "?#/"); j >= 0 {
+		token = token[:j]
+	}
+	if token == "" {
+		return errors.New("kasera pay: the payment has no checkout page to simulate")
+	}
+	return q.do(
+		ctx,
+		fasthttp.MethodPost,
+		"/api/v1/checkout/"+url.PathEscape(token)+"/simulate-payment",
+		"",
+		map[string]string{"outcome": "succeeded"},
+		nil,
+	)
 }
 
 // kaseraPhone writes an Indonesian mobile number as E.164 (08… → +628…).

@@ -35,6 +35,15 @@ type PaymentWebhookRequest struct {
 
 // PaymentTokenIssuer is a gateway that first asks the backend for an access token, then sends its notifications
 // with it (DOKU SNAP): IssueToken answers that request's HTTP status and body.
+// PaymentSimulator is a gateway whose test mode settles a payment without money, for testing (the buyer app's
+// development builds): the gateway then notifies the backend as it would for a real payment
+type PaymentSimulator interface {
+	// TestMode: the gateway's credentials are test ones (only then can a payment be simulated)
+	TestMode() bool
+	// SimulatePayment pays the payment its details (Payment.Details, saved with the order) describe
+	SimulatePayment(ctx context.Context, details map[string]any) error
+}
+
 type PaymentTokenIssuer interface {
 	IssueToken(ctx context.Context, request PaymentWebhookRequest) (int, any)
 }
@@ -90,6 +99,10 @@ var (
 	ErrPaymentNotificationUnauthenticated = errors.New("payment notification: not authenticated")
 	// ErrPaymentNotificationInvalid: the body can't be read as a notification.
 	ErrPaymentNotificationInvalid = errors.New("payment notification: invalid")
+	// ErrPaymentSimulationUnavailable: the order's gateway can't simulate a payment, or isn't in test mode
+	ErrPaymentSimulationUnavailable = errors.New("payment simulation: only with a payment gateway in test mode")
+	// ErrPaymentNotPending: the order has no payment waiting to be paid
+	ErrPaymentNotPending = errors.New("payment: not waiting to be paid")
 )
 
 // secretsEqual compares a received secret with the configured one in constant time; an unconfigured secret never

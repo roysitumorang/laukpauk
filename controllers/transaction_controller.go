@@ -51,7 +51,8 @@ func (q *transactionController) Mount(r fiber.Router) {
 		Get("/:id", buyerKeyAuth, q.V1BuyerShow).
 		Get("/:id/invoice", buyerKeyAuth, q.V1BuyerInvoice).
 		Put("/:id/cancel", buyerKeyAuth, q.V1BuyerCancel).
-		Put("/:id/receive", buyerKeyAuth, q.V1BuyerReceive)
+		Put("/:id/receive", buyerKeyAuth, q.V1BuyerReceive).
+		Post("/:id/simulate_payment", buyerKeyAuth, q.V1BuyerSimulatePayment)
 	sellerKeyAuth := middlewares.KeyAuthMiddleware(models.RoleSeller, q.userService, q.jsonWebTokenService)
 	r.Group("/v1/seller", sellerKeyAuth).
 		Get("", q.V1SellerIndex).
@@ -118,6 +119,47 @@ func (q *transactionController) V1BuyerCreate(c fiber.Ctx) (err error) {
 	return helper.NewResponse(fiber.StatusCreated).
 		SetMessage("transaction created successfully").
 		SetData(response).
+		JSON(c)
+}
+
+// V1BuyerSimulatePayment settles the buyer's unpaid order as if paid, for testing: only when the order's payment
+// gateway is in test mode (Kasera: a kp_test_ key), never with real money. It answers 202 at once; the gateway's
+// payment notification then marks the order paid, usually within seconds. 422: the order isn't waiting for its
+// payment, or the gateway can't simulate (not in test mode).
+func (q *transactionController) V1BuyerSimulatePayment(c fiber.Ctx) (err error) {
+	ctx := c.Context()
+	ctxt := "TransactionController-V1BuyerSimulatePayment"
+	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
+	transactionID, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return helper.NewResponse(fiber.StatusNotFound).
+			SetMessage(models.ErrTransactionNotFound.Error()).
+			JSON(c)
+	}
+	transaction, err := q.transactionService.FindTransaction(
+		c,
+		models.NewTransactionFilter().
+			WithUserIDs(currentUser.ID).
+			WithTransactionIDs(transactionID),
+	)
+	if errors.Is(err, models.ErrTransactionNotFound) {
+		return helper.NewResponse(fiber.StatusNotFound).
+			SetMessage(models.ErrTransactionNotFound.Error()).
+			JSON(c)
+	}
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindTransaction")
+		return helper.NewResponse(fiber.StatusBadRequest).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err = q.transactionService.SimulatePayment(ctx, transaction); err != nil {
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	return helper.NewResponse(fiber.StatusAccepted).
+		SetMessage("payment simulated: the order turns paid when the payment gateway's notification arrives").
 		JSON(c)
 }
 
