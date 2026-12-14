@@ -356,9 +356,15 @@ const (
 // WhatsappCode is what the app needs while it waits for the user to send code from the account's WhatsApp: the
 // code, a wa.me link that opens WhatsApp with a message holding it, and the challenge to poll with until
 // expired_at.
+//
+// Channel is where the code goes (MessagingChannelWhatsapp or MessagingChannelTelegram, env MESSAGING_CHANNEL) and
+// Link opens it with the code: a wa.me link with a message holding it, or the bot's t.me link starting with it.
+// Whatsapp is Link too, for the apps from before Channel.
 type WhatsappCode struct {
 	Code      string   `json:"code"`
 	Challenge string   `json:"challenge"`
+	Channel   string   `json:"channel"`
+	Link      string   `json:"link"`
 	Whatsapp  string   `json:"whatsapp"`
 	ExpiredAt NanoTime `json:"expired_at"`
 }

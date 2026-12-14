@@ -631,7 +631,7 @@ func (q *userController) V1SellerSignOut(c fiber.Ctx) error {
 }
 
 // The account deletion web page (/hapus-akun): Google Play's link to delete an account without the app. The buyer
-// gives their number or username, sends the code from the account's WhatsApp, and the page polls until the account
+// gives their number or username, sends the code from the account's WhatsApp (or Telegram), and the page polls until the account
 // is deleted (POST /v1/buyer/users/deletion/request, then /v1/buyer/users/deletion).
 
 //go:embed templates/account_deletion.html
@@ -645,10 +645,15 @@ func (q *userController) AccountDeletionPage(c fiber.Ctx) error {
 	page := struct {
 		BlockDays        int16
 		PrivacyPolicyURL string
-	}{}
+		// the app the code is sent from: WhatsApp, or Telegram with env MESSAGING_CHANNEL telegram
+		MessagingApp string
+	}{MessagingApp: "WhatsApp"}
 	if setting, err := q.settingService.FindSetting(ctx); err == nil {
 		page.BlockDays = setting.DeletedMobilePhoneBlockInDays
 		page.PrivacyPolicyURL = setting.PrivacyPolicyURL
+		if setting.MessagingChannel == models.MessagingChannelTelegram {
+			page.MessagingApp = "Telegram"
+		}
 	} else {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
 	}

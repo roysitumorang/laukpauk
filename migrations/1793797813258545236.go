@@ -39,6 +39,8 @@ func init() {
 					, delivery_cost_per_km bigint NOT NULL
 					, delivery_max_distance_km bigint NOT NULL
 					, whatsapp_phone_number text NOT NULL COLLATE "case_insensitive" CONSTRAINT setting_unique_whatsapp_phone_number UNIQUE
+					-- the store's Telegram number for "Hubungi Kami" when env MESSAGING_CHANNEL is telegram; empty without one
+					, telegram_phone_number text NOT NULL DEFAULT ''
 					, bank_account_number text NOT NULL
 					, bank_account_holder text NOT NULL
 					, privacy_policy_url text NOT NULL
