@@ -216,6 +216,7 @@ Put a reverse proxy with TLS (nginx, Caddy) in front of `PORT`, serving `DOMAIN`
 | `laukpauk search cleanup` | deletes buyers' searches not repeated for 12 months and searches that found nothing not repeated for 90 days (also daily) |
 | `laukpauk account cleanup` | ends what deleted accounts keep, once allowed (also daily) |
 | `laukpauk transaction autocomplete` / `accumulate_points` | completes orders due / adds the points of finished periods to buyers |
+| `laukpauk statistics rebuild [YYYY-MM-DD]` | recomputes the seller dashboard's daily statistics from that day (default: the first order's day) to today; `run` refreshes today and yesterday every 10 minutes. Run it once after deploying the dashboard |
 | `laukpauk telegram set_webhook` | points the Telegram bot at `DOMAIN/v1/telegram/webhook` (`MESSAGING_CHANNEL=telegram`) |
 | `laukpauk delivery_plan update` | moves the delivery plans' dates forward |
 | `laukpauk version` | prints the version |

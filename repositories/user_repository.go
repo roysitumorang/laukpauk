@@ -20,6 +20,8 @@ import (
 )
 
 type UserRepository interface {
+	// CountBuyersCreated counts the buyer accounts created in [start, end) (the dashboard's statistics)
+	CountBuyersCreated(ctx context.Context, start, end models.NanoTime) (int64, error)
 	// FindDeletedUserIDs answers the accounts deleted before the time.
 	FindDeletedUserIDs(ctx context.Context, before models.NanoTime) ([]uuid.UUID, error)
 	// ClearDeletedMobilePhoneHashes forgets the number hashes of accounts deleted before the time (their block over),
@@ -1714,4 +1716,28 @@ func (q *userRepository) ClearDeletedMobilePhoneHashes(ctx context.Context, befo
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+func (q *userRepository) CountBuyersCreated(
+	ctx context.Context,
+	start,
+	end models.NanoTime,
+) (int64, error) {
+	ctxt := "UserRepository-CountBuyersCreated"
+	var response int64
+	if err := q.dbRead.QueryRow(
+		ctx,
+		`SELECT COUNT(1)
+		FROM users
+		WHERE role = $1
+			AND created_at >= $2
+			AND created_at < $3`,
+		models.RoleBuyer,
+		start,
+		end,
+	).Scan(&response); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		return 0, err
+	}
+	return response, nil
 }

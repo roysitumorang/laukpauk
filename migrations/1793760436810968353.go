@@ -98,6 +98,14 @@ func init() {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 				return
 			}
+			// the dashboard's statistics count each day's new buyers
+			if _, err = tx.Exec(
+				ctx,
+				`CREATE INDEX users_role_created_at_idx ON users (role, created_at);`,
+			); err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+				return
+			}
 			if _, err = tx.Exec(
 				ctx,
 				`CREATE INDEX users_status_idx ON users (status);`,

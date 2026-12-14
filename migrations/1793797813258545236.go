@@ -26,6 +26,8 @@ func init() {
 					, vacation_end_date bigint
 					, voucher_enabled BOOLEAN NOT NULL
 					, gift_enabled BOOLEAN NOT NULL DEFAULT false
+					-- how many best-selling products the seller dashboard lists (legacy numberOfBestSellingProducts)
+					, best_selling_products_count smallint NOT NULL DEFAULT 10
 					, referral_points_enabled BOOLEAN NOT NULL
 					, referral_points_minimum_shopping_cost bigint NOT NULL
 					, referrer_points_amount bigint NOT NULL

@@ -82,6 +82,19 @@ type TransactionRepository interface {
 		userID uuid.UUID,
 		promotionIDs ...uuid.UUID,
 	) (map[uuid.UUID]int64, error)
+	// the dashboard's statistics (StatisticService), each for a span of time [start, end)
+	// FindBuyerOrderCounts answers each buyer's orders placed in the span
+	FindBuyerOrderCounts(ctx context.Context, start, end models.NanoTime) (map[uuid.UUID]int64, error)
+	// FindBuyersOrderedBefore answers which of the buyers had placed an order before
+	FindBuyersOrderedBefore(ctx context.Context, userIDs []uuid.UUID, before models.NanoTime) (map[uuid.UUID]struct{}, error)
+	// SumCompletedTransactions adds up the orders completed in the span
+	SumCompletedTransactions(ctx context.Context, start, end models.NanoTime) (*models.CompletedTransactionSums, error)
+	// CountCancelledTransactions counts the orders cancelled in the span
+	CountCancelledTransactions(ctx context.Context, start, end models.NanoTime) (int64, error)
+	// SumProductSales adds up each product's sales in the orders completed in the span
+	SumProductSales(ctx context.Context, start, end models.NanoTime) ([]*models.ProductSales, error)
+	// FindFirstTransactionTime answers when the first order was placed (nil without orders)
+	FindFirstTransactionTime(ctx context.Context) (*models.NanoTime, error)
 }
 
 type transactionRepository struct {
@@ -2415,6 +2428,215 @@ func (q *transactionRepository) CountProductPairs(
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
+		return nil, err
+	}
+	return response, nil
+}
+
+func (q *transactionRepository) FindBuyerOrderCounts(
+	ctx context.Context,
+	start,
+	end models.NanoTime,
+) (map[uuid.UUID]int64, error) {
+	ctxt := "TransactionRepository-FindBuyerOrderCounts"
+	rows, err := q.dbRead.Query(
+		ctx,
+		`SELECT user_id, COUNT(1)
+		FROM transactions
+		WHERE created_at >= $1
+			AND created_at < $2
+		GROUP BY user_id`,
+		start,
+		end,
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, err
+	}
+	defer rows.Close()
+	response := map[uuid.UUID]int64{}
+	for rows.Next() {
+		var userID uuid.UUID
+		var count int64
+		if err = rows.Scan(&userID, &count); err != nil {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			return nil, err
+		}
+		response[userID] = count
+	}
+	if err = rows.Err(); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
+		return nil, err
+	}
+	return response, nil
+}
+
+func (q *transactionRepository) FindBuyersOrderedBefore(
+	ctx context.Context,
+	userIDs []uuid.UUID,
+	before models.NanoTime,
+) (map[uuid.UUID]struct{}, error) {
+	ctxt := "TransactionRepository-FindBuyersOrderedBefore"
+	response := map[uuid.UUID]struct{}{}
+	if len(userIDs) == 0 {
+		return response, nil
+	}
+	var sb strings.Builder
+	params := make([]any, 0, len(userIDs)+1)
+	params = append(params, before)
+	_, _ = sb.WriteString("SELECT DISTINCT user_id FROM transactions WHERE created_at < $1 AND user_id IN (")
+	for i, userID := range userIDs {
+		if i > 0 {
+			_, _ = sb.WriteString(", ")
+		}
+		params = append(params, userID)
+		_, _ = fmt.Fprintf(&sb, "$%d", len(params))
+	}
+	_, _ = sb.WriteString(")")
+	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var userID uuid.UUID
+		if err = rows.Scan(&userID); err != nil {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			return nil, err
+		}
+		response[userID] = struct{}{}
+	}
+	if err = rows.Err(); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
+		return nil, err
+	}
+	return response, nil
+}
+
+func (q *transactionRepository) SumCompletedTransactions(
+	ctx context.Context,
+	start,
+	end models.NanoTime,
+) (*models.CompletedTransactionSums, error) {
+	ctxt := "TransactionRepository-SumCompletedTransactions"
+	var response models.CompletedTransactionSums
+	// paid: money and wallet, after the seller's revisions (revised_payment_amount is the money part)
+	if err := q.dbRead.QueryRow(
+		ctx,
+		`SELECT
+			COUNT(1)
+			, COALESCE(SUM(revised_shopping_cost), 0)
+			, COALESCE(SUM(delivery_estimated_cost), 0)
+			, COALESCE(SUM(revised_payment_amount + wallet_discount), 0)
+			, COALESCE(SUM(delivery_actual_cost), 0)
+			, COALESCE(SUM(payment_fee), 0)
+		FROM transactions
+		WHERE status = $1
+			AND completed_at >= $2
+			AND completed_at < $3`,
+		models.TransactionStatusCompleted,
+		start,
+		end,
+	).Scan(
+		&response.Count,
+		&response.GrossSales,
+		&response.DeliveryFees,
+		&response.Paid,
+		&response.DeliveryCosts,
+		&response.PaymentFees,
+	); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		return nil, err
+	}
+	return &response, nil
+}
+
+func (q *transactionRepository) CountCancelledTransactions(
+	ctx context.Context,
+	start,
+	end models.NanoTime,
+) (int64, error) {
+	ctxt := "TransactionRepository-CountCancelledTransactions"
+	var response int64
+	if err := q.dbRead.QueryRow(
+		ctx,
+		`SELECT COUNT(1)
+		FROM transactions
+		WHERE status = $1
+			AND cancelled_at >= $2
+			AND cancelled_at < $3`,
+		models.TransactionStatusCancelled,
+		start,
+		end,
+	).Scan(&response); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		return 0, err
+	}
+	return response, nil
+}
+
+func (q *transactionRepository) SumProductSales(
+	ctx context.Context,
+	start,
+	end models.NanoTime,
+) ([]*models.ProductSales, error) {
+	ctxt := "TransactionRepository-SumProductSales"
+	// a product keeps the name of its latest line (MAX: one name per product in a day)
+	rows, err := q.dbRead.Query(
+		ctx,
+		`SELECT
+			i.product_id
+			, MAX(i.product_name)
+			, COUNT(DISTINCT i.transaction_id)
+			, SUM(i.revised_quantity)
+			, SUM(i.revised_subtotal)
+			, SUM(i.cost_price * i.revised_quantity)
+		FROM transaction_items i
+		JOIN transactions t ON t.id = i.transaction_id
+		WHERE t.status = $1
+			AND t.completed_at >= $2
+			AND t.completed_at < $3
+			AND NOT i.out_of_stock
+			AND i.revised_quantity > 0
+		GROUP BY i.product_id`,
+		models.TransactionStatusCompleted,
+		start,
+		end,
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, err
+	}
+	defer rows.Close()
+	var response []*models.ProductSales
+	for rows.Next() {
+		var productSales models.ProductSales
+		if err = rows.Scan(
+			&productSales.ProductID,
+			&productSales.ProductName,
+			&productSales.Orders,
+			&productSales.Quantity,
+			&productSales.Sales,
+			&productSales.CostOfGoods,
+		); err != nil {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			return nil, err
+		}
+		response = append(response, &productSales)
+	}
+	if err = rows.Err(); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
+		return nil, err
+	}
+	return response, nil
+}
+
+func (q *transactionRepository) FindFirstTransactionTime(ctx context.Context) (*models.NanoTime, error) {
+	ctxt := "TransactionRepository-FindFirstTransactionTime"
+	var response *models.NanoTime
+	if err := q.dbRead.QueryRow(ctx, "SELECT MIN(created_at) FROM transactions").Scan(&response); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
 		return nil, err
 	}
 	return response, nil

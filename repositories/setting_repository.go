@@ -53,6 +53,7 @@ func (q *settingRepository) FindSetting(
 			, vacation_end_date
 			, voucher_enabled
 			, gift_enabled
+			, best_selling_products_count
 			, referral_points_enabled
 			, referral_points_minimum_shopping_cost
 			, referrer_points_amount
@@ -94,6 +95,7 @@ func (q *settingRepository) FindSetting(
 		&response.VacationEndDate,
 		&response.VoucherEnabled,
 		&response.GiftEnabled,
+		&response.BestSellingProductsCount,
 		&response.ReferralPointsEnabled,
 		&response.ReferralPointsMinimumShoppingCost,
 		&response.ReferrerPointsAmount,
@@ -154,6 +156,7 @@ func (q *settingRepository) UpdateSetting(
 			, vacation_end_date
 			, voucher_enabled
 			, gift_enabled
+			, best_selling_products_count
 			, referral_points_enabled
 			, referral_points_minimum_shopping_cost
 			, referrer_points_amount
@@ -196,6 +199,7 @@ func (q *settingRepository) UpdateSetting(
 		&response.VacationEndDate,
 		&response.VoucherEnabled,
 		&response.GiftEnabled,
+		&response.BestSellingProductsCount,
 		&response.ReferralPointsEnabled,
 		&response.ReferralPointsMinimumShoppingCost,
 		&response.ReferrerPointsAmount,
@@ -277,6 +281,13 @@ func (q *settingRepository) UpdateSetting(
 			_, _ = sb.WriteString(",")
 		}
 		_, _ = fmt.Fprintf(sb, " gift_enabled = $%d", n)
+	}
+	if response.BestSellingProductsCount != request.BestSellingProductsCount {
+		params = append(params, request.BestSellingProductsCount)
+		if n = len(params); n > 1 {
+			_, _ = sb.WriteString(",")
+		}
+		_, _ = fmt.Fprintf(sb, " best_selling_products_count = $%d", n)
 	}
 	if response.ReferralPointsEnabled != request.ReferralPointsEnabled {
 		params = append(params, request.ReferralPointsEnabled)
@@ -520,6 +531,7 @@ func (q *settingRepository) UpdateSetting(
 			, vacation_end_date
 			, voucher_enabled
 			, gift_enabled
+			, best_selling_products_count
 			, referral_points_enabled
 			, referral_points_minimum_shopping_cost
 			, referrer_points_amount
@@ -562,6 +574,7 @@ func (q *settingRepository) UpdateSetting(
 		&response.VacationEndDate,
 		&response.VoucherEnabled,
 		&response.GiftEnabled,
+		&response.BestSellingProductsCount,
 		&response.ReferralPointsEnabled,
 		&response.ReferralPointsMinimumShoppingCost,
 		&response.ReferrerPointsAmount,
