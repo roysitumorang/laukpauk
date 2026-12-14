@@ -3,6 +3,7 @@ package externals
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -48,9 +49,23 @@ func NewKafkaRetryClient(ctx context.Context, brokers []string, attempts int) (*
 func NewKafkaShareClient(ctx context.Context, brokers []string) (*KafkaClient, error) {
 	ctxt := "KafkaClient-NewKafkaShareClient"
 	group := config.AppName + models.KafkaShareGroupSuffix
-	if err := prepareShareGroup(ctx, brokers, group, config.AppName); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrPrepareShareGroup")
-		return nil, err
+	// a broker just started has no group coordinator for a while: asked again for up to a minute
+	deadline := time.Now().Add(time.Minute)
+	for {
+		err := prepareShareGroup(ctx, brokers, group, config.AppName)
+		if err == nil {
+			break
+		}
+		if !kerr.IsRetriable(err) || time.Now().After(deadline) {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrPrepareShareGroup")
+			return nil, err
+		}
+		helper.Log(ctx, slog.LevelWarn, err.Error(), ctxt, "ErrPrepareShareGroup")
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(time.Second):
+		}
 	}
 	client, err := kgo.NewClient(
 		kgo.SeedBrokers(brokers...),
@@ -95,6 +110,10 @@ func prepareShareGroup(ctx context.Context, brokers []string, shareGroup, consum
 		return err
 	}
 	for _, g := range fetched.Groups {
+		// a group that never existed answers no offsets, not an error
+		if err = kerr.ErrorForCode(g.ErrorCode); err != nil && !errors.Is(err, kerr.GroupIDNotFound) {
+			return err
+		}
 		for _, topic := range g.Topics {
 			if !slices.Contains(models.SliceTopics, topic.Topic) {
 				continue
