@@ -19,6 +19,9 @@ import (
 )
 
 type TransactionService interface {
+	// SimulatePayment asks the order's payment gateway, in test mode only, to settle the order's pending payment as
+	// if the buyer paid (the buyer app's development builds): the gateway's notification then marks it paid
+	SimulatePayment(ctx context.Context, transaction *models.Transaction) error
 	// FindUnshippedPaidTransactions answers a buyer's orders that are paid or processed but not shipped yet.
 	FindUnshippedPaidTransactions(ctx context.Context, userID uuid.UUID) ([]*models.Transaction, error)
 	// CancelUnpaidTransactions cancels a buyer's unpaid orders in tx, as the overdue auto-cancel does (cancelledBy
@@ -433,6 +436,24 @@ var ErrPaymentMismatch = errors.New("payment notification: does not match the or
 // of the order's amount marks a pending order paid (the sellers hear of it); a failed or expired payment is recorded
 // and the order waits for its deadline. A notification for an order that is no longer pending changes nothing, so
 // repeated deliveries are harmless.
+func (q *transactionService) SimulatePayment(ctx context.Context, transaction *models.Transaction) error {
+	ctxt := "TransactionService-SimulatePayment"
+	if transaction.Status != models.TransactionStatusPending ||
+		transaction.PaymentGateway == nil ||
+		(transaction.PaymentStatus != nil && *transaction.PaymentStatus != models.PaymentStatusPending) {
+		return externals.ErrPaymentNotPending
+	}
+	simulator, ok := q.paymentGateways[*transaction.PaymentGateway].(externals.PaymentSimulator)
+	if !ok || !simulator.TestMode() {
+		return externals.ErrPaymentSimulationUnavailable
+	}
+	if err := simulator.SimulatePayment(ctx, transaction.PaymentDetails); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSimulatePayment")
+		return err
+	}
+	return nil
+}
+
 func (q *transactionService) ReceivePayment(
 	ctx context.Context,
 	gatewayID models.PaymentGateway,
