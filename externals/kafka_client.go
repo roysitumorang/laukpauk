@@ -91,6 +91,24 @@ func NewKafkaShareClient(ctx context.Context, brokers []string) (*KafkaClient, e
 	return &KafkaClient{client: client, share: true}, nil
 }
 
+// checkShareGroupsOn answers models.ErrKafkaShareGroupsOff unless the brokers' finalized feature share.version is at
+// least 1
+func checkShareGroupsOn(ctx context.Context, admin *kgo.Client) error {
+	response, err := kmsg.NewPtrApiVersionsRequest().RequestWith(ctx, admin)
+	if err != nil {
+		return err
+	}
+	if err = kerr.ErrorForCode(response.ErrorCode); err != nil {
+		return err
+	}
+	for _, feature := range response.FinalizedFeatures {
+		if feature.Name == models.KafkaShareFeature && feature.MaxVersionLevel >= 1 {
+			return nil
+		}
+	}
+	return models.ErrKafkaShareGroupsOff
+}
+
 // prepareShareGroup sets the share group's share.auto.offset.reset before any member joins (it applies when a
 // member first reads a partition), and waits until the brokers use it
 func prepareShareGroup(ctx context.Context, brokers []string, shareGroup, consumerGroup string) error {
@@ -99,6 +117,9 @@ func prepareShareGroup(ctx context.Context, brokers []string, shareGroup, consum
 		return err
 	}
 	defer admin.Close()
+	if err = checkShareGroupsOn(ctx, admin); err != nil {
+		return err
+	}
 	reset := "earliest"
 	// the consumer group's committed offsets: the jobs up to them were handled
 	fetch := kmsg.NewPtrOffsetFetchRequest()

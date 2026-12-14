@@ -9,6 +9,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"uuid"
 
@@ -34,6 +35,7 @@ type Service struct {
 	JobQueueDriver            string
 	SimilarProductsSource     string
 	KafkaClient               *externals.KafkaClient
+	KafkaShareWorkers         int // jobs handled at once in a share group (KAFKA_SHARE_WORKERS)
 	KafkaRetryClients         []*externals.KafkaClient
 	Publisher                 services.Publisher
 	JobQueueService           services.JobQueueService
@@ -106,11 +108,28 @@ func ShutdownTimeout() (time.Duration, error) {
 // Close releases what the service holds once it stopped: the Kafka clients, the storage and the database pools
 func (q *Service) Close(ctx context.Context) {
 	ctxt := "Router-Close"
+	// the Kafka clients leave their groups together. A leave during a rebalance (another server joining) waits for
+	// it, up to the rebalance timeout: past models.KafkaCloseTimeout the process goes on stopping, and the brokers
+	// drop its members when their sessions end.
+	kafkaClients := q.KafkaRetryClients
 	if q.KafkaClient != nil {
-		q.KafkaClient.Close()
+		kafkaClients = append([]*externals.KafkaClient{q.KafkaClient}, kafkaClients...)
 	}
-	for _, kafkaRetryClient := range q.KafkaRetryClients {
-		kafkaRetryClient.Close()
+	if len(kafkaClients) > 0 {
+		var wg sync.WaitGroup
+		for _, kafkaClient := range kafkaClients {
+			wg.Go(kafkaClient.Close)
+		}
+		closed := make(chan struct{})
+		go func() {
+			wg.Wait()
+			close(closed)
+		}()
+		select {
+		case <-closed:
+		case <-time.After(models.KafkaCloseTimeout):
+			helper.Log(ctx, slog.LevelWarn, helper.Sprintf("kafka: leaving the groups takes over %s, stopping without waiting", models.KafkaCloseTimeout), ctxt, "ErrClose")
+		}
 	}
 	if q.Storage != nil {
 		if err := q.Storage.Close(); err != nil {
@@ -199,6 +218,7 @@ func MakeHandler(ctx context.Context, opts ...HandlerOption) (*Service, error) {
 	var (
 		kafkaClient       *externals.KafkaClient
 		kafkaRetryClients []*externals.KafkaClient
+		kafkaShareWorkers int
 	)
 	if jobQueueDriver == models.JobQueueDriverKafka {
 		// env KAFKA_CONSUMER: group (the default) or share
@@ -206,7 +226,9 @@ func MakeHandler(ctx context.Context, opts ...HandlerOption) (*Service, error) {
 		case models.KafkaConsumerGroup:
 			kafkaClient, err = externals.NewKafkaClient(ctx, strings.Split(os.Getenv("KAFKA_BROKERS"), ","))
 		case models.KafkaConsumerShare:
-			kafkaClient, err = externals.NewKafkaShareClient(ctx, strings.Split(os.Getenv("KAFKA_BROKERS"), ","))
+			if kafkaShareWorkers, err = models.ParseKafkaShareWorkers(os.Getenv("KAFKA_SHARE_WORKERS")); err == nil {
+				kafkaClient, err = externals.NewKafkaShareClient(ctx, strings.Split(os.Getenv("KAFKA_BROKERS"), ","))
+			}
 		default:
 			err = fmt.Errorf("KAFKA_CONSUMER: %q isn't %s or %s", kafkaConsumer, models.KafkaConsumerGroup, models.KafkaConsumerShare)
 		}
@@ -501,6 +523,7 @@ func MakeHandler(ctx context.Context, opts ...HandlerOption) (*Service, error) {
 		SimilarProductsSource:     similarProductsSource,
 		KafkaClient:               kafkaClient,
 		KafkaRetryClients:         kafkaRetryClients,
+		KafkaShareWorkers:         kafkaShareWorkers,
 		Publisher:                 publisher,
 		JobQueueService:           jobQueueService,
 		FcmClient:                 fcmClient,
@@ -593,31 +616,30 @@ func (q *Service) consumeKafka(stop, work context.Context) error {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrPollFetches")
 			return err
 		}
-		share := q.KafkaClient.Share()
-		for _, record := range fetches.Records() {
-			now := time.Now()
-			var message models.TopicPayload
-			if err := json.Unmarshal(record.Value, &message); err != nil {
-				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrUnmarshal")
-				if share {
-					q.KafkaClient.Ack(record, kgo.AckReject)
-				}
-				continue
+		if q.KafkaClient.Share() {
+			// KafkaShareWorkers jobs at a time, each acknowledged as it ends; the batch ends with the last one
+			var g errgroup.Group
+			g.SetLimit(max(1, q.KafkaShareWorkers))
+			for _, record := range fetches.Records() {
+				g.Go(func() error {
+					// a panic hands the job to another server instead of ending this one
+					defer func() {
+						if r := recover(); r != nil {
+							helper.Capture(ctx, slog.LevelError, fmt.Errorf("%v", r), ctxt, "ErrRecover")
+							q.KafkaClient.Ack(record, kgo.AckRelease)
+						}
+					}()
+					q.KafkaClient.Ack(record, q.consumeKafkaRecord(ctx, record))
+					return nil
+				})
 			}
-			if err := q.handleJob(ctx, message); err != nil {
-				q.retryKafkaJob(ctx, message, 1, err)
-			}
-			// handled, or waiting on the retry topic
-			if share {
-				q.KafkaClient.Ack(record, kgo.AckAccept)
-			}
-			duration := time.Since(now)
-			helper.Log(ctx, slog.LevelInfo, helper.Sprintf("consumed message on topic %s[%d]@%d: %s in %s", record.Topic, record.Partition, record.Offset, record.Value, duration.String()), ctxt, "")
-		}
-		if share {
+			_ = g.Wait()
 			// a failed flush isn't fatal: an unacknowledged job is handed out again once its lock ends
 			_ = q.KafkaClient.FlushAcks(ctx)
 			continue
+		}
+		for _, record := range fetches.Records() {
+			q.consumeKafkaRecord(ctx, record)
 		}
 		if err := q.KafkaClient.CommitUncommittedOffsets(ctx); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCommitUncommittedOffsets")
@@ -625,6 +647,23 @@ func (q *Service) consumeKafka(stop, work context.Context) error {
 		}
 		q.KafkaClient.AllowRebalance()
 	}
+}
+
+// consumeKafkaRecord handles a job of the topics; a failed one goes to the first retry topic. It answers the share
+// group acknowledgement: kgo.AckAccept once handled or waiting on the retry topic, kgo.AckReject when unreadable.
+func (q *Service) consumeKafkaRecord(ctx context.Context, record *kgo.Record) kgo.AckStatus {
+	ctxt := "Router-ConsumeKafka"
+	now := time.Now()
+	var message models.TopicPayload
+	if err := json.Unmarshal(record.Value, &message); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrUnmarshal")
+		return kgo.AckReject
+	}
+	if err := q.handleJob(ctx, message); err != nil {
+		q.retryKafkaJob(ctx, message, 1, err)
+	}
+	helper.Log(ctx, slog.LevelInfo, helper.Sprintf("consumed message on topic %s[%d]@%d: %s in %s", record.Topic, record.Partition, record.Offset, record.Value, time.Since(now).String()), ctxt, "")
+	return kgo.AckAccept
 }
 
 // consumeKafkaRetries handles the jobs of models.KafkaRetryTopic(attempts), each models.JobRetryDelay(attempts) after

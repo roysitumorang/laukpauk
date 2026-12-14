@@ -1,6 +1,8 @@
 package models
 
 import (
+	"errors"
+	"fmt"
 	"strconv"
 	"time"
 	"uuid"
@@ -26,7 +28,29 @@ const (
 	// KafkaShareMaxRecords is how many jobs a server holds at once in a share group; each stays locked to it for the
 	// broker's share.record.lock.duration.ms (30 seconds by default), so a batch must be handled within that
 	KafkaShareMaxRecords = 20
+	// DefaultKafkaShareWorkers is how many jobs a server handles at once in a share group (env KAFKA_SHARE_WORKERS,
+	// 1 to KafkaShareMaxRecords)
+	DefaultKafkaShareWorkers = 4
+	// KafkaCloseTimeout is how long a stop waits for the Kafka clients to leave their groups
+	KafkaCloseTimeout = 5 * time.Second
+	// KafkaShareFeature is the broker feature of share groups, at least version 1 when they are on
+	KafkaShareFeature = "share.version"
 )
+
+// ErrKafkaShareGroupsOff: the brokers don't have share groups on (Kafka before 4.2, or share.version 0)
+var ErrKafkaShareGroupsOff = errors.New("kafka: share groups are off on the brokers (share.version < 1); turn them on with kafka-features.sh --bootstrap-server <broker> upgrade --feature share.version=1, or use KAFKA_CONSUMER=group")
+
+// ParseKafkaShareWorkers reads env KAFKA_SHARE_WORKERS: empty is DefaultKafkaShareWorkers
+func ParseKafkaShareWorkers(value string) (int, error) {
+	if value == "" {
+		return DefaultKafkaShareWorkers, nil
+	}
+	workers, err := strconv.Atoi(value)
+	if err != nil || workers < 1 || workers > KafkaShareMaxRecords {
+		return 0, fmt.Errorf("KAFKA_SHARE_WORKERS: %q isn't a number from 1 to %d", value, KafkaShareMaxRecords)
+	}
+	return workers, nil
+}
 
 const (
 	// JobBatchSize is how many due jobs a worker claims at once
