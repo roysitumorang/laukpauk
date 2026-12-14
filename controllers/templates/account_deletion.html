@@ -79,10 +79,28 @@
     return fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(body) })
       .then(function (r) { return r.text().then(function (t) { var j = null; try { j = JSON.parse(t); } catch (e) {} return { status: r.status, json: j }; }); });
   }
-  function stop() { if (timer) { clearTimeout(timer); timer = null; } }
+  // the code's event stream says at once when the message came; while it's open the page asks only now and then
+  var source = null;
+  var live = false;
+  function closeEvents() { if (source) { source.close(); source = null; } live = false; }
+  function stop() { if (timer) { clearTimeout(timer); timer = null; } closeEvents(); }
+  function listen(login, challenge) {
+    if (!window.EventSource) return;
+    source = new EventSource('/v1/events/codes/' + encodeURIComponent(challenge));
+    source.onopen = function () { live = true; };
+    source.onerror = function () { live = false; };
+    source.addEventListener('code', function (event) {
+      live = true;
+      var state = 'waiting';
+      try { state = JSON.parse(event.data).state; } catch (e) {}
+      if (state === 'waiting') return;
+      closeEvents();
+      if (timer) { clearTimeout(timer); timer = null; poll(login, challenge); }
+    });
+  }
   function poll(login, challenge) {
     post('/v1/buyer/users/deletion', { login: login, challenge: challenge }).then(function (r) {
-      if (r.status === 202) { timer = setTimeout(function () { poll(login, challenge); }, 3000); return; }
+      if (r.status === 202) { timer = setTimeout(function () { poll(login, challenge); }, live ? 15000 : 3000); return; }
       stop();
       waiting.className = 'hidden';
       if (r.status === 204) { show('Akun Anda sudah dihapus. Terima kasih sudah berbelanja di Laukpauk.', true); return; }
@@ -111,6 +129,7 @@
       document.getElementById('code').textContent = data.code;
       document.getElementById('whatsapp').href = data.link || data.whatsapp;
       document.getElementById('expires').textContent = 'Kode berlaku sampai ' + new Date(data.expired_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + '.';
+      listen(login, data.challenge);
       poll(login, data.challenge);
     }).catch(function () {
       document.getElementById('send').disabled = false;
