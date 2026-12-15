@@ -205,4 +205,15 @@ func TestKaseraSimulatePayment(t *testing.T) {
 	if err := client.SimulatePayment(context.Background(), map[string]any{}); err == nil {
 		t.Error("no checkout_url: no error")
 	}
+	// paid at Kasera already, the webhook not arrived: a clear error instead of the raw answer
+	paid := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusConflict)
+		_, _ = w.Write([]byte(`{"error":{"code":"not_payable","message":"checkout is not payable"}}`))
+	}))
+	defer paid.Close()
+	err = NewKaseraClient(paid.URL, "kp_test_x", kaseraTestSecret, time.Second).
+		SimulatePayment(context.Background(), map[string]any{"checkout_url": "https://pay.kasera.id/p/tok_123"})
+	if !errors.Is(err, ErrPaymentClosedAtGateway) {
+		t.Errorf("409 not_payable: %v", err)
+	}
 }

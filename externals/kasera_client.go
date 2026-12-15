@@ -176,7 +176,7 @@ func (q *KaseraClient) do(ctx context.Context, method, path, idempotencyKey stri
 	if resp.StatusCode() >= fasthttp.StatusBadRequest {
 		var kaseraError KaseraError
 		_ = json.Unmarshal(resp.Body(), &kaseraError)
-		return fmt.Errorf("kasera pay %d %s: %s", resp.StatusCode(), kaseraError.Error.Code, kaseraError.Error.Message)
+		return &kaseraStatusError{status: resp.StatusCode(), code: kaseraError.Error.Code, message: kaseraError.Error.Message}
 	}
 	// an answer nobody reads
 	if response == nil {
@@ -187,6 +187,16 @@ func (q *KaseraClient) do(ctx context.Context, method, path, idempotencyKey stri
 		return err
 	}
 	return nil
+}
+
+// kaseraStatusError is an error answer of Kasera's API: its status and error code
+type kaseraStatusError struct {
+	status        int
+	code, message string
+}
+
+func (q *kaseraStatusError) Error() string {
+	return fmt.Sprintf("kasera pay %d %s: %s", q.status, q.code, q.message)
 }
 
 // TestMode: the API key is a test key (kp_test_), whose payments can be simulated
@@ -210,7 +220,7 @@ func (q *KaseraClient) SimulatePayment(ctx context.Context, details map[string]a
 	if token == "" {
 		return errors.New("kasera pay: the payment has no checkout page to simulate")
 	}
-	return q.do(
+	err := q.do(
 		ctx,
 		fasthttp.MethodPost,
 		"/api/v1/checkout/"+url.PathEscape(token)+"/simulate-payment",
@@ -218,6 +228,11 @@ func (q *KaseraClient) SimulatePayment(ctx context.Context, details map[string]a
 		map[string]string{"outcome": "succeeded"},
 		nil,
 	)
+	// paid (or expired) at Kasera already, while the order still waits for the webhook
+	if statusError, ok := errors.AsType[*kaseraStatusError](err); ok && statusError.status == fasthttp.StatusConflict && statusError.code == "not_payable" {
+		return fmt.Errorf("%w (kasera: %s)", ErrPaymentClosedAtGateway, statusError.message)
+	}
+	return err
 }
 
 // kaseraPhone writes an Indonesian mobile number as E.164 (08… → +628…).
