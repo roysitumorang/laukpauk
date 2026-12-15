@@ -89,20 +89,14 @@ func (q *productPairRepository) FindProductPairs(
 	if len(productIDs) == 0 {
 		return nil, nil
 	}
-	var sb strings.Builder
-	_, _ = sb.WriteString(`SELECT product_id, paired_product_id, rank, orders, score
+	rows, err := q.dbRead.Query(
+		ctx,
+		`SELECT product_id, paired_product_id, rank, orders, score
 		FROM product_pairs
-		WHERE product_id IN (`)
-	params := make([]any, len(productIDs))
-	for i, productID := range productIDs {
-		if i > 0 {
-			_, _ = sb.WriteString(",")
-		}
-		params[i] = productID
-		_, _ = fmt.Fprintf(&sb, "$%d", i+1)
-	}
-	_, _ = sb.WriteString(") ORDER BY product_id, rank")
-	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
+		WHERE product_id = ANY($1)
+		ORDER BY product_id, rank`,
+		productIDs,
+	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
 		return nil, err

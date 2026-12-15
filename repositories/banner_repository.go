@@ -481,28 +481,14 @@ func (q *bannerRepository) buildCondition(request *models.BannerFilter, sb *stri
 	var conds []string
 	if len(request.BannerIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("id IN (")
-		for i, bannerID := range request.BannerIDs {
-			params = append(params, bannerID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.BannerIDs)
+		_, _ = fmt.Fprintf(sb, "id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.RecordStatuses) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("record_status IN (")
-		for i, recordStatus := range request.RecordStatuses {
-			params = append(params, recordStatus)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.RecordStatuses)
+		_, _ = fmt.Fprintf(sb, "record_status = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if request.Visible != nil {

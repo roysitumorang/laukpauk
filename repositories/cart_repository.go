@@ -138,9 +138,10 @@ func (q *cartRepository) FindCarts(
 		return nil, 0, 0, err
 	}
 	defer rows.Close()
-	var response []*models.Cart
-	var n int
-	params = params[:0]
+	var (
+		response []*models.Cart
+		cartIDs  []uuid.UUID
+	)
 	sb.Reset()
 	_, _ = sb.WriteString(
 		`SELECT
@@ -167,7 +168,8 @@ func (q *cartRepository) FindCarts(
 			, created_at
 			, updated_at
 		FROM cart_items
-		WHERE cart_id IN (`,
+		WHERE cart_id = ANY($1)
+		ORDER BY id`,
 	)
 	mapCartIDs := map[uuid.UUID]int{}
 	for rows.Next() {
@@ -187,21 +189,16 @@ func (q *cartRepository) FindCarts(
 		cart.RowNo = offset
 		response = append(response, &cart)
 		mapCartIDs[cart.ID] = len(response) - 1
-		params = append(params, cart.ID)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, "$%d", n)
+		cartIDs = append(cartIDs, cart.ID)
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
 		return nil, 0, 0, err
 	}
-	if len(params) == 0 {
+	if len(cartIDs) == 0 {
 		return response, total, pages, nil
 	}
-	_, _ = sb.WriteString(") ORDER BY id")
-	rows, err = q.dbRead.Query(ctx, sb.String(), params...)
+	rows, err = q.dbRead.Query(ctx, sb.String(), cartIDs)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = nil
 	}
@@ -471,8 +468,8 @@ func (q *cartRepository) SaveCart(
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
 		return nil, err
 	}
-	var params []any
-	var n int
+	// not nil: a nil slice is sent as NULL, and NOT (id = ANY(NULL)) would keep every row
+	cartItemIDs := []uuid.UUID{}
 	sb := pools.BuilderPool.Get()
 	defer func() {
 		sb.Reset()
@@ -606,22 +603,14 @@ func (q *cartRepository) SaveCart(
 		}
 		response.Items = append(response.Items, &newCartItem)
 		response.Quantity += newCartItem.Quantity
-		params = append(params, newCartItem.ID)
+		cartItemIDs = append(cartItemIDs, newCartItem.ID)
 	}
-	params = append([]any{response.ID}, params...)
-	sb.Reset()
-	_, _ = sb.WriteString("DELETE FROM cart_items WHERE cart_id = $1")
-	if n = len(params) - 1; n > 0 {
-		_, _ = sb.WriteString(" AND id NOT IN (")
-		for i := range n {
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", i+2)
-		}
-		_, _ = sb.WriteString(")")
-	}
-	if _, err = tx.Exec(ctx, sb.String(), params...); err != nil {
+	if _, err = tx.Exec(
+		ctx,
+		"DELETE FROM cart_items WHERE cart_id = $1 AND NOT (id = ANY($2))",
+		response.ID,
+		cartItemIDs,
+	); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 		return nil, err
 	}
@@ -632,15 +621,8 @@ func (q *cartRepository) buildCondition(request *models.CartFilter, sb *strings.
 	var conds []string
 	if len(request.UserIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("user_id IN (")
-		for i, buyerID := range request.UserIDs {
-			params = append(params, buyerID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.UserIDs)
+		_, _ = fmt.Fprintf(sb, "user_id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(conds) > 0 {

@@ -588,106 +588,50 @@ func (q *deliveryAddressRepository) buildCondition(request *models.DeliveryAddre
 	var conds []string
 	if len(request.DeliveryAddressIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("id IN (")
-		for i, deliveryAddressID := range request.DeliveryAddressIDs {
-			params = append(params, deliveryAddressID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.DeliveryAddressIDs)
+		_, _ = fmt.Fprintf(sb, "id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.ExcludedDeliveryAddressIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("id NOT IN (")
-		for i, excludedDeliveryAddressID := range request.ExcludedDeliveryAddressIDs {
-			params = append(params, excludedDeliveryAddressID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.ExcludedDeliveryAddressIDs)
+		_, _ = fmt.Fprintf(sb, "NOT (id = ANY($%d))", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.UserIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("user_id IN (")
-		for i, userID := range request.UserIDs {
-			params = append(params, userID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.UserIDs)
+		_, _ = fmt.Fprintf(sb, "user_id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.RecordStatuses) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("record_status IN (")
-		for i, recordStatus := range request.RecordStatuses {
-			params = append(params, recordStatus)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.RecordStatuses)
+		_, _ = fmt.Fprintf(sb, "record_status = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.OriginLongitudes) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("origin_longitude IN (")
-		for i, originLongitude := range request.OriginLongitudes {
-			params = append(params, originLongitude)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.OriginLongitudes)
+		_, _ = fmt.Fprintf(sb, "origin_longitude = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.OriginLatitudes) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("origin_latitude IN (")
-		for i, originLatitude := range request.OriginLatitudes {
-			params = append(params, originLatitude)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.OriginLatitudes)
+		_, _ = fmt.Fprintf(sb, "origin_latitude = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.DestinationLongitudes) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("destination_longitude IN (")
-		for i, destinationLongitude := range request.DestinationLongitudes {
-			params = append(params, destinationLongitude)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.DestinationLongitudes)
+		_, _ = fmt.Fprintf(sb, "destination_longitude = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.DestinationLatitudes) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("destination_latitude IN (")
-		for i, destinationLatitude := range request.DestinationLatitudes {
-			params = append(params, destinationLatitude)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.DestinationLatitudes)
+		_, _ = fmt.Fprintf(sb, "destination_latitude = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if request.Label != "" {

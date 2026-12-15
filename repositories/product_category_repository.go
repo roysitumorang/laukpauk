@@ -528,55 +528,26 @@ func (q *productCategoryRepository) buildCondition(request *models.ProductCatego
 	var conds []string
 	if len(request.ProductCategoryIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("id IN (")
-		for i, productCategoryID := range request.ProductCategoryIDs {
-			params = append(params, productCategoryID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.ProductCategoryIDs)
+		_, _ = fmt.Fprintf(sb, "id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.ExcludedProductCategoryIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("id NOT IN (")
-		for i, excludedProductCategoryID := range request.ExcludedProductCategoryIDs {
-			params = append(params, excludedProductCategoryID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.ExcludedProductCategoryIDs)
+		_, _ = fmt.Fprintf(sb, "NOT (id = ANY($%d))", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.RecordStatuses) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("record_status IN (")
-		for i, recordStatus := range request.RecordStatuses {
-			params = append(params, recordStatus)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.RecordStatuses)
+		_, _ = fmt.Fprintf(sb, "record_status = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.Names) > 0 {
 		sb.Reset()
-		for i, name := range request.Names {
-			params = append(params, name)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		placeholders := sb.String()
-		sb.Reset()
-		_, _ = fmt.Fprintf(sb, "name IN (%s)", placeholders)
+		params = append(params, request.Names)
+		_, _ = fmt.Fprintf(sb, "name = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if request.Keyword != "" {

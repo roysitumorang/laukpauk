@@ -696,41 +696,20 @@ func (q *deliveryPlanRepository) buildCondition(request *models.DeliveryPlanFilt
 	var conds []string
 	if len(request.DeliveryPlanIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("id IN (")
-		for i, deliveryPlanID := range request.DeliveryPlanIDs {
-			params = append(params, deliveryPlanID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.DeliveryPlanIDs)
+		_, _ = fmt.Fprintf(sb, "id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.ExcludedDeliveryPlanIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("id NOT IN (")
-		for i, excludedDeliveryPlanID := range request.ExcludedDeliveryPlanIDs {
-			params = append(params, excludedDeliveryPlanID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.ExcludedDeliveryPlanIDs)
+		_, _ = fmt.Fprintf(sb, "NOT (id = ANY($%d))", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.RecordStatuses) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("record_status IN (")
-		for i, recordStatus := range request.RecordStatuses {
-			params = append(params, recordStatus)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.RecordStatuses)
+		_, _ = fmt.Fprintf(sb, "record_status = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if request.Name != "" {
@@ -741,15 +720,8 @@ func (q *deliveryPlanRepository) buildCondition(request *models.DeliveryPlanFilt
 	}
 	if len(request.DeliveryWeekdays) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("weekday IN (")
-		for i, deliveryWeekday := range request.DeliveryWeekdays {
-			params = append(params, deliveryWeekday)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.DeliveryWeekdays)
+		_, _ = fmt.Fprintf(sb, "weekday = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if !request.TransactionDatetime.IsZero() {

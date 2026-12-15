@@ -370,28 +370,14 @@ func (q *pointEarningRepository) buildCondition(request *models.PointEarningFilt
 	var conds []string
 	if len(request.PointEarningIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("id IN (")
-		for i, pointEarningID := range request.PointEarningIDs {
-			params = append(params, pointEarningID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.PointEarningIDs)
+		_, _ = fmt.Fprintf(sb, "id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.UserIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("user_id IN (")
-		for i, buyerID := range request.UserIDs {
-			params = append(params, buyerID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.UserIDs)
+		_, _ = fmt.Fprintf(sb, "user_id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if !request.StartDate.IsZero() {

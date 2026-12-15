@@ -474,41 +474,20 @@ func (q *payoutRepository) buildCondition(request *models.PayoutFilter, sb *stri
 	var conds []string
 	if len(request.PayoutIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("id IN (")
-		for i, value := range request.PayoutIDs {
-			params = append(params, value)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.PayoutIDs)
+		_, _ = fmt.Fprintf(sb, "id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.UserIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("user_id IN (")
-		for i, value := range request.UserIDs {
-			params = append(params, value)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.UserIDs)
+		_, _ = fmt.Fprintf(sb, "user_id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.PayoutStatuses) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("status IN (")
-		for i, value := range request.PayoutStatuses {
-			params = append(params, value)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.PayoutStatuses)
+		_, _ = fmt.Fprintf(sb, "status = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(conds) > 0 {

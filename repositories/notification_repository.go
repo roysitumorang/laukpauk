@@ -556,41 +556,20 @@ func (q *notificationRepository) buildCondition(request *models.NotificationFilt
 	var conds []string
 	if len(request.NotificationIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("id IN (")
-		for i, notificationID := range request.NotificationIDs {
-			params = append(params, notificationID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.NotificationIDs)
+		_, _ = fmt.Fprintf(sb, "id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.UserIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("user_id IN (")
-		for i, userID := range request.UserIDs {
-			params = append(params, userID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.UserIDs)
+		_, _ = fmt.Fprintf(sb, "user_id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.NotificationTypes) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("notification_type IN (")
-		for i, notificationType := range request.NotificationTypes {
-			params = append(params, notificationType)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.NotificationTypes)
+		_, _ = fmt.Fprintf(sb, "notification_type = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if request.QueuedAtBlank != nil {

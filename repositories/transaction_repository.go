@@ -277,10 +277,9 @@ func (q *transactionRepository) FindTransactions(
 	}
 	defer rows.Close()
 	var (
-		response []*models.Transaction
-		n        int
+		response       []*models.Transaction
+		transactionIDs []uuid.UUID
 	)
-	params = []any{}
 	mapTransactionIDs := map[uuid.UUID]int{}
 	sb.Reset()
 	_, _ = sb.WriteString(
@@ -307,7 +306,8 @@ func (q *transactionRepository) FindTransactions(
 			, promotion_discount
 			, excluded_from_voucher
 		FROM transaction_items
-		WHERE transaction_id IN (`,
+		WHERE transaction_id = ANY($1)
+		ORDER BY id`,
 	)
 	for rows.Next() {
 		var transaction models.Transaction
@@ -398,22 +398,17 @@ func (q *transactionRepository) FindTransactions(
 		offset++
 		transaction.RowNo = offset
 		response = append(response, &transaction)
-		params = append(params, transaction.ID)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, "$%d", n)
-		mapTransactionIDs[transaction.ID] = n - 1
+		transactionIDs = append(transactionIDs, transaction.ID)
+		mapTransactionIDs[transaction.ID] = len(transactionIDs) - 1
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
 		return nil, 0, 0, err
 	}
-	_, _ = sb.WriteString(") ORDER BY id")
-	if len(params) == 0 {
+	if len(transactionIDs) == 0 {
 		return response, total, pages, nil
 	}
-	rows, err = q.dbRead.Query(ctx, sb.String(), params...)
+	rows, err = q.dbRead.Query(ctx, sb.String(), transactionIDs)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = nil
 	}
@@ -1987,15 +1982,8 @@ func (q *transactionRepository) FindVouchersUsages(
 		n-1, n,
 	)
 	if len(voucherIDs) > 0 {
-		_, _ = sb.WriteString(" AND voucher_id IN (")
-		for i, voucherID := range voucherIDs {
-			params = append(params, voucherID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, voucherIDs)
+		_, _ = fmt.Fprintf(sb, " AND voucher_id = ANY($%d)", len(params))
 	}
 	_, _ = sb.WriteString(" GROUP BY voucher_id HAVING COUNT(1) > 0")
 	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
@@ -2058,15 +2046,8 @@ func (q *transactionRepository) FindPromotionsUsages(
 		n-1, n,
 	)
 	if len(promotionIDs) > 0 {
-		_, _ = sb.WriteString(" AND promotion_id IN (")
-		for i, promotionID := range promotionIDs {
-			params = append(params, promotionID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, promotionIDs)
+		_, _ = fmt.Fprintf(sb, " AND promotion_id = ANY($%d)", len(params))
 	}
 	_, _ = sb.WriteString(" GROUP BY promotion_id HAVING COUNT(1) > 0")
 	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
@@ -2101,93 +2082,44 @@ func (q *transactionRepository) buildCondition(request *models.TransactionFilter
 	var conds []string
 	if len(request.TransactionIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("id IN (")
-		for i, transactionID := range request.TransactionIDs {
-			params = append(params, transactionID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.TransactionIDs)
+		_, _ = fmt.Fprintf(sb, "id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.ExcludedTransactionIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("id NOT IN (")
-		for i, excludedTransactionID := range request.ExcludedTransactionIDs {
-			params = append(params, excludedTransactionID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.ExcludedTransactionIDs)
+		_, _ = fmt.Fprintf(sb, "NOT (id = ANY($%d))", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.UserIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("user_id IN (")
-		for i, buyerID := range request.UserIDs {
-			params = append(params, buyerID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.UserIDs)
+		_, _ = fmt.Fprintf(sb, "user_id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.CartIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("cart_id IN (")
-		for i, cartID := range request.CartIDs {
-			params = append(params, cartID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.CartIDs)
+		_, _ = fmt.Fprintf(sb, "cart_id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.VoucherIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("voucher_id IN (")
-		for i, voucherID := range request.VoucherIDs {
-			params = append(params, voucherID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.VoucherIDs)
+		_, _ = fmt.Fprintf(sb, "voucher_id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.PaymentReferences) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("payment_reference IN (")
-		for i, paymentReference := range request.PaymentReferences {
-			params = append(params, paymentReference)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.PaymentReferences)
+		_, _ = fmt.Fprintf(sb, "payment_reference = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.PaymentNotificationIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("payment_notification_id IN (")
-		for i, paymentNotificationID := range request.PaymentNotificationIDs {
-			params = append(params, paymentNotificationID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.PaymentNotificationIDs)
+		_, _ = fmt.Fprintf(sb, "payment_notification_id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if !request.CreatedAtStart.IsZero() {
@@ -2216,54 +2148,26 @@ func (q *transactionRepository) buildCondition(request *models.TransactionFilter
 	}
 	if len(request.TransactionStatuses) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("status IN (")
-		for i, transactionStatus := range request.TransactionStatuses {
-			params = append(params, transactionStatus)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.TransactionStatuses)
+		_, _ = fmt.Fprintf(sb, "status = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.ExcludedTransactionStatuses) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("status NOT IN (")
-		for i, excludedTransactionStatus := range request.ExcludedTransactionStatuses {
-			params = append(params, excludedTransactionStatus)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.ExcludedTransactionStatuses)
+		_, _ = fmt.Fprintf(sb, "NOT (status = ANY($%d))", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.TransactionSubStatuses) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("sub_status IN (")
-		for i, transactionSubStatus := range request.TransactionSubStatuses {
-			params = append(params, transactionSubStatus)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.TransactionSubStatuses)
+		_, _ = fmt.Fprintf(sb, "sub_status = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.ReferrerIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("referrer_id IN (")
-		for i, referrerID := range request.ReferrerIDs {
-			params = append(params, referrerID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.ReferrerIDs)
+		_, _ = fmt.Fprintf(sb, "referrer_id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if request.Keyword != "" {
@@ -2481,19 +2385,12 @@ func (q *transactionRepository) FindBuyersOrderedBefore(
 	if len(userIDs) == 0 {
 		return response, nil
 	}
-	var sb strings.Builder
-	params := make([]any, 0, len(userIDs)+1)
-	params = append(params, before)
-	_, _ = sb.WriteString("SELECT DISTINCT user_id FROM transactions WHERE created_at < $1 AND user_id IN (")
-	for i, userID := range userIDs {
-		if i > 0 {
-			_, _ = sb.WriteString(", ")
-		}
-		params = append(params, userID)
-		_, _ = fmt.Fprintf(&sb, "$%d", len(params))
-	}
-	_, _ = sb.WriteString(")")
-	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
+	rows, err := q.dbRead.Query(
+		ctx,
+		"SELECT DISTINCT user_id FROM transactions WHERE created_at < $1 AND user_id = ANY($2)",
+		before,
+		userIDs,
+	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
 		return nil, err

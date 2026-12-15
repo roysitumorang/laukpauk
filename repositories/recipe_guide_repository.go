@@ -441,54 +441,26 @@ func (q *recipeGuideRepository) buildCondition(request *models.RecipeGuideFilter
 	var conds []string
 	if len(request.RecipeIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("recipe_id IN (")
-		for i, recipeID := range request.RecipeIDs {
-			params = append(params, recipeID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.RecipeIDs)
+		_, _ = fmt.Fprintf(sb, "recipe_id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.RecipeGuideIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("id IN (")
-		for i, recipeGuideID := range request.RecipeGuideIDs {
-			params = append(params, recipeGuideID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.RecipeGuideIDs)
+		_, _ = fmt.Fprintf(sb, "id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.ExcludedRecipeGuideIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("id NOT IN (")
-		for i, excludedRecipeGuideID := range request.ExcludedRecipeGuideIDs {
-			params = append(params, excludedRecipeGuideID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.ExcludedRecipeGuideIDs)
+		_, _ = fmt.Fprintf(sb, "NOT (id = ANY($%d))", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.RecordStatuses) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("record_status IN (")
-		for i, recordStatus := range request.RecordStatuses {
-			params = append(params, recordStatus)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.RecordStatuses)
+		_, _ = fmt.Fprintf(sb, "record_status = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(conds) > 0 {

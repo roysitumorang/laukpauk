@@ -411,54 +411,26 @@ func (q *userRepository) buildCondition(request *models.UserFilter, sb *strings.
 	var conds []string
 	if len(request.UserIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("id IN (")
-		for i, userID := range request.UserIDs {
-			params = append(params, userID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.UserIDs)
+		_, _ = fmt.Fprintf(sb, "id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.ExcludedUserIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("id NOT IN (")
-		for i, excludedUserID := range request.ExcludedUserIDs {
-			params = append(params, excludedUserID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.ExcludedUserIDs)
+		_, _ = fmt.Fprintf(sb, "NOT (id = ANY($%d))", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.Roles) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("role IN (")
-		for i, role := range request.Roles {
-			params = append(params, role)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.Roles)
+		_, _ = fmt.Fprintf(sb, "role = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.Statuses) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("status IN (")
-		for i, status := range request.Statuses {
-			params = append(params, status)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.Statuses)
+		_, _ = fmt.Fprintf(sb, "status = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if request.Locked {
@@ -466,16 +438,15 @@ func (q *userRepository) buildCondition(request *models.UserFilter, sb *strings.
 	}
 	if len(request.ReferralCodes) > 0 {
 		// a blank code (sellers', deleted accounts') never matches
-		sb.Reset()
-		_, _ = sb.WriteString("referral_code IN (''")
+		referralCodes := []string{}
 		for _, referralCode := range request.ReferralCodes {
-			if referralCode = strings.TrimSpace(referralCode); referralCode == "" {
-				continue
+			if referralCode = strings.TrimSpace(referralCode); referralCode != "" {
+				referralCodes = append(referralCodes, referralCode)
 			}
-			params = append(params, referralCode)
-			_, _ = fmt.Fprintf(sb, ",$%d", len(params))
 		}
-		_, _ = sb.WriteString(") AND referral_code <> ''")
+		params = append(params, referralCodes)
+		sb.Reset()
+		_, _ = fmt.Fprintf(sb, "referral_code = ANY($%d) AND referral_code <> ''", len(params))
 		conds = append(conds, sb.String())
 	}
 	if request.Login != "" {

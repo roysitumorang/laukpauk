@@ -3,9 +3,7 @@ package repositories
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
-	"strings"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -203,18 +201,11 @@ func (q *jobRepository) ReleaseJobs(
 	if len(jobIDs) == 0 {
 		return nil
 	}
-	var sb strings.Builder
-	params := make([]any, 0, len(jobIDs))
-	_, _ = sb.WriteString("UPDATE jobs SET locked_at = NULL, attempts = GREATEST(attempts - 1, 0) WHERE locked_at IS NOT NULL AND id IN (")
-	for i, jobID := range jobIDs {
-		if i > 0 {
-			_, _ = sb.WriteString(", ")
-		}
-		params = append(params, jobID)
-		_, _ = fmt.Fprintf(&sb, "$%d", len(params))
-	}
-	_, _ = sb.WriteString(")")
-	if _, err := q.dbWrite.Exec(ctx, sb.String(), params...); err != nil {
+	if _, err := q.dbWrite.Exec(
+		ctx,
+		"UPDATE jobs SET locked_at = NULL, attempts = GREATEST(attempts - 1, 0) WHERE locked_at IS NOT NULL AND id = ANY($1)",
+		jobIDs,
+	); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 		return err
 	}

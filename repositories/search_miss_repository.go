@@ -252,15 +252,8 @@ func (q *searchMissRepository) buildCondition(request *models.SearchMissFilter, 
 	var conds []string
 	if len(request.SearchMissIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("id IN (")
-		for i, searchMissID := range request.SearchMissIDs {
-			params = append(params, searchMissID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.SearchMissIDs)
+		_, _ = fmt.Fprintf(sb, "id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.Keywords) > 0 {

@@ -634,69 +634,32 @@ func (q *recipeItemRepository) buildCondition(request *models.RecipeItemFilter, 
 	var conds []string
 	if len(request.RecipeIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("recipe_id IN (")
-		for i, recipeID := range request.RecipeIDs {
-			params = append(params, recipeID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.RecipeIDs)
+		_, _ = fmt.Fprintf(sb, "recipe_id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.ProductIDs) > 0 {
 		sb.Reset()
-		for i, productID := range request.ProductIDs {
-			params = append(params, productID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		placeholder := sb.String()
-		sb.Reset()
-		_, _ = fmt.Fprintf(sb, "product_id IN (%s)", placeholder)
+		params = append(params, request.ProductIDs)
+		_, _ = fmt.Fprintf(sb, "product_id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.ProductVariantIDs) > 0 {
 		sb.Reset()
-		for i, productVariantID := range request.ProductVariantIDs {
-			params = append(params, productVariantID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		placeholder := sb.String()
-		sb.Reset()
-		_, _ = fmt.Fprintf(sb, "product_variant_id IN (%s)", placeholder)
+		params = append(params, request.ProductVariantIDs)
+		_, _ = fmt.Fprintf(sb, "product_variant_id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.RecipeItemIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("id IN (")
-		for i, recipeItemID := range request.RecipeItemIDs {
-			params = append(params, recipeItemID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.RecipeItemIDs)
+		_, _ = fmt.Fprintf(sb, "id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.ExcludedRecipeItemIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("id NOT IN (")
-		for i, excludedRecipeItemID := range request.ExcludedRecipeItemIDs {
-			params = append(params, excludedRecipeItemID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.ExcludedRecipeItemIDs)
+		_, _ = fmt.Fprintf(sb, "NOT (id = ANY($%d))", len(params))
 		conds = append(conds, sb.String())
 	}
 	if request.ProductReadyStock != nil {
@@ -708,15 +671,8 @@ func (q *recipeItemRepository) buildCondition(request *models.RecipeItemFilter, 
 	}
 	if len(request.RecordStatuses) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("record_status IN (")
-		for i, recordStatus := range request.RecordStatuses {
-			params = append(params, recordStatus)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.RecordStatuses)
+		_, _ = fmt.Fprintf(sb, "record_status = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(conds) > 0 {

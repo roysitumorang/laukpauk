@@ -170,11 +170,10 @@ func (q *voucherRepository) FindVouchers(
 		return nil, 0, 0, err
 	}
 	defer rows.Close()
-	var response []*models.Voucher
-	params = []any{}
-	sb.Reset()
-	_, _ = sb.WriteString("SELECT voucher_id, user_id FROM vouchers_users WHERE voucher_id IN (")
-	var n int
+	var (
+		response   []*models.Voucher
+		voucherIDs []uuid.UUID
+	)
 	mapVoucherIDs := map[uuid.UUID]int{}
 	for rows.Next() {
 		var voucher models.Voucher
@@ -211,21 +210,20 @@ func (q *voucherRepository) FindVouchers(
 		voucher.RowNo = offset
 		response = append(response, (&voucher).Populate())
 		mapVoucherIDs[voucher.ID] = len(response) - 1
-		params = append(params, voucher.ID)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, "$%d", n)
+		voucherIDs = append(voucherIDs, voucher.ID)
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
 		return nil, 0, 0, err
 	}
-	_, _ = sb.WriteString(") ORDER BY id")
-	if len(params) == 0 {
+	if len(voucherIDs) == 0 {
 		return response, total, pages, nil
 	}
-	rows, err = q.dbRead.Query(ctx, sb.String(), params...)
+	rows, err = q.dbRead.Query(
+		ctx,
+		"SELECT voucher_id, user_id FROM vouchers_users WHERE voucher_id = ANY($1) ORDER BY id",
+		voucherIDs,
+	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = nil
 	}
@@ -825,14 +823,10 @@ func (q *voucherRepository) UpdateVoucher(
 	sb.Reset()
 	_, _ = fmt.Fprintf(sb, "DELETE FROM vouchers_users WHERE voucher_id = $%d", len(params))
 	if len(request.UserIDs) > 0 {
-		_, _ = sb.WriteString(" AND user_id NOT IN (")
+		params = append(params, request.UserIDs)
+		_, _ = fmt.Fprintf(sb, " AND NOT (user_id = ANY($%d))", len(params))
 	}
 	for _, buyerID := range request.UserIDs {
-		params = append(params, buyerID)
-		if n = len(params); n > 2 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " $%d", n)
 		if _, ok := mapBuyerIDs[buyerID]; ok {
 			continue
 		}
@@ -850,9 +844,6 @@ func (q *voucherRepository) UpdateVoucher(
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 			return nil, err
 		}
-	}
-	if len(request.UserIDs) > 0 {
-		_, _ = sb.WriteString(")")
 	}
 	if _, err = tx.Exec(ctx, sb.String(), params...); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
@@ -889,80 +880,38 @@ func (q *voucherRepository) buildCondition(request *models.VoucherFilter, sb *st
 	var conds []string
 	if len(request.VoucherIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("id IN (")
-		for i, voucherID := range request.VoucherIDs {
-			params = append(params, voucherID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.VoucherIDs)
+		_, _ = fmt.Fprintf(sb, "id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.ExcludedVoucherIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("id NOT IN (")
-		for i, excludedVoucherID := range request.ExcludedVoucherIDs {
-			params = append(params, excludedVoucherID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.ExcludedVoucherIDs)
+		_, _ = fmt.Fprintf(sb, "NOT (id = ANY($%d))", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.RecordStatuses) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("record_status IN (")
-		for i, recordStatus := range request.RecordStatuses {
-			params = append(params, recordStatus)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.RecordStatuses)
+		_, _ = fmt.Fprintf(sb, "record_status = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.VoucherTypes) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("voucher_type IN (")
-		for i, voucherType := range request.VoucherTypes {
-			params = append(params, voucherType)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.VoucherTypes)
+		_, _ = fmt.Fprintf(sb, "voucher_type = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.TargetAudiences) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("target_audience IN (")
-		for i, targetAudience := range request.TargetAudiences {
-			params = append(params, targetAudience)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.TargetAudiences)
+		_, _ = fmt.Fprintf(sb, "target_audience = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.Codes) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("code IN (")
-		for i, name := range request.Codes {
-			params = append(params, name)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.Codes)
+		_, _ = fmt.Fprintf(sb, "code = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if request.Keyword != "" {
@@ -975,7 +924,7 @@ func (q *voucherRepository) buildCondition(request *models.VoucherFilter, sb *st
 		conds = append(conds, sb.String())
 	}
 	if len(request.UserIDs) > 0 {
-		params = append(params, models.VoucherTargetAudienceAllBuyers)
+		params = append(params, models.VoucherTargetAudienceAllBuyers, request.UserIDs)
 		sb.Reset()
 		_, _ = fmt.Fprintf(
 			sb,
@@ -983,17 +932,10 @@ func (q *voucherRepository) buildCondition(request *models.VoucherFilter, sb *st
 				SELECT 1
 				FROM vouchers_users
 				WHERE vouchers_users.voucher_id = vouchers.id
-					AND vouchers_users.user_id IN (`,
+					AND vouchers_users.user_id = ANY($%d)))`,
+			len(params)-1,
 			len(params),
 		)
-		for i, buyerID := range request.UserIDs {
-			params = append(params, buyerID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")))")
 		conds = append(conds, sb.String())
 	}
 	if !request.TransactionDatetime.IsZero() {
