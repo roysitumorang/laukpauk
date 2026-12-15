@@ -63,7 +63,7 @@ type ProductRepository interface {
 		ctx context.Context,
 		request *models.ProductFilter,
 	) ([]*models.Product, int64, int64, error)
-	InfiniteScrollProducts(
+	FindProductsFromRow(
 		ctx context.Context,
 		request *models.ProductFilter,
 	) ([]*models.Product, int64, error)
@@ -242,11 +242,11 @@ func (q *productRepository) FindProducts(
 	return response, total, pages, nil
 }
 
-func (q *productRepository) InfiniteScrollProducts(
+func (q *productRepository) FindProductsFromRow(
 	ctx context.Context,
 	request *models.ProductFilter,
 ) ([]*models.Product, int64, error) {
-	ctxt := "ProductRepository-InfiniteScrollProducts"
+	ctxt := "ProductRepository-FindProductsFromRow"
 	sb := pools.BuilderPool.Get()
 	defer func() {
 		sb.Reset()
@@ -255,33 +255,24 @@ func (q *productRepository) InfiniteScrollProducts(
 	sb.Reset()
 	condition, rank, params := q.buildCondition(request, sb)
 	sb.Reset()
-	_, _ = fmt.Fprintf(sb, "SELECT COUNT(1) FROM products %s", condition)
-	query := sb.String()
-	var total int64
-	err := q.dbRead.QueryRow(ctx, query, params...).Scan(&total)
-	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, 0, err
-	}
-	if total == 0 ||
-		(request.NextRowNo != nil &&
-			(*request.NextRowNo < 0 || *request.NextRowNo > total)) {
-		return nil, 0, err
-	}
-	sb.Reset()
-	_, _ = sb.WriteString("WITH p AS (SELECT ROW_NUMBER() OVER (ORDER BY")
+	_, _ = sb.WriteString("WITH numbered_products AS (SELECT ROW_NUMBER() OVER (ORDER BY")
 	q.writeSortings(request.Sortings, rank, personalBoost(request), sb)
 	// a deferred join: the rows are numbered and the page taken over ids only, then only the page's rows are read
-	_, _ = fmt.Fprintf(sb, ") AS rn, id FROM products %s), page AS (SELECT rn, id FROM p", condition)
-	if request.NextRowNo != nil {
-		params = append(params, request.NextRowNo)
-		_, _ = fmt.Fprintf(sb, " WHERE rn >= $%d", len(params))
+	_, _ = fmt.Fprintf(
+		sb,
+		") AS row_no, id FROM products %s), page_products AS (SELECT row_no, id FROM numbered_products",
+		condition,
+	)
+	if request.FromRowNo != nil {
+		params = append(params, request.FromRowNo)
+		_, _ = fmt.Fprintf(sb, " WHERE row_no >= $%d", len(params))
 	}
-	params = append(params, request.Limit)
-	_, _ = fmt.Fprintf(sb, " ORDER BY rn FETCH FIRST $%d ROWS ONLY)", len(params))
+	// one row more than the page: it only tells whether a next page exists
+	params = append(params, request.Limit+1)
+	_, _ = fmt.Fprintf(sb, " ORDER BY row_no FETCH FIRST $%d ROWS ONLY)", len(params))
 	_, _ = sb.WriteString(`
 		SELECT
-			page.rn
+			page_products.row_no
 			, id
 			, record_status
 			, product_category_id
@@ -302,8 +293,8 @@ func (q *productRepository) InfiniteScrollProducts(
 			, deleted_at
 			, deletion_reason
 		FROM products
-		JOIN page USING (id)
-		ORDER BY page.rn`)
+		JOIN page_products USING (id)
+		ORDER BY page_products.row_no`)
 	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = nil
@@ -348,8 +339,9 @@ func (q *productRepository) InfiniteScrollProducts(
 		return nil, 0, err
 	}
 	var nextRowNo int64
-	if request.Limit > 0 && len(response) == int(request.Limit) {
-		nextRowNo = response[len(response)-1].RowNo + 1
+	if int64(len(response)) > request.Limit {
+		nextRowNo = response[request.Limit].RowNo
+		response = response[:request.Limit]
 	}
 	return response, nextRowNo, nil
 }

@@ -125,7 +125,7 @@ func (q *Product) Populate() *Product {
 }
 
 type ProductFilter struct {
-	NextRowNo *int64
+	FromRowNo *int64
 	ProductCategoryIDs,
 	ProductIDs,
 	ExcludedProductIDs []uuid.UUID
@@ -155,8 +155,8 @@ func NewProductFilter() *ProductFilter {
 	}
 }
 
-func (q *ProductFilter) WithNextRowNo(nextRowNo *int64) *ProductFilter {
-	q.NextRowNo = nextRowNo
+func (q *ProductFilter) WithFromRowNo(fromRowNo *int64) *ProductFilter {
+	q.FromRowNo = fromRowNo
 	return q
 }
 

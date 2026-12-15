@@ -808,13 +808,13 @@ func (q *productController) V1BuyerIndex(c fiber.Ctx) (err error) {
 				JSON(c)
 		}
 	}
-	infiniteScroll, err := q.productService.InfiniteScrollProducts(
+	infiniteScroll, err := q.productService.FindProductsFromRow(
 		ctx,
 		request.WithRecordStatuses(models.RecordStatusActive).
 			WithReadyStock(new(true)),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrInfiniteScrollProducts")
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProductsFromRow")
 		return helper.NewResponse(fiber.StatusBadRequest).
 			SetMessage(err.Error()).
 			JSON(c)
@@ -826,7 +826,7 @@ func (q *productController) V1BuyerIndex(c fiber.Ctx) (err error) {
 		}
 		infiniteScroll.Rows[i] = row
 	}
-	if request.Keyword != "" && request.NextRowNo == nil && len(infiniteScroll.Rows) == 0 {
+	if request.Keyword != "" && request.FromRowNo == nil && len(infiniteScroll.Rows) == 0 {
 		// a search that found nothing, for the seller's report; failing to count it doesn't fail the search
 		_ = q.searchService.RecordSearchMiss(ctx, request.Keyword)
 	}
