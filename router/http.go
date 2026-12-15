@@ -9,6 +9,7 @@ import (
 	"os"
 	"runtime"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/coregx/coregex"
@@ -21,6 +22,7 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/adaptor"
 	"github.com/gofiber/fiber/v3/middleware/compress"
 	"github.com/gofiber/fiber/v3/middleware/cors"
+	"github.com/gofiber/fiber/v3/middleware/etag"
 	"github.com/gofiber/fiber/v3/middleware/helmet"
 	"github.com/gofiber/fiber/v3/middleware/pprof"
 	"github.com/gofiber/fiber/v3/middleware/recover"
@@ -114,6 +116,17 @@ func (q *Service) HTTPServerMain(stop context.Context, logger *slog.Logger, shut
 			// an event stream is written a little at a time; compressing it would hold its events back
 			Next: func(c fiber.Ctx) bool {
 				return models.EventStreamPath(c.Path())
+			},
+		}),
+		// an ETag on every GET answer (before compression): a client that sends it back in If-None-Match gets an
+		// empty 304 when nothing changed. Photos and assets have their own caching; event streams never end.
+		etag.New(etag.Config{
+			Next: func(c fiber.Ctx) bool {
+				path := c.Path()
+				return c.Method() != fiber.MethodGet ||
+					models.EventStreamPath(path) ||
+					strings.HasPrefix(path, "/images") ||
+					strings.HasPrefix(path, "/assets")
 			},
 		}),
 		rewrite.New(rewrite.Config{
@@ -293,6 +306,8 @@ func (q *Service) HTTPServerMain(stop context.Context, logger *slog.Logger, shut
 		})).
 		Get("/images*", allowCrossOriginEmbedding, static.New("", static.Config{
 			FS: os.DirFS("images"),
+			// a photo's file name is a new uuid whenever the photo changes, so a file never changes: cache it a year
+			MaxAge: 365 * 24 * 60 * 60,
 		}))
 	controllers.NewProductCategoryController(
 		q.ProductCategoryService,
