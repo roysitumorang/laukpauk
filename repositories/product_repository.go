@@ -845,15 +845,15 @@ func personalBoost(request *models.ProductFilter) string {
 		if sb.Len() > 0 {
 			_, _ = sb.WriteString(" + ")
 		}
-		_, _ = fmt.Fprintf(&sb, "CASE WHEN %s IN (", column)
+		_, _ = fmt.Fprintf(&sb, "CASE WHEN %s = ANY('{", column)
 		for i, id := range ids {
 			if i > 0 {
 				_, _ = sb.WriteString(",")
 			}
 			// a parsed uuid prints as hex and hyphens only
-			_, _ = fmt.Fprintf(&sb, "'%s'::uuid", id.String())
+			_, _ = sb.WriteString(id.String())
 		}
-		_, _ = fmt.Fprintf(&sb, ") THEN %g ELSE 0 END", boost)
+		_, _ = fmt.Fprintf(&sb, "}'::uuid[]) THEN %g ELSE 0 END", boost)
 	}
 	term("id", request.PurchasedProductIDs, models.PurchasedProductBoost)
 	term("id", request.ViewedProductIDs, models.ViewedProductBoost)
@@ -870,68 +870,32 @@ func (q *productRepository) buildCondition(request *models.ProductFilter, sb *st
 	var conds []string
 	if len(request.ProductCategoryIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("product_category_id IN (")
-		for i, productCategoryID := range request.ProductCategoryIDs {
-			params = append(params, productCategoryID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.ProductCategoryIDs)
+		_, _ = fmt.Fprintf(sb, "product_category_id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.ProductIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("id IN (")
-		for i, productID := range request.ProductIDs {
-			params = append(params, productID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.ProductIDs)
+		_, _ = fmt.Fprintf(sb, "id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.ExcludedProductIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("id NOT IN (")
-		for i, excludedProductID := range request.ExcludedProductIDs {
-			params = append(params, excludedProductID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.ExcludedProductIDs)
+		_, _ = fmt.Fprintf(sb, "NOT (id = ANY($%d))", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.RecordStatuses) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("record_status IN (")
-		for i, recordStatus := range request.RecordStatuses {
-			params = append(params, recordStatus)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.RecordStatuses)
+		_, _ = fmt.Fprintf(sb, "record_status = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.Names) > 0 {
 		sb.Reset()
-		for i, name := range request.Names {
-			params = append(params, name)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		placeholders := sb.String()
-		sb.Reset()
-		_, _ = fmt.Fprintf(sb, "name IN (%s)", placeholders)
+		params = append(params, request.Names)
+		_, _ = fmt.Fprintf(sb, "name = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if request.ReadyStock != nil {

@@ -288,39 +288,20 @@ func (q *contentRepository) UpdateContent(
 
 func (q *contentRepository) buildCondition(request *models.ContentFilter, sb *strings.Builder) (condition string, params []any) {
 	var conds []string
-	in := func(column string, values []any) {
+	in := func(column string, values any) {
+		params = append(params, values)
 		sb.Reset()
-		_, _ = fmt.Fprintf(sb, "%s IN (", column)
-		for i, value := range values {
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			params = append(params, value)
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		_, _ = fmt.Fprintf(sb, "%s = ANY($%d)", column, len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.ContentIDs) > 0 {
-		values := make([]any, len(request.ContentIDs))
-		for i := range request.ContentIDs {
-			values[i] = request.ContentIDs[i]
-		}
-		in("id", values)
+		in("id", request.ContentIDs)
 	}
 	if len(request.RecordStatuses) > 0 {
-		values := make([]any, len(request.RecordStatuses))
-		for i := range request.RecordStatuses {
-			values[i] = request.RecordStatuses[i]
-		}
-		in("record_status", values)
+		in("record_status", request.RecordStatuses)
 	}
 	if len(request.Screens) > 0 {
-		values := make([]any, len(request.Screens))
-		for i := range request.Screens {
-			values[i] = request.Screens[i]
-		}
-		in("screen", values)
+		in("screen", request.Screens)
 	}
 	if request.Visible != nil {
 		params = append(params, *request.Visible)

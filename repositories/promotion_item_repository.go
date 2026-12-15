@@ -538,41 +538,23 @@ func (q *promotionItemRepository) ReplaceProductPhoto(
 
 func (q *promotionItemRepository) buildCondition(request *models.PromotionItemFilter, sb *strings.Builder) (condition string, params []any) {
 	var conds []string
-	in := func(column string, values []any) {
+	in := func(column string, values any) {
+		params = append(params, values)
 		sb.Reset()
-		_, _ = fmt.Fprintf(sb, "%s IN (", column)
-		for i, value := range values {
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			params = append(params, value)
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		_, _ = fmt.Fprintf(sb, "%s = ANY($%d)", column, len(params))
 		conds = append(conds, sb.String())
 	}
-	toAny := func(ids []uuid.UUID) []any {
-		values := make([]any, len(ids))
-		for i := range ids {
-			values[i] = ids[i]
-		}
-		return values
-	}
 	if len(request.PromotionItemIDs) > 0 {
-		in("id", toAny(request.PromotionItemIDs))
+		in("id", request.PromotionItemIDs)
 	}
 	if len(request.PromotionIDs) > 0 {
-		in("promotion_id", toAny(request.PromotionIDs))
+		in("promotion_id", request.PromotionIDs)
 	}
 	if len(request.ProductVariantIDs) > 0 {
-		in("product_variant_id", toAny(request.ProductVariantIDs))
+		in("product_variant_id", request.ProductVariantIDs)
 	}
 	if len(request.RecordStatuses) > 0 {
-		values := make([]any, len(request.RecordStatuses))
-		for i := range request.RecordStatuses {
-			values[i] = request.RecordStatuses[i]
-		}
-		in("record_status", values)
+		in("record_status", request.RecordStatuses)
 	}
 	if !request.ActiveAt.IsZero() {
 		params = append(params, request.ActiveAt)

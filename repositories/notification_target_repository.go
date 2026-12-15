@@ -372,42 +372,21 @@ func (q *notificationTargetRepository) buildCondition(request *models.Notificati
 	var conds []string
 	if len(request.NotificationTargetIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("id IN (")
-		for i, notificationTargetID := range request.NotificationTargetIDs {
-			params = append(params, notificationTargetID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.NotificationTargetIDs)
+		_, _ = fmt.Fprintf(sb, "id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.UserIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("user_id IN (")
-		for i, userID := range request.UserIDs {
-			params = append(params, userID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.UserIDs)
+		_, _ = fmt.Fprintf(sb, "user_id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 
 	if len(request.FirebaseInstallationIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("firebase_installation_id IN (")
-		for i, firebaseInstallationID := range request.FirebaseInstallationIDs {
-			params = append(params, firebaseInstallationID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.FirebaseInstallationIDs)
+		_, _ = fmt.Fprintf(sb, "firebase_installation_id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(conds) > 0 {

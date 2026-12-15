@@ -248,54 +248,26 @@ func (q *walletRepository) buildCondition(request *models.WalletFilter, sb *stri
 	var conds []string
 	if len(request.WalletIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("id IN (")
-		for i, walletID := range request.WalletIDs {
-			params = append(params, walletID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.WalletIDs)
+		_, _ = fmt.Fprintf(sb, "id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.UserIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("user_id IN (")
-		for i, userID := range request.UserIDs {
-			params = append(params, userID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.UserIDs)
+		_, _ = fmt.Fprintf(sb, "user_id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.TransactionIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("transaction_id IN (")
-		for i, transactionID := range request.TransactionIDs {
-			params = append(params, transactionID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.TransactionIDs)
+		_, _ = fmt.Fprintf(sb, "transaction_id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.WalletTransferTypes) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("wallet_transfer_type IN (")
-		for i, walletTransferType := range request.WalletTransferTypes {
-			params = append(params, walletTransferType)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.WalletTransferTypes)
+		_, _ = fmt.Fprintf(sb, "wallet_transfer_type = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(conds) > 0 {

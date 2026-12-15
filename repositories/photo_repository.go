@@ -497,82 +497,40 @@ func (q *photoRepository) buildCondition(request *models.PhotoFilter, sb *string
 	var conds []string
 	if len(request.PhotoIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("id IN (")
-		for i, photoID := range request.PhotoIDs {
-			params = append(params, photoID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.PhotoIDs)
+		_, _ = fmt.Fprintf(sb, "id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.ExcludedPhotoIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("id NOT IN (")
-		for i, excludedPhotoID := range request.ExcludedPhotoIDs {
-			params = append(params, excludedPhotoID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.ExcludedPhotoIDs)
+		_, _ = fmt.Fprintf(sb, "NOT (id = ANY($%d))", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.RecordStatuses) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("record_status IN (")
-		for i, recordStatus := range request.RecordStatuses {
-			params = append(params, recordStatus)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.RecordStatuses)
+		_, _ = fmt.Fprintf(sb, "record_status = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.Filenames) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("filename IN (")
-		for i, filename := range request.Filenames {
-			params = append(params, filename)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.Filenames)
+		_, _ = fmt.Fprintf(sb, "filename = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.TableNames) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("table_name IN (")
-		for i, tableName := range request.TableNames {
-			params = append(params, tableName)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.TableNames)
+		_, _ = fmt.Fprintf(sb, "table_name = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if request.TableIDs != nil {
 		sb.Reset()
 		_, _ = sb.WriteString("(table_id IS NULL")
 		if len(*request.TableIDs) > 0 {
-			_, _ = sb.WriteString(" OR table_id IN (")
-			for i, tableID := range *request.TableIDs {
-				params = append(params, tableID)
-				if i > 0 {
-					_, _ = sb.WriteString(",")
-				}
-				_, _ = fmt.Fprintf(sb, "$%d", len(params))
-			}
-			_, _ = sb.WriteString(")")
+			params = append(params, *request.TableIDs)
+			_, _ = fmt.Fprintf(sb, " OR table_id = ANY($%d)", len(params))
 		}
 		_, _ = sb.WriteString(")")
 		conds = append(conds, sb.String())

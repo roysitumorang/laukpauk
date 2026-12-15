@@ -758,81 +758,38 @@ func (q *productVariantRepository) buildCondition(request *models.ProductVariant
 	var conds []string
 	if len(request.ProductCategoryIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("product_category_id IN (")
-		for i, productCategoryID := range request.ProductCategoryIDs {
-			params = append(params, productCategoryID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.ProductCategoryIDs)
+		_, _ = fmt.Fprintf(sb, "product_category_id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.ProductIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("product_id IN (")
-		for i, productID := range request.ProductIDs {
-			params = append(params, productID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.ProductIDs)
+		_, _ = fmt.Fprintf(sb, "product_id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.ProductVariantIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("id IN (")
-		for i, productVariantID := range request.ProductVariantIDs {
-			params = append(params, productVariantID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.ProductVariantIDs)
+		_, _ = fmt.Fprintf(sb, "id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.ExcludedProductVariantIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("id NOT IN (")
-		for i, excludedProductVariantID := range request.ExcludedProductVariantIDs {
-			params = append(params, excludedProductVariantID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.ExcludedProductVariantIDs)
+		_, _ = fmt.Fprintf(sb, "NOT (id = ANY($%d))", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.RecordStatuses) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("record_status IN (")
-		for i, recordStatus := range request.RecordStatuses {
-			params = append(params, recordStatus)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.RecordStatuses)
+		_, _ = fmt.Fprintf(sb, "record_status = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.StockUnits) > 0 {
 		sb.Reset()
-		for i, stockUnit := range request.StockUnits {
-			params = append(params, stockUnit)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		placeholders := sb.String()
-		sb.Reset()
-		_, _ = fmt.Fprintf(sb, "stock_unit IN (%s)", placeholders)
+		params = append(params, request.StockUnits)
+		_, _ = fmt.Fprintf(sb, "stock_unit = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(conds) > 0 {

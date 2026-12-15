@@ -595,67 +595,32 @@ func (q *promotionRepository) buildCondition(request *models.PromotionFilter, sb
 	var conds []string
 	if len(request.PromotionIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("id IN (")
-		for i, promotionID := range request.PromotionIDs {
-			params = append(params, promotionID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.PromotionIDs)
+		_, _ = fmt.Fprintf(sb, "id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.ExcludedPromotionIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("id NOT IN (")
-		for i, excludedPromotionID := range request.ExcludedPromotionIDs {
-			params = append(params, excludedPromotionID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.ExcludedPromotionIDs)
+		_, _ = fmt.Fprintf(sb, "NOT (id = ANY($%d))", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.PromotionTypes) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("promotion_type IN (")
-		for i, promotionType := range request.PromotionTypes {
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			params = append(params, promotionType)
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.PromotionTypes)
+		_, _ = fmt.Fprintf(sb, "promotion_type = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.RecordStatuses) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("record_status IN (")
-		for i, recordStatus := range request.RecordStatuses {
-			params = append(params, recordStatus)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.RecordStatuses)
+		_, _ = fmt.Fprintf(sb, "record_status = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.Codes) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("code IN (")
-		for i, code := range request.Codes {
-			params = append(params, code)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.Codes)
+		_, _ = fmt.Fprintf(sb, "code = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if request.Keyword != "" {

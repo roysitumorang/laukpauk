@@ -588,55 +588,26 @@ func (q *recipeRepository) buildCondition(request *models.RecipeFilter, sb *stri
 	var conds []string
 	if len(request.RecipeIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("id IN (")
-		for i, recipeID := range request.RecipeIDs {
-			params = append(params, recipeID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.RecipeIDs)
+		_, _ = fmt.Fprintf(sb, "id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.ExcludedRecipeIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("id NOT IN (")
-		for i, excludedRecipeID := range request.ExcludedRecipeIDs {
-			params = append(params, excludedRecipeID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.ExcludedRecipeIDs)
+		_, _ = fmt.Fprintf(sb, "NOT (id = ANY($%d))", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.RecordStatuses) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("record_status IN (")
-		for i, recordStatus := range request.RecordStatuses {
-			params = append(params, recordStatus)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.RecordStatuses)
+		_, _ = fmt.Fprintf(sb, "record_status = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.Names) > 0 {
 		sb.Reset()
-		for i, name := range request.Names {
-			params = append(params, name)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		placeholders := sb.String()
-		sb.Reset()
-		_, _ = fmt.Fprintf(sb, "(name IN (%s) OR deleted_name IN (%s))", placeholders, placeholders)
+		params = append(params, request.Names)
+		_, _ = fmt.Fprintf(sb, "(name = ANY($%[1]d) OR deleted_name = ANY($%[1]d))", len(params))
 		conds = append(conds, sb.String())
 	}
 	if request.Keyword != "" {

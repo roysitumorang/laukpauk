@@ -226,28 +226,18 @@ func (q *paymentChannelRepository) buildCondition(request *models.PaymentChannel
 	var conds []string
 	if len(request.PaymentChannelIDs) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("id IN (")
-		for i, paymentChannelID := range request.PaymentChannelIDs {
-			params = append(params, paymentChannelID)
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
-		}
-		_, _ = sb.WriteString(")")
+		params = append(params, request.PaymentChannelIDs)
+		_, _ = fmt.Fprintf(sb, "id = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if len(request.PaymentGateways) > 0 {
 		sb.Reset()
-		_, _ = sb.WriteString("payment_gateway IN (")
+		paymentGateways := make([]int16, len(request.PaymentGateways))
 		for i, paymentGateway := range request.PaymentGateways {
-			params = append(params, int16(paymentGateway))
-			if i > 0 {
-				_, _ = sb.WriteString(",")
-			}
-			_, _ = fmt.Fprintf(sb, "$%d", len(params))
+			paymentGateways[i] = int16(paymentGateway)
 		}
-		_, _ = sb.WriteString(")")
+		params = append(params, paymentGateways)
+		_, _ = fmt.Fprintf(sb, "payment_gateway = ANY($%d)", len(params))
 		conds = append(conds, sb.String())
 	}
 	if request.ActiveOnly {
