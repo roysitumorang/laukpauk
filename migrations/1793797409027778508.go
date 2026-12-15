@@ -42,6 +42,8 @@ func init() {
 					, deleted_by UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, deleted_at bigint
 					, deletion_reason text
+					-- record_status 0 is active: every active variant has a cost price
+					, CONSTRAINT product_variants_active_cost_price_check CHECK (record_status <> 0 OR cost_price > 0)
 				);`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")

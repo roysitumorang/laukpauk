@@ -160,8 +160,37 @@ var ErrAccessDenied = errors.New("access denied")
 // ErrMobilePhoneNotConfirmed refuses a seller whose mobile phone isn't confirmed (a new account, or a number the
 // owner changed) anything but confirming it.
 var ErrMobilePhoneNotConfirmed = errors.New("mobile phone not confirmed")
-var MapLimits = map[int64]struct{}{10: {}, 25: {}, 50: {}, 100: {}}
-var Limits = []int64{10, 25, 50, 100}
+
+// DefaultLimit is the page size when the limit query parameter is missing; MaxLimit is the largest allowed.
+const (
+	DefaultLimit int64 = 10
+	MaxLimit     int64 = 100
+)
+
+var ErrInvalidLimit = errors.New("limit: must be a whole number from 1 to 100")
+
+// ParseLimit reads the limit query parameter: DefaultLimit when it is missing, otherwise digits only, from 1 to
+// MaxLimit.
+func ParseLimit(value string) (int64, error) {
+	if value == "" {
+		return DefaultLimit, nil
+	}
+	if len(value) > 3 {
+		return 0, ErrInvalidLimit
+	}
+	var limit int64
+	for i := 0; i < len(value); i++ {
+		if value[i] < '0' || value[i] > '9' {
+			return 0, ErrInvalidLimit
+		}
+		limit = limit*10 + int64(value[i]-'0')
+	}
+	if limit < 1 || limit > MaxLimit {
+		return 0, ErrInvalidLimit
+	}
+	return limit, nil
+}
+
 var PhoneNumberRegex = coregex.MustCompile(`^\+[1-9]\d{1,14}$`)
 var UsernameRegex = coregex.MustCompile("[^a-z0-9]+")
 var SlugRegex = coregex.MustCompile("^[a-z0-9-]+$")

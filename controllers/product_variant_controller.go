@@ -410,6 +410,27 @@ func (q *productVariantController) V1SellerDelete(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	// a ready stock product keeps at least one active variant
+	if productVariant.ProductReadyStock {
+		_, err = q.productVariantService.FindProductVariant(
+			ctx,
+			models.NewProductVariantFilter().
+				WithProductIDs(productVariant.ProductID).
+				WithRecordStatuses(models.RecordStatusActive).
+				WithExcludedProductVariantIDs(productVariant.ID),
+		)
+		if errors.Is(err, models.ErrProductVariantNotFound) {
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(models.ErrLastVariantOfReadyStock.Error()).
+				JSON(c)
+		}
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProductVariant")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
+	}
 	productVariant.RecordStatus = models.RecordStatusDeleted
 	productVariant.DeletedBy = new(currentUser.ID)
 	productVariant.DeletedAt = new(models.NanoTime{Time: time.Now()})

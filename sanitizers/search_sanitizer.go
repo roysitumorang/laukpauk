@@ -33,7 +33,11 @@ func FindSearchSynonyms(ctx context.Context, c fiber.Ctx) (*models.SearchSynonym
 		sortings = append(sortings, models.DefaultSortBy)
 	}
 	response.WithSortings(sortings...)
-	limit, page := searchPage(c, urlValues)
+	limit, page, err := searchPage(c, urlValues)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSearchPage")
+		return nil, err
+	}
 	response.WithLimit(limit).
 		WithPage(page).
 		WithUrlValues(urlValues)
@@ -59,7 +63,11 @@ func FindSearchMisses(ctx context.Context, c fiber.Ctx) (*models.SearchMissFilte
 		sortings = append(sortings, models.DefaultSearchMissSortBy)
 	}
 	response.WithSortings(sortings...)
-	limit, page := searchPage(c, urlValues)
+	limit, page, err := searchPage(c, urlValues)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSearchPage")
+		return nil, err
+	}
 	response.WithLimit(limit).
 		WithPage(page).
 		WithUrlValues(urlValues)
@@ -113,13 +121,12 @@ func searchSortings(urlValues url.Values, sortBy string, allowed map[string]stru
 	return sortings
 }
 
-// searchPage reads limit (one of models.Limits) and page (from 0)
-func searchPage(c fiber.Ctx, urlValues url.Values) (limit, page int64) {
-	limit, _ = utils.ParseInt(c.Query("limit"))
-	if _, ok := models.MapLimits[limit]; !ok {
-		limit = models.Limits[0]
+// searchPage reads limit (see models.ParseLimit) and page (from 0)
+func searchPage(c fiber.Ctx, urlValues url.Values) (limit, page int64, err error) {
+	if limit, err = models.ParseLimit(c.Query("limit")); err != nil {
+		return 0, 0, err
 	}
 	urlValues.Set("limit", strconv.FormatInt(limit, 10))
 	page, _ = utils.ParseInt(c.Query("page"))
-	return limit, max(page, 0)
+	return limit, max(page, 0), nil
 }

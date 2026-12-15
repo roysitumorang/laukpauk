@@ -245,6 +245,12 @@ func (q *productController) V1SellerCreate(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	// a new product has no variant yet: it becomes ready stock once one is added
+	if request.ReadyStock {
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(models.ErrReadyStockWithoutVariant.Error()).
+			JSON(c)
+	}
 	setting, err := q.settingService.FindSetting(ctx)
 	if errors.Is(err, models.ErrSettingNotFound) {
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
@@ -525,6 +531,25 @@ func (q *productController) V1SellerUpdate(c fiber.Ctx) (err error) {
 		return helper.NewResponse(statusCode).
 			SetMessage(err.Error()).
 			JSON(c)
+	}
+	if request.ReadyStock {
+		_, err = q.productVariantService.FindProductVariant(
+			ctx,
+			models.NewProductVariantFilter().
+				WithProductIDs(product.ID).
+				WithRecordStatuses(models.RecordStatusActive),
+		)
+		if errors.Is(err, models.ErrProductVariantNotFound) {
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(models.ErrReadyStockWithoutVariant.Error()).
+				JSON(c)
+		}
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProductVariant")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(err.Error()).
+				JSON(c)
+		}
 	}
 	setting, err := q.settingService.FindSetting(ctx)
 	if errors.Is(err, models.ErrSettingNotFound) {
