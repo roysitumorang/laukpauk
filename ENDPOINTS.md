@@ -1447,7 +1447,7 @@ The buyer's notifications: order updates (`notification_type` `transaction`, sen
 
 App method: `NotificationApi.notifications`.
 
-The Notifikasi screen: the buyer's notifications, newest first (a seller's drafts never show). Query: `limit` (the app sends 100); `unread=true` leaves the read ones out; `notification_type` (`transaction`, `wallet`, `voucher`, `feedback`, `other`; repeatable) narrows the list, another value answers `422 notification_type: not found`. The app requests `data.links.next` until it is empty and shows each row's `photo_url` (or the app icon when null), `subject`, the start of `body` and `created_at`; unread ones (`read_at` null) are tinted, and "Tandai semua dibaca" shows while any is. Tapping one opens it (`GET buyer/notifications/{id}`), then its `params.link`: `/transactions/<id>` opens that order's Detail Transaksi, the same as a tapped push; one without a link opens its own detail (picture, subject, body, time).
+The Notifikasi screen: the buyer's notifications, newest first (a seller's drafts never show). Query: `limit` (the app sends 100); `unread=true` leaves the read ones out; `notification_type` (`transaction`, `wallet`, `voucher`, `feedback`, `other`; repeatable) narrows the list, another value answers `422 notification_type: not found`. The app requests `data.links.next` until it is null and shows each row's `photo_url` (or the app icon when null), `subject`, the start of `body` and `created_at`; unread ones (`read_at` null) are tinted, and "Tandai semua dibaca" shows while any is. Tapping one opens it (`GET buyer/notifications/{id}`), then its `params.link`: `/transactions/<id>` opens that order's Detail Transaksi, the same as a tapped push; one without a link opens its own detail (picture, subject, body, time). Cursor paging: `data.links.next` repeats the request with `before_id` set to the page's last `id` and is null on the last page, so a row added while the buyer scrolls never shifts the next page; an invalid `before_id` answers `422 before_id: is invalid`.
 
 Request:
 
@@ -1465,18 +1465,10 @@ Response (`BuyerNotification.Envelope`):
   "message": "",
   "data": {
     "links": {
-      "first": "https://sadia.id/v1/buyer/notifications?limit=100&page=1",
-      "previous": "",
-      "current": "https://sadia.id/v1/buyer/notifications?limit=100&page=1",
-      "next": "",
-      "last": "https://sadia.id/v1/buyer/notifications?limit=100&page=1"
+      "current": "https://sadia.id/v1/buyer/notifications?limit=100",
+      "next": null
     },
-    "info": {
-      "limit": 100,
-      "page": 1,
-      "pages": 1,
-      "total": 1
-    },
+    "limit": 100,
     "rows": [
       {
         "id": "string",
@@ -1508,7 +1500,7 @@ Response (`BuyerNotification.Envelope`):
 
 App method: `NotificationApi.notificationsPage`.
 
-The next page, requested as is while `data.links.next` isn't empty. Same response as `GET buyer/notifications`.
+The next page, requested as is while `data.links.next` isn't null. Same response as `GET buyer/notifications`.
 
 ### `GET buyer/notifications/{id}`
 
@@ -2564,7 +2556,7 @@ Histori Dompet: the signed-in buyer's wallet history, newest first. Every change
 | 3 | payout to the buyer's bank | Penarikan | negative |
 | 4 | a rejected payout given back | Penarikan Ditolak | positive |
 
-Another value answers `400 wallet_transfer_type: not found`. Query: `limit` (the app sends 100). The page is in the backend's `data` envelope, like `GET buyer/points`. The app requests `data.links.next` until it is empty, and shows each row's type, `description`, `created_at` and `amount`. A `"jenisDompet": "potongantransaksi"` route argument opens the Potongan Transaksi tab ([laukpauk-mobile#89](https://github.com/roysitumorang/laukpauk-mobile/pull/89)).
+Another value answers `400 wallet_transfer_type: not found`. Query: `limit` (the app sends 100). The page is in the backend's `data` envelope, like `GET buyer/points`. The app requests `data.links.next` until it is null, and shows each row's type, `description`, `created_at` and `amount`. A `"jenisDompet": "potongantransaksi"` route argument opens the Potongan Transaksi tab ([laukpauk-mobile#89](https://github.com/roysitumorang/laukpauk-mobile/pull/89)). Cursor paging: `data.links.next` repeats the request with `before_id` set to the page's last `id` and is null on the last page, so a row added while the buyer scrolls never shifts the next page; an invalid `before_id` answers `422 before_id: is invalid`.
 
 Request:
 
@@ -2582,18 +2574,10 @@ Response (`BuyerWallet.Envelope`):
   "message": "",
   "data": {
     "links": {
-      "first": "https://sadia.id/v1/buyer/wallets?limit=100&page=1",
-      "previous": "",
-      "current": "https://sadia.id/v1/buyer/wallets?limit=100&page=1",
-      "next": "",
-      "last": "https://sadia.id/v1/buyer/wallets?limit=100&page=1"
+      "current": "https://sadia.id/v1/buyer/wallets?limit=100",
+      "next": null
     },
-    "info": {
-      "limit": 100,
-      "page": 1,
-      "pages": 1,
-      "total": 1
-    },
+    "limit": 100,
     "rows": [
       {
         "id": "string",
@@ -2691,7 +2675,7 @@ Authorization: Bearer <JWT>
 
 App method: `UserApi.points`.
 
-The Poin screen: the signed-in buyer's points history, newest first, in tabs "Semua" (no filter), "Referral" (`point_type=0`) and "Belanja" (`point_type=1`). Query: `limit` (the app sends 100) and `point_type`: 0 referral (a referral code's points, the owner's or the user's), 1 shopping (the points of a period), 2 spent on a transaction (a negative amount, recorded when the transaction is created), 3 given back when that transaction is cancelled (shown under "Semua"). Another `point_type` answers `400 point_type: not found`. The page is in the backend's `data` envelope: `links` (`next` is the full URL of the next page, empty on the last), `info` and `rows`. The app requests `data.links.next` until it is empty and shows each row's `description` and `amount` ([laukpauk-mobile#83](https://github.com/roysitumorang/laukpauk-mobile/pull/83)).
+The Poin screen: the signed-in buyer's points history, newest first, in tabs "Semua" (no filter), "Referral" (`point_type=0`) and "Belanja" (`point_type=1`). Query: `limit` (the app sends 100) and `point_type`: 0 referral (a referral code's points, the owner's or the user's), 1 shopping (the points of a period), 2 spent on a transaction (a negative amount, recorded when the transaction is created), 3 given back when that transaction is cancelled (shown under "Semua"). Another `point_type` answers `400 point_type: not found`. The page is in the backend's `data` envelope: `links` (`current`, `next`), `limit` and `rows`. The app requests `data.links.next` until it is null and shows each row's `description` and `amount` ([laukpauk-mobile#83](https://github.com/roysitumorang/laukpauk-mobile/pull/83)). Cursor paging: `data.links.next` repeats the request with `before_id` set to the page's last `id` and is null on the last page, so a row added while the buyer scrolls never shifts the next page; an invalid `before_id` answers `422 before_id: is invalid`.
 
 Request:
 
@@ -2709,18 +2693,10 @@ Response (`BuyerPoint.Envelope`):
   "message": "",
   "data": {
     "links": {
-      "first": "https://sadia.id/v1/buyer/points?limit=100&point_type=0",
-      "previous": "",
       "current": "https://sadia.id/v1/buyer/points?limit=100&point_type=0",
-      "next": "",
-      "last": "https://sadia.id/v1/buyer/points?limit=100&point_type=0"
+      "next": null
     },
-    "info": {
-      "limit": 100,
-      "page": 1,
-      "pages": 1,
-      "total": 1
-    },
+    "limit": 100,
     "rows": [
       {
         "id": "01a1f1aa-c6a0-7c2e-9d11-5b0e3f1c2a7d",
