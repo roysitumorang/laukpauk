@@ -98,6 +98,7 @@ func (q *Notification) Validate() error {
 }
 
 type NotificationFilter struct {
+	BeforeID *uuid.UUID
 	NotificationIDs,
 	UserIDs []uuid.UUID
 	NotificationTypes []NotificationType
@@ -122,6 +123,11 @@ func NewNotificationFilter() *NotificationFilter {
 
 func (q *NotificationFilter) WithNotificationIDs(notificationIDs ...uuid.UUID) *NotificationFilter {
 	q.NotificationIDs = notificationIDs
+	return q
+}
+
+func (q *NotificationFilter) WithBeforeID(beforeID *uuid.UUID) *NotificationFilter {
+	q.BeforeID = beforeID
 	return q
 }
 

@@ -96,6 +96,7 @@ func (q *Wallet) Validate() error {
 }
 
 type WalletFilter struct {
+	BeforeID *uuid.UUID
 	WalletIDs,
 	UserIDs,
 	TransactionIDs []uuid.UUID
@@ -117,6 +118,11 @@ func NewWalletFilter() *WalletFilter {
 
 func (q *WalletFilter) WithWalletIDs(walletIDs ...uuid.UUID) *WalletFilter {
 	q.WalletIDs = walletIDs
+	return q
+}
+
+func (q *WalletFilter) WithBeforeID(beforeID *uuid.UUID) *WalletFilter {
+	q.BeforeID = beforeID
 	return q
 }
 

@@ -43,26 +43,22 @@ func (q *walletController) V1BuyerIndex(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	request, err := sanitizers.FindWallets(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindWallets")
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindWalletsBeforeID")
 		return helper.NewResponse(fiber.StatusBadRequest).
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	rows, pagination, err := q.walletService.FindWallets(
+	page, err := q.walletService.FindWalletsBeforeID(
 		ctx,
 		request.WithUserIDs(currentUser.ID),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindWallets")
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindWalletsBeforeID")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	pagination.Rows = make([]any, len(rows))
-	for i := range rows {
-		pagination.Rows[i] = rows[i]
-	}
 	return helper.NewResponse(fiber.StatusOK).
-		SetData(pagination).
+		SetData(page).
 		JSON(c)
 }

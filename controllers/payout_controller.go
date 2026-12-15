@@ -53,24 +53,20 @@ func (q *payoutController) V1BuyerIndex(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	request, err := sanitizers.FindPayouts(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPayouts")
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPayoutsBeforeID")
 		return helper.NewResponse(fiber.StatusBadRequest).
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	rows, pagination, err := q.payoutService.FindPayouts(ctx, request.WithUserIDs(currentUser.ID))
+	page, err := q.payoutService.FindPayoutsBeforeID(ctx, request.WithUserIDs(currentUser.ID))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPayouts")
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPayoutsBeforeID")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	pagination.Rows = make([]any, len(rows))
-	for i := range rows {
-		pagination.Rows[i] = rows[i]
-	}
 	return helper.NewResponse(fiber.StatusOK).
-		SetData(pagination).
+		SetData(page).
 		JSON(c)
 }
 

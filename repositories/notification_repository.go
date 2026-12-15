@@ -23,6 +23,10 @@ type NotificationRepository interface {
 		ctx context.Context,
 		request *models.NotificationFilter,
 	) ([]*models.Notification, int64, int64, error)
+	FindNotificationsBeforeID(
+		ctx context.Context,
+		request *models.NotificationFilter,
+	) ([]*models.Notification, *uuid.UUID, error)
 	FindNotification(
 		ctx context.Context,
 		request *models.NotificationFilter,
@@ -200,6 +204,89 @@ func (q *notificationRepository) FindNotifications(
 		return nil, 0, 0, err
 	}
 	return response, total, pages, nil
+}
+
+// FindNotificationsBeforeID returns a page of notifications, newest first, older than request.BeforeID when set, and the id to pass as
+// BeforeID for the next page (nil on the last page). ids are uuidv7, so they are in creation order; one row more than
+// the page is read only to tell whether a next page exists.
+func (q *notificationRepository) FindNotificationsBeforeID(
+	ctx context.Context,
+	request *models.NotificationFilter,
+) ([]*models.Notification, *uuid.UUID, error) {
+	ctxt := "NotificationRepository-FindNotificationsBeforeID"
+	sb := pools.BuilderPool.Get()
+	defer func() {
+		sb.Reset()
+		pools.BuilderPool.Put(sb)
+	}()
+	sb.Reset()
+	condition, params := q.buildCondition(request, sb)
+	params = append(params, request.Limit+1)
+	sb.Reset()
+	_, _ = fmt.Fprintf(
+		sb,
+		`SELECT
+			id
+			, user_id
+			, notification_type
+			, link
+			, link_id
+			, subject
+			, body
+			, photo
+			, params
+			, created_by
+			, created_at
+			, queued_at
+			, sent_at
+			, read_at
+		FROM notifications
+		%s
+		ORDER BY id DESC
+		LIMIT $%d`,
+		condition,
+		len(params),
+	)
+	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, nil, err
+	}
+	defer rows.Close()
+	var response []*models.Notification
+	for rows.Next() {
+		var notification models.Notification
+		if err = rows.Scan(
+			&notification.ID,
+			&notification.UserID,
+			&notification.NotificationType,
+			&notification.Link,
+			&notification.LinkID,
+			&notification.Subject,
+			&notification.Body,
+			&notification.Photo,
+			&notification.Params,
+			&notification.CreatedBy,
+			&notification.CreatedAt,
+			&notification.QueuedAt,
+			&notification.SentAt,
+			&notification.ReadAt,
+		); err != nil {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			return nil, nil, err
+		}
+		response = append(response, &notification)
+	}
+	if err = rows.Err(); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
+		return nil, nil, err
+	}
+	if int64(len(response)) <= request.Limit {
+		return response, nil, nil
+	}
+	response = response[:request.Limit]
+	nextBeforeID := response[request.Limit-1].ID
+	return response, &nextBeforeID, nil
 }
 
 func (q *notificationRepository) FindNotification(
@@ -554,6 +641,12 @@ func (q *notificationRepository) DeleteNotification(
 
 func (q *notificationRepository) buildCondition(request *models.NotificationFilter, sb *strings.Builder) (condition string, params []any) {
 	var conds []string
+	if request.BeforeID != nil {
+		params = append(params, *request.BeforeID)
+		sb.Reset()
+		_, _ = fmt.Fprintf(sb, "id < $%d", len(params))
+		conds = append(conds, sb.String())
+	}
 	if len(request.NotificationIDs) > 0 {
 		sb.Reset()
 		params = append(params, request.NotificationIDs)

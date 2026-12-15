@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"uuid"
 
 	"github.com/govalues/decimal"
 	"github.com/jackc/pgerrcode"
@@ -22,6 +23,10 @@ type PayoutRepository interface {
 		ctx context.Context,
 		request *models.PayoutFilter,
 	) ([]*models.Payout, int64, int64, error)
+	FindPayoutsBeforeID(
+		ctx context.Context,
+		request *models.PayoutFilter,
+	) ([]*models.Payout, *uuid.UUID, error)
 	FindPayout(
 		ctx context.Context,
 		request *models.PayoutFilter,
@@ -183,6 +188,89 @@ func (q *payoutRepository) FindPayouts(
 		return nil, 0, 0, err
 	}
 	return response, total, pages, nil
+}
+
+// FindPayoutsBeforeID returns a page of payouts, newest first, older than request.BeforeID when set, and the id to pass as
+// BeforeID for the next page (nil on the last page). ids are uuidv7, so they are in creation order; one row more than
+// the page is read only to tell whether a next page exists.
+func (q *payoutRepository) FindPayoutsBeforeID(
+	ctx context.Context,
+	request *models.PayoutFilter,
+) ([]*models.Payout, *uuid.UUID, error) {
+	ctxt := "PayoutRepository-FindPayoutsBeforeID"
+	sb := pools.BuilderPool.Get()
+	defer func() {
+		sb.Reset()
+		pools.BuilderPool.Put(sb)
+	}()
+	sb.Reset()
+	condition, params := q.buildCondition(request, sb)
+	params = append(params, request.Limit+1)
+	sb.Reset()
+	_, _ = fmt.Fprintf(
+		sb,
+		`SELECT
+			id
+			, user_id
+			, status
+			, amount
+			, bank_name
+			, bank_account_number
+			, bank_account_holder
+			, note
+			, reviewed_by
+			, reviewed_at
+			, transfer_reference
+			, rejection_reason
+			, created_at
+			, updated_at
+		FROM payouts
+		%s
+		ORDER BY id DESC
+		LIMIT $%d`,
+		condition,
+		len(params),
+	)
+	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, nil, err
+	}
+	defer rows.Close()
+	var response []*models.Payout
+	for rows.Next() {
+		var payout models.Payout
+		if err = rows.Scan(
+			&payout.ID,
+			&payout.UserID,
+			&payout.Status,
+			&payout.Amount,
+			&payout.BankName,
+			&payout.BankAccountNumber,
+			&payout.BankAccountHolder,
+			&payout.Note,
+			&payout.ReviewedBy,
+			&payout.ReviewedAt,
+			&payout.TransferReference,
+			&payout.RejectionReason,
+			&payout.CreatedAt,
+			&payout.UpdatedAt,
+		); err != nil {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			return nil, nil, err
+		}
+		response = append(response, &payout)
+	}
+	if err = rows.Err(); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
+		return nil, nil, err
+	}
+	if int64(len(response)) <= request.Limit {
+		return response, nil, nil
+	}
+	response = response[:request.Limit]
+	nextBeforeID := response[request.Limit-1].ID
+	return response, &nextBeforeID, nil
 }
 
 func (q *payoutRepository) FindPayout(
@@ -472,6 +560,12 @@ func (q *payoutRepository) UpdatePayout(
 
 func (q *payoutRepository) buildCondition(request *models.PayoutFilter, sb *strings.Builder) (condition string, params []any) {
 	var conds []string
+	if request.BeforeID != nil {
+		params = append(params, *request.BeforeID)
+		sb.Reset()
+		_, _ = fmt.Fprintf(sb, "id < $%d", len(params))
+		conds = append(conds, sb.String())
+	}
 	if len(request.PayoutIDs) > 0 {
 		sb.Reset()
 		params = append(params, request.PayoutIDs)

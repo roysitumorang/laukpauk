@@ -52,7 +52,7 @@ func init() {
 			}
 			if _, err = tx.Exec(
 				ctx,
-				`CREATE INDEX points_user_id_idx ON points (user_id);`,
+				`CREATE INDEX points_user_id_id_idx ON points (user_id, id);`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 				return

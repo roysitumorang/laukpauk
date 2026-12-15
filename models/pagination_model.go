@@ -5,6 +5,7 @@ import (
 	"maps"
 	"net/url"
 	"strconv"
+	"uuid"
 
 	"github.com/roysitumorang/laukpauk/pools"
 )
@@ -130,6 +131,49 @@ func NewInfiniteScroll(limit, nextRowNo int64, baseURL string, urlValues url.Val
 		sb.Reset()
 		_, _ = fmt.Fprintf(sb, "%s?%s", baseURL, queryString)
 		response.Next = new(sb.String())
+	}
+	return &response, nil
+}
+
+// CursorPage is a page of a list read newest first by id. links.next repeats the request with before_id set to the
+// page's last id, so a row added meanwhile never shifts the next page; it is null on the last page.
+type CursorPage struct {
+	Links struct {
+		Current string  `json:"current"`
+		Next    *string `json:"next"`
+	} `json:"links"`
+	Limit int64 `json:"limit"`
+	Rows  []any `json:"rows"`
+}
+
+// NewCursorPage returns a CursorPage with room for rows rows.
+func NewCursorPage(limit int64, nextBeforeID *uuid.UUID, baseURL string, urlValues url.Values, rows int) (*CursorPage, error) {
+	var response CursorPage
+	response.Limit = limit
+	// numbered pages don't apply
+	urlValues = maps.Clone(urlValues)
+	urlValues.Del("page")
+	response.Rows = make([]any, rows)
+	sb := pools.BuilderPool.Get()
+	defer func() {
+		sb.Reset()
+		pools.BuilderPool.Put(sb)
+	}()
+	queryString, err := url.QueryUnescape(urlValues.Encode())
+	if err != nil {
+		return nil, err
+	}
+	sb.Reset()
+	_, _ = fmt.Fprintf(sb, "%s?%s", baseURL, queryString)
+	response.Links.Current = sb.String()
+	if nextBeforeID != nil {
+		urlValues.Set("before_id", nextBeforeID.String())
+		if queryString, err = url.QueryUnescape(urlValues.Encode()); err != nil {
+			return nil, err
+		}
+		sb.Reset()
+		_, _ = fmt.Fprintf(sb, "%s?%s", baseURL, queryString)
+		response.Links.Next = new(sb.String())
 	}
 	return &response, nil
 }

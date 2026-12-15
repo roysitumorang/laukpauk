@@ -49,29 +49,25 @@ func (q *pointController) V1BuyerIndex(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	request, err := sanitizers.FindPoints(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPoints")
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPointsBeforeID")
 		return helper.NewResponse(fiber.StatusBadRequest).
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	rows, pagination, err := q.pointService.FindPoints(
+	page, err := q.pointService.FindPointsBeforeID(
 		ctx,
 		request.
 			WithRecordStatuses(models.RecordStatusActive).
 			WithUserIDs(currentUser.ID),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPoints")
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPointsBeforeID")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	pagination.Rows = make([]any, len(rows))
-	for i := range rows {
-		pagination.Rows[i] = rows[i]
-	}
 	return helper.NewResponse(fiber.StatusOK).
-		SetData(pagination).
+		SetData(page).
 		JSON(c)
 }
 

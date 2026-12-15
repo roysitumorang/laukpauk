@@ -21,6 +21,10 @@ type NotificationService interface {
 		ctx context.Context,
 		request *models.NotificationFilter,
 	) ([]*models.Notification, *models.Pagination, error)
+	FindNotificationsBeforeID(
+		ctx context.Context,
+		request *models.NotificationFilter,
+	) (*models.CursorPage, error)
 	FindNotification(
 		ctx context.Context,
 		request *models.NotificationFilter,
@@ -104,6 +108,28 @@ func (q *notificationService) FindNotifications(
 		return nil, nil, err
 	}
 	return rows, pagination, nil
+}
+
+// FindNotificationsBeforeID returns a page of notifications, newest first, whose links.next continues after its last row (before_id).
+func (q *notificationService) FindNotificationsBeforeID(
+	ctx context.Context,
+	request *models.NotificationFilter,
+) (*models.CursorPage, error) {
+	ctxt := "NotificationService-FindNotificationsBeforeID"
+	notifications, nextBeforeID, err := q.notificationRepository.FindNotificationsBeforeID(ctx, request)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindNotificationsBeforeID")
+		return nil, err
+	}
+	page, err := models.NewCursorPage(request.Limit, nextBeforeID, request.PaginationURL, request.UrlValues, len(notifications))
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewCursorPage")
+		return nil, err
+	}
+	for i := range notifications {
+		page.Rows[i] = notifications[i]
+	}
+	return page, nil
 }
 
 func (q *notificationService) FindNotification(

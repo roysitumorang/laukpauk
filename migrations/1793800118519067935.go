@@ -38,7 +38,7 @@ func init() {
 				return
 			}
 			for _, query := range []string{
-				`CREATE INDEX payouts_user_id_idx ON payouts (user_id);`,
+				`CREATE INDEX payouts_user_id_id_idx ON payouts (user_id, id);`,
 				`CREATE INDEX payouts_reviewed_by_idx ON payouts (reviewed_by);`,
 				`CREATE INDEX payouts_status_idx ON payouts (status);`,
 				// one pending payout per buyer
