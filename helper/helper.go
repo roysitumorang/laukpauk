@@ -8,6 +8,8 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"image"
+	"image/color"
 	"io"
 	"math"
 	"math/big"
@@ -396,4 +398,40 @@ func Decrypt(cryptoText string) (string, error) {
 
 func GetEncryptionSecretKey() []byte {
 	return encryptionSecretKey
+}
+
+// PhotoThumbnailWidth is the width of a photo's small copy, made at upload for lists and tiles.
+const PhotoThumbnailWidth = 400
+
+// PhotoThumbnailFilename is the file name of a photo's small copy: 0190...ab.webp -> 0190...ab_thumb.webp. A client
+// that can't load it (photos stored before small copies existed) falls back to the photo itself.
+func PhotoThumbnailFilename(filename string) string {
+	return Sprintf("%s_thumb.webp", strings.TrimSuffix(filename, ".webp"))
+}
+
+// Thumbnail scales img down to width pixels wide, keeping its proportions; each new pixel is the average of the
+// pixels it covers. An image no wider than width is returned as it is.
+func Thumbnail(img image.Image, width int) image.Image {
+	bounds := img.Bounds()
+	sourceWidth, sourceHeight := bounds.Dx(), bounds.Dy()
+	if sourceWidth <= width {
+		return img
+	}
+	height := max(1, sourceHeight*width/sourceWidth)
+	response := image.NewRGBA64(image.Rect(0, 0, width, height))
+	for y := range height {
+		y0, y1 := bounds.Min.Y+y*sourceHeight/height, bounds.Min.Y+(y+1)*sourceHeight/height
+		for x := range width {
+			x0, x1 := bounds.Min.X+x*sourceWidth/width, bounds.Min.X+(x+1)*sourceWidth/width
+			var r, g, b, a, n uint64
+			for sy := y0; sy < max(y1, y0+1); sy++ {
+				for sx := x0; sx < max(x1, x0+1); sx++ {
+					cr, cg, cb, ca := img.At(sx, sy).RGBA()
+					r, g, b, a, n = r+uint64(cr), g+uint64(cg), b+uint64(cb), a+uint64(ca), n+1
+				}
+			}
+			response.SetRGBA64(x, y, color.RGBA64{R: uint16(r / n), G: uint16(g / n), B: uint16(b / n), A: uint16(a / n)})
+		}
+	}
+	return response
 }

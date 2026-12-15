@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"image"
 	"image/jpeg"
 	"image/png"
 	"io"
@@ -18,6 +19,7 @@ import (
 	"github.com/gabriel-vasile/mimetype"
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
+	"github.com/kolesa-team/go-webp/decoder"
 	"github.com/kolesa-team/go-webp/encoder"
 	"github.com/kolesa-team/go-webp/webp"
 	"github.com/roysitumorang/laukpauk/helper"
@@ -120,15 +122,18 @@ func (q *photoController) createPhoto(c fiber.Ctx, role, ctxt string) (err error
 	}()
 	hasher := sha256.New()
 	multiWriter := io.MultiWriter(tmp, hasher)
+	// the decoded photo, for its small copy
+	var decoded image.Image
 	switch request.Mimetype {
 	case "image/jpeg":
-		image, err := jpeg.Decode(bytes.NewReader(body))
+		photo, err := jpeg.Decode(bytes.NewReader(body))
 		if err != nil {
 			helper.Log(ctx, slog.LevelWarn, err.Error(), ctxt, "ErrDecode")
 			return helper.NewResponse(fiber.StatusBadRequest).
 				SetMessage("photo: invalid JPG/PNG/WEBP file").
 				JSON(c)
 		}
+		decoded = photo
 		options, err := encoder.NewLossyEncoderOptions(encoder.PresetDefault, 80)
 		if err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewLossyEncoderOptions")
@@ -136,20 +141,21 @@ func (q *photoController) createPhoto(c fiber.Ctx, role, ctxt string) (err error
 				SetMessage(err.Error()).
 				JSON(c)
 		}
-		if err = webp.Encode(multiWriter, image, options); err != nil {
+		if err = webp.Encode(multiWriter, photo, options); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrEncode")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
 				SetMessage(err.Error()).
 				JSON(c)
 		}
 	case "image/png":
-		image, err := png.Decode(bytes.NewReader(body))
+		photo, err := png.Decode(bytes.NewReader(body))
 		if err != nil {
 			helper.Log(ctx, slog.LevelWarn, err.Error(), ctxt, "ErrDecode")
 			return helper.NewResponse(fiber.StatusBadRequest).
 				SetMessage("photo: invalid JPG/PNG/WEBP file").
 				JSON(c)
 		}
+		decoded = photo
 		options, err := encoder.NewLossyEncoderOptions(encoder.PresetDefault, 80)
 		if err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewLossyEncoderOptions")
@@ -157,13 +163,19 @@ func (q *photoController) createPhoto(c fiber.Ctx, role, ctxt string) (err error
 				SetMessage(err.Error()).
 				JSON(c)
 		}
-		if err = webp.Encode(multiWriter, image, options); err != nil {
+		if err = webp.Encode(multiWriter, photo, options); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrEncode")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
 				SetMessage(err.Error()).
 				JSON(c)
 		}
 	default:
+		if decoded, err = webp.Decode(bytes.NewReader(body), &decoder.Options{}); err != nil {
+			helper.Log(ctx, slog.LevelWarn, err.Error(), ctxt, "ErrDecode")
+			return helper.NewResponse(fiber.StatusBadRequest).
+				SetMessage("photo: invalid JPG/PNG/WEBP file").
+				JSON(c)
+		}
 		if _, err = multiWriter.Write(body); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrWrite")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
@@ -203,12 +215,35 @@ func (q *photoController) createPhoto(c fiber.Ctx, role, ctxt string) (err error
 			SetMessage(err.Error()).
 			JSON(c)
 	}
+	// the small copy for lists and tiles; without one, clients show the photo itself
+	thumbnailLocation := helper.PhotoLocation(helper.PhotoThumbnailFilename(request.Filename))
 	committed := false
 	defer func() {
 		if !committed {
 			_ = os.Remove(location)
+			_ = os.Remove(thumbnailLocation)
 		}
 	}()
+	thumbnailOptions, err := encoder.NewLossyEncoderOptions(encoder.PresetDefault, 75)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewLossyEncoderOptions")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	var thumbnail bytes.Buffer
+	if err = webp.Encode(&thumbnail, helper.Thumbnail(decoded, helper.PhotoThumbnailWidth), thumbnailOptions); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrEncodeThumbnail")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
+	if err = os.WriteFile(thumbnailLocation, thumbnail.Bytes(), 0644); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrWriteFileThumbnail")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(err.Error()).
+			JSON(c)
+	}
 	now := time.Now()
 	nowNano := models.NanoTime{Time: now}
 	createdBy := currentUser.ID
