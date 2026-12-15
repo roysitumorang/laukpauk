@@ -13,6 +13,12 @@ import (
 var ErrProductVariantNotFound = errors.New("product variant not found")
 var ErrUniqueProductVariantStockUnitViolation = errors.New("stock_unit: already exists")
 
+// ErrReadyStockWithoutVariant: a ready stock product needs an active variant (every active variant has a cost price).
+var ErrReadyStockWithoutVariant = errors.New("ready_stock: add a variant first")
+
+// ErrLastVariantOfReadyStock: deleting the last active variant of a ready stock product.
+var ErrLastVariantOfReadyStock = errors.New("product_variant: the last variant of a ready stock product, set the product not ready first")
+
 type ProductVariant struct {
 	RowNo                   int64        `json:"-"`
 	ID                      uuid.UUID    `json:"id"`

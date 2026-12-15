@@ -71,9 +71,10 @@ func FindProducts(ctx context.Context, c fiber.Ctx) (*models.ProductFilter, erro
 		// without a keyword or a buyer, relevance falls back to the default order (see ProductRepository)
 		response.WithSortings(models.RelevanceSortBy)
 	}
-	limit, _ := utils.ParseInt(c.Query("limit"))
-	if _, ok := models.MapLimits[limit]; !ok {
-		limit = models.Limits[0]
+	limit, err := models.ParseLimit(c.Query("limit"))
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParseLimit")
+		return nil, err
 	}
 	urlValues.Set("limit", strconv.FormatInt(limit, 10))
 	response.WithLimit(limit)

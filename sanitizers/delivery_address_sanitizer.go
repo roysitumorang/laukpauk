@@ -55,9 +55,10 @@ func FindDeliveryAddresses(ctx context.Context, c fiber.Ctx) (*models.DeliveryAd
 	} else {
 		response.WithSortings(models.DefaultSortBy)
 	}
-	limit, _ := utils.ParseInt(c.Query("limit"))
-	if _, ok := models.MapLimits[limit]; !ok {
-		limit = models.Limits[0]
+	limit, err := models.ParseLimit(c.Query("limit"))
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParseLimit")
+		return nil, err
 	}
 	urlValues.Set("limit", strconv.FormatInt(limit, 10))
 	response.WithLimit(limit)

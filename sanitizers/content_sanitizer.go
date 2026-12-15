@@ -35,9 +35,10 @@ func FindContents(ctx context.Context, c fiber.Ctx) (*models.ContentFilter, erro
 	if keyword := strings.TrimSpace(c.Query("q")); keyword != "" {
 		response.WithKeyword(keyword)
 	}
-	limit, _ := utils.ParseInt(c.Query("limit"))
-	if _, ok := models.MapLimits[limit]; !ok {
-		limit = models.Limits[0]
+	limit, err := models.ParseLimit(c.Query("limit"))
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParseLimit")
+		return nil, err
 	}
 	urlValues.Set("limit", strconv.FormatInt(limit, 10))
 	pageNo, _ := utils.ParseInt(c.Query("page"))
