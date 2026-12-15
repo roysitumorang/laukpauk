@@ -539,10 +539,8 @@ func (q *transactionService) IssuePaymentToken(
 // another amount than the order's.
 var ErrPaymentMismatch = errors.New("payment notification: does not match the order")
 
-// ReceivePayment authenticates and reads a gateway's notification, then applies it to the order it names: a payment
-// of the order's amount marks a pending order paid (the sellers hear of it); a failed or expired payment is recorded
-// and the order waits for its deadline. A notification for an order that is no longer pending changes nothing, so
-// repeated deliveries are harmless.
+// SimulatePayment asks the order's gateway, in test mode, to pay its pending payment; the gateway's notification
+// then marks the order paid.
 func (q *transactionService) SimulatePayment(ctx context.Context, transaction *models.Transaction) error {
 	ctxt := "TransactionService-SimulatePayment"
 	if transaction.Status != models.TransactionStatusPending ||
@@ -561,6 +559,10 @@ func (q *transactionService) SimulatePayment(ctx context.Context, transaction *m
 	return nil
 }
 
+// ReceivePayment authenticates and reads a gateway's notification, then applies it to the order it names: a payment
+// of the order's amount marks a pending order paid (the sellers hear of it); a failed or expired payment is recorded
+// and the order waits for its deadline. A notification for an order that is no longer pending changes nothing, so
+// repeated deliveries are harmless.
 func (q *transactionService) ReceivePayment(
 	ctx context.Context,
 	gatewayID models.PaymentGateway,

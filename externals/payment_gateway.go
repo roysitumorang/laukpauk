@@ -103,6 +103,9 @@ var (
 	ErrPaymentSimulationUnavailable = errors.New("payment simulation: only with a payment gateway in test mode")
 	// ErrPaymentNotPending: the order has no payment waiting to be paid
 	ErrPaymentNotPending = errors.New("payment: not waiting to be paid")
+	// ErrPaymentClosedAtGateway: the gateway no longer takes a payment for the order (paid, expired or cancelled
+	// there), though the order still waits: the gateway's notification hasn't arrived
+	ErrPaymentClosedAtGateway = errors.New("payment: already paid (or closed) at the gateway, but its notification hasn't arrived; check the webhook URL in the gateway's dashboard (DOMAIN/v1/payments/...)")
 )
 
 // secretsEqual compares a received secret with the configured one in constant time; an unconfigured secret never
