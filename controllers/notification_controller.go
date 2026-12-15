@@ -764,26 +764,22 @@ func (q *notificationController) V1BuyerIndex(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	request, err := sanitizers.FindNotifications(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindNotifications")
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindNotificationsBeforeID")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
 			JSON(c)
 	}
 	request.WithUserIDs(currentUser.ID).
 		WithQueuedAtBlank(new(false))
-	rows, pagination, err := q.notificationService.FindNotifications(ctx, request)
+	page, err := q.notificationService.FindNotificationsBeforeID(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindNotifications")
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindNotificationsBeforeID")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	pagination.Rows = make([]any, len(rows))
-	for i := range rows {
-		pagination.Rows[i] = rows[i]
-	}
 	return helper.NewResponse(fiber.StatusOK).
-		SetData(pagination).
+		SetData(page).
 		JSON(c)
 }
 

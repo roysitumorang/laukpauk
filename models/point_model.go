@@ -113,6 +113,7 @@ func (q *Point) Spendable() bool {
 }
 
 type PointFilter struct {
+	BeforeID *uuid.UUID
 	PointIDs,
 	UserIDs,
 	TransactionIDs []uuid.UUID
@@ -136,6 +137,11 @@ func NewPointFilter() *PointFilter {
 
 func (q *PointFilter) WithPointIDs(pointIDs ...uuid.UUID) *PointFilter {
 	q.PointIDs = pointIDs
+	return q
+}
+
+func (q *PointFilter) WithBeforeID(beforeID *uuid.UUID) *PointFilter {
+	q.BeforeID = beforeID
 	return q
 }
 

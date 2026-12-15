@@ -128,6 +128,7 @@ func (q *PayoutRejection) Validate() error {
 }
 
 type PayoutFilter struct {
+	BeforeID *uuid.UUID
 	PayoutIDs,
 	UserIDs []uuid.UUID
 	PayoutStatuses []PayoutStatus
@@ -148,6 +149,11 @@ func NewPayoutFilter() *PayoutFilter {
 
 func (q *PayoutFilter) WithPayoutIDs(payoutIDs ...uuid.UUID) *PayoutFilter {
 	q.PayoutIDs = payoutIDs
+	return q
+}
+
+func (q *PayoutFilter) WithBeforeID(beforeID *uuid.UUID) *PayoutFilter {
+	q.BeforeID = beforeID
 	return q
 }
 

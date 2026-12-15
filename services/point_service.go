@@ -17,6 +17,10 @@ type PointService interface {
 		ctx context.Context,
 		request *models.PointFilter,
 	) ([]*models.Point, *models.Pagination, error)
+	FindPointsBeforeID(
+		ctx context.Context,
+		request *models.PointFilter,
+	) (*models.CursorPage, error)
 	FindPoint(
 		ctx context.Context,
 		request *models.PointFilter,
@@ -61,6 +65,56 @@ func (q *pointService) FindPoints(
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPoints")
 		return nil, nil, err
 	}
+	rows, err := q.withBuyersAndReferenceNumbers(ctx, points)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrWithBuyersAndReferenceNumbers")
+		return nil, nil, err
+	}
+	pagination, err := models.NewPagination(
+		total,
+		pages,
+		request.Limit,
+		request.Page,
+		request.PaginationURL,
+		request.UrlValues,
+	)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewPagination")
+		return nil, nil, err
+	}
+	return rows, pagination, nil
+}
+
+// FindPointsBeforeID returns a page of points, newest first, whose links.next continues after its last row (before_id).
+func (q *pointService) FindPointsBeforeID(
+	ctx context.Context,
+	request *models.PointFilter,
+) (*models.CursorPage, error) {
+	ctxt := "PointService-FindPointsBeforeID"
+	points, nextBeforeID, err := q.pointRepository.FindPointsBeforeID(ctx, request)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPointsBeforeID")
+		return nil, err
+	}
+	rows, err := q.withBuyersAndReferenceNumbers(ctx, points)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrWithBuyersAndReferenceNumbers")
+		return nil, err
+	}
+	page, err := models.NewCursorPage(request.Limit, nextBeforeID, request.PaginationURL, request.UrlValues, len(rows))
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewCursorPage")
+		return nil, err
+	}
+	for i := range rows {
+		page.Rows[i] = rows[i]
+	}
+	return page, nil
+}
+
+// withBuyersAndReferenceNumbers adds each point row's buyer and transaction reference number.
+func (q *pointService) withBuyersAndReferenceNumbers(ctx context.Context, points []*models.Point) ([]*models.Point, error) {
+	ctxt := "PointService-withBuyersAndReferenceNumbers"
 	n := len(points)
 	rows := make([]*models.Point, n)
 	if n > 0 {
@@ -90,7 +144,7 @@ func (q *pointService) FindPoints(
 			)
 			if err != nil {
 				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUsers")
-				return nil, nil, err
+				return nil, err
 			}
 			for _, buyer := range buyers {
 				mapBuyers[buyer.ID] = buyer
@@ -105,7 +159,7 @@ func (q *pointService) FindPoints(
 			)
 			if err != nil {
 				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindTransactions")
-				return nil, nil, err
+				return nil, err
 			}
 			for _, transaction := range transactions {
 				mapTransactions[transaction.ID] = transaction
@@ -124,19 +178,7 @@ func (q *pointService) FindPoints(
 		}
 		copy(rows, points)
 	}
-	pagination, err := models.NewPagination(
-		total,
-		pages,
-		request.Limit,
-		request.Page,
-		request.PaginationURL,
-		request.UrlValues,
-	)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewPagination")
-		return nil, nil, err
-	}
-	return rows, pagination, nil
+	return rows, nil
 }
 
 func (q *pointService) FindPoint(

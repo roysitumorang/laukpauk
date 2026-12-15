@@ -18,6 +18,10 @@ type PayoutService interface {
 		ctx context.Context,
 		request *models.PayoutFilter,
 	) ([]*models.Payout, *models.Pagination, error)
+	FindPayoutsBeforeID(
+		ctx context.Context,
+		request *models.PayoutFilter,
+	) (*models.CursorPage, error)
 	FindPayout(
 		ctx context.Context,
 		request *models.PayoutFilter,
@@ -73,30 +77,10 @@ func (q *payoutService) FindPayouts(
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPayouts")
 		return nil, nil, err
 	}
-	var userIDs []uuid.UUID
-	mapUserIDs := map[uuid.UUID]struct{}{}
-	for _, payout := range payouts {
-		if _, ok := mapUserIDs[payout.UserID]; !ok {
-			userIDs = append(userIDs, payout.UserID)
-			mapUserIDs[payout.UserID] = struct{}{}
-		}
-	}
-	if len(userIDs) > 0 {
-		buyers, _, _, err := q.userRepository.FindUsers(ctx, models.NewUserFilter().WithUserIDs(userIDs...))
-		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUsers")
-			return nil, nil, err
-		}
-		mapBuyers := make(map[uuid.UUID]*models.User, len(buyers))
-		for _, buyer := range buyers {
-			mapBuyers[buyer.ID] = buyer
-		}
-		for _, payout := range payouts {
-			if buyer, ok := mapBuyers[payout.UserID]; ok {
-				payout.BuyerName = buyer.Name
-				payout.BuyerMobilePhone = buyer.MobilePhone
-			}
-		}
+	rows, err := q.withBuyerNames(ctx, payouts)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrWithBuyerNames")
+		return nil, nil, err
 	}
 	pagination, err := models.NewPagination(
 		total,
@@ -110,10 +94,69 @@ func (q *payoutService) FindPayouts(
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewPagination")
 		return nil, nil, err
 	}
-	return payouts, pagination, nil
+	return rows, pagination, nil
 }
 
 // FindPayout finds the latest matching payout, with its buyer's name and mobile phone.
+
+// FindPayoutsBeforeID returns a page of payouts, newest first, whose links.next continues after its last row (before_id).
+func (q *payoutService) FindPayoutsBeforeID(
+	ctx context.Context,
+	request *models.PayoutFilter,
+) (*models.CursorPage, error) {
+	ctxt := "PayoutService-FindPayoutsBeforeID"
+	payouts, nextBeforeID, err := q.payoutRepository.FindPayoutsBeforeID(ctx, request)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPayoutsBeforeID")
+		return nil, err
+	}
+	rows, err := q.withBuyerNames(ctx, payouts)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrWithBuyerNames")
+		return nil, err
+	}
+	page, err := models.NewCursorPage(request.Limit, nextBeforeID, request.PaginationURL, request.UrlValues, len(rows))
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewCursorPage")
+		return nil, err
+	}
+	for i := range rows {
+		page.Rows[i] = rows[i]
+	}
+	return page, nil
+}
+
+// withBuyerNames adds each payout's buyer name and mobile phone.
+func (q *payoutService) withBuyerNames(ctx context.Context, payouts []*models.Payout) ([]*models.Payout, error) {
+	ctxt := "PayoutService-withBuyerNames"
+	var userIDs []uuid.UUID
+	mapUserIDs := map[uuid.UUID]struct{}{}
+	for _, payout := range payouts {
+		if _, ok := mapUserIDs[payout.UserID]; !ok {
+			userIDs = append(userIDs, payout.UserID)
+			mapUserIDs[payout.UserID] = struct{}{}
+		}
+	}
+	if len(userIDs) > 0 {
+		buyers, _, _, err := q.userRepository.FindUsers(ctx, models.NewUserFilter().WithUserIDs(userIDs...))
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUsers")
+			return nil, err
+		}
+		mapBuyers := make(map[uuid.UUID]*models.User, len(buyers))
+		for _, buyer := range buyers {
+			mapBuyers[buyer.ID] = buyer
+		}
+		for _, payout := range payouts {
+			if buyer, ok := mapBuyers[payout.UserID]; ok {
+				payout.BuyerName = buyer.Name
+				payout.BuyerMobilePhone = buyer.MobilePhone
+			}
+		}
+	}
+	return payouts, nil
+}
+
 func (q *payoutService) FindPayout(
 	ctx context.Context,
 	request *models.PayoutFilter,

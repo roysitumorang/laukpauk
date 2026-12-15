@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"uuid"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/utils/v2"
@@ -66,6 +67,15 @@ func FindPoints(ctx context.Context, c fiber.Ctx) (*models.PointFilter, error) {
 		response.WithSortings(sortings...)
 	} else {
 		response.WithSortings(models.DefaultSortBy)
+	}
+	if beforeID := strings.TrimSpace(c.Query("before_id")); beforeID != "" {
+		id, err := uuid.Parse(beforeID)
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+			return nil, errors.New("before_id: is invalid")
+		}
+		urlValues.Set("before_id", id.String())
+		response.WithBeforeID(&id)
 	}
 	limit, _ := utils.ParseInt(c.Query("limit"))
 	if _, ok := models.MapLimits[limit]; !ok {

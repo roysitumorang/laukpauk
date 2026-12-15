@@ -38,7 +38,7 @@ func init() {
 			}
 			if _, err = tx.Exec(
 				ctx,
-				`CREATE INDEX notifications_user_id_idx ON notifications (user_id);`,
+				`CREATE INDEX notifications_user_id_id_idx ON notifications (user_id, id);`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 				return
@@ -66,7 +66,7 @@ func init() {
 			}
 			if _, err = tx.Exec(
 				ctx,
-				`CREATE INDEX notifications_read_at_idx ON notifications (read_at);`,
+				`CREATE INDEX notifications_unread_user_id_idx ON notifications (user_id) WHERE read_at IS NULL;`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 			}

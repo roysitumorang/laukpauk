@@ -20,6 +20,10 @@ type PointRepository interface {
 		ctx context.Context,
 		request *models.PointFilter,
 	) ([]*models.Point, int64, int64, error)
+	FindPointsBeforeID(
+		ctx context.Context,
+		request *models.PointFilter,
+	) ([]*models.Point, *uuid.UUID, error)
 	FindPoint(
 		ctx context.Context,
 		request *models.PointFilter,
@@ -188,6 +192,89 @@ func (q *pointRepository) FindPoints(
 		return nil, 0, 0, err
 	}
 	return response, total, pages, nil
+}
+
+// FindPointsBeforeID returns a page of points, newest first, older than request.BeforeID when set, and the id to pass as
+// BeforeID for the next page (nil on the last page). ids are uuidv7, so they are in creation order; one row more than
+// the page is read only to tell whether a next page exists.
+func (q *pointRepository) FindPointsBeforeID(
+	ctx context.Context,
+	request *models.PointFilter,
+) ([]*models.Point, *uuid.UUID, error) {
+	ctxt := "PointRepository-FindPointsBeforeID"
+	sb := pools.BuilderPool.Get()
+	defer func() {
+		sb.Reset()
+		pools.BuilderPool.Put(sb)
+	}()
+	sb.Reset()
+	condition, params := q.buildCondition(request, sb)
+	params = append(params, request.Limit+1)
+	sb.Reset()
+	_, _ = fmt.Fprintf(
+		sb,
+		`SELECT
+			id
+			, record_status
+			, point_type
+			, user_id
+			, amount
+			, transaction_id
+			, description
+			, created_by
+			, created_at
+			, updated_by
+			, updated_at
+			, deleted_by
+			, deleted_at
+			, deletion_reason
+		FROM points
+		%s
+		ORDER BY id DESC
+		LIMIT $%d`,
+		condition,
+		len(params),
+	)
+	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, nil, err
+	}
+	defer rows.Close()
+	var response []*models.Point
+	for rows.Next() {
+		var point models.Point
+		if err = rows.Scan(
+			&point.ID,
+			&point.RecordStatus,
+			&point.PointType,
+			&point.UserID,
+			&point.Amount,
+			&point.TransactionID,
+			&point.Description,
+			&point.CreatedBy,
+			&point.CreatedAt,
+			&point.UpdatedBy,
+			&point.UpdatedAt,
+			&point.DeletedBy,
+			&point.DeletedAt,
+			&point.DeletionReason,
+		); err != nil {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			return nil, nil, err
+		}
+		response = append(response, &point)
+	}
+	if err = rows.Err(); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
+		return nil, nil, err
+	}
+	if int64(len(response)) <= request.Limit {
+		return response, nil, nil
+	}
+	response = response[:request.Limit]
+	nextBeforeID := response[request.Limit-1].ID
+	return response, &nextBeforeID, nil
 }
 
 func (q *pointRepository) FindPoint(
@@ -517,6 +604,12 @@ func (q *pointRepository) SumPointAmounts(
 
 func (q *pointRepository) buildCondition(request *models.PointFilter, sb *strings.Builder) (condition string, params []any) {
 	var conds []string
+	if request.BeforeID != nil {
+		params = append(params, *request.BeforeID)
+		sb.Reset()
+		_, _ = fmt.Fprintf(sb, "id < $%d", len(params))
+		conds = append(conds, sb.String())
+	}
 	if len(request.PointIDs) > 0 {
 		sb.Reset()
 		params = append(params, request.PointIDs)
