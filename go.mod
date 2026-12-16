@@ -13,7 +13,7 @@ require (
 	github.com/gofiber/contrib/v3/sentry v1.1.21
 	github.com/gofiber/contrib/v3/swaggo v1.0.21
 	github.com/gofiber/fiber/v3 v3.8.0
-	github.com/gofiber/storage/valkey v0.5.1
+	github.com/gofiber/storage/valkey v0.5.2
 	github.com/gofiber/utils/v2 v2.6.6
 	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/govalues/decimal v0.1.36
