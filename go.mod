@@ -30,7 +30,7 @@ require (
 	github.com/twmb/franz-go v1.22.4
 	github.com/twmb/franz-go/pkg/kmsg v1.15.3
 	github.com/urfave/cli/v3 v3.15.2
-	github.com/valkey-io/valkey-go v1.0.80
+	github.com/valkey-io/valkey-go v1.0.81
 	github.com/valyala/fasthttp v1.83.0
 	golang.org/x/crypto v0.62.0
 	golang.org/x/sync v0.25.0
