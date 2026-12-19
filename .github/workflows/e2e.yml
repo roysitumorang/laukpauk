@@ -1,0 +1,127 @@
+# The backend's checks: build, vet and unit tests, then the E2E tests (e2e/) against laukpauk-seller. Runs on pull
+# requests to dev, by hand (with a step filter), and from laukpauk-seller's own workflow on its pushes to dev.
+name: e2e
+on:
+  pull_request:
+    branches: [dev]
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "E2E_ONLY: a regular expression on step names; empty runs every step"
+        required: false
+        default: ""
+      seller_ref:
+        description: laukpauk-seller branch or commit
+        required: false
+        default: dev
+  workflow_call:
+    inputs:
+      only:
+        type: string
+        default: ""
+      seller_ref:
+        type: string
+        default: dev
+      backend_ref:
+        type: string
+        default: dev
+concurrency:
+  group: e2e-${{ github.repository }}-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  go:
+    if: github.repository == 'roysitumorang/laukpauk'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo apt-get update >/dev/null && sudo apt-get install -y libwebp-dev >/dev/null
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - run: go build ./...
+      - run: go vet ./...
+      - run: go test ./...
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: laukpauk
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 20
+      valkey:
+        image: valkey/valkey:8
+        ports: ["6379:6379"]
+    env:
+      DB_WRITE_URL: postgres://postgres:postgres@localhost:5432/laukpauk?sslmode=disable
+      E2E_ONLY: ${{ inputs.only }}
+      SELLER_APP_DIR: ${{ github.workspace }}/seller
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          repository: roysitumorang/laukpauk
+          # this repository's event commit, or dev (or backend_ref) when laukpauk-seller calls
+          ref: ${{ github.repository == 'roysitumorang/laukpauk' && github.sha || inputs.backend_ref || 'dev' }}
+          path: backend
+      - uses: actions/checkout@v5
+        with:
+          repository: roysitumorang/laukpauk-seller
+          ref: ${{ github.repository == 'roysitumorang/laukpauk-seller' && github.sha || inputs.seller_ref || 'dev' }}
+          path: seller
+      - run: sudo apt-get update >/dev/null && sudo apt-get install -y libwebp-dev postgresql-client >/dev/null
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: build and configure the backend
+        working-directory: backend
+        run: |
+          go build -ldflags "-X github.com/roysitumorang/laukpauk/config.AppName=laukpauk" -o laukpauk .
+          bash e2e/env.sh
+      - name: start the backend
+        working-directory: backend
+        run: |
+          nohup ./laukpauk run > /tmp/backend.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:19000/ping >/dev/null && break; sleep 2; done
+          curl -sf http://localhost:19000/ping || { tail -50 /tmp/backend.log; exit 1; }
+      - name: serve the seller app
+        working-directory: seller
+        run: |
+          cp config.js.example config.js
+          nohup python3 -m http.server 8080 > /tmp/seller.log 2>&1 &
+      - name: install Playwright
+        working-directory: backend/e2e
+        run: |
+          npm init -y >/dev/null
+          npm i playwright@latest >/dev/null 2>&1
+          npx playwright install --with-deps chromium >/dev/null 2>&1
+      - name: e2e
+        working-directory: backend/e2e
+        run: |
+          python3 -c "import zlib,struct;w=h=64;raw=b''.join(b'\x00'+bytes([46,160,90])*w for _ in range(h));c=lambda t,d:struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)&0xffffffff);open('photo.png','wb').write(b'\x89PNG\r\n\x1a\n'+c(b'IHDR',struct.pack('>IIBBBBB',w,h,8,2,0,0,0))+c(b'IDAT',zlib.compress(raw))+c(b'IEND',b''))"
+          PHOTO_FILE=$PWD/photo.png node test.mjs
+      - name: coverage
+        if: always() && env.E2E_ONLY == ''
+        working-directory: backend/e2e
+        run: node coverage.mjs "$SELLER_APP_DIR" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: backend errors
+        if: failure()
+        run: grep -iE '"level":"(error|fatal)"|panic' /tmp/backend.log | tail -40 | cut -c1-400 || true
+      - uses: actions/upload-artifact@v5
+        if: failure()
+        with:
+          name: e2e-failure
+          path: |
+            backend/e2e/shots
+            backend/e2e/problems.txt
+            /tmp/backend.log

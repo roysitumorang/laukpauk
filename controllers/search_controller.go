@@ -258,7 +258,7 @@ func (q *searchController) V1SellerSynonymCreate(c fiber.Ctx) (err error) {
 	request.CreatedAt = now
 	request.UpdatedBy = currentUser.ID
 	request.UpdatedAt = now
-	return q.saveSynonym(c, request, "search synonym created successfully")
+	return q.saveSynonym(c, request, fiber.StatusCreated, "search synonym created successfully")
 }
 
 // @Summary		Show a synonym
@@ -310,7 +310,7 @@ func (q *searchController) V1SellerSynonymUpdate(c fiber.Ctx) (err error) {
 	searchSynonym.Words = request.Words
 	searchSynonym.UpdatedBy = currentUser.ID
 	searchSynonym.UpdatedAt = models.NanoTime{Time: time.Now()}
-	return q.saveSynonym(c, searchSynonym, "search synonym updated successfully")
+	return q.saveSynonym(c, searchSynonym, fiber.StatusOK, "search synonym updated successfully")
 }
 
 // @Summary		Delete a synonym
@@ -494,7 +494,7 @@ func (q *searchController) findSynonym(c fiber.Ctx) (*models.SearchSynonym, erro
 }
 
 // saveSynonym saves request in a transaction; a word already in another group answers 422
-func (q *searchController) saveSynonym(c fiber.Ctx, request *models.SearchSynonym, message string) (err error) {
+func (q *searchController) saveSynonym(c fiber.Ctx, request *models.SearchSynonym, statusCode int, message string) (err error) {
 	ctx := c.Context()
 	ctxt := "SearchController-saveSynonym"
 	tx, err := repositories.BeginTx(ctx)
@@ -532,7 +532,7 @@ func (q *searchController) saveSynonym(c fiber.Ctx, request *models.SearchSynony
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	return helper.NewResponse(fiber.StatusOK).
+	return helper.NewResponse(statusCode).
 		SetMessage(message).
 		SetData(saved).
 		JSON(c)

@@ -551,8 +551,8 @@ func (q *userController) V1SellerMe(c fiber.Ctx) error {
 }
 
 // @Summary		Change the password (seller)
-// @Description	Changes the password with the base64 `current_password` and `new_password`. The other sessions are signed out;
-// @Description	this one stays.
+// @Description	Changes the password with the base64 `current_password` and `new_password`. Every session is signed out,
+// @Description	this one too: sign in again with the new password.
 // @Tags			Account
 // @Accept			json
 // @Produce		json
@@ -1684,8 +1684,8 @@ func (q *userController) V1BuyerMe(c fiber.Ctx) error {
 }
 
 // @Summary		Change the password (buyer)
-// @Description	Changes the password with the base64 `current_password` and `new_password`. The other sessions are signed out;
-// @Description	this one stays.
+// @Description	Changes the password with the base64 `current_password` and `new_password`. Every session is signed out,
+// @Description	this one too: sign in again with the new password.
 // @Tags			Account
 // @Accept			json
 // @Produce		json

@@ -4013,7 +4013,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Changes the password with the base64 ` + "`" + `current_password` + "`" + ` and ` + "`" + `new_password` + "`" + `. The other sessions are signed out;\nthis one stays.",
+                "description": "Changes the password with the base64 ` + "`" + `current_password` + "`" + ` and ` + "`" + `new_password` + "`" + `. Every session is signed out,\nthis one too: sign in again with the new password.",
                 "consumes": [
                     "application/json"
                 ],
@@ -12416,7 +12416,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Changes the password with the base64 ` + "`" + `current_password` + "`" + ` and ` + "`" + `new_password` + "`" + `. The other sessions are signed out;\nthis one stays.",
+                "description": "Changes the password with the base64 ` + "`" + `current_password` + "`" + ` and ` + "`" + `new_password` + "`" + `. Every session is signed out,\nthis one too: sign in again with the new password.",
                 "consumes": [
                     "application/json"
                 ],

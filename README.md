@@ -9,6 +9,7 @@ New to the project? Read these first:
 1. **The API, route by route:** Swagger. Run the backend with `ENV=development` and open `http://localhost:<PORT>/swagger/index.html`. Its introduction explains the words used throughout (order, variant, code, gateway, …), signing in, the response envelope and paging. Every route has a description, its parameters, its request and response models and its errors. The files are `docs/swagger.json` and `docs/swagger.yaml`; after changing a handler's `// @...` comments, regenerate them with `make doc` (needs `go install github.com/swaggo/swag/cmd/swag@v1.16.6`).
 2. **The buyer's journey:** [BUYER_FLOW.md](https://github.com/roysitumorang/laukpauk-mobile/blob/dev/docs/BUYER_FLOW.md) in the Android repository. It covers sign-up to a received order, screen by screen, with the calls each screen makes.
 3. **What the Android app sends and reads:** [ENDPOINTS.md](ENDPOINTS.md), call by call with examples.
+4. **The tests:** [e2e/README.md](e2e/README.md). The E2E suite runs the backend with the seller app on every pull request to `dev`; it explains how to run it locally and how to add a step.
 
 ## Requirements
 
