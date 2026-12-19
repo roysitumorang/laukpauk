@@ -65,6 +65,23 @@ func (q *transactionController) Mount(r fiber.Router) {
 
 }
 
+// @Summary		My orders
+// @Description	The buyer's orders, newest first. `status` (0 pending payment, 1 paid, 3 processed, 4 shipped, 7 completed, 8
+// @Description	cancelled) and `created_at_start`/`created_at_end` narrow it.
+// @Tags			Orders
+// @Produce		json
+// @Security		BearerAuth
+// @Param			created_at_end		query		string	false	"created at or before (RFC 3339)"
+// @Param			created_at_start	query		string	false	"created at or after (RFC 3339)"
+// @Param			limit				query		integer	false	"rows per page, 1–100 (default 10)"
+// @Param			page				query		integer	false	"page number, from 1 (default 1)"
+// @Param			q					query		string	false	"search keyword"
+// @Param			sort_by				query		string	false	"field:direction, e.g. id:desc (repeatable)"
+// @Param			status				query		string	false	"only this status"
+// @Success		200					{object}	helper.Response{data=models.Pagination{rows=[]models.Transaction}}
+// @Failure		400					{object}	helper.Response	"the request can't be read: a missing or invalid field or parameter (message says which)"
+// @Failure		401					{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Router			/v1/buyer/transactions [get]
 func (q *transactionController) V1BuyerIndex(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "TransactionController-V1BuyerIndex"
@@ -95,6 +112,23 @@ func (q *transactionController) V1BuyerIndex(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
+// @Summary		Check out (create an order)
+// @Description	Creates an order from the cart's checked items (`items`: `cart_item_id`, `product_variant_id`, `quantity`,
+// @Description	`buyer_note`), the `delivery_address_id`, a delivery window, a `payment_channel_id`, and optionally a voucher,
+// @Description	a promotion code, points and wallet. Prices, stock, the voucher and the gift are checked again here; anything
+// @Description	that changed answers 422 with the reason. The answer carries the payment to make (`payment`: virtual account
+// @Description	number, QR string or a page to open) and `payment_due_date`; unpaid orders are cancelled after it. The
+// @Description	unchecked cart items stay in the cart. Needs a confirmed mobile phone.
+// @Tags			Orders
+// @Accept			json
+// @Produce		json
+// @Security		BearerAuth
+// @Param			body	body		models.Transaction	true	"the request"
+// @Success		201		{object}	helper.Response{data=models.Transaction}
+// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		404		{object}	helper.Response	"the address, channel or a variant is gone"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/buyer/transactions [post]
 func (q *transactionController) V1BuyerCreate(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "TransactionController-V1BuyerCreate"
@@ -126,6 +160,21 @@ func (q *transactionController) V1BuyerCreate(c fiber.Ctx) (err error) {
 // gateway is in test mode (Kasera: a kp_test_ key), never with real money. It answers 202 at once; the gateway's
 // payment notification then marks the order paid, usually within seconds. 422: the order isn't waiting for its
 // payment, or the gateway can't simulate (not in test mode).
+//
+//	@Summary		Simulate paying (testing only)
+//	@Description	Pays an unpaid order as if the buyer did, only when the gateway is in test mode (Kasera: a kp_test_ key).
+//	@Description	Answers **202** at once; the gateway's webhook marks the order paid within seconds. 422 when the order isn't
+//	@Description	waiting for payment or the gateway is live.
+//	@Tags			Orders
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			id	path		string	true	"the record's id (uuid)"
+//	@Success		202	{object}	helper.Response
+//	@Failure		400	{object}	helper.Response	"the request can't be read: a missing or invalid field or parameter (message says which)"
+//	@Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Failure		404	{object}	helper.Response	"not found"
+//	@Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+//	@Router			/v1/buyer/transactions/{id}/simulate_payment [post]
 func (q *transactionController) V1BuyerSimulatePayment(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "TransactionController-V1BuyerSimulatePayment"
@@ -163,6 +212,17 @@ func (q *transactionController) V1BuyerSimulatePayment(c fiber.Ctx) (err error) 
 		JSON(c)
 }
 
+// @Summary		Order detail
+// @Description	One of the buyer's orders with its items, payment, delivery and history times.
+// @Tags			Orders
+// @Produce		json
+// @Security		BearerAuth
+// @Param			id	path		string	true	"the record's id (uuid)"
+// @Success		200	{object}	helper.Response{data=models.Transaction}
+// @Failure		400	{object}	helper.Response	"the request can't be read: a missing or invalid field or parameter (message says which)"
+// @Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		404	{object}	helper.Response	"not found"
+// @Router			/v1/buyer/transactions/{id} [get]
 func (q *transactionController) V1BuyerShow(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "TransactionController-V1BuyerShow"
@@ -196,6 +256,22 @@ func (q *transactionController) V1BuyerShow(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
+// @Summary		Cancel an order
+// @Description	An unpaid order is cancelled at once. A paid one asks the seller to cancel (sub status cancellation_requested)
+// @Description	with a required `reason`; the seller approves or refuses. Refunds go to the wallet and points back to the
+// @Description	buyer.
+// @Tags			Orders
+// @Accept			json
+// @Produce		json
+// @Security		BearerAuth
+// @Param			id		path		string							true	"the record's id (uuid)"
+// @Param			body	body		models.TransactionCancellation	true	"the request"
+// @Success		200		{object}	helper.Response{data=models.Transaction}
+// @Failure		400		{object}	helper.Response	"the request can't be read: a missing or invalid field or parameter (message says which)"
+// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		404		{object}	helper.Response	"not found"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/buyer/transactions/{id}/cancel [put]
 func (q *transactionController) V1BuyerCancel(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "TransactionController-V1BuyerCancel"
@@ -247,6 +323,22 @@ func (q *transactionController) V1BuyerCancel(c fiber.Ctx) (err error) {
 
 // V1BuyerReceive confirms a shipped transaction arrived, once: plainly (sub status received) or with a complaint
 // (sub status complained), which keeps it from being completed automatically.
+//
+//	@Summary		Confirm an order arrived
+//	@Description	Confirms a shipped order arrived, once: plainly, or with a `complaint` text. A complaint keeps the order from
+//	@Description	completing automatically; the seller calls the buyer, then completes or cancels it.
+//	@Tags			Orders
+//	@Accept			json
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			id		path		string						true	"the record's id (uuid)"
+//	@Param			body	body		models.TransactionReceipt	true	"the request"
+//	@Success		200		{object}	helper.Response{data=models.Transaction}
+//	@Failure		400		{object}	helper.Response	"the request can't be read: a missing or invalid field or parameter (message says which)"
+//	@Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Failure		404		{object}	helper.Response	"not found"
+//	@Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+//	@Router			/v1/buyer/transactions/{id}/receive [put]
 func (q *transactionController) V1BuyerReceive(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "TransactionController-V1BuyerReceive"
@@ -340,6 +432,23 @@ func (q *transactionController) V1BuyerReceive(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
+// @Summary		List orders
+// @Description	All orders, newest first. `status` and `created_at_start`/`created_at_end` narrow it; `q` matches any part of
+// @Description	the reference number.
+// @Tags			Seller: Orders
+// @Produce		json
+// @Security		BearerAuth
+// @Param			created_at_end		query		string	false	"created at or before (RFC 3339)"
+// @Param			created_at_start	query		string	false	"created at or after (RFC 3339)"
+// @Param			limit				query		integer	false	"rows per page, 1–100 (default 10)"
+// @Param			page				query		integer	false	"page number, from 1 (default 1)"
+// @Param			q					query		string	false	"search keyword"
+// @Param			sort_by				query		string	false	"field:direction, e.g. id:desc (repeatable)"
+// @Param			status				query		string	false	"only this status"
+// @Success		200					{object}	helper.Response{data=models.Pagination{rows=[]models.Transaction}}
+// @Failure		401					{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		422					{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/transactions [get]
 func (q *transactionController) V1SellerIndex(c fiber.Ctx) (err error) {
 	ctxt := "TransactionController-V1SellerIndex"
 	ctx := c.Context()
@@ -369,6 +478,17 @@ func (q *transactionController) V1SellerIndex(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
+// @Summary		Show an order
+// @Description	One order with its items, buyer, payment and delivery.
+// @Tags			Seller: Orders
+// @Produce		json
+// @Security		BearerAuth
+// @Param			id	path		string	true	"the record's id (uuid)"
+// @Success		200	{object}	helper.Response{data=models.Transaction}
+// @Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		404	{object}	helper.Response	"not found"
+// @Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/transactions/{id} [get]
 func (q *transactionController) V1SellerShow(c fiber.Ctx) (err error) {
 	ctxt := "TransactionController-V1SellerShow"
 	ctx := c.Context()
@@ -400,6 +520,18 @@ func (q *transactionController) V1SellerShow(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
+// @Summary		Cancel an order
+// @Description	Cancels an order: approves the buyer's cancellation request, or cancels after a complaint. Money paid goes to
+// @Description	the buyer's wallet and spent points come back.
+// @Tags			Seller: Orders
+// @Produce		json
+// @Security		BearerAuth
+// @Param			id	path		string	true	"the record's id (uuid)"
+// @Success		200	{object}	helper.Response{data=models.Transaction}
+// @Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		404	{object}	helper.Response	"not found"
+// @Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/transactions/{id}/cancel [put]
 func (q *transactionController) V1SellerCancel(c fiber.Ctx) (err error) {
 	ctxt := "TransactionController-V1SellerCancel"
 	ctx := c.Context()
@@ -448,6 +580,20 @@ func (q *transactionController) V1SellerCancel(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
+// @Summary		Process an order
+// @Description	Starts preparing a paid order (status processed). `items` can revise quantities (e.g. out of stock): the
+// @Description	difference is refunded to the buyer's wallet (`revision_refund`). The buyer is notified.
+// @Tags			Seller: Orders
+// @Accept			json
+// @Produce		json
+// @Security		BearerAuth
+// @Param			id		path		string						true	"the record's id (uuid)"
+// @Param			body	body		models.TransactionRevision	true	"the request"
+// @Success		200		{object}	helper.Response{data=models.Transaction}
+// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		404		{object}	helper.Response	"not found"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/transactions/{id}/process [put]
 func (q *transactionController) V1SellerProcess(c fiber.Ctx) (err error) {
 	ctxt := "TransactionController-V1SellerProcess"
 	ctx := c.Context()
@@ -560,6 +706,20 @@ func (q *transactionController) V1SellerProcess(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
+// @Summary		Ship an order
+// @Description	Marks a processed order shipped, with the actual delivery cost. The buyer is notified and can confirm it
+// @Description	arrived.
+// @Tags			Seller: Orders
+// @Accept			json
+// @Produce		json
+// @Security		BearerAuth
+// @Param			id		path		string						true	"the record's id (uuid)"
+// @Param			body	body		models.TransactionShipment	true	"the request"
+// @Success		200		{object}	helper.Response{data=models.Transaction}
+// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		404		{object}	helper.Response	"not found"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/transactions/{id}/ship [put]
 func (q *transactionController) V1SellerShip(c fiber.Ctx) (err error) {
 	ctxt := "TransactionController-V1SellerShip"
 	ctx := c.Context()
@@ -644,6 +804,18 @@ func (q *transactionController) V1SellerShip(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
+// @Summary		Complete an order
+// @Description	Completes a received (or complained) order: points are given and the order is final. Orders received without a
+// @Description	complaint also complete on their own after a few days.
+// @Tags			Seller: Orders
+// @Produce		json
+// @Security		BearerAuth
+// @Param			id	path		string	true	"the record's id (uuid)"
+// @Success		200	{object}	helper.Response{data=models.Transaction}
+// @Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		404	{object}	helper.Response	"not found"
+// @Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/transactions/{id}/complete [put]
 func (q *transactionController) V1SellerComplete(c fiber.Ctx) (err error) {
 	ctxt := "TransactionController-V1SellerComplete"
 	ctx := c.Context()
@@ -685,12 +857,32 @@ func (q *transactionController) V1SellerComplete(c fiber.Ctx) (err error) {
 }
 
 // V1BuyerInvoice answers the invoice page (HTML) of one of the buyer's orders.
+//
+//	@Summary		Order invoice
+//	@Description	The invoice of one of the buyer's orders as an HTML page.
+//	@Tags			Orders
+//	@Produce		html
+//	@Security		BearerAuth
+//	@Param			id	path		string			true	"the record's id (uuid)"
+//	@Success		200	{string}	string			"an HTML page"
+//	@Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Router			/v1/buyer/transactions/{id}/invoice [get]
 func (q *transactionController) V1BuyerInvoice(c fiber.Ctx) error {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	return q.invoice(c, "TransactionController-V1BuyerInvoice", &currentUser.ID)
 }
 
 // V1SellerInvoice answers the invoice page (HTML) of any order.
+//
+//	@Summary		Order invoice
+//	@Description	Any order's invoice as an HTML page.
+//	@Tags			Seller: Orders
+//	@Produce		html
+//	@Security		BearerAuth
+//	@Param			id	path		string			true	"the record's id (uuid)"
+//	@Success		200	{string}	string			"an HTML page"
+//	@Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Router			/v1/seller/transactions/{id}/invoice [get]
 func (q *transactionController) V1SellerInvoice(c fiber.Ctx) error {
 	return q.invoice(c, "TransactionController-V1SellerInvoice", nil)
 }

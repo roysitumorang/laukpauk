@@ -94,6 +94,19 @@ func contentHideCostPrices(contents ...*models.Content) {
 }
 
 // V1SellerIndex lists the sections, by screen then position; screen (0 home, 1 search) and q (title) filter them.
+//
+//	@Summary		List sections
+//	@Description	The sections of a screen (`screen` 0 home, 1 search) in order.
+//	@Tags			Seller: Content
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			limit	query		integer	false	"rows per page, 1–100 (default 10)"
+//	@Param			page	query		integer	false	"page number, from 1 (default 1)"
+//	@Param			q		query		string	false	"search keyword"
+//	@Param			screen	query		integer	false	"0 home (default), 1 search"
+//	@Success		200		{object}	helper.Response{data=models.Pagination{rows=[]models.Content}}
+//	@Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Router			/v1/seller/contents [get]
 func (q *contentController) V1SellerIndex(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	request, err := sanitizers.FindContents(ctx, c)
@@ -113,6 +126,18 @@ func (q *contentController) V1SellerIndex(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
+// @Summary		Add a section
+// @Description	A section has a `title`, `position`, `content_type` (0 products, 1 banners), for banners a `link` (products,
+// @Description	promotions, recipes or vouchers) and `visible`. `screen` and `content_type` don't change later.
+// @Tags			Seller: Content
+// @Accept			json
+// @Produce		json
+// @Security		BearerAuth
+// @Param			body	body		models.Content	true	"the request"
+// @Success		201		{object}	helper.Response{data=models.Content}
+// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/contents [post]
 func (q *contentController) V1SellerCreate(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "ContentController-V1SellerCreate"
@@ -163,6 +188,16 @@ func (q *contentController) findContent(c fiber.Ctx, visibleOnly bool) (*models.
 }
 
 // V1SellerShow shows a section with all its items (products as they are, even out of stock).
+//
+//	@Summary		Show a section
+//	@Description	One section.
+//	@Tags			Seller: Content
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			id	path		string	true	"the record's id (uuid)"
+//	@Success		200	{object}	helper.Response{data=models.Content}
+//	@Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Router			/v1/seller/contents/{id} [get]
 func (q *contentController) V1SellerShow(c fiber.Ctx) (err error) {
 	content, err := q.findContent(c, false)
 	if content == nil {
@@ -178,6 +213,21 @@ func (q *contentController) V1SellerShow(c fiber.Ctx) (err error) {
 }
 
 // V1SellerUpdate changes a section's title, position, link and visibility; its screen and content_type stay.
+//
+//	@Summary		Edit a section
+//	@Description	A section has a `title`, `position`, `content_type` (0 products, 1 banners), for banners a `link` (products,
+//	@Description	promotions, recipes or vouchers) and `visible`. `screen` and `content_type` don't change later. The whole
+//	@Description	record is sent.
+//	@Tags			Seller: Content
+//	@Accept			json
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			id		path		string			true	"the record's id (uuid)"
+//	@Param			body	body		models.Content	true	"the request"
+//	@Success		200		{object}	helper.Response{data=models.Content}
+//	@Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+//	@Router			/v1/seller/contents/{id} [put]
 func (q *contentController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "ContentController-V1SellerUpdate"
@@ -212,6 +262,15 @@ func (q *contentController) V1SellerUpdate(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
+// @Summary		Delete a section
+// @Description	Deletes a section (soft delete: it leaves the lists).
+// @Tags			Seller: Content
+// @Produce		json
+// @Security		BearerAuth
+// @Param			id	path	string	true	"the record's id (uuid)"
+// @Success		204	"No Content"
+// @Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Router			/v1/seller/contents/{id} [delete]
 func (q *contentController) V1SellerDelete(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "ContentController-V1SellerDelete"
@@ -319,6 +378,21 @@ func (q *contentController) saveItem(c fiber.Ctx, ctxt string, item *models.Cont
 
 // V1SellerCreateItem adds an item: product_id to a products section; photo (uploaded for content_items), link_id
 // (what the section's link opens) and caption to a banners section.
+//
+//	@Summary		Add a section item
+//	@Description	Adds an item to a section: a `product_id` to a products section; a banner `photo` (uploaded for
+//	@Description	content_items), `link_id` (what it opens) and `caption` to a banners section. A product appears once per
+//	@Description	section (409).
+//	@Tags			Seller: Content
+//	@Accept			json
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			id		path		string				true	"the record's id (uuid)"
+//	@Param			body	body		models.ContentItem	true	"the request"
+//	@Success		201		{object}	helper.Response{data=models.Content}
+//	@Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+//	@Router			/v1/seller/contents/{id}/items [post]
 func (q *contentController) V1SellerCreateItem(c fiber.Ctx) (err error) {
 	ctxt := "ContentController-V1SellerCreateItem"
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
@@ -340,6 +414,19 @@ func (q *contentController) V1SellerCreateItem(c fiber.Ctx) (err error) {
 	return q.saveItem(c, ctxt, request, currentUser.ID, fiber.StatusCreated, "content item created successfully")
 }
 
+// @Summary		Edit a section item
+// @Description	Changes a section item.
+// @Tags			Seller: Content
+// @Accept			json
+// @Produce		json
+// @Security		BearerAuth
+// @Param			id		path		string				true	"the record's id (uuid)"
+// @Param			item_id	path		string				true	"the item's id (uuid)"
+// @Param			body	body		models.ContentItem	true	"the request"
+// @Success		200		{object}	helper.Response{data=models.Content}
+// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/contents/{id}/items/{item_id} [put]
 func (q *contentController) V1SellerUpdateItem(c fiber.Ctx) (err error) {
 	ctxt := "ContentController-V1SellerUpdateItem"
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
@@ -364,6 +451,16 @@ func (q *contentController) V1SellerUpdateItem(c fiber.Ctx) (err error) {
 	return q.saveItem(c, ctxt, item, currentUser.ID, fiber.StatusOK, "content item updated successfully")
 }
 
+// @Summary		Remove a section item
+// @Description	Removes an item from its section.
+// @Tags			Seller: Content
+// @Produce		json
+// @Security		BearerAuth
+// @Param			id		path	string	true	"the record's id (uuid)"
+// @Param			item_id	path	string	true	"the item's id (uuid)"
+// @Success		204		"No Content"
+// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Router			/v1/seller/contents/{id}/items/{item_id} [delete]
 func (q *contentController) V1SellerDeleteItem(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "ContentController-V1SellerDeleteItem"
@@ -395,6 +492,17 @@ func (q *contentController) V1SellerDeleteItem(c fiber.Ctx) (err error) {
 // V1BuyerIndex lists a screen's visible sections in position order (screen: 0 home, the default; 1 search), each with
 // its newest limit items (default 8, at most 100), out-of-stock products left out. Replaces Konten/getKonten and
 // Konten/getKontenItemFromThisKonten (one request instead of one per section).
+//
+//	@Summary		Screen sections
+//	@Description	A screen's visible sections in order (`screen` 0 home, 1 search), each with its newest `limit` items (default
+//	@Description	8): products, or banners linking to products, promotions, recipes or vouchers. Out-of-stock products are left
+//	@Description	out.
+//	@Tags			Content
+//	@Produce		json
+//	@Param			limit	query		integer	false	"rows per page, 1–100 (default 10)"
+//	@Param			screen	query		integer	false	"0 home (default), 1 search"
+//	@Success		200		{object}	helper.Response{data=[]models.Content}
+//	@Router			/v1/buyer/contents [get]
 func (q *contentController) V1BuyerIndex(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	screen, err := strconv.ParseUint(c.Query("screen", "0"), 10, 8)
@@ -431,6 +539,14 @@ func (q *contentController) V1BuyerIndex(c fiber.Ctx) (err error) {
 }
 
 // V1BuyerShow shows a visible section with all its items ("Lihat Semua").
+//
+//	@Summary		All of a section ("Lihat Semua")
+//	@Description	One visible section with all its items.
+//	@Tags			Content
+//	@Produce		json
+//	@Param			id	path		string	true	"the record's id (uuid)"
+//	@Success		200	{object}	helper.Response{data=models.Content}
+//	@Router			/v1/buyer/contents/{id} [get]
 func (q *contentController) V1BuyerShow(c fiber.Ctx) (err error) {
 	content, err := q.findContent(c, true)
 	if content == nil {

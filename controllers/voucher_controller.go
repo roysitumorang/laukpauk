@@ -58,6 +58,20 @@ func (q *voucherController) Mount(r fiber.Router) {
 		Get("/:id", q.V1BuyerShow)
 }
 
+// @Summary		List vouchers
+// @Description	Vouchers.
+// @Tags			Seller: Vouchers
+// @Produce		json
+// @Security		BearerAuth
+// @Param			limit		query		integer	false	"rows per page, 1–100 (default 10)"
+// @Param			page		query		integer	false	"page number, from 1 (default 1)"
+// @Param			purchase	query		integer	false	"the cart total in rupiah: vouchers whose minimum purchase it reaches come first"
+// @Param			q			query		string	false	"search keyword"
+// @Param			sort_by		query		string	false	"field:direction, e.g. id:desc (repeatable)"
+// @Success		200			{object}	helper.Response{data=models.Pagination{rows=[]models.Voucher}}
+// @Failure		401			{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		422			{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/vouchers [get]
 func (q *voucherController) V1SellerIndex(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "VoucherController-V1SellerIndex"
@@ -88,6 +102,19 @@ func (q *voucherController) V1SellerIndex(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
+// @Summary		Add a voucher
+// @Description	A voucher (`voucher_type` 0 shopping, 1 delivery) takes `discount` off orders whose eligible items reach
+// @Description	`minimum_purchase`, between its dates and daily times, up to `quota_per_buyer` uses; `target_audience` all
+// @Description	buyers or chosen ones (`user_ids`); `excluded_product_ids` don't count toward the minimum and get no discount.
+// @Tags			Seller: Vouchers
+// @Accept			json
+// @Produce		json
+// @Security		BearerAuth
+// @Param			body	body		models.Voucher	true	"the request"
+// @Success		201		{object}	helper.Response{data=models.Voucher}
+// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/vouchers [post]
 func (q *voucherController) V1SellerCreate(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "VoucherController-V1SellerCreate"
@@ -231,6 +258,17 @@ func (q *voucherController) V1SellerCreate(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
+// @Summary		Show a voucher
+// @Description	One voucher.
+// @Tags			Seller: Vouchers
+// @Produce		json
+// @Security		BearerAuth
+// @Param			id	path		string	true	"the record's id (uuid)"
+// @Success		200	{object}	helper.Response{data=models.Voucher}
+// @Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		404	{object}	helper.Response	"not found"
+// @Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/vouchers/{id} [get]
 func (q *voucherController) V1SellerShow(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "VoucherController-V1SellerShow"
@@ -269,6 +307,22 @@ func (q *voucherController) V1SellerShow(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
+// @Summary		Edit a voucher
+// @Description	A voucher (`voucher_type` 0 shopping, 1 delivery) takes `discount` off orders whose eligible items reach
+// @Description	`minimum_purchase`, between its dates and daily times, up to `quota_per_buyer` uses; `target_audience` all
+// @Description	buyers or chosen ones (`user_ids`); `excluded_product_ids` don't count toward the minimum and get no discount.
+// @Description	The whole record is sent.
+// @Tags			Seller: Vouchers
+// @Accept			json
+// @Produce		json
+// @Security		BearerAuth
+// @Param			id		path		string			true	"the record's id (uuid)"
+// @Param			body	body		models.Voucher	true	"the request"
+// @Success		200		{object}	helper.Response{data=models.Voucher}
+// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		404		{object}	helper.Response	"not found"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/vouchers/{id} [put]
 func (q *voucherController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "VoucherController-V1SellerUpdate"
@@ -443,6 +497,17 @@ func (q *voucherController) V1SellerUpdate(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
+// @Summary		Delete a voucher
+// @Description	Deletes a voucher (soft delete: it leaves the lists).
+// @Tags			Seller: Vouchers
+// @Produce		json
+// @Security		BearerAuth
+// @Param			id	path		string	true	"the record's id (uuid)"
+// @Success		200	{object}	helper.Response{data=models.Voucher}
+// @Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		404	{object}	helper.Response	"not found"
+// @Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/vouchers/{id} [delete]
 func (q *voucherController) V1SellerDelete(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "VoucherController-V1SellerDelete"
@@ -514,6 +579,21 @@ func (q *voucherController) V1SellerDelete(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
+// @Summary		Vouchers I can use
+// @Description	Vouchers valid now for this buyer, with how many uses are left (`quota_per_buyer`) and the products they
+// @Description	exclude. `purchase` (the cart total) puts those it reaches first.
+// @Tags			Vouchers
+// @Produce		json
+// @Security		BearerAuth
+// @Param			limit		query		integer	false	"rows per page, 1–100 (default 10)"
+// @Param			page		query		integer	false	"page number, from 1 (default 1)"
+// @Param			purchase	query		integer	false	"the cart total in rupiah: vouchers whose minimum purchase it reaches come first"
+// @Param			q			query		string	false	"search keyword"
+// @Param			sort_by		query		string	false	"field:direction, e.g. id:desc (repeatable)"
+// @Success		200			{object}	helper.Response{data=[]models.Voucher}
+// @Failure		400			{object}	helper.Response	"the request can't be read: a missing or invalid field or parameter (message says which)"
+// @Failure		401			{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Router			/v1/buyer/vouchers [get]
 func (q *voucherController) V1BuyerIndex(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "VoucherController-V1BuyerIndex"
@@ -577,6 +657,18 @@ func (q *voucherController) V1BuyerIndex(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
+// @Summary		Show a voucher
+// @Description	One voucher with its rules: `minimum_purchase` (excluded products don't count toward it), `discount`, dates
+// @Description	and the excluded products.
+// @Tags			Vouchers
+// @Produce		json
+// @Security		BearerAuth
+// @Param			id	path		string	true	"the record's id (uuid)"
+// @Success		200	{object}	helper.Response{data=models.Voucher}
+// @Failure		400	{object}	helper.Response	"the request can't be read: a missing or invalid field or parameter (message says which)"
+// @Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		404	{object}	helper.Response	"not found"
+// @Router			/v1/buyer/vouchers/{id} [get]
 func (q *voucherController) V1BuyerShow(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "VoucherController-V1BuyerShow"

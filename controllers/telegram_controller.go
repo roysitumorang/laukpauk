@@ -32,6 +32,20 @@ func (q *telegramController) Mount(r fiber.Router) {
 
 // V1WebhookReceive takes an update the bot received: only with the secret token given to setWebhook. It answers 200
 // once handled, or 500 for Telegram to send the update again.
+//
+//	@Summary		Telegram webhook
+//	@Description	Updates of the Telegram bot (the testing channel, MESSAGING_CHANNEL=telegram), with the secret token header
+//	@Description	given to setWebhook: codes sent to the bot, and contacts shared to link a chat to a number. 500 makes Telegram
+//	@Description	retry.
+//	@Tags			Webhooks
+//	@Accept			json
+//	@Produce		json
+//	@Param			body	body		object	true	"the sender's own format"
+//	@Success		200		{object}	helper.Response
+//	@Failure		400		{object}	helper.Response	"the request can't be read: a missing or invalid field or parameter (message says which)"
+//	@Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+//	@Router			/v1/telegram/webhook [post]
 func (q *telegramController) V1WebhookReceive(c fiber.Ctx) error {
 	ctx := c.Context()
 	ctxt := "TelegramController-V1WebhookReceive"

@@ -278,12 +278,17 @@ func (q *UserFilter) WithUrlValues(urlValues url.Values) *UserFilter {
 }
 
 type SignUp struct {
-	Name           string `json:"name"`
-	Username       string `json:"username"`
-	MobilePhone    string `json:"mobile_phone"`
-	Base64Password string `json:"password"`
+	// full name
+	Name string `json:"name" example:"Rina Wulandari"`
+	// unique, lowercased
+	Username string `json:"username" example:"rina"`
+	// any Indonesian format; stored as E.164
+	MobilePhone string `json:"mobile_phone" example:"081234567890"`
+	// base64 of the password
+	Base64Password string `json:"password" example:"cmFoYXNpYTEyMw=="`
 	Password       string `json:"-"`
-	ReferralCode   string `json:"referral_code"`
+	// optional: the code of the buyer who invited them
+	ReferralCode string `json:"referral_code" example:"R0000001"`
 }
 
 func (q *SignUp) Validate() error {
@@ -317,8 +322,10 @@ func (q *SignUp) Validate() error {
 }
 
 type SignInRequest struct {
-	Login          string `json:"login"`
-	Base64Password string `json:"password"`
+	// username or mobile phone
+	Login string `json:"login" example:"rina"`
+	// base64 of the password
+	Base64Password string `json:"password" example:"cmFoYXNpYTEyMw=="`
 	Password       string `json:"-"`
 }
 
@@ -369,17 +376,24 @@ const (
 // Link opens it with the code: a wa.me link with a message holding it, or the bot's t.me link starting with it.
 // Whatsapp is Link too, for the apps from before Channel.
 type WhatsappCode struct {
-	Code      string   `json:"code"`
-	Challenge string   `json:"challenge"`
-	Channel   string   `json:"channel"`
-	Link      string   `json:"link"`
-	Whatsapp  string   `json:"whatsapp"`
-	ExpiredAt NanoTime `json:"expired_at"`
+	// the 6-digit code the user sends
+	Code string `json:"code" example:"483920"`
+	// secret to poll with until expired_at
+	Challenge string `json:"challenge" example:"b1946ac92492d2347c6235b4d2611184"`
+	// whatsapp or telegram
+	Channel string `json:"channel" example:"whatsapp"`
+	// opens the chat with the code typed in
+	Link string `json:"link" example:"https://wa.me/6281100000000?text=483920"`
+	// the same as link, for older apps
+	Whatsapp string `json:"whatsapp" example:"https://wa.me/6281100000000?text=483920"`
+	// when the code stops working
+	ExpiredAt NanoTime `json:"expired_at" example:"2026-12-20T03:10:00Z"`
 }
 
 // WhatsappCodeRequest asks for a code to send from the account's WhatsApp, for login.
 type WhatsappCodeRequest struct {
-	Login string `json:"login"`
+	// username or mobile phone
+	Login string `json:"login" example:"rina"`
 }
 
 func (q *WhatsappCodeRequest) Validate() error {
@@ -391,8 +405,10 @@ func (q *WhatsappCodeRequest) Validate() error {
 
 // WhatsappCodePoll asks whether the code of challenge arrived from the WhatsApp of login.
 type WhatsappCodePoll struct {
-	Login     string `json:"login"`
-	Challenge string `json:"challenge"`
+	// username or mobile phone
+	Login string `json:"login" example:"rina"`
+	// from the code request
+	Challenge string `json:"challenge" example:"b1946ac92492d2347c6235b4d2611184"`
 }
 
 func (q *WhatsappCodePoll) Validate() error {
@@ -407,9 +423,12 @@ func (q *WhatsappCodePoll) Validate() error {
 
 // PasswordReset sets a new password once the code of challenge arrived; password is base64 like sign-in's.
 type PasswordReset struct {
-	Login          string `json:"login"`
-	Challenge      string `json:"challenge"`
-	Base64Password string `json:"password"`
+	// username or mobile phone
+	Login string `json:"login" example:"rina"`
+	// from password_reset
+	Challenge string `json:"challenge" example:"b1946ac92492d2347c6235b4d2611184"`
+	// base64 of the new password, at least 8 characters
+	Base64Password string `json:"password" example:"YmFydTEyMzQ1Ng=="`
 	Password       string `json:"-"`
 }
 
@@ -433,8 +452,10 @@ func (q *PasswordReset) Validate() (err error) {
 }
 
 type SignInResponse struct {
-	IDToken   string   `json:"id_token"`
-	ExpiredAt NanoTime `json:"expired_at"`
+	// the JWT: send it as Authorization: Bearer <id_token>
+	IDToken string `json:"id_token" example:"eyJhbGciOiJSUzI1NiIs..."`
+	// when the token stops working
+	ExpiredAt NanoTime `json:"expired_at" example:"2026-12-21T03:00:00Z"`
 	User      *User    `json:"user"`
 }
 
@@ -496,8 +517,10 @@ func (q *UserAccount) Validate(passwordRequired, addressRequired bool) error {
 // MobilePhoneChange asks to change the signed-in user's mobile phone to MobilePhone (normalized to E.164 like
 // sign-up's), with the current password, base64 like sign-in's.
 type MobilePhoneChange struct {
-	MobilePhone           string `json:"mobile_phone"`
-	Base64CurrentPassword string `json:"current_password"`
+	// the new number, any Indonesian format
+	MobilePhone string `json:"mobile_phone" example:"081298765432"`
+	// base64 of the current password
+	Base64CurrentPassword string `json:"current_password" example:"cmFoYXNpYTEyMw=="`
 	CurrentPassword       string `json:"-"`
 }
 
@@ -524,7 +547,8 @@ func (q *MobilePhoneChange) Validate() (err error) {
 
 // MobilePhoneConfirmation asks whether the code of challenge arrived from the signed-in buyer's WhatsApp.
 type MobilePhoneConfirmation struct {
-	Challenge string `json:"challenge"`
+	// from the code request
+	Challenge string `json:"challenge" example:"b1946ac92492d2347c6235b4d2611184"`
 }
 
 func (q *MobilePhoneConfirmation) Validate() error {
@@ -547,12 +571,18 @@ const MinPasswordLength = 8
 
 // SellerAccount is a seller owner's request to create or edit a seller account.
 type SellerAccount struct {
-	Name           string `json:"name"`
-	Username       string `json:"username"`
-	MobilePhone    string `json:"mobile_phone"`
-	UserLevel      string `json:"user_level"`
-	Photo          string `json:"photo"`
-	Base64Password string `json:"password"`
+	// full name
+	Name string `json:"name" example:"Budi Santoso"`
+	// unique, lowercased
+	Username string `json:"username" example:"budi"`
+	// any Indonesian format
+	MobilePhone string `json:"mobile_phone" example:"081311112222"`
+	// owner or staff
+	UserLevel string `json:"user_level" example:"staff"`
+	// file name uploaded with POST /v1/seller/photos/users
+	Photo string `json:"photo" example:"6f1c0b1e-9d1a-4c1e-9a43-3f1f1a0b2c3d.webp"`
+	// base64 of the password (create only)
+	Base64Password string `json:"password" example:"cmFoYXNpYTEyMw=="`
 	Password       string `json:"-"`
 }
 
@@ -601,10 +631,12 @@ func (q *SellerAccount) Validate(creating bool) error {
 
 // PasswordChange is a seller owner's request to set a seller's password.
 type PasswordChange struct {
-	Base64CurrentPassword string `json:"current_password"`
+	// base64 of the current password (own password only)
+	Base64CurrentPassword string `json:"current_password" example:"cmFoYXNpYTEyMw=="`
 	CurrentPassword       string `json:"-"`
-	Base64NewPassword     string `json:"new_password"`
-	NewPassword           string `json:"-"`
+	// base64 of the new password
+	Base64NewPassword string `json:"new_password" example:"YmFydTEyMzQ1Ng=="`
+	NewPassword       string `json:"-"`
 }
 
 func (q *PasswordChange) Validate(includeCurrentPassword bool) (err error) {
@@ -630,7 +662,8 @@ func (q *PasswordChange) Validate(includeCurrentPassword bool) (err error) {
 
 // AccountDeletion is a signed-in buyer's request to delete their account, confirmed with their password (base64).
 type AccountDeletion struct {
-	Base64Password string `json:"password"`
+	// base64 of the password
+	Base64Password string `json:"password" example:"cmFoYXNpYTEyMw=="`
 	Password       string `json:"-"`
 }
 
@@ -646,7 +679,8 @@ func (q *AccountDeletion) Validate() (err error) {
 
 // Deactivation is a request to deactivate an account.
 type Deactivation struct {
-	Reason string `json:"reason"`
+	// why the account is deactivated
+	Reason string `json:"reason" example:"Penipuan pembayaran"`
 }
 
 func (q *Deactivation) Validate() error {
@@ -659,9 +693,12 @@ func (q *Deactivation) Validate() error {
 // UserProfile is what a signed-in seller or buyer edits of their own account (PUT .../users/me): the mobile phone
 // and the password have endpoints of their own. An empty photo keeps the current one.
 type UserProfile struct {
-	Name     string `json:"name"`
-	Username string `json:"username"`
-	Photo    string `json:"photo"`
+	// full name
+	Name string `json:"name" example:"Rina Wulandari"`
+	// unique, lowercased
+	Username string `json:"username" example:"rina"`
+	// file name uploaded with POST .../photos/users
+	Photo string `json:"photo" example:"6f1c0b1e-9d1a-4c1e-9a43-3f1f1a0b2c3d.webp"`
 }
 
 func (q *UserProfile) Validate() error {

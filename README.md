@@ -2,6 +2,14 @@
 
 The backend of laukpauk: the API of the buyer app ([laukpauk-mobile](https://github.com/roysitumorang/laukpauk-mobile)) and the seller app ([laukpauk-seller](https://github.com/roysitumorang/laukpauk-seller)), with its scheduled jobs. The endpoints the buyer app calls are listed in [ENDPOINTS.md](ENDPOINTS.md).
 
+## Start here
+
+New to the project? Read these first:
+
+1. **The API, route by route:** Swagger. Run the backend with `ENV=development` and open `http://localhost:<PORT>/swagger/index.html`. Its introduction explains the words used throughout (order, variant, code, gateway, …), signing in, the response envelope and paging. Every route has a description, its parameters, its request and response models and its errors. The files are `docs/swagger.json` and `docs/swagger.yaml`; after changing a handler's `// @...` comments, regenerate them with `make doc` (needs `go install github.com/swaggo/swag/cmd/swag@v1.16.6`).
+2. **The buyer's journey:** [BUYER_FLOW.md](https://github.com/roysitumorang/laukpauk-mobile/blob/dev/docs/BUYER_FLOW.md) in the Android repository. It covers sign-up to a received order, screen by screen, with the calls each screen makes.
+3. **What the Android app sends and reads:** [ENDPOINTS.md](ENDPOINTS.md), call by call with examples.
+
 ## Requirements
 
 | What | Version | For |

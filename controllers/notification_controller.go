@@ -63,6 +63,21 @@ func (q *notificationController) Mount(r fiber.Router) {
 		Get("/:id", q.V1BuyerShow)
 }
 
+// @Summary		List notifications
+// @Description	The seller's own inbox (order events), newest first; `unread=true` for unread ones.
+// @Tags			Seller: Notifications
+// @Produce		json
+// @Security		BearerAuth
+// @Param			before_id	query		string	false	"cursor: the id of the last row already shown; use data.links.next rather than building it"
+// @Param			limit		query		integer	false	"rows per page, 1–100 (default 10)"
+// @Param			page		query		integer	false	"page number, from 1 (default 1)"
+// @Param			q			query		string	false	"search keyword"
+// @Param			sort_by		query		string	false	"field:direction, e.g. id:desc (repeatable)"
+// @Param			unread		query		boolean	false	"true: unread ones only"
+// @Success		200			{object}	helper.Response{data=models.Pagination{rows=[]models.Notification}}
+// @Failure		401			{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		422			{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/notifications [get]
 func (q *notificationController) V1SellerIndex(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "NotificationController-V1SellerIndex"
@@ -95,6 +110,23 @@ func (q *notificationController) V1SellerIndex(c fiber.Ctx) (err error) {
 
 // V1SellerOutbox lists the notifications sellers write to buyers, drafts included.
 // status=draft or status=queued narrows the list.
+//
+//	@Summary		Notifications to buyers
+//	@Description	The notifications sellers write to buyers, drafts included; `status` draft or queued narrows it.
+//	@Tags			Seller: Notifications
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			before_id	query		string	false	"cursor: the id of the last row already shown; use data.links.next rather than building it"
+//	@Param			limit		query		integer	false	"rows per page, 1–100 (default 10)"
+//	@Param			page		query		integer	false	"page number, from 1 (default 1)"
+//	@Param			q			query		string	false	"search keyword"
+//	@Param			sort_by		query		string	false	"field:direction, e.g. id:desc (repeatable)"
+//	@Param			status		query		string	false	"only this status"
+//	@Param			unread		query		boolean	false	"true: unread ones only"
+//	@Success		200			{object}	helper.Response{data=models.Pagination{rows=[]models.Notification}}
+//	@Failure		401			{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Failure		422			{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+//	@Router			/v1/seller/notifications/outbox [get]
 func (q *notificationController) V1SellerOutbox(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "NotificationController-V1SellerOutbox"
@@ -156,6 +188,19 @@ func (q *notificationController) V1SellerOutbox(c fiber.Ctx) (err error) {
 }
 
 // V1SellerCreate saves a draft notification to a buyer. It is sent by PUT /:id/send.
+//
+//	@Summary		Add a notification
+//	@Description	A notification to buyers starts as a draft: `subject`, `body`, an optional `photo` and `link`, and the
+//	@Description	recipients (all buyers or chosen ones). Send it with `PUT .../send`.
+//	@Tags			Seller: Notifications
+//	@Accept			json
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			body	body		models.Notification	true	"the request"
+//	@Success		201		{object}	helper.Response{data=models.Notification}
+//	@Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+//	@Router			/v1/seller/notifications [post]
 func (q *notificationController) V1SellerCreate(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "NotificationController-V1SellerCreate"
@@ -294,6 +339,17 @@ func (q *notificationController) V1SellerCreate(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
+// @Summary		Show a notification
+// @Description	One notification.
+// @Tags			Seller: Notifications
+// @Produce		json
+// @Security		BearerAuth
+// @Param			id	path		string	true	"the record's id (uuid)"
+// @Success		200	{object}	helper.Response{data=models.Notification}
+// @Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		404	{object}	helper.Response	"not found"
+// @Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/notifications/{id} [get]
 func (q *notificationController) V1SellerShow(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "NotificationController-V1SellerShow"
@@ -341,6 +397,22 @@ func (q *notificationController) V1SellerShow(c fiber.Ctx) (err error) {
 }
 
 // V1SellerUpdate changes a draft's recipient, subject and body.
+//
+//	@Summary		Edit a notification
+//	@Description	A notification to buyers starts as a draft: `subject`, `body`, an optional `photo` and `link`, and the
+//	@Description	recipients (all buyers or chosen ones). Send it with `PUT .../send`. The whole record is sent.
+//	@Tags			Seller: Notifications
+//	@Accept			json
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			id		path		string				true	"the record's id (uuid)"
+//	@Param			body	body		models.Notification	true	"the request"
+//	@Success		200		{object}	helper.Response{data=models.Notification}
+//	@Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Failure		404		{object}	helper.Response	"not found"
+//	@Failure		409		{object}	helper.Response	"conflicts with existing data (message says which)"
+//	@Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+//	@Router			/v1/seller/notifications/{id} [put]
 func (q *notificationController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "NotificationController-V1SellerUpdate"
@@ -512,6 +584,20 @@ func (q *notificationController) V1SellerUpdate(c fiber.Ctx) (err error) {
 }
 
 // V1SellerSend queues a draft and hands it to the notification consumer, which pushes it to the buyer's devices.
+//
+//	@Summary		Send a draft
+//	@Description	Queues a draft notification: the background job pushes it to the buyers' devices and puts it in their inboxes.
+//	@Description	Sent once (409 again).
+//	@Tags			Seller: Notifications
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			id	path		string	true	"the record's id (uuid)"
+//	@Success		200	{object}	helper.Response{data=models.Notification}
+//	@Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Failure		404	{object}	helper.Response	"not found"
+//	@Failure		409	{object}	helper.Response	"already sent"
+//	@Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+//	@Router			/v1/seller/notifications/{id}/send [put]
 func (q *notificationController) V1SellerSend(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "NotificationController-V1SellerSend"
@@ -586,6 +672,19 @@ func (q *notificationController) V1SellerSend(c fiber.Ctx) (err error) {
 }
 
 // V1SellerDelete removes a draft and its photo.
+//
+//	@Summary		Delete a notification
+//	@Description	Only drafts can be deleted.
+//	@Tags			Seller: Notifications
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			id	path	string	true	"the record's id (uuid)"
+//	@Success		204	"No Content"
+//	@Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Failure		404	{object}	helper.Response	"not found"
+//	@Failure		409	{object}	helper.Response	"conflicts with existing data (message says which)"
+//	@Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+//	@Router			/v1/seller/notifications/{id} [delete]
 func (q *notificationController) V1SellerDelete(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "NotificationController-V1SellerDelete"
@@ -691,6 +790,17 @@ func (q *notificationController) V1SellerDelete(c fiber.Ctx) (err error) {
 		SendStatus(c)
 }
 
+// @Summary		Mark one read
+// @Description	Marks one of the seller's own notifications read.
+// @Tags			Seller: Notifications
+// @Produce		json
+// @Security		BearerAuth
+// @Param			id	path		string	true	"the record's id (uuid)"
+// @Success		200	{object}	helper.Response{data=models.Notification}
+// @Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		404	{object}	helper.Response	"not found"
+// @Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/notifications/{id}/read [post]
 func (q *notificationController) V1SellerRead(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "NotificationController-V1SellerRead"
@@ -758,6 +868,21 @@ func (q *notificationController) V1SellerRead(c fiber.Ctx) (err error) {
 // V1BuyerIndex lists the buyer's notifications (queued ones: drafts never show), newest first. unread=true leaves
 // the read ones out; notification_type (repeatable) narrows the list. The unread count is the profile's
 // unread_notifications.
+//
+//	@Summary		My notifications
+//	@Description	The buyer's inbox, newest first. `unread=true` leaves the read ones out; `notification_type` (repeatable:
+//	@Description	transaction, voucher, wallet, other) narrows it. The unread count is the profile's `unread_notifications`.
+//	@Tags			Notifications
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			notification_type	query		string	false	"only this type (repeatable)"
+//	@Param			before_id			query		string	false	"cursor: the id of the last row already shown; use data.links.next rather than building it"
+//	@Param			limit				query		integer	false	"rows per page, 1–100 (default 10)"
+//	@Param			unread				query		boolean	false	"true: unread ones only"
+//	@Success		200					{object}	helper.Response{data=models.CursorPage{rows=[]models.Notification}}
+//	@Failure		401					{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Failure		422					{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+//	@Router			/v1/buyer/notifications [get]
 func (q *notificationController) V1BuyerIndex(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "NotificationController-V1BuyerIndex"
@@ -785,6 +910,19 @@ func (q *notificationController) V1BuyerIndex(c fiber.Ctx) (err error) {
 
 // V1BuyerShow returns one of the buyer's notifications and marks it read (taking it off unread_notifications);
 // reading it again changes nothing.
+//
+//	@Summary		Open a notification
+//	@Description	One notification; opening it marks it read (the unread count goes down). Its `link` (e.g.
+//	@Description	`/transactions/<id>`) says what the app opens.
+//	@Tags			Notifications
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			id	path		string	true	"the record's id (uuid)"
+//	@Success		200	{object}	helper.Response{data=models.Notification}
+//	@Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Failure		404	{object}	helper.Response	"not found"
+//	@Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+//	@Router			/v1/buyer/notifications/{id} [get]
 func (q *notificationController) V1BuyerShow(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "NotificationController-V1BuyerShow"
@@ -849,6 +987,17 @@ func (q *notificationController) V1BuyerShow(c fiber.Ctx) (err error) {
 
 // V1ReadAll marks all of the signed-in user's (buyer or seller) notifications read; unread_notifications goes down
 // by as many.
+//
+//	@Summary		Mark all read
+//	@Description	Marks all of the signed-in user's notifications read: `data.read` is how many.
+//	@Tags			Seller: Notifications
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Success		200	{object}	helper.Response{data=models.ReadCount}
+//	@Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+//	@Router			/v1/seller/notifications/read [put]
+//	@Router			/v1/buyer/notifications/read [put]
 func (q *notificationController) V1ReadAll(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "NotificationController-V1ReadAll"

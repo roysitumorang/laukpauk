@@ -66,6 +66,18 @@ func (q *recipeController) Mount(r fiber.Router) {
 		Get("/:id", q.V1BuyerShow)
 }
 
+// @Summary		List recipes
+// @Description	Recipes.
+// @Tags			Seller: Content
+// @Produce		json
+// @Security		BearerAuth
+// @Param			limit	query		integer	false	"rows per page, 1–100 (default 10)"
+// @Param			page	query		integer	false	"page number, from 1 (default 1)"
+// @Param			q		query		string	false	"search keyword"
+// @Success		200		{object}	helper.Response{data=models.Pagination{rows=[]models.Recipe}}
+// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/recipes [get]
 func (q *recipeController) V1SellerIndex(c fiber.Ctx) (err error) {
 	ctxt := "RecipeController-V1SellerIndex"
 	ctx := c.Context()
@@ -95,6 +107,18 @@ func (q *recipeController) V1SellerIndex(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
+// @Summary		Add a recipe
+// @Description	A recipe has a `name`, `photo`, `description` and optional Instagram/Facebook links; add ingredients and steps
+// @Description	with recipe_items and recipe_guides.
+// @Tags			Seller: Content
+// @Accept			json
+// @Produce		json
+// @Security		BearerAuth
+// @Param			body	body		models.Recipe	true	"the request"
+// @Success		201		{object}	helper.Response{data=models.Recipe}
+// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/recipes [post]
 func (q *recipeController) V1SellerCreate(c fiber.Ctx) (err error) {
 	ctxt := "RecipeController-V1SellerCreate"
 	ctx := c.Context()
@@ -247,6 +271,17 @@ func (q *recipeController) V1SellerCreate(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
+// @Summary		Show a recipe
+// @Description	One recipe.
+// @Tags			Seller: Content
+// @Produce		json
+// @Security		BearerAuth
+// @Param			id	path		string	true	"the record's id (uuid)"
+// @Success		200	{object}	helper.Response{data=models.Recipe}
+// @Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		404	{object}	helper.Response	"not found"
+// @Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/recipes/{id} [get]
 func (q *recipeController) V1SellerShow(c fiber.Ctx) (err error) {
 	ctxt := "RecipeController-V1SellerShow"
 	ctx := c.Context()
@@ -303,6 +338,20 @@ func (q *recipeController) V1SellerShow(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
+// @Summary		Edit a recipe
+// @Description	A recipe has a `name`, `photo`, `description` and optional Instagram/Facebook links; add ingredients and steps
+// @Description	with recipe_items and recipe_guides. The whole record is sent.
+// @Tags			Seller: Content
+// @Accept			json
+// @Produce		json
+// @Security		BearerAuth
+// @Param			id		path		string			true	"the record's id (uuid)"
+// @Param			body	body		models.Recipe	true	"the request"
+// @Success		200		{object}	helper.Response{data=models.Recipe}
+// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		404		{object}	helper.Response	"not found"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/recipes/{id} [put]
 func (q *recipeController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	ctxt := "RecipeController-V1SellerUpdate"
 	ctx := c.Context()
@@ -467,6 +516,17 @@ func (q *recipeController) V1SellerUpdate(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
+// @Summary		Delete a recipe
+// @Description	Deletes a recipe (soft delete: it leaves the lists).
+// @Tags			Seller: Content
+// @Produce		json
+// @Security		BearerAuth
+// @Param			id	path	string	true	"the record's id (uuid)"
+// @Success		204	"No Content"
+// @Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		404	{object}	helper.Response	"not found"
+// @Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/recipes/{id} [delete]
 func (q *recipeController) V1SellerDelete(c fiber.Ctx) (err error) {
 	ctxt := "RecipeController-V1SellerDelete"
 	ctx := c.Context()
@@ -534,6 +594,16 @@ func (q *recipeController) V1SellerDelete(c fiber.Ctx) (err error) {
 		SendStatus(c)
 }
 
+// @Summary		Recipes
+// @Description	The recipes (Resep tab).
+// @Tags			Content
+// @Produce		json
+// @Param			limit	query		integer	false	"rows per page, 1–100 (default 10)"
+// @Param			page	query		integer	false	"page number, from 1 (default 1)"
+// @Param			q		query		string	false	"search keyword"
+// @Success		200		{object}	helper.Response{data=models.Pagination{rows=[]models.Recipe}}
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/buyer/recipes [get]
 func (q *recipeController) V1BuyerIndex(c fiber.Ctx) (err error) {
 	ctxt := "RecipeController-V1BuyerIndex"
 	ctx := c.Context()
@@ -563,6 +633,15 @@ func (q *recipeController) V1BuyerIndex(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
+// @Summary		Recipe detail
+// @Description	A recipe with its ingredients (variants to add to the cart) and steps.
+// @Tags			Content
+// @Produce		json
+// @Param			id	path		string	true	"the record's id (uuid)"
+// @Success		200	{object}	helper.Response{data=models.Recipe}
+// @Failure		404	{object}	helper.Response	"not found"
+// @Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/buyer/recipes/{id} [get]
 func (q *recipeController) V1BuyerShow(c fiber.Ctx) (err error) {
 	ctxt := "RecipeController-V1BuyerShow"
 	ctx := c.Context()

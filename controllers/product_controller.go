@@ -85,6 +85,16 @@ func (q *productController) Mount(r fiber.Router) {
 
 // V1BuyerRecentlyViewed lists the active products the signed-in buyer viewed, last viewed first ("Terakhir dilihat");
 // limit: 1 to models.MaxProductHistoryLimit, models.DefaultProductHistoryLimit by default
+//
+//	@Summary		Recently viewed ("Terakhir dilihat")
+//	@Description	The active products the buyer viewed, last viewed first. `limit` 1–30, 10 by default.
+//	@Tags			Products
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Success		200	{object}	helper.Response{data=models.ProductRows}
+//	@Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+//	@Router			/v1/buyer/products/recently_viewed [get]
 func (q *productController) V1BuyerRecentlyViewed(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "ProductController-V1BuyerRecentlyViewed"
@@ -101,6 +111,16 @@ func (q *productController) V1BuyerRecentlyViewed(c fiber.Ctx) (err error) {
 
 // V1BuyerBuyAgain lists the active products the signed-in buyer bought in completed orders, last bought first
 // ("Beli lagi"); limit as V1BuyerRecentlyViewed
+//
+//	@Summary		Buy again ("Beli lagi")
+//	@Description	The active products the buyer bought in completed orders, last bought first. `limit` as recently_viewed.
+//	@Tags			Products
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Success		200	{object}	helper.Response{data=models.ProductRows}
+//	@Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+//	@Router			/v1/buyer/products/buy_again [get]
 func (q *productController) V1BuyerBuyAgain(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "ProductController-V1BuyerBuyAgain"
@@ -117,6 +137,17 @@ func (q *productController) V1BuyerBuyAgain(c fiber.Ctx) (err error) {
 
 // V1BuyerForYou lists "Untuk Anda" for the signed-in buyer (ProductService.FindForYou); limit as
 // V1BuyerRecentlyViewed
+//
+//	@Summary		For you ("Untuk Anda")
+//	@Description	Products picked for the buyer from what they viewed, bought and searched, and what is popular. `limit` as
+//	@Description	recently_viewed.
+//	@Tags			Products
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Success		200	{object}	helper.Response{data=models.ProductRows}
+//	@Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+//	@Router			/v1/buyer/products/for_you [get]
 func (q *productController) V1BuyerForYou(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "ProductController-V1BuyerForYou"
@@ -132,6 +163,16 @@ func (q *productController) V1BuyerForYou(c fiber.Ctx) (err error) {
 }
 
 // V1BuyerClearRecentlyViewed deletes what the signed-in buyer viewed
+//
+//	@Summary		Clear recently viewed
+//	@Description	Forgets every product the buyer viewed.
+//	@Tags			Products
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Success		204	"No Content"
+//	@Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+//	@Router			/v1/buyer/products/recently_viewed [delete]
 func (q *productController) V1BuyerClearRecentlyViewed(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "ProductController-V1BuyerClearRecentlyViewed"
@@ -148,6 +189,18 @@ func (q *productController) V1BuyerClearRecentlyViewed(c fiber.Ctx) (err error) 
 
 // V1BuyerView counts a view of an active product's detail by the signed-in buyer (the app calls it when the detail
 // opens; the detail itself stays public and cached)
+//
+//	@Summary		Count a product view
+//	@Description	Counts that the signed-in buyer opened the product detail: it feeds "Terakhir dilihat" and "Untuk Anda".
+//	@Tags			Products
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			id	path	string	true	"the record's id (uuid)"
+//	@Success		204	"No Content"
+//	@Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Failure		404	{object}	helper.Response	"not found"
+//	@Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+//	@Router			/v1/buyer/products/{id}/views [post]
 func (q *productController) V1BuyerView(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "ProductController-V1BuyerView"
@@ -205,6 +258,21 @@ func productHistoryLimit(c fiber.Ctx) int64 {
 	return min(limit, models.MaxProductHistoryLimit)
 }
 
+// @Summary		List products
+// @Description	All products, out-of-stock ones included; `q` searches, `product_category_id` narrows, pages with
+// @Description	`next_row_no` (`data.next`).
+// @Tags			Seller: Products
+// @Produce		json
+// @Security		BearerAuth
+// @Param			limit				query		integer	false	"rows per page, 1–100 (default 10)"
+// @Param			next_row_no			query		integer	false	"where the next page starts; use data.next rather than building it"
+// @Param			product_category_id	query		string	false	"only this category (uuid)"
+// @Param			q					query		string	false	"search keyword"
+// @Param			sort_by				query		string	false	"field:direction, e.g. id:desc (repeatable)"
+// @Success		200					{object}	helper.Response{data=models.InfiniteScroll{rows=[]models.Product}}
+// @Failure		401					{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		422					{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/products [get]
 func (q *productController) V1SellerIndex(c fiber.Ctx) (err error) {
 	ctxt := "ProductController-V1SellerIndex"
 	ctx := c.Context()
@@ -234,6 +302,19 @@ func (q *productController) V1SellerIndex(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
+// @Summary		Add a product
+// @Description	A product has a unique `name`, a `product_category_id`, a `description`, a `photo` (uploaded for products
+// @Description	first) and `ready_stock`. A new product has no variant yet, so it can't be ready stock until one is added.
+// @Tags			Seller: Products
+// @Accept			json
+// @Produce		json
+// @Security		BearerAuth
+// @Param			body	body		models.Product	true	"the request"
+// @Success		201		{object}	helper.Response{data=models.Product}
+// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		404		{object}	helper.Response	"not found"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/products [post]
 func (q *productController) V1SellerCreate(c fiber.Ctx) (err error) {
 	ctxt := "ProductController-V1SellerCreate"
 	ctx := c.Context()
@@ -454,6 +535,17 @@ func (q *productController) V1SellerCreate(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
+// @Summary		Show a product
+// @Description	One product.
+// @Tags			Seller: Products
+// @Produce		json
+// @Security		BearerAuth
+// @Param			id	path		string	true	"the record's id (uuid)"
+// @Success		200	{object}	helper.Response{data=models.Product}
+// @Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		404	{object}	helper.Response	"not found"
+// @Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/products/{id} [get]
 func (q *productController) V1SellerShow(c fiber.Ctx) (err error) {
 	ctxt := "ProductController-V1SellerShow"
 	ctx := c.Context()
@@ -497,6 +589,21 @@ func (q *productController) V1SellerShow(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
+// @Summary		Edit a product
+// @Description	A product has a unique `name`, a `product_category_id`, a `description`, a `photo` (uploaded for products
+// @Description	first) and `ready_stock`. A new product has no variant yet, so it can't be ready stock until one is added. The
+// @Description	whole record is sent.
+// @Tags			Seller: Products
+// @Accept			json
+// @Produce		json
+// @Security		BearerAuth
+// @Param			id		path		string			true	"the record's id (uuid)"
+// @Param			body	body		models.Product	true	"the request"
+// @Success		200		{object}	helper.Response{data=models.Product}
+// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		404		{object}	helper.Response	"not found"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/products/{id} [put]
 func (q *productController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	ctxt := "ProductController-V1SellerUpdate"
 	ctx := c.Context()
@@ -747,6 +854,17 @@ func (q *productController) V1SellerUpdate(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
+// @Summary		Delete a product
+// @Description	Soft-deletes the product: it leaves every list; orders keep their copies.
+// @Tags			Seller: Products
+// @Produce		json
+// @Security		BearerAuth
+// @Param			id	path	string	true	"the record's id (uuid)"
+// @Success		204	"No Content"
+// @Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		404	{object}	helper.Response	"not found"
+// @Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/products/{id} [delete]
 func (q *productController) V1SellerDelete(c fiber.Ctx) (err error) {
 	ctxt := "ProductController-V1SellerDelete"
 	ctx := c.Context()
@@ -810,6 +928,22 @@ func (q *productController) V1SellerDelete(c fiber.Ctx) (err error) {
 		SendStatus(c)
 }
 
+// @Summary		List or search products
+// @Description	The products a buyer can order now (active, ready stock). `q` searches by relevance, tolerating typos; a
+// @Description	signed-in buyer (optional token) sees familiar products first. `product_category_id` narrows to a category;
+// @Description	`sort_by` one of lowest_selling_price, orders_30_days, hits or id with :asc/:desc. Pages with `next_row_no`:
+// @Description	follow `data.next` until null. Prices for lists are `lowest_selling_price` ("Mulai" in the app).
+// @Tags			Products
+// @Produce		json
+// @Security		BearerAuth
+// @Param			limit				query		integer	false	"rows per page, 1–100 (default 10)"
+// @Param			next_row_no			query		integer	false	"where the next page starts; use data.next rather than building it"
+// @Param			product_category_id	query		string	false	"only this category (uuid)"
+// @Param			q					query		string	false	"search keyword"
+// @Param			sort_by				query		string	false	"field:direction, e.g. id:desc (repeatable)"
+// @Success		200					{object}	helper.Response{data=models.InfiniteScroll{rows=[]models.Product}}
+// @Failure		400					{object}	helper.Response	"the request can't be read: a missing or invalid field or parameter (message says which)"
+// @Router			/v1/buyer/products [get]
 func (q *productController) V1BuyerIndex(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "ProductController-V1BuyerIndex"
@@ -860,6 +994,17 @@ func (q *productController) V1BuyerIndex(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
+// @Summary		Product detail
+// @Description	One product with its variants (each a `stock_unit` and price, promotion prices included), and "Produk Serupa"
+// @Description	(similar products) and "Sering dibeli bersamaan" (bought together). Public and cacheable; the app counts the
+// @Description	view separately with `POST .../views`.
+// @Tags			Products
+// @Produce		json
+// @Param			id	path		string	true	"the record's id (uuid)"
+// @Success		200	{object}	helper.Response{data=models.Product}
+// @Failure		400	{object}	helper.Response	"the request can't be read: a missing or invalid field or parameter (message says which)"
+// @Failure		404	{object}	helper.Response	"not found"
+// @Router			/v1/buyer/products/{id} [get]
 func (q *productController) V1BuyerShow(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "ProductController-V1BuyerShow"
@@ -1068,6 +1213,17 @@ func (q *productController) V1BuyerShow(c fiber.Ctx) (err error) {
 
 // V1BuyerBoughtTogether lists the products often bought with product_ids (comma-separated, at most
 // models.MaxBoughtTogetherProductIDs: the cart's products), best first, without them, as {"rows": [...]}
+//
+//	@Summary		Often bought together
+//	@Description	Products often bought with `product_ids` (the cart's products, comma-separated), best first, without them.
+//	@Description	Shown under the cart.
+//	@Tags			Products
+//	@Produce		json
+//	@Param			product_ids	query		string	false	"comma-separated product ids (the cart's products), at most 20"
+//	@Success		200			{object}	helper.Response{data=models.ProductRows}
+//	@Failure		400			{object}	helper.Response	"the request can't be read: a missing or invalid field or parameter (message says which)"
+//	@Failure		422			{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+//	@Router			/v1/buyer/products/bought_together [get]
 func (q *productController) V1BuyerBoughtTogether(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "ProductController-V1BuyerBoughtTogether"

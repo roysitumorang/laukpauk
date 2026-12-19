@@ -1,0 +1,7 @@
+// swag init reads this file: types the generator can't describe, shown as what their JSON is.
+replace uuid.UUID string
+replace time.Duration string
+replace github.com/roysitumorang/laukpauk/models.Duration string
+replace github.com/roysitumorang/laukpauk/models.NanoTime string
+replace github.com/govalues/decimal.Decimal string
+replace encoding/json.RawMessage object
