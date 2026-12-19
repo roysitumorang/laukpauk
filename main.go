@@ -107,7 +107,6 @@
 // @in							header
 // @name						Authorization
 // @description				"Bearer <id_token>" from sign_in
-//
 package main
 
 import (

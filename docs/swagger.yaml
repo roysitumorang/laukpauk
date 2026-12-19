@@ -2110,6 +2110,20 @@ info:
   title: Laukpauk API
   version: "1.0"
 paths:
+  /hapus-akun:
+    get:
+      description: The HTML page Google Play links to for deleting an account without
+        the app. Served at `/hapus-akun`.
+      produces:
+      - text/html
+      responses:
+        "200":
+          description: an HTML page
+          schema:
+            type: string
+      summary: Account deletion web page
+      tags:
+      - Account
   /v1/buyer/banners:
     get:
       description: The visible banners of the home slider.
@@ -4386,20 +4400,6 @@ paths:
           schema:
             $ref: '#/definitions/helper.Response'
       summary: Ask for a code to delete an account (web page)
-      tags:
-      - Account
-  /v1/buyer/users/hapus-akun:
-    get:
-      description: The HTML page Google Play links to for deleting an account without
-        the app. Served at `/hapus-akun`.
-      produces:
-      - text/html
-      responses:
-        "200":
-          description: an HTML page
-          schema:
-            type: string
-      summary: Account deletion web page
       tags:
       - Account
   /v1/buyer/users/me:
@@ -10890,3 +10890,80 @@ securityDefinitions:
     name: Authorization
     type: apiKey
 swagger: "2.0"
+tags:
+- description: Sign up, sign in, codes sent from WhatsApp, unlocking and password
+    reset (buyers and sellers).
+  name: Auth
+- description: The signed-in user's own profile, password, mobile phone, sign-out
+    and account deletion.
+  name: Account
+- description: A buyer's delivery addresses, and the address search and pin-on-map
+    helpers.
+  name: Addresses
+- description: 'The catalogue as buyers see it: lists, search, detail, and personal
+    lists (recently viewed, buy again, for you).'
+  name: Products
+- description: Product categories as buyers see them.
+  name: Categories
+- description: A buyer's search history.
+  name: Search
+- description: The buyer's cart.
+  name: Cart
+- description: 'What checkout needs: payment channels, delivery schedule, vouchers,
+    promotion codes, gifts and point caps.'
+  name: Checkout
+- description: 'A buyer''s orders: create (checkout), list, detail, cancel, receive
+    and invoice.'
+  name: Orders
+- description: Running product promotions (the Promo tab) and promotion codes.
+  name: Promotions
+- description: Vouchers a buyer can use.
+  name: Vouchers
+- description: A buyer's wallet history and payouts to a bank.
+  name: Wallet
+- description: A buyer's points history.
+  name: Points
+- description: Notifications (the inbox) and the devices that get push messages.
+  name: Notifications
+- description: The home and search screens' banners and sections, and recipes.
+  name: Content
+- description: The shop settings both apps read.
+  name: Settings
+- description: 'Photo upload: upload first, then save the returned filename on the
+    record.'
+  name: Photos
+- description: 'Live updates over Server-Sent Events: order changes and code confirmations.'
+  name: Events
+- description: The shop's numbers for a period.
+  name: 'Seller: Dashboard'
+- description: Process, ship, complete or cancel orders.
+  name: 'Seller: Orders'
+- description: Products and their variants.
+  name: 'Seller: Products'
+- description: Product categories.
+  name: 'Seller: Categories'
+- description: Product promotions and promotion codes.
+  name: 'Seller: Promotions'
+- description: Vouchers.
+  name: 'Seller: Vouchers'
+- description: Gifts given with orders above a minimum purchase.
+  name: 'Seller: Gifts'
+- description: Point rules (earning and spending caps) and buyers' points history.
+  name: 'Seller: Points'
+- description: 'Buyers'' payout requests: approve after transferring, or reject.'
+  name: 'Seller: Payouts'
+- description: Buyer and seller accounts.
+  name: 'Seller: Users'
+- description: Notifications to buyers (draft, then send) and the seller's own inbox.
+  name: 'Seller: Notifications'
+- description: Banners, the home and search screens' sections, and recipes.
+  name: 'Seller: Content'
+- description: Searches that found nothing, and synonyms that fix them.
+  name: 'Seller: Search'
+- description: 'Delivery plans: when orders are delivered.'
+  name: 'Seller: Delivery'
+- description: Shop settings.
+  name: 'Seller: Settings'
+- description: Called by payment gateways, WhatsApp (Meta) and Telegram, never by
+    the apps.
+  name: Webhooks
