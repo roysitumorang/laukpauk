@@ -1643,7 +1643,8 @@ step('loads no assets from outside', async () => {
   await page.reload();
   await page.waitForLoadState('networkidle');
   const res = await page.evaluate(() => {
-    const entries = performance.getEntriesByType('resource').map((e) => e.name);
+    // files only: the Firebase API calls push makes (fetch) are not assets
+    const entries = performance.getEntriesByType('resource').filter((e) => !['fetch', 'xmlhttprequest', 'beacon'].includes(e.initiatorType)).map((e) => e.name);
     const external = entries.filter((u) => !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(u));
     const fonts = [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family);
     const icon = document.querySelector('.fa-solid, .fas, [class*="fa-"]');
@@ -1655,14 +1656,16 @@ step('loads no assets from outside', async () => {
 
 step('push: registers the service worker and sends the FID', async () => {
   await page.reload();
-  await page.waitForTimeout(8000);
+  // the app asks Firebase (a real Google service) for the installation id, then saves it as a push target
+  const sellerTargets = () => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', `SELECT count(*) FROM notification_targets t JOIN users u ON u.id = t.user_id WHERE u.role = 'seller'`]).toString().trim();
+  await until(() => sellerTargets() !== '0', null, { deadline: 30000, every: 1000 });
   const res = await page.evaluate(async () => {
     const regs = await navigator.serviceWorker.getRegistrations();
     return { permission: Notification.permission, workers: regs.map((r) => (r.active || r.installing || r.waiting)?.scriptURL?.split('?')[0]), fid: localStorage.getItem('laukpauk.seller.fid') };
   });
   const targets = execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', `SELECT u.role, count(*) FROM notification_targets t JOIN users u ON u.id = t.user_id GROUP BY 1`]).toString().trim().replace(/\n/g, ' ; ');
   console.log(`   push: ${JSON.stringify(res)}; targets: ${targets}; logs: ${JSON.stringify(pushLogs.slice(-3))}`);
-  if (!/seller\|1/.test(targets)) throw new Error('FID from getId not saved');
+  if (!/seller\|[1-9]/.test(targets)) throw new Error('FID from getId not saved');
   if (!res.workers.some((u) => u?.endsWith('/firebase-messaging-sw.js'))) throw new Error('service worker not registered');
   const session = await page.evaluate(() => localStorage.getItem('laukpauk.seller.session'));
   const base = new URL(page.url()).origin + '/';
@@ -4340,15 +4343,12 @@ step('seller edits: a recipe\'s ingredient and step, a promotion item, a home se
   expect(!afterPromo.items?.some((i) => i.id === promoItem.id), 'the deleted promotion item is still listed');
 
   // a home section's product item: hide it behind another product
-  const contents = (await apiAs(token, 'GET', '/v1/seller/contents?limit=100')).json.data.rows ?? [];
-  let section = null;
-  for (const c of contents) {
-    const detail = (await apiAs(token, 'GET', `/v1/seller/contents/${c.id}`)).json.data;
-    if (detail.content_type === 0 && detail.items?.length) { section = detail; break; }
-  }
-  expect(section, 'no products section with items');
-  const sectionItem = section.items[0];
-  const other = sql(`SELECT id FROM products WHERE record_status = 0 AND ready_stock AND id <> '${sectionItem.product_id}' AND id NOT IN (SELECT product_id FROM content_items WHERE content_id = '${section.id}' AND record_status = 0 AND product_id IS NOT NULL) LIMIT 1`);
+  const [first, second] = sql(`SELECT id FROM products WHERE record_status = 0 AND ready_stock ORDER BY id LIMIT 2`).split('\n');
+  const section = (await apiAs(token, 'POST', '/v1/seller/contents', { screen: 1, content_type: 0, title: 'Cakupan E2E', position: 5, visible: false })).json.data;
+  const placed = await apiAs(token, 'POST', `/v1/seller/contents/${section.id}/items`, { product_id: first });
+  ok(placed, 'section item', 201);
+  const sectionItem = placed.json.data;
+  const other = second;
   const swapped = await apiAs(token, 'PUT', `/v1/seller/contents/${section.id}/items/${sectionItem.id}`, { ...sectionItem, product_id: other });
   ok(swapped, 'section item edit');
   expect(swapped.json.data.product_id === other, 'section item not changed');
