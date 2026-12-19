@@ -100,3 +100,8 @@ for query, q in rows:
     for line in tree(q['plan']):
         print('REPORT:     ' + line)
 print(f'REPORT: {n} queries with a plan problem')
+print('REPORT: --- the 5 queries with the most total time ---')
+for query, q in sorted(queries.items(), key=lambda kv: kv[1]['total'], reverse=True)[:5]:
+    print(f'REPORT: total {q["total"]:.1f} ms, {q["count"]} runs, max {q["max"]:.2f} ms: {query[:600]}')
+    for line in tree(q['plan']):
+        print('REPORT:     ' + line)
