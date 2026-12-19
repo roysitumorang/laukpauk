@@ -59,18 +59,18 @@ func (q *productCategoryController) Mount(r fiber.Router) {
 		Get("", q.V1BuyerIndex)
 }
 
-// @Summary	List categorys
+// @Summary		List categorys
 // @Description	Product categories; `q` searches names.
-// @Tags	Seller: Categories
-// @Produce	json
-// @Security	BearerAuth
-// @Param	limit	query	integer	false	"rows per page, 1–100 (default 10)"
-// @Param	page	query	integer	false	"page number, from 1 (default 1)"
-// @Param	q	query	string	false	"search keyword"
-// @Success	200	{object}	helper.Response{data=models.Pagination{rows=[]models.ProductCategory}}
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/seller/product_categories [get]
+// @Tags			Seller: Categories
+// @Produce		json
+// @Security		BearerAuth
+// @Param			limit	query		integer	false	"rows per page, 1–100 (default 10)"
+// @Param			page	query		integer	false	"page number, from 1 (default 1)"
+// @Param			q		query		string	false	"search keyword"
+// @Success		200		{object}	helper.Response{data=models.Pagination{rows=[]models.ProductCategory}}
+// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/product_categories [get]
 func (q *productCategoryController) V1SellerIndex(c fiber.Ctx) (err error) {
 	ctxt := "ProductCategoryController-V1SellerIndex"
 	ctx := c.Context()
@@ -100,18 +100,18 @@ func (q *productCategoryController) V1SellerIndex(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
-// @Summary	Add a category
+// @Summary		Add a category
 // @Description	A category has a unique `name`, a `description` and a `photo` (uploaded for product_categories first, or the
 // @Description	default photo).
-// @Tags	Seller: Categories
-// @Accept	json
-// @Produce	json
-// @Security	BearerAuth
-// @Param	body	body	models.ProductCategory	true	"the request"
-// @Success	201	{object}	helper.Response{data=models.ProductCategory}
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/seller/product_categories [post]
+// @Tags			Seller: Categories
+// @Accept			json
+// @Produce		json
+// @Security		BearerAuth
+// @Param			body	body		models.ProductCategory	true	"the request"
+// @Success		201		{object}	helper.Response{data=models.ProductCategory}
+// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/product_categories [post]
 func (q *productCategoryController) V1SellerCreate(c fiber.Ctx) (err error) {
 	ctxt := "ProductCategoryController-V1SellerCreate"
 	ctx := c.Context()
@@ -302,17 +302,17 @@ func (q *productCategoryController) V1SellerCreate(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
-// @Summary	Show a category
+// @Summary		Show a category
 // @Description	One category.
-// @Tags	Seller: Categories
-// @Produce	json
-// @Security	BearerAuth
-// @Param	id	path	string	true	"the record's id (uuid)"
-// @Success	200	{object}	helper.Response{data=models.ProductCategory}
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure	404	{object}	helper.Response	"not found"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/seller/product_categories/{id} [get]
+// @Tags			Seller: Categories
+// @Produce		json
+// @Security		BearerAuth
+// @Param			id	path		string	true	"the record's id (uuid)"
+// @Success		200	{object}	helper.Response{data=models.ProductCategory}
+// @Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		404	{object}	helper.Response	"not found"
+// @Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/product_categories/{id} [get]
 func (q *productCategoryController) V1SellerShow(c fiber.Ctx) (err error) {
 	ctxt := "ProductCategoryController-V1SellerShow"
 	ctx := c.Context()
@@ -345,20 +345,20 @@ func (q *productCategoryController) V1SellerShow(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
-// @Summary	Edit a category
+// @Summary		Edit a category
 // @Description	A category has a unique `name`, a `description` and a `photo` (uploaded for product_categories first, or the
 // @Description	default photo). The whole record is sent.
-// @Tags	Seller: Categories
-// @Accept	json
-// @Produce	json
-// @Security	BearerAuth
-// @Param	id	path	string	true	"the record's id (uuid)"
-// @Param	body	body	models.ProductCategory	true	"the request"
-// @Success	200	{object}	helper.Response{data=models.ProductCategory}
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure	404	{object}	helper.Response	"not found"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/seller/product_categories/{id} [put]
+// @Tags			Seller: Categories
+// @Accept			json
+// @Produce		json
+// @Security		BearerAuth
+// @Param			id		path		string					true	"the record's id (uuid)"
+// @Param			body	body		models.ProductCategory	true	"the request"
+// @Success		200		{object}	helper.Response{data=models.ProductCategory}
+// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		404		{object}	helper.Response	"not found"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/product_categories/{id} [put]
 func (q *productCategoryController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	ctxt := "ProductCategoryController-V1SellerUpdate"
 	ctx := c.Context()
@@ -569,17 +569,17 @@ func (q *productCategoryController) V1SellerUpdate(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
-// @Summary	Delete a category
+// @Summary		Delete a category
 // @Description	Refused while active products use it.
-// @Tags	Seller: Categories
-// @Produce	json
-// @Security	BearerAuth
-// @Param	id	path	string	true	"the record's id (uuid)"
-// @Success	204	"No Content"
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure	404	{object}	helper.Response	"not found"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/seller/product_categories/{id} [delete]
+// @Tags			Seller: Categories
+// @Produce		json
+// @Security		BearerAuth
+// @Param			id	path	string	true	"the record's id (uuid)"
+// @Success		204	"No Content"
+// @Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		404	{object}	helper.Response	"not found"
+// @Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/product_categories/{id} [delete]
 func (q *productCategoryController) V1SellerDelete(c fiber.Ctx) (err error) {
 	ctxt := "ProductCategoryController-V1SellerDelete"
 	ctx := c.Context()
@@ -643,16 +643,16 @@ func (q *productCategoryController) V1SellerDelete(c fiber.Ctx) (err error) {
 		SendStatus(c)
 }
 
-// @Summary	List categories
+// @Summary		List categories
 // @Description	The active product categories, for the home row and the category filter.
-// @Tags	Categories
-// @Produce	json
-// @Param	limit	query	integer	false	"rows per page, 1–100 (default 10)"
-// @Param	page	query	integer	false	"page number, from 1 (default 1)"
-// @Param	q	query	string	false	"search keyword"
-// @Success	200	{object}	helper.Response{data=models.Pagination{rows=[]models.ProductCategory}}
-// @Failure	400	{object}	helper.Response	"the request can't be read: a missing or invalid field or parameter (message says which)"
-// @Router	/v1/buyer/product_categories [get]
+// @Tags			Categories
+// @Produce		json
+// @Param			limit	query		integer	false	"rows per page, 1–100 (default 10)"
+// @Param			page	query		integer	false	"page number, from 1 (default 1)"
+// @Param			q		query		string	false	"search keyword"
+// @Success		200		{object}	helper.Response{data=models.Pagination{rows=[]models.ProductCategory}}
+// @Failure		400		{object}	helper.Response	"the request can't be read: a missing or invalid field or parameter (message says which)"
+// @Router			/v1/buyer/product_categories [get]
 func (q *productCategoryController) V1BuyerIndex(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "ProductCategoryController-V1BuyerIndex"

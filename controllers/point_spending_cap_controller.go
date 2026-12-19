@@ -48,19 +48,19 @@ func (q *pointSpendingCapController) Mount(r fiber.Router) {
 		Get("", q.V1BuyerIndex)
 }
 
-// @Summary	List point spending caps
+// @Summary		List point spending caps
 // @Description	The most points an order can spend, by order total.
-// @Tags	Seller: Points
-// @Produce	json
-// @Security	BearerAuth
-// @Param	limit	query	integer	false	"rows per page, 1–100 (default 10)"
-// @Param	page	query	integer	false	"page number, from 1 (default 1)"
-// @Param	q	query	string	false	"search keyword"
-// @Param	sort_by	query	string	false	"field:direction, e.g. id:desc (repeatable)"
-// @Success	200	{object}	helper.Response{data=models.Pagination{rows=[]models.PointSpendingCap}}
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/seller/point_spending_caps [get]
+// @Tags			Seller: Points
+// @Produce		json
+// @Security		BearerAuth
+// @Param			limit	query		integer	false	"rows per page, 1–100 (default 10)"
+// @Param			page	query		integer	false	"page number, from 1 (default 1)"
+// @Param			q		query		string	false	"search keyword"
+// @Param			sort_by	query		string	false	"field:direction, e.g. id:desc (repeatable)"
+// @Success		200		{object}	helper.Response{data=models.Pagination{rows=[]models.PointSpendingCap}}
+// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/point_spending_caps [get]
 func (q *pointSpendingCapController) V1SellerIndex(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "PointSpendingCapController-V1SellerIndex"
@@ -90,17 +90,17 @@ func (q *pointSpendingCapController) V1SellerIndex(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
-// @Summary	Add a point spending cap
+// @Summary		Add a point spending cap
 // @Description	A cap allows `points` on orders from `minimum_purchase` up.
-// @Tags	Seller: Points
-// @Accept	json
-// @Produce	json
-// @Security	BearerAuth
-// @Param	body	body	models.PointSpendingCap	true	"the request"
-// @Success	200	{object}	helper.Response{data=models.PointSpendingCap}
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/seller/point_spending_caps [post]
+// @Tags			Seller: Points
+// @Accept			json
+// @Produce		json
+// @Security		BearerAuth
+// @Param			body	body		models.PointSpendingCap	true	"the request"
+// @Success		200		{object}	helper.Response{data=models.PointSpendingCap}
+// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/point_spending_caps [post]
 func (q *pointSpendingCapController) V1SellerCreate(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "PointSpendingCapController-V1SellerCreate"
@@ -175,17 +175,17 @@ func (q *pointSpendingCapController) V1SellerCreate(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
-// @Summary	Show a point spending cap
+// @Summary		Show a point spending cap
 // @Description	One point spending cap.
-// @Tags	Seller: Points
-// @Produce	json
-// @Security	BearerAuth
-// @Param	id	path	string	true	"the record's id (uuid)"
-// @Success	200	{object}	helper.Response{data=models.PointSpendingCap}
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure	404	{object}	helper.Response	"not found"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/seller/point_spending_caps/{id} [get]
+// @Tags			Seller: Points
+// @Produce		json
+// @Security		BearerAuth
+// @Param			id	path		string	true	"the record's id (uuid)"
+// @Success		200	{object}	helper.Response{data=models.PointSpendingCap}
+// @Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		404	{object}	helper.Response	"not found"
+// @Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/point_spending_caps/{id} [get]
 func (q *pointSpendingCapController) V1SellerShow(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "PointSpendingCapController-V1SellerShow"
@@ -218,19 +218,19 @@ func (q *pointSpendingCapController) V1SellerShow(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
-// @Summary	Edit a point spending cap
+// @Summary		Edit a point spending cap
 // @Description	A cap allows `points` on orders from `minimum_purchase` up. The whole record is sent.
-// @Tags	Seller: Points
-// @Accept	json
-// @Produce	json
-// @Security	BearerAuth
-// @Param	id	path	string	true	"the record's id (uuid)"
-// @Param	body	body	models.PointSpendingCap	true	"the request"
-// @Success	200	{object}	helper.Response{data=models.PointSpendingCap}
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure	404	{object}	helper.Response	"not found"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/seller/point_spending_caps/{id} [put]
+// @Tags			Seller: Points
+// @Accept			json
+// @Produce		json
+// @Security		BearerAuth
+// @Param			id		path		string					true	"the record's id (uuid)"
+// @Param			body	body		models.PointSpendingCap	true	"the request"
+// @Success		200		{object}	helper.Response{data=models.PointSpendingCap}
+// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		404		{object}	helper.Response	"not found"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/point_spending_caps/{id} [put]
 func (q *pointSpendingCapController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "PointSpendingCapController-V1SellerUpdate"
@@ -323,17 +323,17 @@ func (q *pointSpendingCapController) V1SellerUpdate(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
-// @Summary	Delete a point spending cap
+// @Summary		Delete a point spending cap
 // @Description	Deletes a point spending cap (soft delete: it leaves the lists).
-// @Tags	Seller: Points
-// @Produce	json
-// @Security	BearerAuth
-// @Param	id	path	string	true	"the record's id (uuid)"
-// @Success	200	{object}	helper.Response{data=models.PointSpendingCap}
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure	404	{object}	helper.Response	"not found"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/seller/point_spending_caps/{id} [delete]
+// @Tags			Seller: Points
+// @Produce		json
+// @Security		BearerAuth
+// @Param			id	path		string	true	"the record's id (uuid)"
+// @Success		200	{object}	helper.Response{data=models.PointSpendingCap}
+// @Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		404	{object}	helper.Response	"not found"
+// @Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/point_spending_caps/{id} [delete]
 func (q *pointSpendingCapController) V1SellerDelete(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "PointSpendingCapController-V1SellerDelete"
@@ -400,15 +400,15 @@ func (q *pointSpendingCapController) V1SellerDelete(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
-// @Summary	Point spending caps
+// @Summary		Point spending caps
 // @Description	The most points an order can spend, by order total.
-// @Tags	Checkout
-// @Produce	json
-// @Security	BearerAuth
-// @Success	200	{object}	helper.Response{data=[]models.PointSpendingCap}
-// @Failure	400	{object}	helper.Response	"the request can't be read: a missing or invalid field or parameter (message says which)"
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Router	/v1/buyer/point_spending_caps [get]
+// @Tags			Checkout
+// @Produce		json
+// @Security		BearerAuth
+// @Success		200	{object}	helper.Response{data=[]models.PointSpendingCap}
+// @Failure		400	{object}	helper.Response	"the request can't be read: a missing or invalid field or parameter (message says which)"
+// @Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Router			/v1/buyer/point_spending_caps [get]
 func (q *pointSpendingCapController) V1BuyerIndex(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "PointSpendingCapController-V1BuyerIndex"

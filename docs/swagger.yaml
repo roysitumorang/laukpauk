@@ -44,6 +44,8 @@ definitions:
   models.AccountDeletion:
     properties:
       password:
+        description: base64 of the password
+        example: cmFoYXNpYTEyMw==
         type: string
     type: object
   models.Banner:
@@ -362,6 +364,8 @@ definitions:
   models.Deactivation:
     properties:
       reason:
+        description: why the account is deactivated
+        example: Penipuan pembayaran
         type: string
     type: object
   models.DeliveryAddress:
@@ -515,13 +519,19 @@ definitions:
   models.MobilePhoneChange:
     properties:
       current_password:
+        description: base64 of the current password
+        example: cmFoYXNpYTEyMw==
         type: string
       mobile_phone:
+        description: the new number, any Indonesian format
+        example: "081298765432"
         type: string
     type: object
   models.MobilePhoneConfirmation:
     properties:
       challenge:
+        description: from the code request
+        example: b1946ac92492d2347c6235b4d2611184
         type: string
     type: object
   models.Notification:
@@ -641,17 +651,27 @@ definitions:
   models.PasswordChange:
     properties:
       current_password:
+        description: base64 of the current password (own password only)
+        example: cmFoYXNpYTEyMw==
         type: string
       new_password:
+        description: base64 of the new password
+        example: YmFydTEyMzQ1Ng==
         type: string
     type: object
   models.PasswordReset:
     properties:
       challenge:
+        description: from password_reset
+        example: b1946ac92492d2347c6235b4d2611184
         type: string
       login:
+        description: username or mobile phone
+        example: rina
         type: string
       password:
+        description: base64 of the new password, at least 8 characters
+        example: YmFydTEyMzQ1Ng==
         type: string
     type: object
   models.PaymentChannel:
@@ -749,24 +769,38 @@ definitions:
   models.PayoutApproval:
     properties:
       transfer_reference:
+        description: the bank's reference of the transfer
+        example: TRF2612200001
         type: string
     type: object
   models.PayoutRejection:
     properties:
       rejection_reason:
+        description: why; the amount goes back to the wallet
+        example: Nomor rekening tidak cocok
         type: string
     type: object
   models.PayoutRequest:
     properties:
       amount:
+        description: rupiah, at least the setting's minimum_payout_amount
+        example: 50000
         type: integer
       bank_account_holder:
+        description: name on the account
+        example: Rina Wulandari
         type: string
       bank_account_number:
+        description: digits only
+        example: "1234567890"
         type: string
       bank_name:
+        description: bank
+        example: BCA
         type: string
       note:
+        description: optional
+        example: ""
         type: string
     type: object
   models.PayoutStatus:
@@ -1389,16 +1423,28 @@ definitions:
   models.SellerAccount:
     properties:
       mobile_phone:
+        description: any Indonesian format
+        example: "081311112222"
         type: string
       name:
+        description: full name
+        example: Budi Santoso
         type: string
       password:
+        description: base64 of the password (create only)
+        example: cmFoYXNpYTEyMw==
         type: string
       photo:
+        description: file name uploaded with POST /v1/seller/photos/users
+        example: 6f1c0b1e-9d1a-4c1e-9a43-3f1f1a0b2c3d.webp
         type: string
       user_level:
+        description: owner or staff
+        example: staff
         type: string
       username:
+        description: unique, lowercased
+        example: budi
         type: string
     type: object
   models.Setting:
@@ -1489,15 +1535,23 @@ definitions:
   models.SignInRequest:
     properties:
       login:
+        description: username or mobile phone
+        example: rina
         type: string
       password:
+        description: base64 of the password
+        example: cmFoYXNpYTEyMw==
         type: string
     type: object
   models.SignInResponse:
     properties:
       expired_at:
+        description: when the token stops working
+        example: "2026-12-21T03:00:00Z"
         type: string
       id_token:
+        description: 'the JWT: send it as Authorization: Bearer <id_token>'
+        example: eyJhbGciOiJSUzI1NiIs...
         type: string
       user:
         $ref: '#/definitions/models.User'
@@ -1505,14 +1559,24 @@ definitions:
   models.SignUp:
     properties:
       mobile_phone:
+        description: any Indonesian format; stored as E.164
+        example: "081234567890"
         type: string
       name:
+        description: full name
+        example: Rina Wulandari
         type: string
       password:
+        description: base64 of the password
+        example: cmFoYXNpYTEyMw==
         type: string
       referral_code:
+        description: 'optional: the code of the buyer who invited them'
+        example: R0000001
         type: string
       username:
+        description: unique, lowercased
+        example: rina
         type: string
     type: object
   models.StatisticFigures:
@@ -1745,6 +1809,8 @@ definitions:
   models.TransactionCancellation:
     properties:
       reason:
+        description: required when the order is paid
+        example: Salah pilih alamat
         type: string
     type: object
   models.TransactionItem:
@@ -1804,15 +1870,23 @@ definitions:
   models.TransactionItemRevision:
     properties:
       id:
+        description: the order item's id
+        example: 01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
       quantity:
+        description: the quantity actually sent, not above the ordered one
+        example: 1
         type: integer
       revision_note:
+        description: why it changed
+        example: Stok habis
         type: string
     type: object
   models.TransactionReceipt:
     properties:
       complaint:
+        description: 'optional: what was wrong; keeps the order open for the shop'
+        example: Bayamnya layu
         type: string
     type: object
   models.TransactionRevision:
@@ -1825,6 +1899,8 @@ definitions:
   models.TransactionShipment:
     properties:
       delivery_actual_cost:
+        description: what the delivery really cost, rupiah
+        example: 12000
         type: integer
     type: object
   models.TransactionStatus:
@@ -1904,10 +1980,16 @@ definitions:
   models.UserProfile:
     properties:
       name:
+        description: full name
+        example: Rina Wulandari
         type: string
       photo:
+        description: file name uploaded with POST .../photos/users
+        example: 6f1c0b1e-9d1a-4c1e-9a43-3f1f1a0b2c3d.webp
         type: string
       username:
+        description: unique, lowercased
+        example: rina
         type: string
     type: object
   models.Voucher:
@@ -2053,28 +2135,46 @@ definitions:
   models.WhatsappCode:
     properties:
       challenge:
+        description: secret to poll with until expired_at
+        example: b1946ac92492d2347c6235b4d2611184
         type: string
       channel:
+        description: whatsapp or telegram
+        example: whatsapp
         type: string
       code:
+        description: the 6-digit code the user sends
+        example: "483920"
         type: string
       expired_at:
+        description: when the code stops working
+        example: "2026-12-20T03:10:00Z"
         type: string
       link:
+        description: opens the chat with the code typed in
+        example: https://wa.me/6281100000000?text=483920
         type: string
       whatsapp:
+        description: the same as link, for older apps
+        example: https://wa.me/6281100000000?text=483920
         type: string
     type: object
   models.WhatsappCodePoll:
     properties:
       challenge:
+        description: from the code request
+        example: b1946ac92492d2347c6235b4d2611184
         type: string
       login:
+        description: username or mobile phone
+        example: rina
         type: string
     type: object
   models.WhatsappCodeRequest:
     properties:
       login:
+        description: username or mobile phone
+        example: rina
         type: string
     type: object
 info:
@@ -2756,8 +2856,8 @@ paths:
       consumes:
       - application/json
       description: |-
-        Saves the device's Firebase installation id (`firebase_installation_id`) so pushes reach it. Call after
-        signing in and whenever Firebase gives a new id.
+        Saves the device's Firebase installation id (`fid`) so pushes reach it. Call after signing in and whenever
+        Firebase gives a new id.
       parameters:
       - description: the request
         in: body
@@ -2796,7 +2896,7 @@ paths:
       description: Removes the device by its Firebase installation id, before signing
         out.
       parameters:
-      - description: the record's id (uuid)
+      - description: the device's Firebase installation id (fid)
         in: path
         name: id
         required: true
@@ -6317,8 +6417,8 @@ paths:
     post:
       consumes:
       - application/json
-      description: 'Registers the browser for push: its Firebase installation id.
-        Call after signing in.'
+      description: Saves the browser's Firebase installation id (`fid`) so pushes
+        reach it. Call after signing in.
       parameters:
       - description: the request
         in: body
@@ -6349,7 +6449,7 @@ paths:
             $ref: '#/definitions/helper.Response'
       security:
       - BearerAuth: []
-      summary: Add a push target
+      summary: Register this browser for push
       tags:
       - 'Seller: Notifications'
   /v1/seller/notification_targets/{id}:
@@ -6357,7 +6457,7 @@ paths:
       description: Removes the browser by its Firebase installation id, before signing
         out.
       parameters:
-      - description: the record's id (uuid)
+      - description: the browser's Firebase installation id (fid)
         in: path
         name: id
         required: true
@@ -6378,7 +6478,7 @@ paths:
             $ref: '#/definitions/helper.Response'
       security:
       - BearerAuth: []
-      summary: Delete a push target
+      summary: Stop push to this browser
       tags:
       - 'Seller: Notifications'
   /v1/seller/notifications:

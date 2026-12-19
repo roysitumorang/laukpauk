@@ -53,30 +53,30 @@ func (q *eventController) Mount(r fiber.Router) {
 // V1BuyerTicket answers a ticket that opens one GET /v1/buyer/events of the signed-in buyer within a minute: an
 // EventSource can't send the JWT, and a JWT in a URL would end up in logs.
 //
-//	@Summary	A ticket for the buyer's event stream
+//	@Summary		A ticket for the buyer's event stream
 //	@Description	A one-time ticket that opens `GET /v1/buyer/events` within a minute: a browser EventSource can't send the JWT,
 //	@Description	and a JWT in a URL would end up in logs.
-//	@Tags	Events
-//	@Produce	json
-//	@Security	BearerAuth
-//	@Success	201	{object}	helper.Response{data=models.EventTicket}
-//	@Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-//	@Router	/v1/buyer/events/ticket [post]
+//	@Tags			Events
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Success		201	{object}	helper.Response{data=models.EventTicket}
+//	@Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Router			/v1/buyer/events/ticket [post]
 func (q *eventController) V1BuyerTicket(c fiber.Ctx) error {
 	return q.ticket(c, models.RoleBuyer)
 }
 
 // V1SellerTicket answers a ticket that opens one GET /v1/seller/events of the signed-in seller within a minute.
 //
-//	@Summary	A ticket for the seller's event stream
+//	@Summary		A ticket for the seller's event stream
 //	@Description	A one-time ticket that opens `GET /v1/seller/events` within a minute: a browser EventSource can't send the
 //	@Description	JWT, and a JWT in a URL would end up in logs.
-//	@Tags	Events
-//	@Produce	json
-//	@Security	BearerAuth
-//	@Success	201	{object}	helper.Response{data=models.EventTicket}
-//	@Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-//	@Router	/v1/seller/events/ticket [post]
+//	@Tags			Events
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Success		201	{object}	helper.Response{data=models.EventTicket}
+//	@Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Router			/v1/seller/events/ticket [post]
 func (q *eventController) V1SellerTicket(c fiber.Ctx) error {
 	return q.ticket(c, models.RoleSeller)
 }
@@ -86,17 +86,17 @@ func (q *eventController) V1SellerTicket(c fiber.Ctx) error {
 // a new one is needed to reconnect. The stream ends after 30 minutes, or when the server stops: open another.
 // 401: the ticket is unknown, expired or used; 429: the buyer has 5 streams open already.
 //
-//	@Summary	The buyer's live events
+//	@Summary		The buyer's live events
 //	@Description	Server-Sent Events: event `transaction` (data `models.TransactionEventData`: the order id, what happened, the
 //	@Description	new unread count) whenever one of the buyer's orders changes, so the order screens reload it. Open with
 //	@Description	`ticket`; the stream ends after 30 minutes (open another with a new ticket). 401: the ticket is unknown,
 //	@Description	expired or used; 429: 5 streams already open.
-//	@Tags	Events
-//	@Produce	text/event-stream
-//	@Param	ticket	query	string	true	"from the matching POST .../events/ticket, valid one minute, once"
-//	@Success	200	{string}	string	"event: ..., data: {...}"
-//	@Failure	429	{object}	helper.Response	"5 streams already open"
-//	@Router	/v1/buyer/events [get]
+//	@Tags			Events
+//	@Produce		text/event-stream
+//	@Param			ticket	query		string			true	"from the matching POST .../events/ticket, valid one minute, once"
+//	@Success		200		{string}	string			"event: ..., data: {...}"
+//	@Failure		429		{object}	helper.Response	"5 streams already open"
+//	@Router			/v1/buyer/events [get]
 func (q *eventController) V1BuyerEvents(c fiber.Ctx) error {
 	return q.userEvents(c, models.RoleBuyer)
 }
@@ -105,17 +105,17 @@ func (q *eventController) V1BuyerEvents(c fiber.Ctx) error {
 // paid order, a cancellation request, a receipt, a complaint and so on, as their notifications. Like
 // /v1/buyer/events, with a ticket from POST /v1/seller/events/ticket.
 //
-//	@Summary	The seller's live events
+//	@Summary		The seller's live events
 //	@Description	Server-Sent Events: event `transaction` (data `models.TransactionEventData`: the order id, what happened, the
 //	@Description	new unread count) whenever one of the shop's orders needs attention (paid, cancellation requested, received,
 //	@Description	complained), like its notifications. Open with `ticket`; the stream ends after 30 minutes (open another with a
 //	@Description	new ticket). 401: the ticket is unknown, expired or used; 429: 5 streams already open.
-//	@Tags	Events
-//	@Produce	text/event-stream
-//	@Param	ticket	query	string	true	"from the matching POST .../events/ticket, valid one minute, once"
-//	@Success	200	{string}	string	"event: ..., data: {...}"
-//	@Failure	429	{object}	helper.Response	"5 streams already open"
-//	@Router	/v1/seller/events [get]
+//	@Tags			Events
+//	@Produce		text/event-stream
+//	@Param			ticket	query		string			true	"from the matching POST .../events/ticket, valid one minute, once"
+//	@Success		200		{string}	string			"event: ..., data: {...}"
+//	@Failure		429		{object}	helper.Response	"5 streams already open"
+//	@Router			/v1/seller/events [get]
 func (q *eventController) V1SellerEvents(c fiber.Ctx) error {
 	return q.userEvents(c, models.RoleSeller)
 }
@@ -212,18 +212,18 @@ func eventStream(c fiber.Ctx, subscription *services.EventSubscription, handler 
 // asks its usual check endpoint with the challenge once, which signs in, resets the password and so on. 404: no code
 // has the challenge (none asked, or replaced by a newer one); 429: the code has the most streams open already.
 //
-//	@Summary	Code state stream
+//	@Summary		Code state stream
 //	@Description	Server-Sent Events for the screen showing a code: event `code` with data `{"state": "waiting" | "confirmed" |
 //	@Description	"expired" | "mismatch"}`, at once and on each change; the stream ends after a final state. No sign-in: the
 //	@Description	`challenge`, known only to that screen, is the key. After "confirmed", call the matching poll endpoint once to
 //	@Description	get its result.
-//	@Tags	Events
-//	@Produce	text/event-stream
-//	@Param	challenge	path	string	true	"the challenge from the code request"
-//	@Success	200	{string}	string	"event: ..., data: {...}"
-//	@Failure	404	{object}	helper.Response	"not found"
-//	@Failure	429	{object}	helper.Response	"too many requests"
-//	@Router	/v1/events/codes/{challenge} [get]
+//	@Tags			Events
+//	@Produce		text/event-stream
+//	@Param			challenge	path		string			true	"the challenge from the code request"
+//	@Success		200			{string}	string			"event: ..., data: {...}"
+//	@Failure		404			{object}	helper.Response	"not found"
+//	@Failure		429			{object}	helper.Response	"too many requests"
+//	@Router			/v1/events/codes/{challenge} [get]
 func (q *eventController) V1CodeEvents(c fiber.Ctx) error {
 	ctx := c.Context()
 	ctxt := "EventController-V1CodeEvents"

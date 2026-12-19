@@ -1038,7 +1038,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Saves the device's Firebase installation id (` + "`" + `firebase_installation_id` + "`" + `) so pushes reach it. Call after\nsigning in and whenever Firebase gives a new id.",
+                "description": "Saves the device's Firebase installation id (` + "`" + `fid` + "`" + `) so pushes reach it. Call after signing in and whenever\nFirebase gives a new id.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1112,7 +1112,7 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "the record's id (uuid)",
+                        "description": "the device's Firebase installation id (fid)",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -6556,7 +6556,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Registers the browser for push: its Firebase installation id. Call after signing in.",
+                "description": "Saves the browser's Firebase installation id (` + "`" + `fid` + "`" + `) so pushes reach it. Call after signing in.",
                 "consumes": [
                     "application/json"
                 ],
@@ -6566,7 +6566,7 @@ const docTemplate = `{
                 "tags": [
                     "Seller: Notifications"
                 ],
-                "summary": "Add a push target",
+                "summary": "Register this browser for push",
                 "parameters": [
                     {
                         "description": "the request",
@@ -6626,11 +6626,11 @@ const docTemplate = `{
                 "tags": [
                     "Seller: Notifications"
                 ],
-                "summary": "Delete a push target",
+                "summary": "Stop push to this browser",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "the record's id (uuid)",
+                        "description": "the browser's Firebase installation id (fid)",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -13804,7 +13804,9 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "password": {
-                    "type": "string"
+                    "description": "base64 of the password",
+                    "type": "string",
+                    "example": "cmFoYXNpYTEyMw=="
                 }
             }
         },
@@ -14245,7 +14247,9 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "reason": {
-                    "type": "string"
+                    "description": "why the account is deactivated",
+                    "type": "string",
+                    "example": "Penipuan pembayaran"
                 }
             }
         },
@@ -14475,10 +14479,14 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "current_password": {
-                    "type": "string"
+                    "description": "base64 of the current password",
+                    "type": "string",
+                    "example": "cmFoYXNpYTEyMw=="
                 },
                 "mobile_phone": {
-                    "type": "string"
+                    "description": "the new number, any Indonesian format",
+                    "type": "string",
+                    "example": "081298765432"
                 }
             }
         },
@@ -14486,7 +14494,9 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "challenge": {
-                    "type": "string"
+                    "description": "from the code request",
+                    "type": "string",
+                    "example": "b1946ac92492d2347c6235b4d2611184"
                 }
             }
         },
@@ -14661,10 +14671,14 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "current_password": {
-                    "type": "string"
+                    "description": "base64 of the current password (own password only)",
+                    "type": "string",
+                    "example": "cmFoYXNpYTEyMw=="
                 },
                 "new_password": {
-                    "type": "string"
+                    "description": "base64 of the new password",
+                    "type": "string",
+                    "example": "YmFydTEyMzQ1Ng=="
                 }
             }
         },
@@ -14672,13 +14686,19 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "challenge": {
-                    "type": "string"
+                    "description": "from password_reset",
+                    "type": "string",
+                    "example": "b1946ac92492d2347c6235b4d2611184"
                 },
                 "login": {
-                    "type": "string"
+                    "description": "username or mobile phone",
+                    "type": "string",
+                    "example": "rina"
                 },
                 "password": {
-                    "type": "string"
+                    "description": "base64 of the new password, at least 8 characters",
+                    "type": "string",
+                    "example": "YmFydTEyMzQ1Ng=="
                 }
             }
         },
@@ -14816,7 +14836,9 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "transfer_reference": {
-                    "type": "string"
+                    "description": "the bank's reference of the transfer",
+                    "type": "string",
+                    "example": "TRF2612200001"
                 }
             }
         },
@@ -14824,7 +14846,9 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "rejection_reason": {
-                    "type": "string"
+                    "description": "why; the amount goes back to the wallet",
+                    "type": "string",
+                    "example": "Nomor rekening tidak cocok"
                 }
             }
         },
@@ -14832,19 +14856,29 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "amount": {
-                    "type": "integer"
+                    "description": "rupiah, at least the setting's minimum_payout_amount",
+                    "type": "integer",
+                    "example": 50000
                 },
                 "bank_account_holder": {
-                    "type": "string"
+                    "description": "name on the account",
+                    "type": "string",
+                    "example": "Rina Wulandari"
                 },
                 "bank_account_number": {
-                    "type": "string"
+                    "description": "digits only",
+                    "type": "string",
+                    "example": "1234567890"
                 },
                 "bank_name": {
-                    "type": "string"
+                    "description": "bank",
+                    "type": "string",
+                    "example": "BCA"
                 },
                 "note": {
-                    "type": "string"
+                    "description": "optional",
+                    "type": "string",
+                    "example": ""
                 }
             }
         },
@@ -15762,22 +15796,34 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "mobile_phone": {
-                    "type": "string"
+                    "description": "any Indonesian format",
+                    "type": "string",
+                    "example": "081311112222"
                 },
                 "name": {
-                    "type": "string"
+                    "description": "full name",
+                    "type": "string",
+                    "example": "Budi Santoso"
                 },
                 "password": {
-                    "type": "string"
+                    "description": "base64 of the password (create only)",
+                    "type": "string",
+                    "example": "cmFoYXNpYTEyMw=="
                 },
                 "photo": {
-                    "type": "string"
+                    "description": "file name uploaded with POST /v1/seller/photos/users",
+                    "type": "string",
+                    "example": "6f1c0b1e-9d1a-4c1e-9a43-3f1f1a0b2c3d.webp"
                 },
                 "user_level": {
-                    "type": "string"
+                    "description": "owner or staff",
+                    "type": "string",
+                    "example": "staff"
                 },
                 "username": {
-                    "type": "string"
+                    "description": "unique, lowercased",
+                    "type": "string",
+                    "example": "budi"
                 }
             }
         },
@@ -15905,10 +15951,14 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "login": {
-                    "type": "string"
+                    "description": "username or mobile phone",
+                    "type": "string",
+                    "example": "rina"
                 },
                 "password": {
-                    "type": "string"
+                    "description": "base64 of the password",
+                    "type": "string",
+                    "example": "cmFoYXNpYTEyMw=="
                 }
             }
         },
@@ -15916,10 +15966,14 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "expired_at": {
-                    "type": "string"
+                    "description": "when the token stops working",
+                    "type": "string",
+                    "example": "2026-12-21T03:00:00Z"
                 },
                 "id_token": {
-                    "type": "string"
+                    "description": "the JWT: send it as Authorization: Bearer \u003cid_token\u003e",
+                    "type": "string",
+                    "example": "eyJhbGciOiJSUzI1NiIs..."
                 },
                 "user": {
                     "$ref": "#/definitions/models.User"
@@ -15930,19 +15984,29 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "mobile_phone": {
-                    "type": "string"
+                    "description": "any Indonesian format; stored as E.164",
+                    "type": "string",
+                    "example": "081234567890"
                 },
                 "name": {
-                    "type": "string"
+                    "description": "full name",
+                    "type": "string",
+                    "example": "Rina Wulandari"
                 },
                 "password": {
-                    "type": "string"
+                    "description": "base64 of the password",
+                    "type": "string",
+                    "example": "cmFoYXNpYTEyMw=="
                 },
                 "referral_code": {
-                    "type": "string"
+                    "description": "optional: the code of the buyer who invited them",
+                    "type": "string",
+                    "example": "R0000001"
                 },
                 "username": {
-                    "type": "string"
+                    "description": "unique, lowercased",
+                    "type": "string",
+                    "example": "rina"
                 }
             }
         },
@@ -16265,7 +16329,9 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "reason": {
-                    "type": "string"
+                    "description": "required when the order is paid",
+                    "type": "string",
+                    "example": "Salah pilih alamat"
                 }
             }
         },
@@ -16344,13 +16410,19 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "id": {
-                    "type": "string"
+                    "description": "the order item's id",
+                    "type": "string",
+                    "example": "01a28efa-0d98-7e84-b68f-9db74be11c82"
                 },
                 "quantity": {
-                    "type": "integer"
+                    "description": "the quantity actually sent, not above the ordered one",
+                    "type": "integer",
+                    "example": 1
                 },
                 "revision_note": {
-                    "type": "string"
+                    "description": "why it changed",
+                    "type": "string",
+                    "example": "Stok habis"
                 }
             }
         },
@@ -16358,7 +16430,9 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "complaint": {
-                    "type": "string"
+                    "description": "optional: what was wrong; keeps the order open for the shop",
+                    "type": "string",
+                    "example": "Bayamnya layu"
                 }
             }
         },
@@ -16377,7 +16451,9 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "delivery_actual_cost": {
-                    "type": "integer"
+                    "description": "what the delivery really cost, rupiah",
+                    "type": "integer",
+                    "example": 12000
                 }
             }
         },
@@ -16486,13 +16562,19 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "name": {
-                    "type": "string"
+                    "description": "full name",
+                    "type": "string",
+                    "example": "Rina Wulandari"
                 },
                 "photo": {
-                    "type": "string"
+                    "description": "file name uploaded with POST .../photos/users",
+                    "type": "string",
+                    "example": "6f1c0b1e-9d1a-4c1e-9a43-3f1f1a0b2c3d.webp"
                 },
                 "username": {
-                    "type": "string"
+                    "description": "unique, lowercased",
+                    "type": "string",
+                    "example": "rina"
                 }
             }
         },
@@ -16696,22 +16778,34 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "challenge": {
-                    "type": "string"
+                    "description": "secret to poll with until expired_at",
+                    "type": "string",
+                    "example": "b1946ac92492d2347c6235b4d2611184"
                 },
                 "channel": {
-                    "type": "string"
+                    "description": "whatsapp or telegram",
+                    "type": "string",
+                    "example": "whatsapp"
                 },
                 "code": {
-                    "type": "string"
+                    "description": "the 6-digit code the user sends",
+                    "type": "string",
+                    "example": "483920"
                 },
                 "expired_at": {
-                    "type": "string"
+                    "description": "when the code stops working",
+                    "type": "string",
+                    "example": "2026-12-20T03:10:00Z"
                 },
                 "link": {
-                    "type": "string"
+                    "description": "opens the chat with the code typed in",
+                    "type": "string",
+                    "example": "https://wa.me/6281100000000?text=483920"
                 },
                 "whatsapp": {
-                    "type": "string"
+                    "description": "the same as link, for older apps",
+                    "type": "string",
+                    "example": "https://wa.me/6281100000000?text=483920"
                 }
             }
         },
@@ -16719,10 +16813,14 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "challenge": {
-                    "type": "string"
+                    "description": "from the code request",
+                    "type": "string",
+                    "example": "b1946ac92492d2347c6235b4d2611184"
                 },
                 "login": {
-                    "type": "string"
+                    "description": "username or mobile phone",
+                    "type": "string",
+                    "example": "rina"
                 }
             }
         },
@@ -16730,7 +16828,9 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "login": {
-                    "type": "string"
+                    "description": "username or mobile phone",
+                    "type": "string",
+                    "example": "rina"
                 }
             }
         }

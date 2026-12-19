@@ -54,19 +54,19 @@ func (q *deliveryAddressController) Mount(r fiber.Router) {
 		Delete("/:id", q.V1BuyerDelete)
 }
 
-// @Summary	My addresses
+// @Summary		My addresses
 // @Description	The buyer's delivery addresses, the main one first.
-// @Tags	Addresses
-// @Produce	json
-// @Security	BearerAuth
-// @Param	limit	query	integer	false	"rows per page, 1–100 (default 10)"
-// @Param	page	query	integer	false	"page number, from 1 (default 1)"
-// @Param	q	query	string	false	"search keyword"
-// @Param	sort_by	query	string	false	"field:direction, e.g. id:desc (repeatable)"
-// @Success	200	{object}	helper.Response{data=models.Pagination{rows=[]models.DeliveryAddress}}
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/buyer/delivery_addresses [get]
+// @Tags			Addresses
+// @Produce		json
+// @Security		BearerAuth
+// @Param			limit	query		integer	false	"rows per page, 1–100 (default 10)"
+// @Param			page	query		integer	false	"page number, from 1 (default 1)"
+// @Param			q		query		string	false	"search keyword"
+// @Param			sort_by	query		string	false	"field:direction, e.g. id:desc (repeatable)"
+// @Success		200		{object}	helper.Response{data=models.Pagination{rows=[]models.DeliveryAddress}}
+// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/buyer/delivery_addresses [get]
 func (q *deliveryAddressController) V1BuyerIndex(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "DeliveryAddressController-V1BuyerIndex"
@@ -101,18 +101,18 @@ func (q *deliveryAddressController) V1BuyerIndex(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
-// @Summary	Add an address
+// @Summary		Add an address
 // @Description	Adds an address with its map pin (`destination_latitude`, `destination_longitude`). The distance from the shop
 // @Description	(`distance_km`) is measured by road and sets the delivery cost. `main`: true makes it the main address.
-// @Tags	Addresses
-// @Accept	json
-// @Produce	json
-// @Security	BearerAuth
-// @Param	body	body	models.DeliveryAddress	true	"the request"
-// @Success	201	{object}	helper.Response{data=models.DeliveryAddress}
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/buyer/delivery_addresses [post]
+// @Tags			Addresses
+// @Accept			json
+// @Produce		json
+// @Security		BearerAuth
+// @Param			body	body		models.DeliveryAddress	true	"the request"
+// @Success		201		{object}	helper.Response{data=models.DeliveryAddress}
+// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/buyer/delivery_addresses [post]
 func (q *deliveryAddressController) V1BuyerCreate(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "DeliveryAddressController-V1BuyerCreate"
@@ -250,17 +250,17 @@ func (q *deliveryAddressController) V1BuyerCreate(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
-// @Summary	Show an address
+// @Summary		Show an address
 // @Description	One of the buyer's addresses.
-// @Tags	Addresses
-// @Produce	json
-// @Security	BearerAuth
-// @Param	id	path	string	true	"the record's id (uuid)"
-// @Success	200	{object}	helper.Response{data=models.DeliveryAddress}
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure	404	{object}	helper.Response	"not found"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/buyer/delivery_addresses/{id} [get]
+// @Tags			Addresses
+// @Produce		json
+// @Security		BearerAuth
+// @Param			id	path		string	true	"the record's id (uuid)"
+// @Success		200	{object}	helper.Response{data=models.DeliveryAddress}
+// @Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		404	{object}	helper.Response	"not found"
+// @Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/buyer/delivery_addresses/{id} [get]
 func (q *deliveryAddressController) V1BuyerShow(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "DeliveryAddressController-V1BuyerShow"
@@ -295,19 +295,19 @@ func (q *deliveryAddressController) V1BuyerShow(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
-// @Summary	Edit an address
+// @Summary		Edit an address
 // @Description	Changes an address; a moved pin measures the distance again.
-// @Tags	Addresses
-// @Accept	json
-// @Produce	json
-// @Security	BearerAuth
-// @Param	id	path	string	true	"the record's id (uuid)"
-// @Param	body	body	models.DeliveryAddress	true	"the request"
-// @Success	200	{object}	helper.Response{data=models.DeliveryAddress}
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure	404	{object}	helper.Response	"not found"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/buyer/delivery_addresses/{id} [put]
+// @Tags			Addresses
+// @Accept			json
+// @Produce		json
+// @Security		BearerAuth
+// @Param			id		path		string					true	"the record's id (uuid)"
+// @Param			body	body		models.DeliveryAddress	true	"the request"
+// @Success		200		{object}	helper.Response{data=models.DeliveryAddress}
+// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		404		{object}	helper.Response	"not found"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/buyer/delivery_addresses/{id} [put]
 func (q *deliveryAddressController) V1BuyerUpdate(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "DeliveryAddressController-V1BuyerUpdate"
@@ -432,17 +432,17 @@ func (q *deliveryAddressController) V1BuyerUpdate(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
-// @Summary	Make it the main address
+// @Summary		Make it the main address
 // @Description	The main address is chosen first at checkout.
-// @Tags	Addresses
-// @Produce	json
-// @Security	BearerAuth
-// @Param	id	path	string	true	"the record's id (uuid)"
-// @Success	200	{object}	helper.Response{data=models.DeliveryAddress}
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure	404	{object}	helper.Response	"not found"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/buyer/delivery_addresses/{id}/main [put]
+// @Tags			Addresses
+// @Produce		json
+// @Security		BearerAuth
+// @Param			id	path		string	true	"the record's id (uuid)"
+// @Success		200	{object}	helper.Response{data=models.DeliveryAddress}
+// @Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		404	{object}	helper.Response	"not found"
+// @Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/buyer/delivery_addresses/{id}/main [put]
 func (q *deliveryAddressController) V1BuyerSetAsMain(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "DeliveryAddressController-V1BuyerSetAsMain"
@@ -520,17 +520,17 @@ func (q *deliveryAddressController) V1BuyerSetAsMain(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
-// @Summary	Delete an address
+// @Summary		Delete an address
 // @Description	Deletes an address; orders keep the copy they were delivered to.
-// @Tags	Addresses
-// @Produce	json
-// @Security	BearerAuth
-// @Param	id	path	string	true	"the record's id (uuid)"
-// @Success	204	"No Content"
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure	404	{object}	helper.Response	"not found"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/buyer/delivery_addresses/{id} [delete]
+// @Tags			Addresses
+// @Produce		json
+// @Security		BearerAuth
+// @Param			id	path	string	true	"the record's id (uuid)"
+// @Success		204	"No Content"
+// @Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		404	{object}	helper.Response	"not found"
+// @Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/buyer/delivery_addresses/{id} [delete]
 func (q *deliveryAddressController) V1BuyerDelete(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "DeliveryAddressController-V1BuyerDelete"

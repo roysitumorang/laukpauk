@@ -108,22 +108,22 @@ func (q *userController) Mount(r fiber.Router) {
 
 }
 
-// @Summary	Sign in (seller)
+// @Summary		Sign in (seller)
 // @Description	Signs a seller in with `login` (username or mobile phone) and a base64 `password`, answering the JWT
 // @Description	(`id_token`) to send as `Authorization: Bearer`. When the shop requires a second step (setting
 // @Description	`otp_required_for_login`), a right password answers **202** with a code instead: the user sends it from their
 // @Description	WhatsApp, and `POST .../sign_in/whatsapp` gives the JWT. Wrong passwords count: the last attempt before
 // @Description	locking says so, and a locked account (message `user is locked`) is opened with `unlock/request`. The account
 // @Description	owner gets a WhatsApp warning when it locks.
-// @Tags	Auth
-// @Accept	json
-// @Produce	json
-// @Param	body	body	models.SignInRequest	true	"the request"
-// @Success	201	{object}	helper.Response{data=models.SignInResponse}
-// @Success	202	{object}	helper.Response{data=models.WhatsappCode}	"second step: models.WhatsappCode in data"
-// @Failure	400	{object}	helper.Response	"wrong login or password, or the account is locked"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/seller/users/sign_in [post]
+// @Tags			Auth
+// @Accept			json
+// @Produce		json
+// @Param			body	body		models.SignInRequest	true	"the request"
+// @Success		201		{object}	helper.Response{data=models.SignInResponse}
+// @Success		202		{object}	helper.Response{data=models.WhatsappCode}	"second step: models.WhatsappCode in data"
+// @Failure		400		{object}	helper.Response								"wrong login or password, or the account is locked"
+// @Failure		422		{object}	helper.Response								"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/users/sign_in [post]
 func (q *userController) V1SellerSignIn(c fiber.Ctx) error {
 	return q.signIn(c, models.RoleSeller, "UserController-V1SellerSignIn")
 }
@@ -348,34 +348,34 @@ func (q *userController) signIn(c fiber.Ctx, role, ctxt string) error {
 		JSON(c)
 }
 
-// @Summary	Update the profile (seller)
+// @Summary		Update the profile (seller)
 // @Description	Changes `name`, `username` and `photo` (a filename uploaded first with `POST /v1/seller/photos/users`).
-// @Tags	Account
-// @Accept	json
-// @Produce	json
-// @Security	BearerAuth
-// @Param	body	body	models.UserProfile	true	"the request"
-// @Success	200	{object}	helper.Response{data=models.User}
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure	409	{object}	helper.Response	"the username is taken"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/seller/users/me [put]
+// @Tags			Account
+// @Accept			json
+// @Produce		json
+// @Security		BearerAuth
+// @Param			body	body		models.UserProfile	true	"the request"
+// @Success		200		{object}	helper.Response{data=models.User}
+// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		409		{object}	helper.Response	"the username is taken"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/users/me [put]
 func (q *userController) V1SellerUpdateMe(c fiber.Ctx) error {
 	return q.updateMe(c, models.RoleSeller, "UserController-V1SellerUpdateMe")
 }
 
-// @Summary	Update the profile (buyer)
+// @Summary		Update the profile (buyer)
 // @Description	Changes `name`, `username` and `photo` (a filename uploaded first with `POST /v1/buyer/photos/users`).
-// @Tags	Account
-// @Accept	json
-// @Produce	json
-// @Security	BearerAuth
-// @Param	body	body	models.UserProfile	true	"the request"
-// @Success	200	{object}	helper.Response{data=models.User}
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure	409	{object}	helper.Response	"the username is taken"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/buyer/users/me [put]
+// @Tags			Account
+// @Accept			json
+// @Produce		json
+// @Security		BearerAuth
+// @Param			body	body		models.UserProfile	true	"the request"
+// @Success		200		{object}	helper.Response{data=models.User}
+// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		409		{object}	helper.Response	"the username is taken"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/buyer/users/me [put]
 func (q *userController) V1BuyerUpdateMe(c fiber.Ctx) error {
 	return q.updateMe(c, models.RoleBuyer, "UserController-V1BuyerUpdateMe")
 }
@@ -534,15 +534,15 @@ func (q *userController) updateMe(c fiber.Ctx, role, ctxt string) (err error) {
 		JSON(c)
 }
 
-// @Summary	The signed-in seller
+// @Summary		The signed-in seller
 // @Description	The seller's own account. For buyers it carries `points`, `wallet`, `unread_notifications` (the badge) and the
 // @Description	referral code; the seller app reads it at start and after changes.
-// @Tags	Account
-// @Produce	json
-// @Security	BearerAuth
-// @Success	200	{object}	helper.Response{data=models.User}
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Router	/v1/seller/users/me [get]
+// @Tags			Account
+// @Produce		json
+// @Security		BearerAuth
+// @Success		200	{object}	helper.Response{data=models.User}
+// @Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Router			/v1/seller/users/me [get]
 func (q *userController) V1SellerMe(c fiber.Ctx) error {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	return helper.NewResponse(fiber.StatusOK).
@@ -550,18 +550,18 @@ func (q *userController) V1SellerMe(c fiber.Ctx) error {
 		JSON(c)
 }
 
-// @Summary	Change the password (seller)
+// @Summary		Change the password (seller)
 // @Description	Changes the password with the base64 `current_password` and `new_password`. The other sessions are signed out;
 // @Description	this one stays.
-// @Tags	Account
-// @Accept	json
-// @Produce	json
-// @Security	BearerAuth
-// @Param	body	body	models.PasswordChange	true	"the request"
-// @Success	204	"No Content"
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/seller/users/password [put]
+// @Tags			Account
+// @Accept			json
+// @Produce		json
+// @Security		BearerAuth
+// @Param			body	body	models.PasswordChange	true	"the request"
+// @Success		204		"No Content"
+// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/users/password [put]
 func (q *userController) V1SellerChangePassword(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "UserController-V1SellerChangePassword"
@@ -651,16 +651,16 @@ func (q *userController) V1SellerChangePassword(c fiber.Ctx) (err error) {
 		SendStatus(c)
 }
 
-// @Summary	Sign out (seller)
+// @Summary		Sign out (seller)
 // @Description	Ends this session: its token stops working at once. Remove the device's push target first (`DELETE
 // @Description	/v1/seller/notification_targets/{id}`).
-// @Tags	Account
-// @Produce	json
-// @Security	BearerAuth
-// @Success	204	"No Content"
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/seller/users/sign_out [delete]
+// @Tags			Account
+// @Produce		json
+// @Security		BearerAuth
+// @Success		204	"No Content"
+// @Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/users/sign_out [delete]
 func (q *userController) V1SellerSignOut(c fiber.Ctx) error {
 	ctx := c.Context()
 	ctxt := "UserController-V1SellerSignOut"
@@ -710,12 +710,12 @@ var accountDeletionHTML string
 
 var accountDeletionTemplate = template.Must(template.New("account_deletion").Parse(accountDeletionHTML))
 
-// @Summary	Account deletion web page
+// @Summary		Account deletion web page
 // @Description	The HTML page Google Play links to for deleting an account without the app. Served at `/hapus-akun`.
-// @Tags	Account
-// @Produce	html
-// @Success	200	{string}	string	"an HTML page"
-// @Router	/hapus-akun [get]
+// @Tags			Account
+// @Produce		html
+// @Success		200	{string}	string	"an HTML page"
+// @Router			/hapus-akun [get]
 func (q *userController) AccountDeletionPage(c fiber.Ctx) error {
 	ctx := c.Context()
 	ctxt := "UserController-AccountDeletionPage"
@@ -747,18 +747,18 @@ func (q *userController) AccountDeletionPage(c fiber.Ctx) error {
 // V1BuyerRequestDeletion starts the web page's deletion: {login} answers a code to send from the account's
 // WhatsApp, the same for an unknown login (the page doesn't tell which accounts exist).
 //
-//	@Summary	Ask for a code to delete an account (web page)
+//	@Summary		Ask for a code to delete an account (web page)
 //	@Description	Used by the `/hapus-akun` web page (Google Play's account deletion link): `login` answers a code to send from
 //	@Description	the account's WhatsApp. The answer's `code` is what the user sends; `link` opens WhatsApp (wa.me) or the
 //	@Description	Telegram bot with it; poll with `challenge` until `expired_at`, or listen on `GET
 //	@Description	/v1/events/codes/{challenge}`. An unknown login answers the same way.
-//	@Tags	Account
-//	@Accept	json
-//	@Produce	json
-//	@Param	body	body	models.WhatsappCodeRequest	true	"the request"
-//	@Success	200	{object}	helper.Response{data=models.WhatsappCode}
-//	@Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-//	@Router	/v1/buyer/users/deletion/request [post]
+//	@Tags			Account
+//	@Accept			json
+//	@Produce		json
+//	@Param			body	body		models.WhatsappCodeRequest	true	"the request"
+//	@Success		200		{object}	helper.Response{data=models.WhatsappCode}
+//	@Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+//	@Router			/v1/buyer/users/deletion/request [post]
 func (q *userController) V1BuyerRequestDeletion(c fiber.Ctx) error {
 	return q.requestWhatsappCode(c, models.RoleBuyer, models.OtpPurposeAccountDeletion, "UserController-V1BuyerRequestDeletion")
 }
@@ -767,19 +767,19 @@ func (q *userController) V1BuyerRequestDeletion(c fiber.Ctx) error {
 // the account's WhatsApp (or for an unknown login), 410 once it expired; then the account is deleted, 204, or 422
 // while an order is open, a payout pending or the wallet not empty (AccountDeletionService.DeleteBuyer).
 //
-//	@Summary	Delete an account with a code (web page)
+//	@Summary		Delete an account with a code (web page)
 //	@Description	Polled by the web page with `login` and `challenge`: **202** while the code hasn't arrived (or for an unknown
 //	@Description	login), **410** once it expired, **204** once the account is deleted; 422 while an order is open, a payout is
 //	@Description	pending or the wallet isn't empty.
-//	@Tags	Account
-//	@Accept	json
-//	@Produce	json
-//	@Param	body	body	models.WhatsappCodePoll	true	"the request"
-//	@Success	204	"No Content"
-//	@Success	202	{object}	helper.Response	"still waiting for the code"
-//	@Failure	410	{object}	helper.Response	"the code expired"
-//	@Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-//	@Router	/v1/buyer/users/deletion [post]
+//	@Tags			Account
+//	@Accept			json
+//	@Produce		json
+//	@Param			body	body	models.WhatsappCodePoll	true	"the request"
+//	@Success		204		"No Content"
+//	@Success		202		{object}	helper.Response	"still waiting for the code"
+//	@Failure		410		{object}	helper.Response	"the code expired"
+//	@Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+//	@Router			/v1/buyer/users/deletion [post]
 func (q *userController) V1BuyerDeleteWithWhatsapp(c fiber.Ctx) error {
 	ctx := c.Context()
 	ctxt := "UserController-V1BuyerDeleteWithWhatsapp"
@@ -847,19 +847,19 @@ func mobilePhoneBlockedResponse(c fiber.Ctx, err error) error {
 // open, a payout pending or the wallet not empty (see AccountDeletionService.DeleteBuyer). An account without a
 // password is deleted through the web page (/hapus-akun) instead.
 //
-//	@Summary	Delete my account (buyer)
+//	@Summary		Delete my account (buyer)
 //	@Description	Deletes the signed-in buyer's account, confirmed with the base64 `password`. Refused (422) while an order is
 //	@Description	open, a payout is pending or the wallet isn't empty. An account without a password is deleted on the web page
 //	@Description	`/hapus-akun` instead.
-//	@Tags	Account
-//	@Accept	json
-//	@Produce	json
-//	@Security	BearerAuth
-//	@Param	body	body	models.AccountDeletion	true	"the request"
-//	@Success	204	"No Content"
-//	@Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-//	@Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-//	@Router	/v1/buyer/users/me [delete]
+//	@Tags			Account
+//	@Accept			json
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			body	body	models.AccountDeletion	true	"the request"
+//	@Success		204		"No Content"
+//	@Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+//	@Router			/v1/buyer/users/me [delete]
 func (q *userController) V1BuyerDelete(c fiber.Ctx) error {
 	ctx := c.Context()
 	ctxt := "UserController-V1BuyerDelete"
@@ -898,18 +898,18 @@ func (q *userController) V1BuyerDelete(c fiber.Ctx) error {
 		SendStatus(c)
 }
 
-// @Summary	Sign up (buyer)
+// @Summary		Sign up (buyer)
 // @Description	Creates a buyer account: `name`, `username`, `mobile_phone` (any Indonesian format, stored as +62…), a base64
 // @Description	`password` and an optional `referral_code` of the buyer who invited them (both get points when this buyer
 // @Description	completes their first order). Answers the new account; sign in next. The number must be confirmed before the
 // @Description	first checkout. A number deleted recently, or deleted while banned, can't sign up.
-// @Tags	Auth
-// @Accept	json
-// @Produce	json
-// @Param	body	body	models.SignUp	true	"the request"
-// @Success	201	{object}	helper.Response{data=models.User}
-// @Failure	422	{object}	helper.Response	"username or mobile phone taken, unknown referral code, or a blocked number"
-// @Router	/v1/buyer/users [post]
+// @Tags			Auth
+// @Accept			json
+// @Produce		json
+// @Param			body	body		models.SignUp	true	"the request"
+// @Success		201		{object}	helper.Response{data=models.User}
+// @Failure		422		{object}	helper.Response	"username or mobile phone taken, unknown referral code, or a blocked number"
+// @Router			/v1/buyer/users [post]
 func (q *userController) V1BuyerSignUp(c fiber.Ctx) error {
 	ctx := c.Context()
 	ctxt := "UserController-V1BuyerSignUp"
@@ -1057,56 +1057,56 @@ func (q *userController) V1BuyerSignUp(c fiber.Ctx) error {
 		JSON(c)
 }
 
-// @Summary	Sign in (buyer)
+// @Summary		Sign in (buyer)
 // @Description	Signs a buyer in with `login` (username or mobile phone) and a base64 `password`, answering the JWT
 // @Description	(`id_token`) to send as `Authorization: Bearer`. When the shop requires a second step (setting
 // @Description	`otp_required_for_login`), a right password answers **202** with a code instead: the user sends it from their
 // @Description	WhatsApp, and `POST .../sign_in/whatsapp` gives the JWT. Wrong passwords count: the last attempt before
 // @Description	locking says so, and a locked account (message `user is locked`) is opened with `unlock/request`. The account
 // @Description	owner gets a WhatsApp warning when it locks.
-// @Tags	Auth
-// @Accept	json
-// @Produce	json
-// @Param	body	body	models.SignInRequest	true	"the request"
-// @Success	201	{object}	helper.Response{data=models.SignInResponse}
-// @Success	202	{object}	helper.Response{data=models.WhatsappCode}	"second step: models.WhatsappCode in data"
-// @Failure	400	{object}	helper.Response	"wrong login or password, or the account is locked"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/buyer/users/sign_in [post]
+// @Tags			Auth
+// @Accept			json
+// @Produce		json
+// @Param			body	body		models.SignInRequest	true	"the request"
+// @Success		201		{object}	helper.Response{data=models.SignInResponse}
+// @Success		202		{object}	helper.Response{data=models.WhatsappCode}	"second step: models.WhatsappCode in data"
+// @Failure		400		{object}	helper.Response								"wrong login or password, or the account is locked"
+// @Failure		422		{object}	helper.Response								"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/buyer/users/sign_in [post]
 func (q *userController) V1BuyerSignIn(c fiber.Ctx) error {
 	return q.signIn(c, models.RoleBuyer, "UserController-V1BuyerSignIn")
 }
 
-// @Summary	Finish signing in with a code (seller)
+// @Summary		Finish signing in with a code (seller)
 // @Description	The second sign-in step: poll with `login` and the `challenge` from sign_in until the code arrived from the
 // @Description	account's WhatsApp. **202** while waiting, **201** with the JWT once it arrived, **410** once the code expired
 // @Description	(sign in again).
-// @Tags	Auth
-// @Accept	json
-// @Produce	json
-// @Param	body	body	models.WhatsappCodePoll	true	"the request"
-// @Success	201	{object}	helper.Response{data=models.SignInResponse}
-// @Success	202	{object}	helper.Response	"still waiting for the code"
-// @Failure	410	{object}	helper.Response	"the code expired"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/seller/users/sign_in/whatsapp [post]
+// @Tags			Auth
+// @Accept			json
+// @Produce		json
+// @Param			body	body		models.WhatsappCodePoll	true	"the request"
+// @Success		201		{object}	helper.Response{data=models.SignInResponse}
+// @Success		202		{object}	helper.Response	"still waiting for the code"
+// @Failure		410		{object}	helper.Response	"the code expired"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/users/sign_in/whatsapp [post]
 func (q *userController) V1SellerSignInWhatsapp(c fiber.Ctx) error {
 	return q.signInWhatsapp(c, models.RoleSeller, "UserController-V1SellerSignInWhatsapp")
 }
 
-// @Summary	Finish signing in with a code (buyer)
+// @Summary		Finish signing in with a code (buyer)
 // @Description	The second sign-in step: poll with `login` and the `challenge` from sign_in until the code arrived from the
 // @Description	account's WhatsApp. **202** while waiting, **201** with the JWT once it arrived, **410** once the code expired
 // @Description	(sign in again).
-// @Tags	Auth
-// @Accept	json
-// @Produce	json
-// @Param	body	body	models.WhatsappCodePoll	true	"the request"
-// @Success	201	{object}	helper.Response{data=models.SignInResponse}
-// @Success	202	{object}	helper.Response	"still waiting for the code"
-// @Failure	410	{object}	helper.Response	"the code expired"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/buyer/users/sign_in/whatsapp [post]
+// @Tags			Auth
+// @Accept			json
+// @Produce		json
+// @Param			body	body		models.WhatsappCodePoll	true	"the request"
+// @Success		201		{object}	helper.Response{data=models.SignInResponse}
+// @Success		202		{object}	helper.Response	"still waiting for the code"
+// @Failure		410		{object}	helper.Response	"the code expired"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/buyer/users/sign_in/whatsapp [post]
 func (q *userController) V1BuyerSignInWhatsapp(c fiber.Ctx) error {
 	return q.signInWhatsapp(c, models.RoleBuyer, "UserController-V1BuyerSignInWhatsapp")
 }
@@ -1248,64 +1248,64 @@ func (q *userController) signInWhatsapp(c fiber.Ctx, role, ctxt string) error {
 		JSON(c)
 }
 
-// @Summary	Ask for a code to unlock an account (seller)
+// @Summary		Ask for a code to unlock an account (seller)
 // @Description	Starts unlocking a locked account: `login` answers a code to send from the account's WhatsApp. The answer's
 // @Description	`code` is what the user sends; `link` opens WhatsApp (wa.me) or the Telegram bot with it; poll with
 // @Description	`challenge` until `expired_at`, or listen on `GET /v1/events/codes/{challenge}`. An unknown login answers the
 // @Description	same way, so the API doesn't reveal which accounts exist.
-// @Tags	Auth
-// @Accept	json
-// @Produce	json
-// @Param	body	body	models.WhatsappCodeRequest	true	"the request"
-// @Success	200	{object}	helper.Response{data=models.WhatsappCode}
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/seller/users/unlock/request [post]
+// @Tags			Auth
+// @Accept			json
+// @Produce		json
+// @Param			body	body		models.WhatsappCodeRequest	true	"the request"
+// @Success		200		{object}	helper.Response{data=models.WhatsappCode}
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/users/unlock/request [post]
 func (q *userController) V1SellerRequestUnlock(c fiber.Ctx) error {
 	return q.requestWhatsappCode(c, models.RoleSeller, models.OtpPurposeUnlock, "UserController-V1SellerRequestUnlock")
 }
 
-// @Summary	Ask for a code to unlock an account (buyer)
+// @Summary		Ask for a code to unlock an account (buyer)
 // @Description	Starts unlocking a locked account: `login` answers a code to send from the account's WhatsApp. The answer's
 // @Description	`code` is what the user sends; `link` opens WhatsApp (wa.me) or the Telegram bot with it; poll with
 // @Description	`challenge` until `expired_at`, or listen on `GET /v1/events/codes/{challenge}`. An unknown login answers the
 // @Description	same way, so the API doesn't reveal which accounts exist.
-// @Tags	Auth
-// @Accept	json
-// @Produce	json
-// @Param	body	body	models.WhatsappCodeRequest	true	"the request"
-// @Success	200	{object}	helper.Response{data=models.WhatsappCode}
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/buyer/users/unlock/request [post]
+// @Tags			Auth
+// @Accept			json
+// @Produce		json
+// @Param			body	body		models.WhatsappCodeRequest	true	"the request"
+// @Success		200		{object}	helper.Response{data=models.WhatsappCode}
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/buyer/users/unlock/request [post]
 func (q *userController) V1BuyerRequestUnlock(c fiber.Ctx) error {
 	return q.requestWhatsappCode(c, models.RoleBuyer, models.OtpPurposeUnlock, "UserController-V1BuyerRequestUnlock")
 }
 
-// @Summary	Ask for a code to reset the password (seller)
+// @Summary		Ask for a code to reset the password (seller)
 // @Description	Starts a password reset for `login`: answers a code to send from the account's WhatsApp. The answer's `code`
 // @Description	is what the user sends; `link` opens WhatsApp (wa.me) or the Telegram bot with it; poll with `challenge` until
 // @Description	`expired_at`, or listen on `GET /v1/events/codes/{challenge}`. An unknown login answers the same way.
-// @Tags	Auth
-// @Accept	json
-// @Produce	json
-// @Param	body	body	models.WhatsappCodeRequest	true	"the request"
-// @Success	200	{object}	helper.Response{data=models.WhatsappCode}
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/seller/users/password_reset [post]
+// @Tags			Auth
+// @Accept			json
+// @Produce		json
+// @Param			body	body		models.WhatsappCodeRequest	true	"the request"
+// @Success		200		{object}	helper.Response{data=models.WhatsappCode}
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/users/password_reset [post]
 func (q *userController) V1SellerRequestPasswordReset(c fiber.Ctx) error {
 	return q.requestWhatsappCode(c, models.RoleSeller, models.OtpPurposePasswordReset, "UserController-V1SellerRequestPasswordReset")
 }
 
-// @Summary	Ask for a code to reset the password (buyer)
+// @Summary		Ask for a code to reset the password (buyer)
 // @Description	Starts a password reset for `login`: answers a code to send from the account's WhatsApp. The answer's `code`
 // @Description	is what the user sends; `link` opens WhatsApp (wa.me) or the Telegram bot with it; poll with `challenge` until
 // @Description	`expired_at`, or listen on `GET /v1/events/codes/{challenge}`. An unknown login answers the same way.
-// @Tags	Auth
-// @Accept	json
-// @Produce	json
-// @Param	body	body	models.WhatsappCodeRequest	true	"the request"
-// @Success	200	{object}	helper.Response{data=models.WhatsappCode}
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/buyer/users/password_reset [post]
+// @Tags			Auth
+// @Accept			json
+// @Produce		json
+// @Param			body	body		models.WhatsappCodeRequest	true	"the request"
+// @Success		200		{object}	helper.Response{data=models.WhatsappCode}
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/buyer/users/password_reset [post]
 func (q *userController) V1BuyerRequestPasswordReset(c fiber.Ctx) error {
 	return q.requestWhatsappCode(c, models.RoleBuyer, models.OtpPurposePasswordReset, "UserController-V1BuyerRequestPasswordReset")
 }
@@ -1404,34 +1404,34 @@ func (q *userController) requestWhatsappCode(c fiber.Ctx, role string, purpose m
 		JSON(c)
 }
 
-// @Summary	Unlock with a code (seller)
+// @Summary		Unlock with a code (seller)
 // @Description	Polled with `login` and `challenge`: **202** while the code hasn't arrived, **410** once it expired, **200**
 // @Description	when the account is unlocked (sign in again).
-// @Tags	Auth
-// @Accept	json
-// @Produce	json
-// @Param	body	body	models.WhatsappCodePoll	true	"the request"
-// @Success	200	{object}	helper.Response
-// @Success	202	{object}	helper.Response	"still waiting for the code"
-// @Failure	410	{object}	helper.Response	"the code expired"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/seller/users/unlock [post]
+// @Tags			Auth
+// @Accept			json
+// @Produce		json
+// @Param			body	body		models.WhatsappCodePoll	true	"the request"
+// @Success		200		{object}	helper.Response
+// @Success		202		{object}	helper.Response	"still waiting for the code"
+// @Failure		410		{object}	helper.Response	"the code expired"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/users/unlock [post]
 func (q *userController) V1SellerUnlock(c fiber.Ctx) error {
 	return q.unlock(c, models.RoleSeller, "UserController-V1SellerUnlock")
 }
 
-// @Summary	Unlock with a code (buyer)
+// @Summary		Unlock with a code (buyer)
 // @Description	Polled with `login` and `challenge`: **202** while the code hasn't arrived, **410** once it expired, **200**
 // @Description	when the account is unlocked (sign in again).
-// @Tags	Auth
-// @Accept	json
-// @Produce	json
-// @Param	body	body	models.WhatsappCodePoll	true	"the request"
-// @Success	200	{object}	helper.Response
-// @Success	202	{object}	helper.Response	"still waiting for the code"
-// @Failure	410	{object}	helper.Response	"the code expired"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/buyer/users/unlock [post]
+// @Tags			Auth
+// @Accept			json
+// @Produce		json
+// @Param			body	body		models.WhatsappCodePoll	true	"the request"
+// @Success		200		{object}	helper.Response
+// @Success		202		{object}	helper.Response	"still waiting for the code"
+// @Failure		410		{object}	helper.Response	"the code expired"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/buyer/users/unlock [post]
 func (q *userController) V1BuyerUnlock(c fiber.Ctx) error {
 	return q.unlock(c, models.RoleBuyer, "UserController-V1BuyerUnlock")
 }
@@ -1524,36 +1524,36 @@ func (q *userController) unlock(c fiber.Ctx, role, ctxt string) error {
 		JSON(c)
 }
 
-// @Summary	Set a new password with a code (seller)
+// @Summary		Set a new password with a code (seller)
 // @Description	Polled with `login`, `challenge` and the new base64 `password` (at least 8 characters): **202** while the code
 // @Description	hasn't arrived, **410** once it expired, **200** when the password is set. Every session of the account is
 // @Description	signed out, and a locked account is unlocked.
-// @Tags	Auth
-// @Accept	json
-// @Produce	json
-// @Param	body	body	models.PasswordReset	true	"the request"
-// @Success	200	{object}	helper.Response
-// @Success	202	{object}	helper.Response	"still waiting for the code"
-// @Failure	410	{object}	helper.Response	"the code expired"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/seller/users/password_reset/confirm [post]
+// @Tags			Auth
+// @Accept			json
+// @Produce		json
+// @Param			body	body		models.PasswordReset	true	"the request"
+// @Success		200		{object}	helper.Response
+// @Success		202		{object}	helper.Response	"still waiting for the code"
+// @Failure		410		{object}	helper.Response	"the code expired"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/users/password_reset/confirm [post]
 func (q *userController) V1SellerResetPassword(c fiber.Ctx) error {
 	return q.resetPassword(c, models.RoleSeller, "UserController-V1SellerResetPassword")
 }
 
-// @Summary	Set a new password with a code (buyer)
+// @Summary		Set a new password with a code (buyer)
 // @Description	Polled with `login`, `challenge` and the new base64 `password` (at least 8 characters): **202** while the code
 // @Description	hasn't arrived, **410** once it expired, **200** when the password is set. Every session of the account is
 // @Description	signed out, and a locked account is unlocked.
-// @Tags	Auth
-// @Accept	json
-// @Produce	json
-// @Param	body	body	models.PasswordReset	true	"the request"
-// @Success	200	{object}	helper.Response
-// @Success	202	{object}	helper.Response	"still waiting for the code"
-// @Failure	410	{object}	helper.Response	"the code expired"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/buyer/users/password_reset/confirm [post]
+// @Tags			Auth
+// @Accept			json
+// @Produce		json
+// @Param			body	body		models.PasswordReset	true	"the request"
+// @Success		200		{object}	helper.Response
+// @Success		202		{object}	helper.Response	"still waiting for the code"
+// @Failure		410		{object}	helper.Response	"the code expired"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/buyer/users/password_reset/confirm [post]
 func (q *userController) V1BuyerResetPassword(c fiber.Ctx) error {
 	return q.resetPassword(c, models.RoleBuyer, "UserController-V1BuyerResetPassword")
 }
@@ -1667,15 +1667,15 @@ func (q *userController) resetPassword(c fiber.Ctx, role, ctxt string) error {
 		JSON(c)
 }
 
-// @Summary	The signed-in buyer
+// @Summary		The signed-in buyer
 // @Description	The buyer's own account. For buyers it carries `points`, `wallet`, `unread_notifications` (the badge) and the
 // @Description	referral code; the Android app reads it at start and after changes.
-// @Tags	Account
-// @Produce	json
-// @Security	BearerAuth
-// @Success	200	{object}	helper.Response{data=models.User}
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Router	/v1/buyer/users/me [get]
+// @Tags			Account
+// @Produce		json
+// @Security		BearerAuth
+// @Success		200	{object}	helper.Response{data=models.User}
+// @Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Router			/v1/buyer/users/me [get]
 func (q *userController) V1BuyerMe(c fiber.Ctx) error {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	return helper.NewResponse(fiber.StatusOK).
@@ -1683,18 +1683,18 @@ func (q *userController) V1BuyerMe(c fiber.Ctx) error {
 		JSON(c)
 }
 
-// @Summary	Change the password (buyer)
+// @Summary		Change the password (buyer)
 // @Description	Changes the password with the base64 `current_password` and `new_password`. The other sessions are signed out;
 // @Description	this one stays.
-// @Tags	Account
-// @Accept	json
-// @Produce	json
-// @Security	BearerAuth
-// @Param	body	body	models.PasswordChange	true	"the request"
-// @Success	204	"No Content"
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/buyer/users/password [put]
+// @Tags			Account
+// @Accept			json
+// @Produce		json
+// @Security		BearerAuth
+// @Param			body	body	models.PasswordChange	true	"the request"
+// @Success		204		"No Content"
+// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/buyer/users/password [put]
 func (q *userController) V1BuyerChangePassword(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "UserController-V1BuyerChangePassword"
@@ -1784,16 +1784,16 @@ func (q *userController) V1BuyerChangePassword(c fiber.Ctx) (err error) {
 		SendStatus(c)
 }
 
-// @Summary	Sign out (buyer)
+// @Summary		Sign out (buyer)
 // @Description	Ends this session: its token stops working at once. Remove the device's push target first (`DELETE
 // @Description	/v1/buyer/notification_targets/{id}`).
-// @Tags	Account
-// @Produce	json
-// @Security	BearerAuth
-// @Success	204	"No Content"
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/buyer/users/sign_out [delete]
+// @Tags			Account
+// @Produce		json
+// @Security		BearerAuth
+// @Success		204	"No Content"
+// @Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/buyer/users/sign_out [delete]
 func (q *userController) V1BuyerSignOut(c fiber.Ctx) error {
 	ctx := c.Context()
 	ctxt := "UserController-V1BuyerSignOut"
@@ -1834,32 +1834,32 @@ func (q *userController) V1BuyerSignOut(c fiber.Ctx) error {
 		SendStatus(c)
 }
 
-// @Summary	Ask for a code to confirm the mobile phone (seller)
+// @Summary		Ask for a code to confirm the mobile phone (seller)
 // @Description	Starts confirming the account's own number: answers a code to send from it. The answer's `code` is what the
 // @Description	user sends; `link` opens WhatsApp (wa.me) or the Telegram bot with it; poll with `challenge` until
 // @Description	`expired_at`, or listen on `GET /v1/events/codes/{challenge}`. A buyer must confirm the number before the
 // @Description	first checkout.
-// @Tags	Account
-// @Produce	json
-// @Security	BearerAuth
-// @Success	200	{object}	helper.Response{data=models.WhatsappCode}
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Router	/v1/seller/users/mobile_phone/confirmation [post]
+// @Tags			Account
+// @Produce		json
+// @Security		BearerAuth
+// @Success		200	{object}	helper.Response{data=models.WhatsappCode}
+// @Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Router			/v1/seller/users/mobile_phone/confirmation [post]
 func (q *userController) V1SellerRequestMobilePhoneConfirmation(c fiber.Ctx) error {
 	return q.requestMobilePhoneConfirmation(c, "UserController-V1SellerRequestMobilePhoneConfirmation")
 }
 
-// @Summary	Ask for a code to confirm the mobile phone (buyer)
+// @Summary		Ask for a code to confirm the mobile phone (buyer)
 // @Description	Starts confirming the account's own number: answers a code to send from it. The answer's `code` is what the
 // @Description	user sends; `link` opens WhatsApp (wa.me) or the Telegram bot with it; poll with `challenge` until
 // @Description	`expired_at`, or listen on `GET /v1/events/codes/{challenge}`. A buyer must confirm the number before the
 // @Description	first checkout.
-// @Tags	Account
-// @Produce	json
-// @Security	BearerAuth
-// @Success	200	{object}	helper.Response{data=models.WhatsappCode}
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Router	/v1/buyer/users/mobile_phone/confirmation [post]
+// @Tags			Account
+// @Produce		json
+// @Security		BearerAuth
+// @Success		200	{object}	helper.Response{data=models.WhatsappCode}
+// @Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Router			/v1/buyer/users/mobile_phone/confirmation [post]
 func (q *userController) V1BuyerRequestMobilePhoneConfirmation(c fiber.Ctx) error {
 	return q.requestMobilePhoneConfirmation(c, "UserController-V1BuyerRequestMobilePhoneConfirmation")
 }
@@ -1922,38 +1922,38 @@ func (q *userController) requestMobilePhoneConfirmation(c fiber.Ctx, ctxt string
 		JSON(c)
 }
 
-// @Summary	Confirm the mobile phone with a code (seller)
+// @Summary		Confirm the mobile phone with a code (seller)
 // @Description	Polled with `challenge`: **202** while the code hasn't arrived, **410** once it expired, **200** with the
 // @Description	account once confirmed.
-// @Tags	Account
-// @Accept	json
-// @Produce	json
-// @Security	BearerAuth
-// @Param	body	body	models.MobilePhoneConfirmation	true	"the request"
-// @Success	200	{object}	helper.Response{data=models.User}
-// @Success	202	{object}	helper.Response	"still waiting for the code"
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure	410	{object}	helper.Response	"the code expired"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/seller/users/mobile_phone/confirm [post]
+// @Tags			Account
+// @Accept			json
+// @Produce		json
+// @Security		BearerAuth
+// @Param			body	body		models.MobilePhoneConfirmation	true	"the request"
+// @Success		200		{object}	helper.Response{data=models.User}
+// @Success		202		{object}	helper.Response	"still waiting for the code"
+// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		410		{object}	helper.Response	"the code expired"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/users/mobile_phone/confirm [post]
 func (q *userController) V1SellerConfirmMobilePhone(c fiber.Ctx) error {
 	return q.confirmMobilePhone(c, "UserController-V1SellerConfirmMobilePhone")
 }
 
-// @Summary	Confirm the mobile phone with a code (buyer)
+// @Summary		Confirm the mobile phone with a code (buyer)
 // @Description	Polled with `challenge`: **202** while the code hasn't arrived, **410** once it expired, **200** with the
 // @Description	account once confirmed.
-// @Tags	Account
-// @Accept	json
-// @Produce	json
-// @Security	BearerAuth
-// @Param	body	body	models.MobilePhoneConfirmation	true	"the request"
-// @Success	200	{object}	helper.Response{data=models.User}
-// @Success	202	{object}	helper.Response	"still waiting for the code"
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure	410	{object}	helper.Response	"the code expired"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/buyer/users/mobile_phone/confirm [post]
+// @Tags			Account
+// @Accept			json
+// @Produce		json
+// @Security		BearerAuth
+// @Param			body	body		models.MobilePhoneConfirmation	true	"the request"
+// @Success		200		{object}	helper.Response{data=models.User}
+// @Success		202		{object}	helper.Response	"still waiting for the code"
+// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		410		{object}	helper.Response	"the code expired"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/buyer/users/mobile_phone/confirm [post]
 func (q *userController) V1BuyerConfirmMobilePhone(c fiber.Ctx) error {
 	return q.confirmMobilePhone(c, "UserController-V1BuyerConfirmMobilePhone")
 }
@@ -2033,40 +2033,40 @@ func (q *userController) confirmMobilePhone(c fiber.Ctx, ctxt string) error {
 		JSON(c)
 }
 
-// @Summary	Ask to change the mobile phone (seller)
+// @Summary		Ask to change the mobile phone (seller)
 // @Description	Asks to move the account to `mobile_phone`, with the base64 `current_password`. The code must come **from the
 // @Description	new number**, which proves the user owns it. The answer's `code` is what the user sends; `link` opens WhatsApp
 // @Description	(wa.me) or the Telegram bot with it; poll with `challenge` until `expired_at`, or listen on `GET
 // @Description	/v1/events/codes/{challenge}`.
-// @Tags	Account
-// @Accept	json
-// @Produce	json
-// @Security	BearerAuth
-// @Param	body	body	models.MobilePhoneChange	true	"the request"
-// @Success	200	{object}	helper.Response{data=models.WhatsappCode}
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure	409	{object}	helper.Response	"the number belongs to another account"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/seller/users/mobile_phone/change [post]
+// @Tags			Account
+// @Accept			json
+// @Produce		json
+// @Security		BearerAuth
+// @Param			body	body		models.MobilePhoneChange	true	"the request"
+// @Success		200		{object}	helper.Response{data=models.WhatsappCode}
+// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		409		{object}	helper.Response	"the number belongs to another account"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/users/mobile_phone/change [post]
 func (q *userController) V1SellerChangeMobilePhone(c fiber.Ctx) error {
 	return q.changeMobilePhone(c, "UserController-V1SellerChangeMobilePhone")
 }
 
-// @Summary	Ask to change the mobile phone (buyer)
+// @Summary		Ask to change the mobile phone (buyer)
 // @Description	Asks to move the account to `mobile_phone`, with the base64 `current_password`. The code must come **from the
 // @Description	new number**, which proves the user owns it. The answer's `code` is what the user sends; `link` opens WhatsApp
 // @Description	(wa.me) or the Telegram bot with it; poll with `challenge` until `expired_at`, or listen on `GET
 // @Description	/v1/events/codes/{challenge}`.
-// @Tags	Account
-// @Accept	json
-// @Produce	json
-// @Security	BearerAuth
-// @Param	body	body	models.MobilePhoneChange	true	"the request"
-// @Success	200	{object}	helper.Response{data=models.WhatsappCode}
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure	409	{object}	helper.Response	"the number belongs to another account"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/buyer/users/mobile_phone/change [post]
+// @Tags			Account
+// @Accept			json
+// @Produce		json
+// @Security		BearerAuth
+// @Param			body	body		models.MobilePhoneChange	true	"the request"
+// @Success		200		{object}	helper.Response{data=models.WhatsappCode}
+// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		409		{object}	helper.Response	"the number belongs to another account"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/buyer/users/mobile_phone/change [post]
 func (q *userController) V1BuyerChangeMobilePhone(c fiber.Ctx) error {
 	return q.changeMobilePhone(c, "UserController-V1BuyerChangeMobilePhone")
 }
@@ -2176,38 +2176,38 @@ func (q *userController) changeMobilePhone(c fiber.Ctx, ctxt string) error {
 		JSON(c)
 }
 
-// @Summary	Confirm the new mobile phone with a code (seller)
+// @Summary		Confirm the new mobile phone with a code (seller)
 // @Description	Polled with `challenge`: **202** while the code hasn't arrived from the new number, **410** once it expired,
 // @Description	**200** with the account once the number changed.
-// @Tags	Account
-// @Accept	json
-// @Produce	json
-// @Security	BearerAuth
-// @Param	body	body	models.MobilePhoneConfirmation	true	"the request"
-// @Success	200	{object}	helper.Response{data=models.User}
-// @Success	202	{object}	helper.Response	"still waiting for the code"
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure	410	{object}	helper.Response	"the code expired"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/seller/users/mobile_phone/change/confirm [post]
+// @Tags			Account
+// @Accept			json
+// @Produce		json
+// @Security		BearerAuth
+// @Param			body	body		models.MobilePhoneConfirmation	true	"the request"
+// @Success		200		{object}	helper.Response{data=models.User}
+// @Success		202		{object}	helper.Response	"still waiting for the code"
+// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		410		{object}	helper.Response	"the code expired"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/users/mobile_phone/change/confirm [post]
 func (q *userController) V1SellerConfirmMobilePhoneChange(c fiber.Ctx) error {
 	return q.confirmMobilePhoneChange(c, "UserController-V1SellerConfirmMobilePhoneChange")
 }
 
-// @Summary	Confirm the new mobile phone with a code (buyer)
+// @Summary		Confirm the new mobile phone with a code (buyer)
 // @Description	Polled with `challenge`: **202** while the code hasn't arrived from the new number, **410** once it expired,
 // @Description	**200** with the account once the number changed.
-// @Tags	Account
-// @Accept	json
-// @Produce	json
-// @Security	BearerAuth
-// @Param	body	body	models.MobilePhoneConfirmation	true	"the request"
-// @Success	200	{object}	helper.Response{data=models.User}
-// @Success	202	{object}	helper.Response	"still waiting for the code"
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure	410	{object}	helper.Response	"the code expired"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/buyer/users/mobile_phone/change/confirm [post]
+// @Tags			Account
+// @Accept			json
+// @Produce		json
+// @Security		BearerAuth
+// @Param			body	body		models.MobilePhoneConfirmation	true	"the request"
+// @Success		200		{object}	helper.Response{data=models.User}
+// @Success		202		{object}	helper.Response	"still waiting for the code"
+// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		410		{object}	helper.Response	"the code expired"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/buyer/users/mobile_phone/change/confirm [post]
 func (q *userController) V1BuyerConfirmMobilePhoneChange(c fiber.Ctx) error {
 	return q.confirmMobilePhoneChange(c, "UserController-V1BuyerConfirmMobilePhoneChange")
 }
@@ -2296,22 +2296,22 @@ func (q *userController) confirmMobilePhoneChange(c fiber.Ctx, ctxt string) erro
 
 // V1SellerIndex lists sellers and buyers: q, role, status, sort_by, limit and page.
 //
-//	@Summary	List users
+//	@Summary		List users
 //	@Description	Buyers and sellers, newest first. `role` (buyer or seller) and `status` (active, deactivated or locked) narrow
 //	@Description	it; `q` matches any part of the name, username or mobile phone.
-//	@Tags	Seller: Users
-//	@Produce	json
-//	@Security	BearerAuth
-//	@Param	limit	query	integer	false	"rows per page, 1–100 (default 10)"
-//	@Param	page	query	integer	false	"page number, from 1 (default 1)"
-//	@Param	q	query	string	false	"search keyword"
-//	@Param	role	query	string	false	"buyer or seller"
-//	@Param	status	query	string	false	"only this status"
-//	@Success	200	{object}	helper.Response{data=models.Pagination{rows=[]models.User}}
-//	@Failure	400	{object}	helper.Response	"the request can't be read: a missing or invalid field or parameter (message says which)"
-//	@Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-//	@Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-//	@Router	/v1/seller/users [get]
+//	@Tags			Seller: Users
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			limit	query		integer	false	"rows per page, 1–100 (default 10)"
+//	@Param			page	query		integer	false	"page number, from 1 (default 1)"
+//	@Param			q		query		string	false	"search keyword"
+//	@Param			role	query		string	false	"buyer or seller"
+//	@Param			status	query		string	false	"only this status"
+//	@Success		200		{object}	helper.Response{data=models.Pagination{rows=[]models.User}}
+//	@Failure		400		{object}	helper.Response	"the request can't be read: a missing or invalid field or parameter (message says which)"
+//	@Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+//	@Router			/v1/seller/users [get]
 func (q *userController) V1SellerIndex(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "UserController-V1SellerIndex"
@@ -2338,17 +2338,17 @@ func (q *userController) V1SellerIndex(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
-// @Summary	Show a user
+// @Summary		Show a user
 // @Description	One buyer or seller account.
-// @Tags	Seller: Users
-// @Produce	json
-// @Security	BearerAuth
-// @Param	id	path	string	true	"the record's id (uuid)"
-// @Success	200	{object}	helper.Response{data=models.User}
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure	404	{object}	helper.Response	"not found"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/seller/users/{id} [get]
+// @Tags			Seller: Users
+// @Produce		json
+// @Security		BearerAuth
+// @Param			id	path		string	true	"the record's id (uuid)"
+// @Success		200	{object}	helper.Response{data=models.User}
+// @Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		404	{object}	helper.Response	"not found"
+// @Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/users/{id} [get]
 func (q *userController) V1SellerShow(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "UserController-V1SellerShow"
@@ -2378,19 +2378,19 @@ func (q *userController) V1SellerShow(c fiber.Ctx) (err error) {
 
 // V1SellerCreate adds a seller account (owners only); buyers sign up themselves.
 //
-//	@Summary	Add a seller (owners only)
+//	@Summary		Add a seller (owners only)
 //	@Description	Creates a seller account (staff, or another owner). Buyers sign up themselves.
-//	@Tags	Seller: Users
-//	@Accept	json
-//	@Produce	json
-//	@Security	BearerAuth
-//	@Param	body	body	models.SellerAccount	true	"the request"
-//	@Success	201	{object}	helper.Response{data=models.User}
-//	@Failure	400	{object}	helper.Response	"the request can't be read: a missing or invalid field or parameter (message says which)"
-//	@Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-//	@Failure	403	{object}	helper.Response	"a staff seller (owners only)"
-//	@Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-//	@Router	/v1/seller/users [post]
+//	@Tags			Seller: Users
+//	@Accept			json
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			body	body		models.SellerAccount	true	"the request"
+//	@Success		201		{object}	helper.Response{data=models.User}
+//	@Failure		400		{object}	helper.Response	"the request can't be read: a missing or invalid field or parameter (message says which)"
+//	@Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Failure		403		{object}	helper.Response	"a staff seller (owners only)"
+//	@Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+//	@Router			/v1/seller/users [post]
 func (q *userController) V1SellerCreate(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "UserController-V1SellerCreate"
@@ -2554,21 +2554,21 @@ func (q *userController) V1SellerCreate(c fiber.Ctx) (err error) {
 // V1SellerUpdate edits a seller account (owners only). An owner can't make themselves staff, so a shop always has
 // an owner.
 //
-//	@Summary	Edit a seller (owners only)
+//	@Summary		Edit a seller (owners only)
 //	@Description	Edits a seller account. An owner can't make themselves staff, so the shop always has an owner.
-//	@Tags	Seller: Users
-//	@Accept	json
-//	@Produce	json
-//	@Security	BearerAuth
-//	@Param	id	path	string	true	"the record's id (uuid)"
-//	@Param	body	body	models.SellerAccount	true	"the request"
-//	@Success	200	{object}	helper.Response{data=models.User}
-//	@Failure	400	{object}	helper.Response	"the request can't be read: a missing or invalid field or parameter (message says which)"
-//	@Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-//	@Failure	403	{object}	helper.Response	"a staff seller (owners only)"
-//	@Failure	404	{object}	helper.Response	"not found"
-//	@Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-//	@Router	/v1/seller/users/{id} [put]
+//	@Tags			Seller: Users
+//	@Accept			json
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			id		path		string					true	"the record's id (uuid)"
+//	@Param			body	body		models.SellerAccount	true	"the request"
+//	@Success		200		{object}	helper.Response{data=models.User}
+//	@Failure		400		{object}	helper.Response	"the request can't be read: a missing or invalid field or parameter (message says which)"
+//	@Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Failure		403		{object}	helper.Response	"a staff seller (owners only)"
+//	@Failure		404		{object}	helper.Response	"not found"
+//	@Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+//	@Router			/v1/seller/users/{id} [put]
 func (q *userController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "UserController-V1SellerUpdate"
@@ -2765,20 +2765,20 @@ func (q *userController) V1SellerUpdate(c fiber.Ctx) (err error) {
 
 // V1SellerUpdatePassword sets a seller's password (owners only).
 //
-//	@Summary	Set a seller's password (owners only)
+//	@Summary		Set a seller's password (owners only)
 //	@Description	Sets another seller's password (base64 `new_password`); their sessions are signed out.
-//	@Tags	Seller: Users
-//	@Accept	json
-//	@Produce	json
-//	@Security	BearerAuth
-//	@Param	id	path	string	true	"the record's id (uuid)"
-//	@Param	body	body	models.PasswordChange	true	"the request"
-//	@Success	200	{object}	helper.Response{data=models.User}
-//	@Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-//	@Failure	403	{object}	helper.Response	"a staff seller (owners only)"
-//	@Failure	404	{object}	helper.Response	"not found"
-//	@Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-//	@Router	/v1/seller/users/{id}/password [put]
+//	@Tags			Seller: Users
+//	@Accept			json
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			id		path		string					true	"the record's id (uuid)"
+//	@Param			body	body		models.PasswordChange	true	"the request"
+//	@Success		200		{object}	helper.Response{data=models.User}
+//	@Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Failure		403		{object}	helper.Response	"a staff seller (owners only)"
+//	@Failure		404		{object}	helper.Response	"not found"
+//	@Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+//	@Router			/v1/seller/users/{id}/password [put]
 func (q *userController) V1SellerUpdatePassword(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "UserController-V1SellerUpdatePassword"
@@ -2862,23 +2862,23 @@ func (q *userController) V1SellerUpdatePassword(c fiber.Ctx) (err error) {
 
 // V1SellerDeactivate deactivates a buyer, or (owners only) a seller; their tokens stop working at once.
 //
-//	@Summary	Deactivate (ban) a user
+//	@Summary		Deactivate (ban) a user
 //	@Description	Deactivates a buyer, or (owners only) a seller, with a `reason`: their tokens stop working at once. A buyer's
 //	@Description	unpaid orders are cancelled. **409** with the buyer's paid but unshipped orders (`data`: id, reference_number,
 //	@Description	status) until they are shipped or cancelled.
-//	@Tags	Seller: Users
-//	@Accept	json
-//	@Produce	json
-//	@Security	BearerAuth
-//	@Param	id	path	string	true	"the record's id (uuid)"
-//	@Param	body	body	models.Deactivation	true	"the request"
-//	@Success	200	{object}	helper.Response{data=models.User}
-//	@Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-//	@Failure	403	{object}	helper.Response	"a staff seller deactivating a seller"
-//	@Failure	404	{object}	helper.Response	"not found"
-//	@Failure	409	{object}	helper.Response	"the buyer has paid, unshipped orders (listed in data)"
-//	@Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-//	@Router	/v1/seller/users/{id}/deactivate [put]
+//	@Tags			Seller: Users
+//	@Accept			json
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			id		path		string				true	"the record's id (uuid)"
+//	@Param			body	body		models.Deactivation	true	"the request"
+//	@Success		200		{object}	helper.Response{data=models.User}
+//	@Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Failure		403		{object}	helper.Response	"a staff seller deactivating a seller"
+//	@Failure		404		{object}	helper.Response	"not found"
+//	@Failure		409		{object}	helper.Response	"the buyer has paid, unshipped orders (listed in data)"
+//	@Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+//	@Router			/v1/seller/users/{id}/deactivate [put]
 func (q *userController) V1SellerDeactivate(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "UserController-V1SellerDeactivate"
@@ -3011,19 +3011,19 @@ func (q *userController) V1SellerDeactivate(c fiber.Ctx) (err error) {
 
 // V1SellerActivate reactivates a deactivated or locked buyer, or (owners only) seller.
 //
-//	@Summary	Reactivate or unlock a user
+//	@Summary		Reactivate or unlock a user
 //	@Description	Reactivates a deactivated account, or unlocks a locked one (buyers; sellers by owners only).
-//	@Tags	Seller: Users
-//	@Produce	json
-//	@Security	BearerAuth
-//	@Param	id	path	string	true	"the record's id (uuid)"
-//	@Success	200	{object}	helper.Response{data=models.User}
-//	@Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-//	@Failure	403	{object}	helper.Response	"a staff seller reactivating a seller"
-//	@Failure	404	{object}	helper.Response	"not found"
-//	@Failure	409	{object}	helper.Response	"conflicts with existing data (message says which)"
-//	@Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-//	@Router	/v1/seller/users/{id}/activate [put]
+//	@Tags			Seller: Users
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			id	path		string	true	"the record's id (uuid)"
+//	@Success		200	{object}	helper.Response{data=models.User}
+//	@Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Failure		403	{object}	helper.Response	"a staff seller reactivating a seller"
+//	@Failure		404	{object}	helper.Response	"not found"
+//	@Failure		409	{object}	helper.Response	"conflicts with existing data (message says which)"
+//	@Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+//	@Router			/v1/seller/users/{id}/activate [put]
 func (q *userController) V1SellerActivate(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "UserController-V1SellerActivate"

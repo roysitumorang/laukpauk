@@ -50,19 +50,19 @@ var (
 // V1BuyerGeocode answers {address} at latitude / longitude ("" when Google knows none); 400 for a missing or invalid
 // coordinate, 502 when Google fails.
 //
-//	@Summary	Address at a map pin
+//	@Summary		Address at a map pin
 //	@Description	The street address at `latitude`/`longitude` (Google Geocoding), shown while the buyer moves the pin. `""`
 //	@Description	when Google knows none; 502 when Google fails.
-//	@Tags	Addresses
-//	@Produce	json
-//	@Security	BearerAuth
-//	@Param	latitude	query	number	true	"e.g. 3.5952"
-//	@Param	longitude	query	number	true	"e.g. 98.6722"
-//	@Success	200	{object}	helper.Response{data=models.GeocodeResult}
-//	@Failure	400	{object}	helper.Response	"the request can't be read: a missing or invalid field or parameter (message says which)"
-//	@Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-//	@Failure	502	{object}	helper.Response	"Google failed"
-//	@Router	/v1/buyer/geocode [get]
+//	@Tags			Addresses
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			latitude	query		number	true	"e.g. 3.5952"
+//	@Param			longitude	query		number	true	"e.g. 98.6722"
+//	@Success		200			{object}	helper.Response{data=models.GeocodeResult}
+//	@Failure		400			{object}	helper.Response	"the request can't be read: a missing or invalid field or parameter (message says which)"
+//	@Failure		401			{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Failure		502			{object}	helper.Response	"Google failed"
+//	@Router			/v1/buyer/geocode [get]
 func (q *mapController) V1BuyerGeocode(c fiber.Ctx) error {
 	ctx := c.Context()
 	ctxt := "MapController-V1BuyerGeocode"
@@ -93,18 +93,18 @@ func (q *mapController) V1BuyerGeocode(c fiber.Ctx) error {
 // V1BuyerPlaces answers up to 10 places matching q ({name, address, latitude, longitude}); none for an empty q, 400
 // for one longer than 200 characters, 502 when Google fails.
 //
-//	@Summary	Search places
+//	@Summary		Search places
 //	@Description	Up to 10 places matching `q` (Google Places), to jump the map to. 400 for a `q` longer than 200 characters;
 //	@Description	502 when Google fails.
-//	@Tags	Addresses
-//	@Produce	json
-//	@Security	BearerAuth
-//	@Param	q	query	string	false	"search keyword"
-//	@Success	200	{object}	helper.Response{data=[]externals.Place}
-//	@Failure	400	{object}	helper.Response	"the request can't be read: a missing or invalid field or parameter (message says which)"
-//	@Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-//	@Failure	502	{object}	helper.Response	"Google failed"
-//	@Router	/v1/buyer/places [get]
+//	@Tags			Addresses
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			q	query		string	false	"search keyword"
+//	@Success		200	{object}	helper.Response{data=[]externals.Place}
+//	@Failure		400	{object}	helper.Response	"the request can't be read: a missing or invalid field or parameter (message says which)"
+//	@Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Failure		502	{object}	helper.Response	"Google failed"
+//	@Router			/v1/buyer/places [get]
 func (q *mapController) V1BuyerPlaces(c fiber.Ctx) error {
 	ctx := c.Context()
 	ctxt := "MapController-V1BuyerPlaces"

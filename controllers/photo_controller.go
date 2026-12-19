@@ -56,36 +56,36 @@ func (q *photoController) Mount(r fiber.Router) {
 		Post("/:table_name", q.V1BuyerCreate)
 }
 
-// @Summary	Upload a photo (seller)
+// @Summary		Upload a photo (seller)
 // @Description	Uploads an image as the raw request body (Content-Type image/jpeg, image/png or image/webp) for a table (e.g.
 // @Description	`products`, `users`, `banners`). It is stored as WebP with a 400 px copy for lists (`<name>_thumb.webp`); save
 // @Description	the returned `filename` on the record next.
-// @Tags	Photos
-// @Accept	image/jpeg,image/png,image/webp
-// @Produce	json
-// @Security	BearerAuth
-// @Param	table_name	path	string	true	"the table the photo is for, e.g. products"
-// @Param	image	body	string	true	"the image file itself as the request body"
-// @Success	201	{object}	helper.Response{data=models.Photo}
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Router	/v1/seller/photos/{table_name} [post]
+// @Tags			Photos
+// @Accept			image/jpeg,image/png,image/webp
+// @Produce		json
+// @Security		BearerAuth
+// @Param			table_name	path		string	true	"the table the photo is for, e.g. products"
+// @Param			image		body		string	true	"the image file itself as the request body"
+// @Success		201			{object}	helper.Response{data=models.Photo}
+// @Failure		401			{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Router			/v1/seller/photos/{table_name} [post]
 func (q *photoController) V1SellerCreate(c fiber.Ctx) error {
 	return q.createPhoto(c, models.RoleSeller, "PhotoController-V1SellerCreate")
 }
 
-// @Summary	Upload a photo (buyer)
+// @Summary		Upload a photo (buyer)
 // @Description	Uploads an image as the raw request body (Content-Type image/jpeg, image/png or image/webp) for a table (e.g.
 // @Description	`products`, `users`, `banners`). It is stored as WebP with a 400 px copy for lists (`<name>_thumb.webp`); save
 // @Description	the returned `filename` on the record next.
-// @Tags	Photos
-// @Accept	image/jpeg,image/png,image/webp
-// @Produce	json
-// @Security	BearerAuth
-// @Param	table_name	path	string	true	"the table the photo is for, e.g. products"
-// @Param	image	body	string	true	"the image file itself as the request body"
-// @Success	201	{object}	helper.Response{data=models.Photo}
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Router	/v1/buyer/photos/{table_name} [post]
+// @Tags			Photos
+// @Accept			image/jpeg,image/png,image/webp
+// @Produce		json
+// @Security		BearerAuth
+// @Param			table_name	path		string	true	"the table the photo is for, e.g. products"
+// @Param			image		body		string	true	"the image file itself as the request body"
+// @Success		201			{object}	helper.Response{data=models.Photo}
+// @Failure		401			{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Router			/v1/buyer/photos/{table_name} [post]
 func (q *photoController) V1BuyerCreate(c fiber.Ctx) error {
 	return q.createPhoto(c, models.RoleBuyer, "PhotoController-V1BuyerCreate")
 }
