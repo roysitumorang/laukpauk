@@ -4249,15 +4249,13 @@ step('buyer lists and details: categories, recipes, orders, wallet, payouts and 
   const walletRows = sql(`SELECT count(*) FROM wallets w JOIN users u ON u.id = w.user_id WHERE u.username = 'tamuref'`);
   expect(wallets.length === Math.min(Number(walletRows), 10), `wallet rows: ${wallets.length} of ${walletRows}`);
 
-  // a payout of rina's (the payouts step left one)
-  const rina = await buyerToken('rina');
-  const payouts = rowsOf(await get('/v1/buyer/payouts', rina));
-  if (payouts.length) {
-    const payout = await get(`/v1/buyer/payouts/${payouts[0].id}`, rina);
-    expect(payout.id === payouts[0].id, 'payout detail');
-    const notTheirs = await apiAs(token, 'GET', `/v1/buyer/payouts/${payouts[0].id}`);
-    expect(notTheirs.status === 404, `another buyer's payout: ${notTheirs.status}`);
-  }
+  // a payout the payouts step left
+  const payouts = rowsOf(await get('/v1/buyer/payouts'));
+  expect(payouts.length > 0, 'no payouts');
+  const payout = await get(`/v1/buyer/payouts/${payouts[0].id}`);
+  expect(payout.id === payouts[0].id && payout.amount === payouts[0].amount, 'payout detail');
+  const notTheirs = await apiAs(await buyerToken('rina'), 'GET', `/v1/buyer/payouts/${payouts[0].id}`);
+  expect(notTheirs.status === 404, `another buyer's payout: ${notTheirs.status}`);
 
   const earning = rowsOf(await get('/v1/buyer/point_earning_caps'));
   const spending = rowsOf(await get('/v1/buyer/point_spending_caps'));
@@ -4272,7 +4270,9 @@ step('seller details: every list\'s first row opens by its id (API)', async () =
   // the banners step deleted its banners: one more, with an uploaded photo
   const banner = await apiAs(token, 'POST', '/v1/seller/banners', { name: 'Banner Cakupan', description: '', photo: await uploadPhoto(token, 'banners'), visible: true });
   expect(banner.status === 201, `banner: ${banner.status} ${banner.json?.message}`);
-  // and the gifts step deleted its gifts
+  // the synonyms and gifts steps deleted theirs
+  const synonym = await apiAs(token, 'POST', '/v1/seller/search_synonyms', { words: ['terong', 'terung'] });
+  expect(synonym.status === 201, `synonym: ${synonym.status} ${synonym.json?.message}`);
   const day = 86400000;
   const gift = await apiAs(token, 'POST', '/v1/seller/gifts', { name: 'Hadiah Cakupan', description: 'Untuk uji.', photo: await uploadPhoto(token, 'gifts'), minimum_purchase: 500000, quota: 1, valid_from: new Date(Date.now() + 30 * day).toISOString(), valid_until: new Date(Date.now() + 31 * day).toISOString() });
   expect(gift.status === 201, `gift: ${gift.status} ${gift.json?.message}`);
@@ -4325,15 +4325,13 @@ step('seller edits: a recipe\'s ingredient and step, a promotion item, a home se
   const buyerSees = await apiAs(null, 'GET', `/v1/buyer/recipes/${recipeId}`);
   expect(buyerSees.status === 404, `a deleted recipe answers buyers ${buyerSees.status}`);
 
-  // a promotion item: change its quantities, then delete it
-  const promotions = (await apiAs(token, 'GET', '/v1/seller/promotions?limit=100')).json.data.rows ?? [];
-  let promotion = null;
-  for (const p of promotions) {
-    const detail = (await apiAs(token, 'GET', `/v1/seller/promotions/${p.id}`)).json.data;
-    if (detail.items?.some((i) => i.sold_quantity === 0)) { promotion = detail; break; }
-  }
-  expect(promotion, 'no promotion item without sales');
-  const promoItem = promotion.items.find((i) => i.sold_quantity === 0);
+  // a promotion item, two months ahead (no other promotion holds its variant then): change it, then delete it
+  const day = (n) => new Date(Date.now() + n * 86400000).toISOString();
+  const promotion = (await apiAs(token, 'POST', '/v1/seller/promotions', { promotion_type: 1, name: 'Promo Cakupan', description: 'Uji', effective_start_date: day(60), effective_end_date: day(61) })).json.data;
+  const promoVariant = sql(`SELECT v.id FROM product_variants v JOIN products p ON p.id = v.product_id WHERE v.record_status = 0 AND p.record_status = 0 AND v.sale_price > 2000 LIMIT 1`);
+  const added = await apiAs(token, 'POST', `/v1/seller/promotions/${promotion.id}/items`, { product_variant_id: promoVariant, promotion_discount: 1000, max_quantity_per_buyer: 2, total_quantity: 3, description: '' });
+  ok(added, 'promotion item', 201);
+  const promoItem = added.json.data;
   const changed = await apiAs(token, 'PUT', `/v1/seller/promotions/${promotion.id}/items/${promoItem.id}`, { ...promoItem, total_quantity: promoItem.total_quantity + 5, max_quantity_per_buyer: 1 });
   ok(changed, 'promotion item edit');
   expect(changed.json.data.total_quantity === promoItem.total_quantity + 5 && changed.json.data.max_quantity_per_buyer === 1, 'promotion item not changed');
