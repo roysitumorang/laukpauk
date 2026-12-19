@@ -48,17 +48,17 @@ func (q *notificationTargetController) Mount(r fiber.Router) {
 		Delete("/:id", q.V1BuyerDelete)
 }
 
-// @Summary	Add a push target
+// @Summary		Add a push target
 // @Description	Registers the browser for push: its Firebase installation id. Call after signing in.
-// @Tags	Seller: Notifications
-// @Accept	json
-// @Produce	json
-// @Security	BearerAuth
-// @Param	body	body	models.NotificationTarget	true	"the request"
-// @Success	201	{object}	helper.Response{data=models.NotificationTarget}
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/seller/notification_targets [post]
+// @Tags			Seller: Notifications
+// @Accept			json
+// @Produce		json
+// @Security		BearerAuth
+// @Param			body	body		models.NotificationTarget	true	"the request"
+// @Success		201		{object}	helper.Response{data=models.NotificationTarget}
+// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/notification_targets [post]
 func (q *notificationTargetController) V1SellerCreate(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "NotificationTargetController-V1SellerCreate"
@@ -109,16 +109,16 @@ func (q *notificationTargetController) V1SellerCreate(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
-// @Summary	Delete a push target
+// @Summary		Delete a push target
 // @Description	Removes the browser by its Firebase installation id, before signing out.
-// @Tags	Seller: Notifications
-// @Produce	json
-// @Security	BearerAuth
-// @Param	id	path	string	true	"the record's id (uuid)"
-// @Success	204	"No Content"
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/seller/notification_targets/{id} [delete]
+// @Tags			Seller: Notifications
+// @Produce		json
+// @Security		BearerAuth
+// @Param			id	path	string	true	"the record's id (uuid)"
+// @Success		204	"No Content"
+// @Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/notification_targets/{id} [delete]
 func (q *notificationTargetController) V1SellerDelete(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "NotificationTargetController-V1SellerDelete"
@@ -162,18 +162,18 @@ func (q *notificationTargetController) V1SellerDelete(c fiber.Ctx) (err error) {
 		SendStatus(c)
 }
 
-// @Summary	Register this device for push
+// @Summary		Register this device for push
 // @Description	Saves the device's Firebase installation id (`firebase_installation_id`) so pushes reach it. Call after
 // @Description	signing in and whenever Firebase gives a new id.
-// @Tags	Notifications
-// @Accept	json
-// @Produce	json
-// @Security	BearerAuth
-// @Param	body	body	models.NotificationTarget	true	"the request"
-// @Success	201	{object}	helper.Response{data=models.NotificationTarget}
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/buyer/notification_targets [post]
+// @Tags			Notifications
+// @Accept			json
+// @Produce		json
+// @Security		BearerAuth
+// @Param			body	body		models.NotificationTarget	true	"the request"
+// @Success		201		{object}	helper.Response{data=models.NotificationTarget}
+// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/buyer/notification_targets [post]
 func (q *notificationTargetController) V1BuyerSave(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "NotificationTargetController-V1BuyerSave"
@@ -224,16 +224,16 @@ func (q *notificationTargetController) V1BuyerSave(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
-// @Summary	Stop push to this device
+// @Summary		Stop push to this device
 // @Description	Removes the device by its Firebase installation id, before signing out.
-// @Tags	Notifications
-// @Produce	json
-// @Security	BearerAuth
-// @Param	id	path	string	true	"the record's id (uuid)"
-// @Success	204	"No Content"
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/buyer/notification_targets/{id} [delete]
+// @Tags			Notifications
+// @Produce		json
+// @Security		BearerAuth
+// @Param			id	path	string	true	"the record's id (uuid)"
+// @Success		204	"No Content"
+// @Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/buyer/notification_targets/{id} [delete]
 func (q *notificationTargetController) V1BuyerDelete(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "NotificationTargetController-V1BuyerDelete"

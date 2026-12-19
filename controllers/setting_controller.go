@@ -67,15 +67,15 @@ func (q *settingController) Mount(r fiber.Router) {
 		Post("", sellerKeyAuth, q.V1Update)
 }
 
-// @Summary	Shop settings (buyer)
+// @Summary		Shop settings (buyer)
 // @Description	What the app needs from the settings: delivery cost per km, minimum payout, default photos, referral points,
 // @Description	whether gifts are on, and so on.
-// @Tags	Settings
-// @Produce	json
-// @Success	200	{object}	helper.Response{data=models.Setting}
-// @Failure	400	{object}	helper.Response	"the request can't be read: a missing or invalid field or parameter (message says which)"
-// @Router	/v1/buyer/setting [get]
-// @Router	/v1/seller/setting [get]
+// @Tags			Settings
+// @Produce		json
+// @Success		200	{object}	helper.Response{data=models.Setting}
+// @Failure		400	{object}	helper.Response	"the request can't be read: a missing or invalid field or parameter (message says which)"
+// @Router			/v1/buyer/setting [get]
+// @Router			/v1/seller/setting [get]
 func (q *settingController) V1Show(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "SettingController-V1Show"
@@ -91,17 +91,17 @@ func (q *settingController) V1Show(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
-// @Summary	Save the shop settings
+// @Summary		Save the shop settings
 // @Description	Saves the settings. A changed default photo moves every record still on the old one to the new one.
-// @Tags	Seller: Settings
-// @Accept	json
-// @Produce	json
-// @Security	BearerAuth
-// @Param	body	body	models.Setting	true	"the request"
-// @Success	200	{object}	helper.Response{data=models.Setting}
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/seller/setting [post]
+// @Tags			Seller: Settings
+// @Accept			json
+// @Produce		json
+// @Security		BearerAuth
+// @Param			body	body		models.Setting	true	"the request"
+// @Success		200		{object}	helper.Response{data=models.Setting}
+// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/setting [post]
 func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "SettingController-V1Update"

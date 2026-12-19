@@ -47,16 +47,16 @@ func (q *cartController) Mount(r fiber.Router) {
 		Post("", q.V1BuyerSave)
 }
 
-// @Summary	The cart
+// @Summary		The cart
 // @Description	The buyer's cart with each line's variant, quantity, price and note, the total, and the gift the total reached
 // @Description	(if gifts are on). An empty cart answers no items.
-// @Tags	Cart
-// @Produce	json
-// @Security	BearerAuth
-// @Success	200	{object}	helper.Response{data=models.Cart}
-// @Failure	400	{object}	helper.Response	"the request can't be read: a missing or invalid field or parameter (message says which)"
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Router	/v1/buyer/cart [get]
+// @Tags			Cart
+// @Produce		json
+// @Security		BearerAuth
+// @Success		200	{object}	helper.Response{data=models.Cart}
+// @Failure		400	{object}	helper.Response	"the request can't be read: a missing or invalid field or parameter (message says which)"
+// @Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Router			/v1/buyer/cart [get]
 func (q *cartController) V1BuyerIndex(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "CartController-V1BuyerIndex"
@@ -85,20 +85,20 @@ func (q *cartController) V1BuyerIndex(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
-// @Summary	Save the cart
+// @Summary		Save the cart
 // @Description	Replaces the cart with `items` (`product_variant_id`, `quantity`, `note`); a quantity of 0 removes a line.
 // @Description	Answers the saved cart, priced now. Checkout later orders the lines the buyer kept checked; the rest stay in
 // @Description	the cart.
-// @Tags	Cart
-// @Accept	json
-// @Produce	json
-// @Security	BearerAuth
-// @Param	body	body	models.Cart	true	"the request"
-// @Success	200	{object}	helper.Response{data=models.Cart}
-// @Failure	400	{object}	helper.Response	"the request can't be read: a missing or invalid field or parameter (message says which)"
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/buyer/cart [post]
+// @Tags			Cart
+// @Accept			json
+// @Produce		json
+// @Security		BearerAuth
+// @Param			body	body		models.Cart	true	"the request"
+// @Success		200		{object}	helper.Response{data=models.Cart}
+// @Failure		400		{object}	helper.Response	"the request can't be read: a missing or invalid field or parameter (message says which)"
+// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/buyer/cart [post]
 func (q *cartController) V1BuyerSave(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "CartController-V1BuyerSave"

@@ -54,19 +54,19 @@ func (q *bannerController) Mount(r fiber.Router) {
 		Get("", q.V1BuyerIndex)
 }
 
-// @Summary	List banners
+// @Summary		List banners
 // @Description	The home slider's banners.
-// @Tags	Seller: Content
-// @Produce	json
-// @Security	BearerAuth
-// @Param	limit	query	integer	false	"rows per page, 1–100 (default 10)"
-// @Param	page	query	integer	false	"page number, from 1 (default 1)"
-// @Param	q	query	string	false	"search keyword"
-// @Param	sort_by	query	string	false	"field:direction, e.g. id:desc (repeatable)"
-// @Success	200	{object}	helper.Response{data=models.Pagination{rows=[]models.Banner}}
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/seller/banners [get]
+// @Tags			Seller: Content
+// @Produce		json
+// @Security		BearerAuth
+// @Param			limit	query		integer	false	"rows per page, 1–100 (default 10)"
+// @Param			page	query		integer	false	"page number, from 1 (default 1)"
+// @Param			q		query		string	false	"search keyword"
+// @Param			sort_by	query		string	false	"field:direction, e.g. id:desc (repeatable)"
+// @Success		200		{object}	helper.Response{data=models.Pagination{rows=[]models.Banner}}
+// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/banners [get]
 func (q *bannerController) V1SellerIndex(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "BannerController-V1SellerIndex"
@@ -96,17 +96,17 @@ func (q *bannerController) V1SellerIndex(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
-// @Summary	Add a banner
+// @Summary		Add a banner
 // @Description	A banner has a `name`, a `photo` (uploaded for banners first) and `visible`.
-// @Tags	Seller: Content
-// @Accept	json
-// @Produce	json
-// @Security	BearerAuth
-// @Param	body	body	models.Banner	true	"the request"
-// @Success	201	{object}	helper.Response{data=models.Banner}
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/seller/banners [post]
+// @Tags			Seller: Content
+// @Accept			json
+// @Produce		json
+// @Security		BearerAuth
+// @Param			body	body		models.Banner	true	"the request"
+// @Success		201		{object}	helper.Response{data=models.Banner}
+// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/banners [post]
 func (q *bannerController) V1SellerCreate(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "BannerController-V1SellerCreate"
@@ -222,17 +222,17 @@ func (q *bannerController) V1SellerCreate(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
-// @Summary	Show a banner
+// @Summary		Show a banner
 // @Description	One banner.
-// @Tags	Seller: Content
-// @Produce	json
-// @Security	BearerAuth
-// @Param	id	path	string	true	"the record's id (uuid)"
-// @Success	200	{object}	helper.Response{data=models.Banner}
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure	404	{object}	helper.Response	"not found"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/seller/banners/{id} [get]
+// @Tags			Seller: Content
+// @Produce		json
+// @Security		BearerAuth
+// @Param			id	path		string	true	"the record's id (uuid)"
+// @Success		200	{object}	helper.Response{data=models.Banner}
+// @Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		404	{object}	helper.Response	"not found"
+// @Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/banners/{id} [get]
 func (q *bannerController) V1SellerShow(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "BannerController-V1SellerShow"
@@ -265,19 +265,19 @@ func (q *bannerController) V1SellerShow(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
-// @Summary	Edit a banner
+// @Summary		Edit a banner
 // @Description	A banner has a `name`, a `photo` (uploaded for banners first) and `visible`. The whole record is sent.
-// @Tags	Seller: Content
-// @Accept	json
-// @Produce	json
-// @Security	BearerAuth
-// @Param	id	path	string	true	"the record's id (uuid)"
-// @Param	body	body	models.Banner	true	"the request"
-// @Success	200	{object}	helper.Response{data=models.Banner}
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure	404	{object}	helper.Response	"not found"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/seller/banners/{id} [put]
+// @Tags			Seller: Content
+// @Accept			json
+// @Produce		json
+// @Security		BearerAuth
+// @Param			id		path		string			true	"the record's id (uuid)"
+// @Param			body	body		models.Banner	true	"the request"
+// @Success		200		{object}	helper.Response{data=models.Banner}
+// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		404		{object}	helper.Response	"not found"
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/banners/{id} [put]
 func (q *bannerController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "BannerController-V1SellerUpdate"
@@ -424,17 +424,17 @@ func (q *bannerController) V1SellerUpdate(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
-// @Summary	Show or hide a banner
+// @Summary		Show or hide a banner
 // @Description	Flips whether the banner shows in the home slider.
-// @Tags	Seller: Content
-// @Produce	json
-// @Security	BearerAuth
-// @Param	id	path	string	true	"the record's id (uuid)"
-// @Success	200	{object}	helper.Response{data=models.Banner}
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure	404	{object}	helper.Response	"not found"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/seller/banners/{id}/switch [put]
+// @Tags			Seller: Content
+// @Produce		json
+// @Security		BearerAuth
+// @Param			id	path		string	true	"the record's id (uuid)"
+// @Success		200	{object}	helper.Response{data=models.Banner}
+// @Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		404	{object}	helper.Response	"not found"
+// @Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/banners/{id}/switch [put]
 func (q *bannerController) V1SellerSwitchVisibility(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "BannerController-V1SellerSwitchVisibility"
@@ -500,17 +500,17 @@ func (q *bannerController) V1SellerSwitchVisibility(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
-// @Summary	Delete a banner
+// @Summary		Delete a banner
 // @Description	Deletes a banner (soft delete: it leaves the lists).
-// @Tags	Seller: Content
-// @Produce	json
-// @Security	BearerAuth
-// @Param	id	path	string	true	"the record's id (uuid)"
-// @Success	200	{object}	helper.Response{data=models.Banner}
-// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure	404	{object}	helper.Response	"not found"
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/seller/banners/{id} [delete]
+// @Tags			Seller: Content
+// @Produce		json
+// @Security		BearerAuth
+// @Param			id	path		string	true	"the record's id (uuid)"
+// @Success		200	{object}	helper.Response{data=models.Banner}
+// @Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure		404	{object}	helper.Response	"not found"
+// @Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/seller/banners/{id} [delete]
 func (q *bannerController) V1SellerDelete(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "BannerController-V1SellerDelete"
@@ -577,17 +577,17 @@ func (q *bannerController) V1SellerDelete(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
-// @Summary	Home banners
+// @Summary		Home banners
 // @Description	The visible banners of the home slider.
-// @Tags	Content
-// @Produce	json
-// @Param	limit	query	integer	false	"rows per page, 1–100 (default 10)"
-// @Param	page	query	integer	false	"page number, from 1 (default 1)"
-// @Param	q	query	string	false	"search keyword"
-// @Param	sort_by	query	string	false	"field:direction, e.g. id:desc (repeatable)"
-// @Success	200	{object}	helper.Response{data=[]models.Banner}
-// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router	/v1/buyer/banners [get]
+// @Tags			Content
+// @Produce		json
+// @Param			limit	query		integer	false	"rows per page, 1–100 (default 10)"
+// @Param			page	query		integer	false	"page number, from 1 (default 1)"
+// @Param			q		query		string	false	"search keyword"
+// @Param			sort_by	query		string	false	"field:direction, e.g. id:desc (repeatable)"
+// @Success		200		{object}	helper.Response{data=[]models.Banner}
+// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router			/v1/buyer/banners [get]
 func (q *bannerController) V1BuyerIndex(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "BannerController-V1BuyerIndex"
