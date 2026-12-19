@@ -1257,9 +1257,12 @@ func (q *transactionService) UpdateTransaction(
 func (q *transactionService) AutoCancelOverdueTransactions(ctx context.Context) error {
 	ctxt := "TransactionService-AutoCancelOverdueTransactions"
 	now := time.Now().In(time.Local)
+	// only unpaid orders: payment_due_date stays set after an order is paid, so without the status every paid,
+	// processed, shipped and completed order would be cancelled and refunded once its due date passed
 	transactions, _, _, err := q.transactionRepository.FindTransactions(
 		ctx,
 		models.NewTransactionFilter().
+			WithTransactionStatuses(models.TransactionStatusPending).
 			WithPaymentDueDate(now),
 	)
 	if err != nil {
