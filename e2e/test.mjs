@@ -4357,7 +4357,7 @@ step('seller edits: a recipe\'s ingredient and step, a promotion item, a home se
 
   // a product of its own, deleted: it leaves the seller's and buyers' lists
   const category = sql(`SELECT id FROM product_categories WHERE record_status = 0 LIMIT 1`);
-  const product = await apiAs(token, 'POST', '/v1/seller/products', { name: 'Produk Hapus Uji', description: '', category_id: category, ready_stock: false, visible: true });
+  const product = await apiAs(token, 'POST', '/v1/seller/products', { name: 'Produk Hapus Uji', description: '', category_id: category, photo: await uploadPhoto(token, 'products'), ready_stock: false, visible: true });
   ok(product, 'product', 201);
   ok(await apiAs(token, 'DELETE', `/v1/seller/products/${product.json.data.id}`), 'product delete', 204);
   const sellerOne = await apiAs(token, 'GET', `/v1/seller/products/${product.json.data.id}`);
