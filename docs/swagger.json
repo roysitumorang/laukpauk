@@ -13769,6 +13769,7 @@
             "type": "object",
             "properties": {
                 "app": {
+                    "description": "the app's name and version",
                     "type": "string",
                     "example": "laukpauk"
                 },
@@ -13776,30 +13777,37 @@
                     "description": "the answer; see each route"
                 },
                 "latency": {
+                    "description": "time spent",
                     "type": "string",
                     "example": "7.746177ms"
                 },
                 "message": {
+                    "description": "a short note; on errors, what went wrong",
                     "type": "string",
                     "example": ""
                 },
                 "request_id": {
+                    "description": "echoes the X-Request-ID header; quote it when reporting a problem",
                     "type": "string",
                     "example": "6ba3451b-ac73-483e-8481-2ac53f5e75a2"
                 },
                 "request_url": {
+                    "description": "the path called",
                     "type": "string",
                     "example": "GET http://localhost:19000/ping"
                 },
                 "status": {
+                    "description": "the HTTP status text",
                     "type": "string",
                     "example": "OK"
                 },
                 "status_code": {
+                    "description": "the HTTP status",
                     "type": "integer",
                     "example": 200
                 },
                 "timestamp": {
+                    "description": "when the answer was made",
                     "type": "string",
                     "example": "2025-02-05T12:22:47.608963985+07:00"
                 }
@@ -13919,7 +13927,8 @@
                 },
                 "skip_unavailable": {
                     "description": "SkipUnavailable (request only): leave out the items whose variant is gone or out of stock instead of\nanswering 400; they are listed in SkippedProductVariantIDs.",
-                    "type": "boolean"
+                    "type": "boolean",
+                    "example": true
                 },
                 "skipped_product_variant_ids": {
                     "description": "variants left out because they are gone or out of stock",

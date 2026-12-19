@@ -22,29 +22,37 @@ definitions:
   helper.Response:
     properties:
       app:
+        description: the app's name and version
         example: laukpauk
         type: string
       data:
         description: the answer; see each route
       latency:
+        description: time spent
         example: 7.746177ms
         type: string
       message:
+        description: a short note; on errors, what went wrong
         example: ""
         type: string
       request_id:
+        description: echoes the X-Request-ID header; quote it when reporting a problem
         example: 6ba3451b-ac73-483e-8481-2ac53f5e75a2
         type: string
       request_url:
+        description: the path called
         example: GET http://localhost:19000/ping
         type: string
       status:
+        description: the HTTP status text
         example: OK
         type: string
       status_code:
+        description: the HTTP status
         example: 200
         type: integer
       timestamp:
+        description: when the answer was made
         example: "2025-02-05T12:22:47.608963985+07:00"
         type: string
     type: object
@@ -135,6 +143,7 @@ definitions:
         description: |-
           SkipUnavailable (request only): leave out the items whose variant is gone or out of stock instead of
           answering 400; they are listed in SkippedProductVariantIDs.
+        example: true
         type: boolean
       skipped_product_variant_ids:
         description: variants left out because they are gone or out of stock
