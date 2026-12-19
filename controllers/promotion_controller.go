@@ -55,20 +55,20 @@ func (q *promotionController) Mount(r fiber.Router) {
 		Get("/:id", q.V1BuyerShow)
 }
 
-// @Summary		List promotions
+// @Summary	List promotions
 // @Description	Promotions; `promotion_type` 0 promotion codes, 1 product promotions.
-// @Tags			Seller: Promotions
-// @Produce		json
-// @Security		BearerAuth
-// @Param			limit			query		integer	false	"rows per page, 1–100 (default 10)"
-// @Param			page			query		integer	false	"page number, from 1 (default 1)"
-// @Param			promotion_type	query		integer	false	"0 promotion code, 1 product promotion"
-// @Param			q				query		string	false	"search keyword"
-// @Param			sort_by			query		string	false	"field:direction, e.g. id:desc (repeatable)"
-// @Success		200				{object}	helper.Response{data=models.Pagination{rows=[]models.Promotion}}
-// @Failure		401				{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure		422				{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router			/v1/seller/promotions [get]
+// @Tags	Seller: Promotions
+// @Produce	json
+// @Security	BearerAuth
+// @Param	limit	query	integer	false	"rows per page, 1–100 (default 10)"
+// @Param	page	query	integer	false	"page number, from 1 (default 1)"
+// @Param	promotion_type	query	integer	false	"0 promotion code, 1 product promotion"
+// @Param	q	query	string	false	"search keyword"
+// @Param	sort_by	query	string	false	"field:direction, e.g. id:desc (repeatable)"
+// @Success	200	{object}	helper.Response{data=models.Pagination{rows=[]models.Promotion}}
+// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router	/v1/seller/promotions [get]
 func (q *promotionController) V1SellerIndex(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "PromotionController-V1SellerIndex"
@@ -99,19 +99,19 @@ func (q *promotionController) V1SellerIndex(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
-// @Summary		Add a promotion
+// @Summary	Add a promotion
 // @Description	A promotion code (type 0) gives `discount` at checkout for a `code`, up to `quota_per_buyer` uses; a product
 // @Description	promotion (type 1) prices chosen variants lower (add them with `POST .../items`). Both run between their
 // @Description	dates.
-// @Tags			Seller: Promotions
-// @Accept			json
-// @Produce		json
-// @Security		BearerAuth
-// @Param			body	body		models.Promotion	true	"the request"
-// @Success		201		{object}	helper.Response{data=models.Promotion}
-// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router			/v1/seller/promotions [post]
+// @Tags	Seller: Promotions
+// @Accept	json
+// @Produce	json
+// @Security	BearerAuth
+// @Param	body	body	models.Promotion	true	"the request"
+// @Success	201	{object}	helper.Response{data=models.Promotion}
+// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router	/v1/seller/promotions [post]
 func (q *promotionController) V1SellerCreate(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "PromotionController-V1SellerCreate"
@@ -185,17 +185,17 @@ func (q *promotionController) V1SellerCreate(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
-// @Summary		Show a promotion
+// @Summary	Show a promotion
 // @Description	One promotion.
-// @Tags			Seller: Promotions
-// @Produce		json
-// @Security		BearerAuth
-// @Param			id	path		string	true	"the record's id (uuid)"
-// @Success		200	{object}	helper.Response{data=models.Promotion}
-// @Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure		404	{object}	helper.Response	"not found"
-// @Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router			/v1/seller/promotions/{id} [get]
+// @Tags	Seller: Promotions
+// @Produce	json
+// @Security	BearerAuth
+// @Param	id	path	string	true	"the record's id (uuid)"
+// @Success	200	{object}	helper.Response{data=models.Promotion}
+// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure	404	{object}	helper.Response	"not found"
+// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router	/v1/seller/promotions/{id} [get]
 func (q *promotionController) V1SellerShow(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "PromotionController-V1SellerShow"
@@ -236,22 +236,22 @@ func (q *promotionController) V1SellerShow(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
-// @Summary		Edit a promotion
+// @Summary	Edit a promotion
 // @Description	A promotion code (type 0) gives `discount` at checkout for a `code`, up to `quota_per_buyer` uses; a product
 // @Description	promotion (type 1) prices chosen variants lower (add them with `POST .../items`). Both run between their
 // @Description	dates. The whole record is sent.
-// @Tags			Seller: Promotions
-// @Accept			json
-// @Produce		json
-// @Security		BearerAuth
-// @Param			id		path		string				true	"the record's id (uuid)"
-// @Param			body	body		models.Promotion	true	"the request"
-// @Success		200		{object}	helper.Response{data=models.Promotion}
-// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure		404		{object}	helper.Response	"not found"
-// @Failure		409		{object}	helper.Response	"conflicts with existing data (message says which)"
-// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router			/v1/seller/promotions/{id} [put]
+// @Tags	Seller: Promotions
+// @Accept	json
+// @Produce	json
+// @Security	BearerAuth
+// @Param	id	path	string	true	"the record's id (uuid)"
+// @Param	body	body	models.Promotion	true	"the request"
+// @Success	200	{object}	helper.Response{data=models.Promotion}
+// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure	404	{object}	helper.Response	"not found"
+// @Failure	409	{object}	helper.Response	"conflicts with existing data (message says which)"
+// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router	/v1/seller/promotions/{id} [put]
 func (q *promotionController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "PromotionController-V1SellerUpdate"
@@ -356,17 +356,17 @@ func (q *promotionController) V1SellerUpdate(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
-// @Summary		Delete a promotion
+// @Summary	Delete a promotion
 // @Description	Deletes a promotion (soft delete: it leaves the lists).
-// @Tags			Seller: Promotions
-// @Produce		json
-// @Security		BearerAuth
-// @Param			id	path	string	true	"the record's id (uuid)"
-// @Success		204	"No Content"
-// @Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure		404	{object}	helper.Response	"not found"
-// @Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router			/v1/seller/promotions/{id} [delete]
+// @Tags	Seller: Promotions
+// @Produce	json
+// @Security	BearerAuth
+// @Param	id	path	string	true	"the record's id (uuid)"
+// @Success	204	"No Content"
+// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure	404	{object}	helper.Response	"not found"
+// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router	/v1/seller/promotions/{id} [delete]
 func (q *promotionController) V1SellerDelete(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "PromotionController-V1SellerDelete"
@@ -437,22 +437,22 @@ func (q *promotionController) V1SellerDelete(c fiber.Ctx) (err error) {
 // V1BuyerIndex lists the product promotions running now (the Promo tab), each with its items that still have units
 // and ready stock; bought marks the ones the buyer already bought. Promotion codes are never listed.
 //
-//	@Summary		Running promotions (Promo tab)
+//	@Summary	Running promotions (Promo tab)
 //	@Description	Product promotions running now, each with its items (a variant at `promo_price`) that still have units;
 //	@Description	`bought` marks items this buyer already bought (one order per item per buyer). Promotion codes are never
 //	@Description	listed.
-//	@Tags			Promotions
-//	@Produce		json
-//	@Security		BearerAuth
-//	@Param			limit			query		integer	false	"rows per page, 1–100 (default 10)"
-//	@Param			page			query		integer	false	"page number, from 1 (default 1)"
-//	@Param			promotion_type	query		integer	false	"0 promotion code, 1 product promotion"
-//	@Param			q				query		string	false	"search keyword"
-//	@Param			sort_by			query		string	false	"field:direction, e.g. id:desc (repeatable)"
-//	@Success		200				{object}	helper.Response{data=[]models.Promotion}
-//	@Failure		400				{object}	helper.Response	"the request can't be read: a missing or invalid field or parameter (message says which)"
-//	@Failure		401				{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-//	@Router			/v1/buyer/promotions [get]
+//	@Tags	Promotions
+//	@Produce	json
+//	@Security	BearerAuth
+//	@Param	limit	query	integer	false	"rows per page, 1–100 (default 10)"
+//	@Param	page	query	integer	false	"page number, from 1 (default 1)"
+//	@Param	promotion_type	query	integer	false	"0 promotion code, 1 product promotion"
+//	@Param	q	query	string	false	"search keyword"
+//	@Param	sort_by	query	string	false	"field:direction, e.g. id:desc (repeatable)"
+//	@Success	200	{object}	helper.Response{data=[]models.Promotion}
+//	@Failure	400	{object}	helper.Response	"the request can't be read: a missing or invalid field or parameter (message says which)"
+//	@Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Router	/v1/buyer/promotions [get]
 func (q *promotionController) V1BuyerIndex(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "PromotionController-V1BuyerIndex"
@@ -518,18 +518,18 @@ func (q *promotionController) withBuyerItems(ctx context.Context, buyerID uuid.U
 	return nil
 }
 
-// @Summary		Show a promotion
+// @Summary	Show a promotion
 // @Description	A running product promotion by id, or a promotion code by its `code` (entered at checkout), with how often
 // @Description	this buyer used it.
-// @Tags			Promotions
-// @Produce		json
-// @Security		BearerAuth
-// @Param			id	path		string	true	"the record's id (uuid)"
-// @Success		200	{object}	helper.Response{data=models.Promotion}
-// @Failure		400	{object}	helper.Response	"the request can't be read: a missing or invalid field or parameter (message says which)"
-// @Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure		404	{object}	helper.Response	"not found"
-// @Router			/v1/buyer/promotions/{id} [get]
+// @Tags	Promotions
+// @Produce	json
+// @Security	BearerAuth
+// @Param	id	path	string	true	"the record's id (uuid)"
+// @Success	200	{object}	helper.Response{data=models.Promotion}
+// @Failure	400	{object}	helper.Response	"the request can't be read: a missing or invalid field or parameter (message says which)"
+// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure	404	{object}	helper.Response	"not found"
+// @Router	/v1/buyer/promotions/{id} [get]
 func (q *promotionController) V1BuyerShow(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "PromotionController-V1BuyerShow"
@@ -703,21 +703,21 @@ func (q *promotionController) savePromotionItem(c fiber.Ctx, ctxt string, promot
 // V1SellerCreateItem adds a variant to a product promotion: product_variant_id, promotion_discount (rupiah off each
 // unit's sale_price), max_quantity_per_buyer, total_quantity and description.
 //
-//	@Summary		Add a variant to a promotion
+//	@Summary	Add a variant to a promotion
 //	@Description	Adds a variant to a product promotion: `product_variant_id`, `promotion_discount` (rupiah off each unit),
 //	@Description	`max_quantity_per_buyer`, `total_quantity`. A variant can be in one promotion at a time (409 for overlapping
 //	@Description	dates).
-//	@Tags			Seller: Promotions
-//	@Accept			json
-//	@Produce		json
-//	@Security		BearerAuth
-//	@Param			id		path		string					true	"the record's id (uuid)"
-//	@Param			body	body		models.PromotionItem	true	"the request"
-//	@Success		201		{object}	helper.Response{data=models.Promotion}
-//	@Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-//	@Failure		409		{object}	helper.Response	"the variant is in another promotion at the same time"
-//	@Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-//	@Router			/v1/seller/promotions/{id}/items [post]
+//	@Tags	Seller: Promotions
+//	@Accept	json
+//	@Produce	json
+//	@Security	BearerAuth
+//	@Param	id	path	string	true	"the record's id (uuid)"
+//	@Param	body	body	models.PromotionItem	true	"the request"
+//	@Success	201	{object}	helper.Response{data=models.Promotion}
+//	@Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Failure	409	{object}	helper.Response	"the variant is in another promotion at the same time"
+//	@Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+//	@Router	/v1/seller/promotions/{id}/items [post]
 func (q *promotionController) V1SellerCreateItem(c fiber.Ctx) (err error) {
 	ctxt := "PromotionController-V1SellerCreateItem"
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
@@ -743,19 +743,19 @@ func (q *promotionController) V1SellerCreateItem(c fiber.Ctx) (err error) {
 // V1SellerUpdateItem changes an item's variant, promotion_discount, quantities or description; total_quantity cannot
 // go below what was sold.
 //
-//	@Summary		Edit a promotion item
+//	@Summary	Edit a promotion item
 //	@Description	Changes an item's variant, discount or quantities; `total_quantity` can't go below what was sold.
-//	@Tags			Seller: Promotions
-//	@Accept			json
-//	@Produce		json
-//	@Security		BearerAuth
-//	@Param			id		path		string					true	"the record's id (uuid)"
-//	@Param			item_id	path		string					true	"the item's id (uuid)"
-//	@Param			body	body		models.PromotionItem	true	"the request"
-//	@Success		200		{object}	helper.Response{data=models.Promotion}
-//	@Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-//	@Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-//	@Router			/v1/seller/promotions/{id}/items/{item_id} [put]
+//	@Tags	Seller: Promotions
+//	@Accept	json
+//	@Produce	json
+//	@Security	BearerAuth
+//	@Param	id	path	string	true	"the record's id (uuid)"
+//	@Param	item_id	path	string	true	"the item's id (uuid)"
+//	@Param	body	body	models.PromotionItem	true	"the request"
+//	@Success	200	{object}	helper.Response{data=models.Promotion}
+//	@Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+//	@Router	/v1/seller/promotions/{id}/items/{item_id} [put]
 func (q *promotionController) V1SellerUpdateItem(c fiber.Ctx) (err error) {
 	ctxt := "PromotionController-V1SellerUpdateItem"
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
@@ -790,17 +790,17 @@ func (q *promotionController) V1SellerUpdateItem(c fiber.Ctx) (err error) {
 
 // V1SellerDeleteItem takes an item out of its promotion; orders that bought it keep pointing to it.
 //
-//	@Summary		Remove a promotion item
+//	@Summary	Remove a promotion item
 //	@Description	Takes an item out of its promotion; orders that bought it keep it.
-//	@Tags			Seller: Promotions
-//	@Produce		json
-//	@Security		BearerAuth
-//	@Param			id		path	string	true	"the record's id (uuid)"
-//	@Param			item_id	path	string	true	"the item's id (uuid)"
-//	@Success		204		"No Content"
-//	@Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-//	@Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-//	@Router			/v1/seller/promotions/{id}/items/{item_id} [delete]
+//	@Tags	Seller: Promotions
+//	@Produce	json
+//	@Security	BearerAuth
+//	@Param	id	path	string	true	"the record's id (uuid)"
+//	@Param	item_id	path	string	true	"the item's id (uuid)"
+//	@Success	204	"No Content"
+//	@Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+//	@Router	/v1/seller/promotions/{id}/items/{item_id} [delete]
 func (q *promotionController) V1SellerDeleteItem(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "PromotionController-V1SellerDeleteItem"

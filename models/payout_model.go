@@ -74,11 +74,16 @@ type Payout struct {
 
 // PayoutRequest is what a buyer sends to move wallet money to their bank account, typed in for each payout.
 type PayoutRequest struct {
-	Amount            int64  `json:"amount"`
-	BankName          string `json:"bank_name"`
-	BankAccountNumber string `json:"bank_account_number"`
-	BankAccountHolder string `json:"bank_account_holder"`
-	Note              string `json:"note"`
+	// rupiah, at least the setting's minimum_payout_amount
+	Amount int64 `json:"amount" example:"50000"`
+	// bank
+	BankName string `json:"bank_name" example:"BCA"`
+	// digits only
+	BankAccountNumber string `json:"bank_account_number" example:"1234567890"`
+	// name on the account
+	BankAccountHolder string `json:"bank_account_holder" example:"Rina Wulandari"`
+	// optional
+	Note string `json:"note" example:""`
 }
 
 func (q *PayoutRequest) Validate() error {
@@ -105,7 +110,8 @@ func (q *PayoutRequest) Validate() error {
 
 // PayoutApproval: the seller transferred the payout; transfer_reference is the bank's reference of the transfer.
 type PayoutApproval struct {
-	TransferReference string `json:"transfer_reference"`
+	// the bank's reference of the transfer
+	TransferReference string `json:"transfer_reference" example:"TRF2612200001"`
 }
 
 func (q *PayoutApproval) Validate() error {
@@ -117,7 +123,8 @@ func (q *PayoutApproval) Validate() error {
 
 // PayoutRejection: why the seller rejects a payout (shown to the buyer).
 type PayoutRejection struct {
-	RejectionReason string `json:"rejection_reason"`
+	// why; the amount goes back to the wallet
+	RejectionReason string `json:"rejection_reason" example:"Nomor rekening tidak cocok"`
 }
 
 func (q *PayoutRejection) Validate() error {

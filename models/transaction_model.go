@@ -576,7 +576,8 @@ func (q *TransactionFilter) WithUrlValues(urlValues url.Values) *TransactionFilt
 }
 
 type TransactionCancellation struct {
-	Reason string `json:"reason"`
+	// required when the order is paid
+	Reason string `json:"reason" example:"Salah pilih alamat"`
 }
 
 func (q *TransactionCancellation) Validate() error {
@@ -589,7 +590,8 @@ func (q *TransactionCancellation) Validate() error {
 // TransactionReceipt is what a buyer sends to confirm a shipped transaction arrived: a complaint, or nothing for a
 // plain receipt.
 type TransactionReceipt struct {
-	Complaint string `json:"complaint"`
+	// optional: what was wrong; keeps the order open for the shop
+	Complaint string `json:"complaint" example:"Bayamnya layu"`
 }
 
 func (q *TransactionReceipt) Validate() error {
@@ -604,9 +606,12 @@ type TransactionRevision struct {
 }
 
 type TransactionItemRevision struct {
-	ID           uuid.UUID `json:"id"`
-	Quantity     int64     `json:"quantity"`
-	RevisionNote string    `json:"revision_note"`
+	// the order item's id
+	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
+	// the quantity actually sent, not above the ordered one
+	Quantity int64 `json:"quantity" example:"1"`
+	// why it changed
+	RevisionNote string `json:"revision_note" example:"Stok habis"`
 }
 
 func (q *TransactionRevision) Validate() error {
@@ -623,7 +628,8 @@ func (q *TransactionRevision) Validate() error {
 }
 
 type TransactionShipment struct {
-	DeliveryActualCost int64 `json:"delivery_actual_cost"`
+	// what the delivery really cost, rupiah
+	DeliveryActualCost int64 `json:"delivery_actual_cost" example:"12000"`
 }
 
 func (q *TransactionShipment) Validate() error {

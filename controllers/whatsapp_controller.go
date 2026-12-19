@@ -47,16 +47,16 @@ func (q *whatsappController) Mount(r fiber.Router) {
 // V1WebhookVerify answers Meta's subscription check: it echoes hub.challenge when hub.mode is
 // "subscribe" and hub.verify_token matches.
 //
-//	@Summary		WhatsApp webhook check
+//	@Summary	WhatsApp webhook check
 //	@Description	Meta's subscription check: echoes `hub.challenge` when `hub.mode` is subscribe and `hub.verify_token` matches.
-//	@Tags			Webhooks
-//	@Produce		json
-//	@Param			hub.mode			query		string	true	"subscribe"
-//	@Param			hub.verify_token	query		string	true	"the WHATSAPP_WEBHOOK_VERIFY_TOKEN setting"
-//	@Param			hub.challenge		query		string	true	"echoed back"
-//	@Success		200					{string}	string
-//	@Failure		403					{object}	helper.Response	"not allowed for this account"
-//	@Router			/whatsapp/v1/webhook [get]
+//	@Tags	Webhooks
+//	@Produce	json
+//	@Param	hub.mode	query	string	true	"subscribe"
+//	@Param	hub.verify_token	query	string	true	"the WHATSAPP_WEBHOOK_VERIFY_TOKEN setting"
+//	@Param	hub.challenge	query	string	true	"echoed back"
+//	@Success	200	{string}	string
+//	@Failure	403	{object}	helper.Response	"not allowed for this account"
+//	@Router	/whatsapp/v1/webhook [get]
 func (q *whatsappController) V1WebhookVerify(c fiber.Ctx) error {
 	if c.Query("hub.mode") != "subscribe" ||
 		subtle.ConstantTimeCompare(
@@ -77,19 +77,19 @@ func (q *whatsappController) V1WebhookVerify(c fiber.Ctx) error {
 // a 200, so a valid notification is acknowledged even when nothing acts on it, and a status or code that couldn't
 // be stored answers 500 to be sent again.
 //
-//	@Summary		WhatsApp webhook
+//	@Summary	WhatsApp webhook
 //	@Description	Messages and delivery statuses from WhatsApp, signed with the app secret (`X-Hub-Signature-256`). A message
 //	@Description	holding a waiting code from the account's number confirms it, and the chat gets a reply. Anything but 200
 //	@Description	makes Meta retry.
-//	@Tags			Webhooks
-//	@Accept			json
-//	@Produce		json
-//	@Param			body	body		object	true	"the sender's own format"
-//	@Success		200		{object}	helper.Response
-//	@Failure		400		{object}	helper.Response	"the request can't be read: a missing or invalid field or parameter (message says which)"
-//	@Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-//	@Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-//	@Router			/whatsapp/v1/webhook [post]
+//	@Tags	Webhooks
+//	@Accept	json
+//	@Produce	json
+//	@Param	body	body	object	true	"the sender's own format"
+//	@Success	200	{object}	helper.Response
+//	@Failure	400	{object}	helper.Response	"the request can't be read: a missing or invalid field or parameter (message says which)"
+//	@Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+//	@Router	/whatsapp/v1/webhook [post]
 func (q *whatsappController) V1WebhookReceive(c fiber.Ctx) error {
 	ctx := c.Context()
 	ctxt := "WhatsappController-V1WebhookReceive"

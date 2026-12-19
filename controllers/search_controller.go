@@ -58,15 +58,15 @@ func (q *searchController) Mount(r fiber.Router) {
 
 // V1BuyerHistoryIndex lists the signed-in buyer's last searches, last first, as {"rows": [...]}
 //
-//	@Summary		My searches
+//	@Summary	My searches
 //	@Description	The buyer's last searches, last first, shown under the search bar.
-//	@Tags			Search
-//	@Produce		json
-//	@Security		BearerAuth
-//	@Success		200	{object}	helper.Response{data=models.SearchHistoryRows}
-//	@Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-//	@Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-//	@Router			/v1/buyer/search_histories [get]
+//	@Tags	Search
+//	@Produce	json
+//	@Security	BearerAuth
+//	@Success	200	{object}	helper.Response{data=models.SearchHistoryRows}
+//	@Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+//	@Router	/v1/buyer/search_histories [get]
 func (q *searchController) V1BuyerHistoryIndex(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "SearchController-V1BuyerHistoryIndex"
@@ -89,19 +89,19 @@ func (q *searchController) V1BuyerHistoryIndex(c fiber.Ctx) (err error) {
 // V1BuyerHistoryCreate keeps a search the signed-in buyer submitted ({"keyword": "..."}, normalized; 400 when blank)
 // in their history, and answers their history as V1BuyerHistoryIndex
 //
-//	@Summary		Keep a search
+//	@Summary	Keep a search
 //	@Description	Keeps a submitted search (`{"keyword": "bayam"}`, normalized; 400 when blank) and answers the history as GET
 //	@Description	does.
-//	@Tags			Search
-//	@Accept			json
-//	@Produce		json
-//	@Security		BearerAuth
-//	@Param			body	body		object	true	"the sender's own format"
-//	@Success		200		{object}	helper.Response{data=models.SearchHistoryRows}
-//	@Failure		400		{object}	helper.Response	"the request can't be read: a missing or invalid field or parameter (message says which)"
-//	@Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-//	@Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-//	@Router			/v1/buyer/search_histories [post]
+//	@Tags	Search
+//	@Accept	json
+//	@Produce	json
+//	@Security	BearerAuth
+//	@Param	body	body	object	true	"the sender's own format"
+//	@Success	200	{object}	helper.Response{data=models.SearchHistoryRows}
+//	@Failure	400	{object}	helper.Response	"the request can't be read: a missing or invalid field or parameter (message says which)"
+//	@Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+//	@Router	/v1/buyer/search_histories [post]
 func (q *searchController) V1BuyerHistoryCreate(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "SearchController-V1BuyerHistoryCreate"
@@ -131,15 +131,15 @@ func (q *searchController) V1BuyerHistoryCreate(c fiber.Ctx) (err error) {
 
 // V1BuyerHistoryClear deletes every search of the signed-in buyer
 //
-//	@Summary		Clear my searches
+//	@Summary	Clear my searches
 //	@Description	Deletes every search of the buyer.
-//	@Tags			Search
-//	@Produce		json
-//	@Security		BearerAuth
-//	@Success		204	"No Content"
-//	@Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-//	@Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-//	@Router			/v1/buyer/search_histories [delete]
+//	@Tags	Search
+//	@Produce	json
+//	@Security	BearerAuth
+//	@Success	204	"No Content"
+//	@Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+//	@Router	/v1/buyer/search_histories [delete]
 func (q *searchController) V1BuyerHistoryClear(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "SearchController-V1BuyerHistoryClear"
@@ -156,17 +156,17 @@ func (q *searchController) V1BuyerHistoryClear(c fiber.Ctx) (err error) {
 
 // V1BuyerHistoryDelete deletes one search of the signed-in buyer (404 for another buyer's)
 //
-//	@Summary		Delete one search
+//	@Summary	Delete one search
 //	@Description	Deletes one search of the buyer (404 for another buyer's).
-//	@Tags			Search
-//	@Produce		json
-//	@Security		BearerAuth
-//	@Param			id	path	string	true	"the record's id (uuid)"
-//	@Success		204	"No Content"
-//	@Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-//	@Failure		404	{object}	helper.Response	"not found"
-//	@Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-//	@Router			/v1/buyer/search_histories/{id} [delete]
+//	@Tags	Search
+//	@Produce	json
+//	@Security	BearerAuth
+//	@Param	id	path	string	true	"the record's id (uuid)"
+//	@Success	204	"No Content"
+//	@Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Failure	404	{object}	helper.Response	"not found"
+//	@Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+//	@Router	/v1/buyer/search_histories/{id} [delete]
 func (q *searchController) V1BuyerHistoryDelete(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "SearchController-V1BuyerHistoryDelete"
@@ -193,17 +193,17 @@ func (q *searchController) V1BuyerHistoryDelete(c fiber.Ctx) (err error) {
 		SendStatus(c)
 }
 
-// @Summary		List synonyms
+// @Summary	List synonyms
 // @Description	Words searched as other words (e.g. "kol" as "kubis").
-// @Tags			Seller: Search
-// @Produce		json
-// @Security		BearerAuth
-// @Param			q		query		string	false	"search keyword"
-// @Param			sort_by	query		string	false	"field:direction, e.g. id:desc (repeatable)"
-// @Success		200		{object}	helper.Response{data=models.Pagination{rows=[]models.SearchSynonym}}
-// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router			/v1/seller/search_synonyms [get]
+// @Tags	Seller: Search
+// @Produce	json
+// @Security	BearerAuth
+// @Param	q	query	string	false	"search keyword"
+// @Param	sort_by	query	string	false	"field:direction, e.g. id:desc (repeatable)"
+// @Success	200	{object}	helper.Response{data=models.Pagination{rows=[]models.SearchSynonym}}
+// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router	/v1/seller/search_synonyms [get]
 func (q *searchController) V1SellerSynonymIndex(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "SearchController-V1SellerSynonymIndex"
@@ -230,17 +230,17 @@ func (q *searchController) V1SellerSynonymIndex(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
-// @Summary		Add a synonym
+// @Summary	Add a synonym
 // @Description	Makes `keyword` search as `synonym`. Usually made from a search miss.
-// @Tags			Seller: Search
-// @Accept			json
-// @Produce		json
-// @Security		BearerAuth
-// @Param			body	body		models.SearchSynonym	true	"the request"
-// @Success		201		{object}	helper.Response{data=models.SearchSynonym}
-// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router			/v1/seller/search_synonyms [post]
+// @Tags	Seller: Search
+// @Accept	json
+// @Produce	json
+// @Security	BearerAuth
+// @Param	body	body	models.SearchSynonym	true	"the request"
+// @Success	201	{object}	helper.Response{data=models.SearchSynonym}
+// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router	/v1/seller/search_synonyms [post]
 func (q *searchController) V1SellerSynonymCreate(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "SearchController-V1SellerSynonymCreate"
@@ -261,15 +261,15 @@ func (q *searchController) V1SellerSynonymCreate(c fiber.Ctx) (err error) {
 	return q.saveSynonym(c, request, "search synonym created successfully")
 }
 
-// @Summary		Show a synonym
+// @Summary	Show a synonym
 // @Description	One synonym.
-// @Tags			Seller: Search
-// @Produce		json
-// @Security		BearerAuth
-// @Param			id	path		string	true	"the record's id (uuid)"
-// @Success		200	{object}	helper.Response{data=models.SearchSynonym}
-// @Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Router			/v1/seller/search_synonyms/{id} [get]
+// @Tags	Seller: Search
+// @Produce	json
+// @Security	BearerAuth
+// @Param	id	path	string	true	"the record's id (uuid)"
+// @Success	200	{object}	helper.Response{data=models.SearchSynonym}
+// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Router	/v1/seller/search_synonyms/{id} [get]
 func (q *searchController) V1SellerSynonymShow(c fiber.Ctx) (err error) {
 	searchSynonym, response := q.findSynonym(c)
 	if searchSynonym == nil {
@@ -280,18 +280,18 @@ func (q *searchController) V1SellerSynonymShow(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
-// @Summary		Edit a synonym
+// @Summary	Edit a synonym
 // @Description	Changes a synonym.
-// @Tags			Seller: Search
-// @Accept			json
-// @Produce		json
-// @Security		BearerAuth
-// @Param			id		path		string					true	"the record's id (uuid)"
-// @Param			body	body		models.SearchSynonym	true	"the request"
-// @Success		200		{object}	helper.Response{data=models.SearchSynonym}
-// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router			/v1/seller/search_synonyms/{id} [put]
+// @Tags	Seller: Search
+// @Accept	json
+// @Produce	json
+// @Security	BearerAuth
+// @Param	id	path	string	true	"the record's id (uuid)"
+// @Param	body	body	models.SearchSynonym	true	"the request"
+// @Success	200	{object}	helper.Response{data=models.SearchSynonym}
+// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router	/v1/seller/search_synonyms/{id} [put]
 func (q *searchController) V1SellerSynonymUpdate(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "SearchController-V1SellerSynonymUpdate"
@@ -313,17 +313,17 @@ func (q *searchController) V1SellerSynonymUpdate(c fiber.Ctx) (err error) {
 	return q.saveSynonym(c, searchSynonym, "search synonym updated successfully")
 }
 
-// @Summary		Delete a synonym
+// @Summary	Delete a synonym
 // @Description	Deletes a synonym.
-// @Tags			Seller: Search
-// @Produce		json
-// @Security		BearerAuth
-// @Param			id	path		string	true	"the record's id (uuid)"
-// @Success		200	{object}	helper.Response{data=models.SearchSynonym}
-// @Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure		404	{object}	helper.Response	"not found"
-// @Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router			/v1/seller/search_synonyms/{id} [delete]
+// @Tags	Seller: Search
+// @Produce	json
+// @Security	BearerAuth
+// @Param	id	path	string	true	"the record's id (uuid)"
+// @Success	200	{object}	helper.Response{data=models.SearchSynonym}
+// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure	404	{object}	helper.Response	"not found"
+// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router	/v1/seller/search_synonyms/{id} [delete]
 func (q *searchController) V1SellerSynonymDelete(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "SearchController-V1SellerSynonymDelete"
@@ -369,17 +369,17 @@ func (q *searchController) V1SellerSynonymDelete(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
-// @Summary		Searches that found nothing
+// @Summary	Searches that found nothing
 // @Description	Keywords buyers searched without results, most searched first. Misses not repeated for 90 days are cleaned up.
-// @Tags			Seller: Search
-// @Produce		json
-// @Security		BearerAuth
-// @Param			q		query		string	false	"search keyword"
-// @Param			sort_by	query		string	false	"field:direction, e.g. id:desc (repeatable)"
-// @Success		200		{object}	helper.Response{data=models.Pagination{rows=[]models.SearchMiss}}
-// @Failure		401		{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure		422		{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router			/v1/seller/search_misses [get]
+// @Tags	Seller: Search
+// @Produce	json
+// @Security	BearerAuth
+// @Param	q	query	string	false	"search keyword"
+// @Param	sort_by	query	string	false	"field:direction, e.g. id:desc (repeatable)"
+// @Success	200	{object}	helper.Response{data=models.Pagination{rows=[]models.SearchMiss}}
+// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router	/v1/seller/search_misses [get]
 func (q *searchController) V1SellerMissIndex(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "SearchController-V1SellerMissIndex"
@@ -406,17 +406,17 @@ func (q *searchController) V1SellerMissIndex(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
-// @Summary		Dismiss a search miss
+// @Summary	Dismiss a search miss
 // @Description	Deletes a search miss.
-// @Tags			Seller: Search
-// @Produce		json
-// @Security		BearerAuth
-// @Param			id	path	string	true	"the record's id (uuid)"
-// @Success		204	"No Content"
-// @Failure		401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
-// @Failure		404	{object}	helper.Response	"not found"
-// @Failure		422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
-// @Router			/v1/seller/search_misses/{id} [delete]
+// @Tags	Seller: Search
+// @Produce	json
+// @Security	BearerAuth
+// @Param	id	path	string	true	"the record's id (uuid)"
+// @Success	204	"No Content"
+// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure	404	{object}	helper.Response	"not found"
+// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router	/v1/seller/search_misses/{id} [delete]
 func (q *searchController) V1SellerMissDelete(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "SearchController-V1SellerMissDelete"
