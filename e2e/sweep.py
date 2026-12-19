@@ -26,11 +26,14 @@ def call(method, path, token=None, body=None):
         return 0, str(e).encode()
 
 
-# known passwords: the E2E buyer rina's, given to a seeded buyer and the seller
-sql("UPDATE setting SET otp_required_for_login = false")
-sql("UPDATE users SET encrypted_password = (SELECT encrypted_password FROM users WHERE username = 'rina'), "
-    "failed_attempts = 0, locked_at = NULL, status = 'active' WHERE username IN ('pembeli1', 'bigben')")
+# a known password: a buyer signed up here, whose password hash goes to a seeded buyer and the seller
 password = base64.b64encode(b'rahasia123').decode()
+sql("UPDATE setting SET otp_required_for_login = false")
+status, body = call('POST', '/users/v1/buyer', body={'name': 'Sapu Bersih', 'username': 'sapubersih',
+                                                     'mobile_phone': '085799990001', 'password': password})
+print(f'SWEEP: sign up {status} {body[:120]!r}')
+sql("UPDATE users SET encrypted_password = (SELECT encrypted_password FROM users WHERE username = 'sapubersih'), "
+    "failed_attempts = 0, locked_at = NULL, status = 'active' WHERE username IN ('pembeli1', 'bigben')")
 tokens = {}
 for role, login in (('buyer', 'pembeli1'), ('seller', 'bigben')):
     status, body = call('POST', f'/users/v1/{role}/sign_in', body={'login': login, 'password': password})
