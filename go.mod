@@ -5,7 +5,7 @@ go 1.27.3
 require (
 	github.com/coregx/coregex v0.12.30
 	github.com/dustin/go-humanize v1.1.0
-	github.com/gabriel-vasile/mimetype v1.4.16
+	github.com/gabriel-vasile/mimetype v1.4.17
 	github.com/getsentry/sentry-go v0.50.1
 	github.com/goccy/go-json v0.12.0
 	github.com/godruoyi/go-snowflake v0.0.2
@@ -29,7 +29,7 @@ require (
 	github.com/swaggo/swag v1.16.6
 	github.com/twmb/franz-go v1.22.4
 	github.com/twmb/franz-go/pkg/kmsg v1.15.3
-	github.com/urfave/cli/v3 v3.15.2
+	github.com/urfave/cli/v3 v3.16.0
 	github.com/valkey-io/valkey-go v1.0.81
 	github.com/valyala/fasthttp v1.83.0
 	golang.org/x/crypto v0.62.0
@@ -47,13 +47,13 @@ require (
 	github.com/go-openapi/jsonpointer v1.0.4 // indirect
 	github.com/go-openapi/jsonreference v1.0.4 // indirect
 	github.com/go-openapi/spec v1.0.4 // indirect
-	github.com/go-openapi/swag/conv v0.30.1 // indirect
-	github.com/go-openapi/swag/jsonutils v0.30.1 // indirect
-	github.com/go-openapi/swag/loading v0.30.1 // indirect
-	github.com/go-openapi/swag/pools v0.30.1 // indirect
-	github.com/go-openapi/swag/stringutils v0.30.1 // indirect
-	github.com/go-openapi/swag/typeutils v0.30.1 // indirect
-	github.com/go-openapi/swag/yamlutils v0.30.1 // indirect
+	github.com/go-openapi/swag/conv v0.31.0 // indirect
+	github.com/go-openapi/swag/jsonutils v0.31.0 // indirect
+	github.com/go-openapi/swag/loading v0.31.0 // indirect
+	github.com/go-openapi/swag/pools v0.31.0 // indirect
+	github.com/go-openapi/swag/stringutils v0.31.0 // indirect
+	github.com/go-openapi/swag/typeutils v0.31.0 // indirect
+	github.com/go-openapi/swag/yamlutils v0.31.0 // indirect
 	github.com/gofiber/schema v1.11.3 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect
