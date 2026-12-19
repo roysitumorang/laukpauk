@@ -4182,7 +4182,7 @@ step('delivery addresses: a buyer adds, reads, edits, picks the main one and del
 
     const del = await apiAs(token, 'DELETE', `/v1/buyer/delivery_addresses/${home.json.data.id}`);
     const gone = await apiAs(token, 'GET', `/v1/buyer/delivery_addresses/${home.json.data.id}`);
-    expect(del.status === 200 && gone.status === 404, `delete: ${del.status}, then ${gone.status}`);
+    expect(del.status === 204 && gone.status === 404, `delete: ${del.status}, then ${gone.status}`);
     console.log(`   routes calls: ${asked.length}; main now ${mains}`);
   } finally {
     routes.close();
@@ -4197,10 +4197,10 @@ step('a buyer\'s push target and signing out (API)', async () => {
   expect(saved.status === 201 && stored === '1', `save: ${saved.status} ${saved.json?.message}, rows ${stored}`);
   const removed = await apiAs(token, 'DELETE', '/v1/buyer/notification_targets/fid-e2e-buyer-1');
   const left = sql(`SELECT count(*) FROM notification_targets WHERE firebase_installation_id = 'fid-e2e-buyer-1'`);
-  expect(removed.status === 200 && left === '0', `remove: ${removed.status} ${removed.json?.message}, rows ${left}`);
+  expect(removed.status === 204 && left === '0', `remove: ${removed.status} ${removed.json?.message}, rows ${left}`);
   const out = await apiAs(token, 'DELETE', '/v1/buyer/users/sign_out');
   const refused = await apiAs(token, 'GET', '/v1/buyer/users/me');
-  expect(out.status === 200 && refused.status === 401, `sign out: ${out.status}, then ${refused.status}`);
+  expect(out.status === 204 && refused.status === 401, `sign out: ${out.status}, then ${refused.status}`);
 });
 
 step('a buyer changes their password: every session ends, this one too, and only the new password signs in (API)', async () => {
@@ -4259,8 +4259,8 @@ step('buyer lists and details: categories, recipes, orders, wallet, payouts and 
     expect(notTheirs.status === 404, `another buyer's payout: ${notTheirs.status}`);
   }
 
-  const earning = rowsOf(await get('/v1/buyer/point_earning_caps', null));
-  const spending = rowsOf(await get('/v1/buyer/point_spending_caps', null));
+  const earning = rowsOf(await get('/v1/buyer/point_earning_caps'));
+  const spending = rowsOf(await get('/v1/buyer/point_spending_caps'));
   const active = sql(`SELECT (SELECT count(*) FROM point_earning_caps WHERE record_status = 0) || '|' || (SELECT count(*) FROM point_spending_caps WHERE record_status = 0)`);
   expect(`${earning.length}|${spending.length}` === active, `point caps ${earning.length}|${spending.length}, active ${active}`);
   console.log(`   categories ${categories.length}, recipes ${recipes.length}, orders ${orders.length}, wallet ${wallets.length} rows (balance ${balance}), payouts ${payouts.length}, caps ${active}`);
@@ -4272,6 +4272,10 @@ step('seller details: every list\'s first row opens by its id (API)', async () =
   // the banners step deleted its banners: one more, with an uploaded photo
   const banner = await apiAs(token, 'POST', '/v1/seller/banners', { name: 'Banner Cakupan', description: '', photo: await uploadPhoto(token, 'banners'), visible: true });
   expect(banner.status === 201, `banner: ${banner.status} ${banner.json?.message}`);
+  // and the gifts step deleted its gifts
+  const day = 86400000;
+  const gift = await apiAs(token, 'POST', '/v1/seller/gifts', { name: 'Hadiah Cakupan', description: 'Untuk uji.', photo: await uploadPhoto(token, 'gifts'), minimum_purchase: 500000, quota: 1, valid_from: new Date(Date.now() + 30 * day).toISOString(), valid_until: new Date(Date.now() + 31 * day).toISOString() });
+  expect(gift.status === 201, `gift: ${gift.status} ${gift.json?.message}`);
   for (const resource of ['banners', 'delivery_plans', 'gifts', 'payouts', 'point_earning_caps', 'point_spending_caps', 'points', 'search_synonyms']) {
     const list = await apiAs(token, 'GET', `/v1/seller/${resource}?limit=1`);
     const first = (list.json?.data?.rows ?? list.json?.data ?? [])[0];
@@ -4288,6 +4292,7 @@ step('seller details: every list\'s first row opens by its id (API)', async () =
 step('seller edits: a recipe\'s ingredient and step, a promotion item, a home section item; deletes a recipe and a product (API)', async () => {
   const token = await sellerToken();
   const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
+  // statuses as documented: 201 created (200 for a recipe item), 200 changed, 204 deleted
   const ok = (r, what, status = 200) => expect(r.status === status, `${what}: ${r.status} ${r.json?.message}`);
 
   // a recipe with two ingredients and two steps, of its own
@@ -4298,7 +4303,7 @@ step('seller edits: a recipe\'s ingredient and step, a promotion item, a home se
   const items = [];
   for (const [i, v] of variants.entries()) {
     const item = await apiAs(token, 'POST', '/v1/seller/recipe_items', { recipe_id: recipeId, product_variant_id: v, quantity: i + 1, note: '' });
-    ok(item, 'recipe item', 201);
+    ok(item, 'recipe item');
     items.push(item.json.data);
   }
   const guides = [];
@@ -4313,10 +4318,10 @@ step('seller edits: a recipe\'s ingredient and step, a promotion item, a home se
   const edited = (await apiAs(token, 'GET', `/v1/seller/recipe_items/${items[0].id}`)).json.data;
   expect(edited.quantity === 3 && edited.note === 'Iris tipis', `edited ingredient: ${edited.quantity} ${edited.note}`);
   ok(await apiAs(token, 'GET', `/v1/seller/recipe_guides/${guides[0].id}`), 'recipe guide detail');
-  ok(await apiAs(token, 'DELETE', `/v1/seller/recipe_guides/${guides[0].id}`), 'recipe guide delete');
+  ok(await apiAs(token, 'DELETE', `/v1/seller/recipe_guides/${guides[0].id}`), 'recipe guide delete', 204);
   const left = (await apiAs(token, 'GET', `/v1/seller/recipes/${recipeId}`)).json.data;
   expect(left.guides.length === 1 && left.guides[0].instruction === 'Masak.', `steps left: ${left.guides.map((g) => g.instruction)}`);
-  ok(await apiAs(token, 'DELETE', `/v1/seller/recipes/${recipeId}`), 'recipe delete');
+  ok(await apiAs(token, 'DELETE', `/v1/seller/recipes/${recipeId}`), 'recipe delete', 204);
   const buyerSees = await apiAs(null, 'GET', `/v1/buyer/recipes/${recipeId}`);
   expect(buyerSees.status === 404, `a deleted recipe answers buyers ${buyerSees.status}`);
 
@@ -4332,7 +4337,7 @@ step('seller edits: a recipe\'s ingredient and step, a promotion item, a home se
   const changed = await apiAs(token, 'PUT', `/v1/seller/promotions/${promotion.id}/items/${promoItem.id}`, { ...promoItem, total_quantity: promoItem.total_quantity + 5, max_quantity_per_buyer: 1 });
   ok(changed, 'promotion item edit');
   expect(changed.json.data.total_quantity === promoItem.total_quantity + 5 && changed.json.data.max_quantity_per_buyer === 1, 'promotion item not changed');
-  ok(await apiAs(token, 'DELETE', `/v1/seller/promotions/${promotion.id}/items/${promoItem.id}`), 'promotion item delete');
+  ok(await apiAs(token, 'DELETE', `/v1/seller/promotions/${promotion.id}/items/${promoItem.id}`), 'promotion item delete', 204);
   const afterPromo = (await apiAs(token, 'GET', `/v1/seller/promotions/${promotion.id}`)).json.data;
   expect(!afterPromo.items?.some((i) => i.id === promoItem.id), 'the deleted promotion item is still listed');
 
@@ -4354,7 +4359,7 @@ step('seller edits: a recipe\'s ingredient and step, a promotion item, a home se
   const category = sql(`SELECT id FROM product_categories WHERE record_status = 0 LIMIT 1`);
   const product = await apiAs(token, 'POST', '/v1/seller/products', { name: 'Produk Hapus Uji', description: '', product_category_id: category, ready_stock: false, visible: true });
   ok(product, 'product', 201);
-  ok(await apiAs(token, 'DELETE', `/v1/seller/products/${product.json.data.id}`), 'product delete');
+  ok(await apiAs(token, 'DELETE', `/v1/seller/products/${product.json.data.id}`), 'product delete', 204);
   const sellerOne = await apiAs(token, 'GET', `/v1/seller/products/${product.json.data.id}`);
   const buyerOne = await apiAs(null, 'GET', `/v1/buyer/products/${product.json.data.id}`);
   const status = sql(`SELECT record_status FROM products WHERE id = '${product.json.data.id}'`);
