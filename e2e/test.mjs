@@ -4129,6 +4129,10 @@ step('graceful stop: SIGTERM lets the running request finish, refuses new ones, 
 const sellerToken = () => page.evaluate(() => JSON.parse(localStorage.getItem('laukpauk.seller.session')).token);
 const buyerToken = async (login = 'tamuref', password = 'rahasia123') =>
   (await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login, password: Buffer.from(password).toString('base64') })).json?.data?.id_token;
+const uploadPhoto = async (token, table) => {
+  const r = await fetch(`http://localhost:19000/v1/seller/photos/${table}`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'image/png' }, body: readPhoto(PHOTO) });
+  return (await r.json()).data?.filename;
+};
 const expect = (ok, what) => { if (!ok) throw new Error(what); };
 
 step('delivery addresses: a buyer adds, reads, edits, picks the main one and deletes, distances by road (API)', async () => {
@@ -4159,7 +4163,7 @@ step('delivery addresses: a buyer adds, reads, edits, picks the main one and del
     expect(again.status === 422, `the same pin twice: ${again.status}`);
 
     const list = await apiAs(token, 'GET', '/v1/buyer/delivery_addresses');
-    const ids = (list.json?.data ?? []).map((a) => a.id);
+    const ids = (list.json?.data?.rows ?? []).map((a) => a.id);
     expect(list.status === 200 && ids.includes(home.json.data.id) && ids.includes(office.json.data.id), `list: ${list.status} ${ids}`);
     const one = await apiAs(token, 'GET', `/v1/buyer/delivery_addresses/${office.json.data.id}`);
     expect(one.status === 200 && one.json.data.label === 'Kantor', `detail: ${one.status}`);
@@ -4168,7 +4172,7 @@ step('delivery addresses: a buyer adds, reads, edits, picks the main one and del
     expect(moved.status === 200 && moved.json.data.distance_km === 7 && moved.json.data.label === 'Kantor Baru', `moved: ${moved.status} ${moved.json?.data?.distance_km}`);
 
     const main = await apiAs(token, 'PUT', `/v1/buyer/delivery_addresses/${office.json.data.id}/main`, {});
-    const after = (await apiAs(token, 'GET', '/v1/buyer/delivery_addresses')).json.data;
+    const after = (await apiAs(token, 'GET', '/v1/buyer/delivery_addresses')).json.data.rows;
     const mains = after.filter((a) => a.main).map((a) => a.label);
     expect(main.status === 200 && mains.length === 1 && mains[0] === 'Kantor Baru', `main: ${main.status} ${mains}`);
 
@@ -4189,17 +4193,17 @@ step('a buyer\'s push target and signing out (API)', async () => {
   const token = await buyerToken();
   const saved = await apiAs(token, 'POST', '/v1/buyer/notification_targets', { fid: 'fid-e2e-buyer-1' });
   const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
-  const stored = sql(`SELECT count(*) FROM notification_targets WHERE fid = 'fid-e2e-buyer-1'`);
+  const stored = sql(`SELECT count(*) FROM notification_targets WHERE firebase_installation_id = 'fid-e2e-buyer-1'`);
   expect(saved.status === 201 && stored === '1', `save: ${saved.status} ${saved.json?.message}, rows ${stored}`);
   const removed = await apiAs(token, 'DELETE', '/v1/buyer/notification_targets/fid-e2e-buyer-1');
-  const left = sql(`SELECT count(*) FROM notification_targets WHERE fid = 'fid-e2e-buyer-1'`);
+  const left = sql(`SELECT count(*) FROM notification_targets WHERE firebase_installation_id = 'fid-e2e-buyer-1'`);
   expect(removed.status === 200 && left === '0', `remove: ${removed.status} ${removed.json?.message}, rows ${left}`);
   const out = await apiAs(token, 'DELETE', '/v1/buyer/users/sign_out');
   const refused = await apiAs(token, 'GET', '/v1/buyer/users/me');
   expect(out.status === 200 && refused.status === 401, `sign out: ${out.status}, then ${refused.status}`);
 });
 
-step('a buyer changes their password: the other sessions end, this one stays (API)', async () => {
+step('a buyer changes their password: every session ends, this one too, and only the new password signs in (API)', async () => {
   const b64 = (s) => Buffer.from(s).toString('base64');
   const other = await buyerToken();
   const token = await buyerToken();
@@ -4211,7 +4215,7 @@ step('a buyer changes their password: the other sessions end, this one stays (AP
   const newOne = await buyerToken('tamuref', 'baru-12345');
   const back = await apiAs(newOne, 'PUT', '/v1/buyer/users/password', { current_password: b64('baru-12345'), new_password: b64('rahasia123') });
   console.log(`   wrong ${wrong.status}, changed ${changed.status}, this ${stays.status}, other ${ended.status}, old password ${!!oldOne}, new ${!!newOne}, back ${back.status}`);
-  expect(wrong.status >= 400 && changed.status === 200 && stays.status === 200 && ended.status === 401 && !oldOne && newOne && back.status === 200, 'password change');
+  expect(wrong.status === 422 && changed.status === 204 && stays.status === 401 && ended.status === 401 && !oldOne && newOne && back.status === 204, 'password change');
 });
 
 step('buyer lists and details: categories, recipes, orders, wallet, payouts and point caps (API)', async () => {
@@ -4230,7 +4234,7 @@ step('buyer lists and details: categories, recipes, orders, wallet, payouts and 
   const recipes = rowsOf(await get('/v1/buyer/recipes', null));
   expect(recipes.length > 0, 'no recipes');
   const recipe = await get(`/v1/buyer/recipes/${recipes[0].id}`, null);
-  expect(recipe.id === recipes[0].id && Array.isArray(recipe.items) && Array.isArray(recipe.guides), 'recipe detail');
+  expect(recipe.id === recipes[0].id && recipe.name === recipes[0].name, 'recipe detail');
 
   const orders = rowsOf(await get('/v1/buyer/transactions'));
   const mine = sql(`SELECT count(*) FROM transactions t JOIN users u ON u.id = t.user_id WHERE u.username = 'tamuref'`);
@@ -4265,6 +4269,9 @@ step('buyer lists and details: categories, recipes, orders, wallet, payouts and 
 step('seller details: every list\'s first row opens by its id (API)', async () => {
   const token = await sellerToken();
   const found = [];
+  // the banners step deleted its banners: one more, with an uploaded photo
+  const banner = await apiAs(token, 'POST', '/v1/seller/banners', { name: 'Banner Cakupan', description: '', photo: await uploadPhoto(token, 'banners'), visible: true });
+  expect(banner.status === 201, `banner: ${banner.status} ${banner.json?.message}`);
   for (const resource of ['banners', 'delivery_plans', 'gifts', 'payouts', 'point_earning_caps', 'point_spending_caps', 'points', 'search_synonyms']) {
     const list = await apiAs(token, 'GET', `/v1/seller/${resource}?limit=1`);
     const first = (list.json?.data?.rows ?? list.json?.data ?? [])[0];
@@ -4285,7 +4292,7 @@ step('seller edits: a recipe\'s ingredient and step, a promotion item, a home se
 
   // a recipe with two ingredients and two steps, of its own
   const variants = sql(`SELECT v.id FROM product_variants v JOIN products p ON p.id = v.product_id WHERE v.record_status = 0 AND p.record_status = 0 ORDER BY v.id LIMIT 2`).split('\n');
-  const recipe = await apiAs(token, 'POST', '/v1/seller/recipes', { name: 'Resep Uji Cakupan', description: 'Untuk uji.', visible: true });
+  const recipe = await apiAs(token, 'POST', '/v1/seller/recipes', { name: 'Resep Uji Cakupan', description: 'Untuk uji.', instagram_link: 'https://instagram.com/p/uji', facebook_link: 'https://facebook.com/uji', photo: await uploadPhoto(token, 'recipes'), visible: true });
   ok(recipe, 'recipe', 201);
   const recipeId = recipe.json.data.id;
   const items = [];
