@@ -18,8 +18,9 @@ type Response struct {
 	Message    string    `json:"message" msgpack:"message" example:""`
 	Timestamp  time.Time `json:"timestamp" msgpack:"timestamp" example:"2025-02-05T12:22:47.608963985+07:00"`
 	Latency    string    `json:"latency" msgpack:"latency" example:"7.746177ms"`
-	Data       any       `json:"data,omitzero" msgpack:"data,omitempty"`
-	App        string    `json:"app" msgpack:"app" example:"laukpauk"`
+	// the answer; see each route
+	Data any    `json:"data,omitzero" msgpack:"data,omitempty"`
+	App  string `json:"app" msgpack:"app" example:"laukpauk"`
 }
 
 func NewResponse(statusCode int) *Response {

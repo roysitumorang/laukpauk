@@ -34,26 +34,44 @@ var MapPromotionSortings = map[string]struct{}{
 }
 
 type Promotion struct {
-	RowNo              int64         `json:"-"`
-	ID                 uuid.UUID     `json:"id"`
-	RecordStatus       RecordStatus  `json:"record_status"`
-	PromotionType      PromotionType `json:"promotion_type"`
-	Name               string        `json:"name"`
-	Code               *string       `json:"code"`
-	DeletedCode        *string       `json:"deleted_code"`
-	Description        string        `json:"description"`
-	Discount           int64         `json:"discount"`
-	QuotaPerBuyer      int64         `json:"quota_per_buyer"`
-	EffectiveStartDate NanoTime      `json:"effective_start_date"`
-	EffectiveEndDate   NanoTime      `json:"effective_end_date"`
-	CreatedBy          uuid.UUID     `json:"created_by"`
-	CreatedAt          NanoTime      `json:"created_at"`
-	UpdatedBy          uuid.UUID     `json:"updated_by"`
-	UpdatedAt          NanoTime      `json:"updated_at"`
-	DeletedBy          *uuid.UUID    `json:"deleted_by"`
-	DeletedAt          *NanoTime     `json:"deleted_at"`
-	DeletionReason     *string       `json:"deletion_reason"`
-	Usages             int64         `json:"usages"`
+	RowNo int64 `json:"-"`
+	// id (uuid v7: sorts by creation time)
+	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
+	// 0 active, 1 deleted (soft deletion: deleted rows leave every list)
+	RecordStatus RecordStatus `json:"record_status"`
+	// 0 promotion code, 1 product promotion
+	PromotionType PromotionType `json:"promotion_type"`
+	Name          string        `json:"name" example:"Promo Ayam Akhir Pekan"`
+	// promotion code: what the buyer types; null for a product promotion
+	Code *string `json:"code"`
+	// the code it had before deletion (the code is freed for reuse)
+	DeletedCode *string `json:"deleted_code"`
+	// free text shown to buyers
+	Description string `json:"description" example:"Ayam broiler dipotong 8, dikemas di hari pengiriman."`
+	// promotion code: rupiah off the order
+	Discount int64 `json:"discount" example:"0"`
+	// uses per buyer
+	QuotaPerBuyer int64 `json:"quota_per_buyer" example:"1"`
+	// first moment it applies
+	EffectiveStartDate NanoTime `json:"effective_start_date" example:"2026-12-01T00:00:00Z"`
+	// last moment it applies
+	EffectiveEndDate NanoTime `json:"effective_end_date" example:"2026-12-31T16:59:59Z"`
+	// the seller who created it
+	CreatedBy uuid.UUID `json:"created_by" example:"01a28efa-e842-722b-b2f9-ddc3edab080d"`
+	// when it was created
+	CreatedAt NanoTime `json:"created_at" example:"2026-12-19T03:15:00Z"`
+	// the seller who last changed it
+	UpdatedBy uuid.UUID `json:"updated_by" example:"01a28efa-e842-722b-b2f9-ddc3edab080d"`
+	// when it last changed
+	UpdatedAt NanoTime `json:"updated_at" example:"2026-12-19T03:15:00Z"`
+	// the seller who deleted it
+	DeletedBy *uuid.UUID `json:"deleted_by"`
+	// when it was deleted; null while active
+	DeletedAt *NanoTime `json:"deleted_at"`
+	// why it was deleted
+	DeletionReason *string `json:"deletion_reason"`
+	// how many times the signed-in buyer used it (buyer endpoints)
+	Usages int64 `json:"usages" example:"0"`
 	// a product promotion's items, filled in by the endpoints that show them; not stored here
 	Items []*PromotionItem `json:"items,omitempty"`
 }

@@ -63,16 +63,24 @@ var MapWalletSortings = map[string]struct{}{
 }
 
 type Wallet struct {
-	RowNo                      int64              `json:"-"`
-	ID                         uuid.UUID          `json:"id"`
-	UserID                     uuid.UUID          `json:"user_id"`
-	WalletTransferType         WalletTransferType `json:"wallet_transfer_type"`
-	TransactionID              *uuid.UUID         `json:"transaction_id"`
-	TransactionReferenceNumber *string            `json:"transaction_reference_number"`
-	PayoutID                   *uuid.UUID         `json:"payout_id"`
-	Amount                     int64              `json:"amount"`
-	Description                string             `json:"description"`
-	CreatedAt                  NanoTime           `json:"created_at"`
+	RowNo int64 `json:"-"`
+	// id (uuid v7: sorts by creation time)
+	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
+	// the buyer
+	UserID uuid.UUID `json:"user_id" example:"01a28ee8-8cd6-72bc-8d03-c41e10f77564"`
+	// 0 payment, 1 cancellation refund, 2 revision refund, 3 payout, 4 payout rejected
+	WalletTransferType WalletTransferType `json:"wallet_transfer_type"`
+	// the order
+	TransactionID *uuid.UUID `json:"transaction_id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
+	// the order's reference number
+	TransactionReferenceNumber *string `json:"transaction_reference_number" example:"LP20261219001ABCD"`
+	// the payout, for types 3 and 4
+	PayoutID *uuid.UUID `json:"payout_id"`
+	// rupiah; negative when it leaves the wallet
+	Amount      int64  `json:"amount" example:"-5000"`
+	Description string `json:"description" example:"Potongan dompet LP20261219001ABCD"`
+	// when it was created
+	CreatedAt NanoTime `json:"created_at" example:"2026-12-19T03:15:00Z"`
 }
 
 func (q *Wallet) Validate() error {

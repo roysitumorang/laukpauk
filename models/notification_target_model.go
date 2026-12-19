@@ -12,13 +12,18 @@ import (
 var ErrNotificationTargetNotFound = errors.New("notification target not found")
 
 type NotificationTarget struct {
-	RowNo                  int64     `json:"-"`
-	ID                     uuid.UUID `json:"id"`
-	UserID                 uuid.UUID `json:"user_id"`
-	JsonWebTokenID         uuid.UUID `json:"-"`
-	FirebaseInstallationID string    `json:"fid"`
-	CreatedAt              NanoTime  `json:"created_at"`
-	UpdatedAt              NanoTime  `json:"updated_at"`
+	RowNo int64 `json:"-"`
+	// id (uuid v7: sorts by creation time)
+	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
+	// the user
+	UserID         uuid.UUID `json:"user_id" example:"01a28ee8-8cd6-72bc-8d03-c41e10f77564"`
+	JsonWebTokenID uuid.UUID `json:"-"`
+	// the device's Firebase installation id
+	FirebaseInstallationID string `json:"fid" example:"cXk1Zr0aTz2nQ4bH9wE3Lm"`
+	// when it was created
+	CreatedAt NanoTime `json:"created_at" example:"2026-12-19T03:15:00Z"`
+	// when it last changed
+	UpdatedAt NanoTime `json:"updated_at" example:"2026-12-19T03:15:00Z"`
 }
 
 func (q *NotificationTarget) Validate() error {

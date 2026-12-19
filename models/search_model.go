@@ -42,13 +42,19 @@ const (
 // SearchSynonym is a group of words a buyer may search for the same thing: a product search with one of them also
 // matches the others
 type SearchSynonym struct {
-	RowNo     int64     `json:"-"`
-	ID        uuid.UUID `json:"id"`
-	Words     []string  `json:"words"`
-	CreatedBy uuid.UUID `json:"created_by"`
-	CreatedAt NanoTime  `json:"created_at"`
-	UpdatedBy uuid.UUID `json:"updated_by"`
-	UpdatedAt NanoTime  `json:"updated_at"`
+	RowNo int64 `json:"-"`
+	// id (uuid v7: sorts by creation time)
+	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
+	// words searched as each other
+	Words []string `json:"words" example:"kol,kubis"`
+	// the seller who created it
+	CreatedBy uuid.UUID `json:"created_by" example:"01a28efa-e842-722b-b2f9-ddc3edab080d"`
+	// when it was created
+	CreatedAt NanoTime `json:"created_at" example:"2026-12-19T03:15:00Z"`
+	// the seller who last changed it
+	UpdatedBy uuid.UUID `json:"updated_by" example:"01a28efa-e842-722b-b2f9-ddc3edab080d"`
+	// when it last changed
+	UpdatedAt NanoTime `json:"updated_at" example:"2026-12-19T03:15:00Z"`
 }
 
 // Validate normalizes the words like a search keyword and drops duplicates
@@ -80,12 +86,17 @@ func (q *SearchSynonym) New() bool {
 
 // SearchMiss is a buyer product search that found nothing
 type SearchMiss struct {
-	RowNo           int64     `json:"-"`
-	ID              uuid.UUID `json:"id"`
-	Keyword         string    `json:"keyword"`
-	Searches        int64     `json:"searches"`
-	FirstSearchedAt NanoTime  `json:"first_searched_at"`
-	LastSearchedAt  NanoTime  `json:"last_searched_at"`
+	RowNo int64 `json:"-"`
+	// id (uuid v7: sorts by creation time)
+	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
+	// the search, normalized
+	Keyword string `json:"keyword" example:"bayam"`
+	// how many times
+	Searches int64 `json:"searches" example:"3"`
+	// first time
+	FirstSearchedAt NanoTime `json:"first_searched_at" example:"2026-12-19T03:15:00Z"`
+	// last time
+	LastSearchedAt NanoTime `json:"last_searched_at" example:"2026-12-19T03:15:00Z"`
 }
 
 type SearchSynonymFilter struct {
@@ -282,8 +293,12 @@ var ErrSearchHistoryNotFound = errors.New("search history not found")
 
 // SearchHistory is a signed-in buyer's product search, by its normalized keyword
 type SearchHistory struct {
-	ID             uuid.UUID `json:"id"`
-	Keyword        string    `json:"keyword"`
-	Searches       int64     `json:"searches"`
-	LastSearchedAt NanoTime  `json:"last_searched_at"`
+	// id (uuid v7: sorts by creation time)
+	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
+	// the search, normalized
+	Keyword string `json:"keyword" example:"bayam"`
+	// how many times
+	Searches int64 `json:"searches" example:"3"`
+	// last time
+	LastSearchedAt NanoTime `json:"last_searched_at" example:"2026-12-19T03:15:00Z"`
 }

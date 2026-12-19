@@ -53,29 +53,47 @@ var RelevanceSortBy = Sorting{
 }
 
 type Product struct {
-	RowNo               int64        `json:"-"`
-	ID                  uuid.UUID    `json:"id"`
-	RecordStatus        RecordStatus `json:"record_status"`
-	ProductCategoryID   uuid.UUID    `json:"category_id"`
-	ProductCategoryName string       `json:"category_name"`
-	Name                string       `json:"name"`
-	Photo               string       `json:"photo"`
-	Description         string       `json:"description"`
-	ReadyStock          bool         `json:"ready_stock"`
-	Pinned              bool         `json:"pinned"`
-	Hits                int64        `json:"hits"`
-	LowestSellingPrice  int64        `json:"lowest_selling_price"`
+	RowNo int64 `json:"-"`
+	// id (uuid v7: sorts by creation time)
+	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
+	// 0 active, 1 deleted (soft deletion: deleted rows leave every list)
+	RecordStatus RecordStatus `json:"record_status"`
+	// the category
+	ProductCategoryID   uuid.UUID `json:"category_id" example:"01a28ee8-8cd6-72bc-8d03-c41e10f77564"`
+	ProductCategoryName string    `json:"category_name" example:"Daging"`
+	// name
+	Name string `json:"name" example:"Ayam Potong Segar"`
+	// photo file name; photo_url is its full URL
+	Photo string `json:"photo" example:"01a28efa-e856-7a4a-a63f-c09049acf039.webp"`
+	// free text shown to buyers
+	Description string `json:"description" example:"Ayam broiler dipotong 8, dikemas di hari pengiriman."`
+	// can be ordered now; out-of-stock products are hidden from buyers
+	ReadyStock bool `json:"ready_stock" example:"true"`
+	// shown first in lists
+	Pinned bool `json:"pinned" example:"false"`
+	// detail views
+	Hits int64 `json:"hits" example:"120"`
+	// the cheapest variant's price ("Mulai")
+	LowestSellingPrice int64 `json:"lowest_selling_price" example:"19000"`
 	// popularity: the completed orders of the last 30 days holding the product (refreshed daily, see
 	// ProductService.RefreshPopularity)
-	Orders30Days   int64             `json:"orders_30_days"`
-	CreatedBy      uuid.UUID         `json:"created_by"`
-	CreatedAt      NanoTime          `json:"created_at"`
-	UpdatedBy      uuid.UUID         `json:"updated_by"`
-	UpdatedAt      NanoTime          `json:"updated_at"`
-	DeletedBy      *uuid.UUID        `json:"deleted_by"`
-	DeletedAt      *NanoTime         `json:"deleted_at"`
-	DeletionReason *string           `json:"deletion_reason"`
-	Variants       []*ProductVariant `json:"variants"`
+	Orders30Days int64 `json:"orders_30_days" example:"18"`
+	// the seller who created it
+	CreatedBy uuid.UUID `json:"created_by" example:"01a28efa-e842-722b-b2f9-ddc3edab080d"`
+	// when it was created
+	CreatedAt NanoTime `json:"created_at" example:"2026-12-19T03:15:00Z"`
+	// the seller who last changed it
+	UpdatedBy uuid.UUID `json:"updated_by" example:"01a28efa-e842-722b-b2f9-ddc3edab080d"`
+	// when it last changed
+	UpdatedAt NanoTime `json:"updated_at" example:"2026-12-19T03:15:00Z"`
+	// the seller who deleted it
+	DeletedBy *uuid.UUID `json:"deleted_by"`
+	// when it was deleted; null while active
+	DeletedAt *NanoTime `json:"deleted_at"`
+	// why it was deleted
+	DeletionReason *string `json:"deletion_reason"`
+	// the units it is sold in
+	Variants []*ProductVariant `json:"variants"`
 	// buyer product detail only ("Produk Serupa"): up to 10 active, ready-stock products most similar to this one
 	// (product_similarities), then of its category when fewer
 	OtherProducts []*Product `json:"other_products,omitempty"`

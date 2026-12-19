@@ -17,24 +17,38 @@ var MapRecipeSortings = map[string]struct{}{
 }
 
 type Recipe struct {
-	RowNo          int64          `json:"-"`
-	ID             uuid.UUID      `json:"id"`
-	RecordStatus   RecordStatus   `json:"record_status"`
-	Photo          string         `json:"photo"`
-	Name           *string        `json:"name"`
-	DeletedName    *string        `json:"deleted_name"`
-	Description    string         `json:"description"`
-	InstagramLink  string         `json:"instagram_link"`
-	FacebookLink   string         `json:"facebook_link"`
-	CreatedBy      uuid.UUID      `json:"created_by"`
-	CreatedAt      NanoTime       `json:"created_at"`
-	UpdatedBy      uuid.UUID      `json:"updated_by"`
-	UpdatedAt      NanoTime       `json:"updated_at"`
-	DeletedBy      *uuid.UUID     `json:"deleted_by"`
-	DeletedAt      *NanoTime      `json:"deleted_at"`
-	DeletionReason *string        `json:"deletion_reason"`
-	Guides         []*RecipeGuide `json:"guides,omitempty"`
-	Items          []*RecipeItem  `json:"items,omitempty"`
+	RowNo int64 `json:"-"`
+	// id (uuid v7: sorts by creation time)
+	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
+	// 0 active, 1 deleted (soft deletion: deleted rows leave every list)
+	RecordStatus RecordStatus `json:"record_status"`
+	// photo file name; photo_url is its full URL
+	Photo string  `json:"photo" example:"01a28efa-e856-7a4a-a63f-c09049acf039.webp"`
+	Name  *string `json:"name" example:"Sop Ayam Kampung"`
+	// its name before deletion (the name is freed)
+	DeletedName *string `json:"deleted_name"`
+	// free text shown to buyers
+	Description   string `json:"description" example:"Ayam broiler dipotong 8, dikemas di hari pengiriman."`
+	InstagramLink string `json:"instagram_link" example:"https://www.instagram.com/p/xyz"`
+	FacebookLink  string `json:"facebook_link" example:""`
+	// the seller who created it
+	CreatedBy uuid.UUID `json:"created_by" example:"01a28efa-e842-722b-b2f9-ddc3edab080d"`
+	// when it was created
+	CreatedAt NanoTime `json:"created_at" example:"2026-12-19T03:15:00Z"`
+	// the seller who last changed it
+	UpdatedBy uuid.UUID `json:"updated_by" example:"01a28efa-e842-722b-b2f9-ddc3edab080d"`
+	// when it last changed
+	UpdatedAt NanoTime `json:"updated_at" example:"2026-12-19T03:15:00Z"`
+	// the seller who deleted it
+	DeletedBy *uuid.UUID `json:"deleted_by"`
+	// when it was deleted; null while active
+	DeletedAt *NanoTime `json:"deleted_at"`
+	// why it was deleted
+	DeletionReason *string `json:"deletion_reason"`
+	// its steps (detail)
+	Guides []*RecipeGuide `json:"guides,omitempty"`
+	// its ingredients (detail)
+	Items []*RecipeItem `json:"items,omitempty"`
 }
 
 func (q *Recipe) Validate() error {

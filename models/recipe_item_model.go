@@ -16,25 +16,42 @@ var MapRecipeItemSortings = map[string]struct{}{
 }
 
 type RecipeItem struct {
-	RowNo                   int64        `json:"-"`
-	ID                      uuid.UUID    `json:"id"`
-	RecordStatus            RecordStatus `json:"record_status"`
-	RecipeID                uuid.UUID    `json:"recipe_id"`
-	ProductID               uuid.UUID    `json:"product_id"`
-	ProductName             string       `json:"product_name"`
-	ProductPhoto            string       `json:"product_photo"`
-	ProductReadyStock       bool         `json:"product_ready_stock"`
-	ProductVariantID        uuid.UUID    `json:"product_variant_id"`
-	ProductVariantStockUnit string       `json:"product_variant_stock_unit"`
-	Quantity                int64        `json:"quantity"`
-	Note                    string       `json:"note"`
-	CreatedBy               uuid.UUID    `json:"created_by"`
-	CreatedAt               NanoTime     `json:"created_at"`
-	UpdatedBy               uuid.UUID    `json:"updated_by"`
-	UpdatedAt               NanoTime     `json:"updated_at"`
-	DeletedBy               *uuid.UUID   `json:"deleted_by"`
-	DeletedAt               *NanoTime    `json:"deleted_at"`
-	DeletionReason          *string      `json:"deletion_reason"`
+	RowNo int64 `json:"-"`
+	// id (uuid v7: sorts by creation time)
+	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
+	// 0 active, 1 deleted (soft deletion: deleted rows leave every list)
+	RecordStatus RecordStatus `json:"record_status"`
+	// the recipe
+	RecipeID uuid.UUID `json:"recipe_id" example:"01a28ee8-8cd6-72bc-8d03-c41e10f77564"`
+	// the product
+	ProductID uuid.UUID `json:"product_id" example:"01a28efa-e842-722b-b2f9-ddc3edab080d"`
+	// the product's name, copied
+	ProductName string `json:"product_name" example:"Ayam Potong Segar"`
+	// the product's photo file name, copied (product_photo_url is its URL)
+	ProductPhoto string `json:"product_photo" example:"01a28efa-e856-7a4a-a63f-c09049acf039.webp"`
+	// whether the product can be ordered now
+	ProductReadyStock bool `json:"product_ready_stock" example:"true"`
+	// the variant
+	ProductVariantID uuid.UUID `json:"product_variant_id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
+	// the variant's unit
+	ProductVariantStockUnit string `json:"product_variant_stock_unit" example:"1 kg"`
+	// units
+	Quantity int64  `json:"quantity" example:"2"`
+	Note     string `json:"note" example:"Potong dadu"`
+	// the seller who created it
+	CreatedBy uuid.UUID `json:"created_by" example:"01a28efa-e842-722b-b2f9-ddc3edab080d"`
+	// when it was created
+	CreatedAt NanoTime `json:"created_at" example:"2026-12-19T03:15:00Z"`
+	// the seller who last changed it
+	UpdatedBy uuid.UUID `json:"updated_by" example:"01a28efa-e842-722b-b2f9-ddc3edab080d"`
+	// when it last changed
+	UpdatedAt NanoTime `json:"updated_at" example:"2026-12-19T03:15:00Z"`
+	// the seller who deleted it
+	DeletedBy *uuid.UUID `json:"deleted_by"`
+	// when it was deleted; null while active
+	DeletedAt *NanoTime `json:"deleted_at"`
+	// why it was deleted
+	DeletionReason *string `json:"deletion_reason"`
 }
 
 func (q *RecipeItem) Validate() error {

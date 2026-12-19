@@ -19,24 +19,36 @@ var MapDeliveryAddressSortings = map[string]struct{}{
 var ErrDeliveryAddressNotFound = errors.New("delivery address not found")
 
 type DeliveryAddress struct {
-	RowNo                int64           `json:"-"`
-	ID                   uuid.UUID       `json:"id"`
-	RecordStatus         RecordStatus    `json:"record_status"`
-	UserID               uuid.UUID       `json:"user_id"`
-	OriginLongitude      decimal.Decimal `json:"origin_longitude"`
-	OriginLatitude       decimal.Decimal `json:"origin_latitude"`
-	DestinationLongitude decimal.Decimal `json:"destination_longitude"`
-	DestinationLatitude  decimal.Decimal `json:"destination_latitude"`
-	DistanceMeters       int64           `json:"-"`
-	DistanceKM           int64           `json:"distance_km"`
-	StreetAddress        string          `json:"street_address"`
-	StreetAddressNote    string          `json:"street_address_note"`
-	Label                string          `json:"label"`
-	Main                 bool            `json:"main"`
-	CreatedAt            NanoTime        `json:"-"`
-	UpdatedAt            NanoTime        `json:"-"`
-	DeletedAt            *NanoTime       `json:"-"`
-	DeletionReason       *string         `json:"-"`
+	RowNo int64 `json:"-"`
+	// id (uuid v7: sorts by creation time)
+	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
+	// 0 active, 1 deleted (soft deletion: deleted rows leave every list)
+	RecordStatus RecordStatus `json:"record_status"`
+	// the buyer
+	UserID uuid.UUID `json:"user_id" example:"01a28ee8-8cd6-72bc-8d03-c41e10f77564"`
+	// the shop
+	OriginLongitude decimal.Decimal `json:"origin_longitude" example:"98.6739"`
+	// the shop
+	OriginLatitude decimal.Decimal `json:"origin_latitude" example:"3.5897"`
+	// the pin
+	DestinationLongitude decimal.Decimal `json:"destination_longitude" example:"98.6722"`
+	// the pin
+	DestinationLatitude decimal.Decimal `json:"destination_latitude" example:"3.5952"`
+	DistanceMeters      int64           `json:"-"`
+	// road distance from the shop; delivery cost = distance_km × delivery_cost_per_km
+	DistanceKM int64 `json:"distance_km" example:"4"`
+	// the address
+	StreetAddress string `json:"street_address" example:"Jl. Gatot Subroto No. 12, Medan"`
+	// for the courier
+	StreetAddressNote string `json:"street_address_note" example:"Pagar hijau"`
+	// the buyer's name for it
+	Label string `json:"label" example:"Rumah"`
+	// chosen first at checkout
+	Main           bool      `json:"main" example:"true"`
+	CreatedAt      NanoTime  `json:"-"`
+	UpdatedAt      NanoTime  `json:"-"`
+	DeletedAt      *NanoTime `json:"-"`
+	DeletionReason *string   `json:"-"`
 }
 
 func (q *DeliveryAddress) Validate() (err error) {

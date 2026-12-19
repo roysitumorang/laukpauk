@@ -44,52 +44,60 @@ type (
 	// StatisticFigures: the numbers of a day, or of a period (the days added up)
 	StatisticFigures struct {
 		// NewBuyers: buyer accounts created
-		NewBuyers int64 `json:"new_buyers"`
+		NewBuyers int64 `json:"new_buyers" example:"55"`
 		// OrderingBuyers: buyers who placed at least one order (each counted once in a period)
-		OrderingBuyers int64 `json:"ordering_buyers"`
+		OrderingBuyers int64 `json:"ordering_buyers" example:"400"`
 		// FirstTimeBuyers: buyers whose first order ever was placed then
-		FirstTimeBuyers int64 `json:"first_time_buyers"`
+		FirstTimeBuyers int64 `json:"first_time_buyers" example:"20"`
 		// CreatedOrders: orders placed; CompletedOrders and CancelledOrders: orders completed, cancelled
-		CreatedOrders   int64 `json:"created_orders"`
-		CompletedOrders int64 `json:"completed_orders"`
-		CancelledOrders int64 `json:"cancelled_orders"`
+		CreatedOrders int64 `json:"created_orders" example:"548"`
+		// orders completed
+		CompletedOrders int64 `json:"completed_orders" example:"520"`
+		// orders cancelled
+		CancelledOrders int64 `json:"cancelled_orders" example:"22"`
 		// GrossSales (Penjualan): the completed orders' goods at their selling prices, after the seller's revisions
-		GrossSales int64 `json:"gross_sales"`
+		GrossSales int64 `json:"gross_sales" example:"43840000"`
 		// DeliveryFees (Ongkir): the delivery the buyers were charged
-		DeliveryFees int64 `json:"delivery_fees"`
+		DeliveryFees int64 `json:"delivery_fees" example:"5480000"`
 		// Discounts (Diskon): what the store gave off: promotions, vouchers and points (the buyer's wallet is the
 		// buyer's own money, not a discount)
-		Discounts int64 `json:"discounts"`
+		Discounts int64 `json:"discounts" example:"1200000"`
 		// Revenue (Pendapatan): GrossSales + DeliveryFees - Discounts, what the buyers paid for the orders
-		Revenue int64 `json:"revenue"`
+		Revenue int64 `json:"revenue" example:"49320000"`
 		// CostOfGoods (Modal): the goods' cost prices (Harga modal) times the quantities sold
-		CostOfGoods int64 `json:"cost_of_goods"`
+		CostOfGoods int64 `json:"cost_of_goods" example:"30000000"`
 		// DeliveryCosts (Biaya kirim): what delivering the orders actually cost (entered when shipping)
-		DeliveryCosts int64 `json:"delivery_costs"`
+		DeliveryCosts int64 `json:"delivery_costs" example:"5480000"`
 		// PaymentFees (Biaya pembayaran): the payment gateway's fees
-		PaymentFees int64 `json:"payment_fees"`
+		PaymentFees int64 `json:"payment_fees" example:"340000"`
 		// GrossProfit (Laba kotor): GrossSales - CostOfGoods, the margin on the goods before discounts and costs
-		GrossProfit int64 `json:"gross_profit"`
+		GrossProfit int64 `json:"gross_profit" example:"13840000"`
 		// NetProfit (Laba bersih): Revenue - CostOfGoods - DeliveryCosts - PaymentFees
-		NetProfit int64 `json:"net_profit"`
+		NetProfit int64 `json:"net_profit" example:"13500000"`
 	}
 
 	// DailyStatistic: the figures of one day (Date, YYYY-MM-DD) or, in a series by month, one month (YYYY-MM)
 	DailyStatistic struct {
-		Date string `json:"date"`
+		// the day (bucket start)
+		Date string `json:"date" example:"2026-12-19"`
 		StatisticFigures
 		UpdatedAt *NanoTime `json:"-"`
 	}
 
 	// ProductSales: one product's completed sales on a day, or in a period
 	ProductSales struct {
-		ProductID   uuid.UUID `json:"product_id"`
-		ProductName string    `json:"product_name"`
+		// the product
+		ProductID uuid.UUID `json:"product_id" example:"01a28efa-e842-722b-b2f9-ddc3edab080d"`
+		// the product's name, copied
+		ProductName string `json:"product_name" example:"Ayam Potong Segar"`
 		// Orders: completed orders holding the product
-		Orders      int64 `json:"orders"`
-		Quantity    int64 `json:"quantity"`
-		Sales       int64 `json:"sales"`
-		CostOfGoods int64 `json:"cost_of_goods"`
+		Orders int64 `json:"orders" example:"18"`
+		// units sold
+		Quantity int64 `json:"quantity" example:"36"`
+		// rupiah
+		Sales int64 `json:"sales" example:"360000"`
+		// cost price of what was sold, rupiah
+		CostOfGoods int64 `json:"cost_of_goods" example:"30000000"`
 	}
 
 	// DailyBuyer: a buyer who placed an order on a day, and whether it was their first ever
@@ -105,22 +113,27 @@ type (
 
 	// Dashboard answers GET /v1/seller/dashboard
 	Dashboard struct {
-		PeriodStart string           `json:"period_start"`
-		PeriodEnd   string           `json:"period_end"`
-		Interval    string           `json:"interval"`
-		Totals      StatisticFigures `json:"totals"`
+		// first day
+		PeriodStart string `json:"period_start" example:"2026-12-01"`
+		// last day
+		PeriodEnd string `json:"period_end" example:"2026-12-31"`
+		// day or month
+		Interval string `json:"interval" example:"day"`
+		// the whole period
+		Totals StatisticFigures `json:"totals"`
 		// AverageOrderValue: Revenue / CompletedOrders (0 without completed orders)
-		AverageOrderValue int64 `json:"average_order_value"`
+		AverageOrderValue int64 `json:"average_order_value" example:"94846"`
 		// the period of the same length just before, to compare with
-		PreviousPeriodStart string           `json:"previous_period_start"`
-		PreviousPeriodEnd   string           `json:"previous_period_end"`
-		Previous            StatisticFigures `json:"previous"`
+		PreviousPeriodStart string `json:"previous_period_start" example:"2026-11-01"`
+		PreviousPeriodEnd   string `json:"previous_period_end" example:"2026-11-30"`
+		// the same figures for the period just before, to compare
+		Previous StatisticFigures `json:"previous"`
 		// Series: every day (or month) of the period, in order, zeros where nothing happened
 		Series []*DailyStatistic `json:"series"`
 		// BestSellingProducts: the setting's best_selling_products_count products completed in the most orders
 		BestSellingProducts []*ProductSales `json:"best_selling_products"`
 		// UpdatedAt: when the period's statistics were last recomputed (null before the first time)
-		UpdatedAt *NanoTime `json:"updated_at"`
+		UpdatedAt *NanoTime `json:"updated_at" example:"2026-12-19T03:15:00Z"`
 	}
 )
 
