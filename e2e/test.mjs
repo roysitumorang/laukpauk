@@ -2464,7 +2464,7 @@ step('referral: the referee gets referee_points when the transaction completes (
   const referrerAfter = Number(sql(`SELECT COALESCE(points, 0) FROM users WHERE username = 'rina'`));
   console.log(`   referrer points: ${referrerBefore} -> ${referrerAfter}`);
   if (referrerAfter - referrerBefore !== setting.referrer_points_slots[0]) throw new Error('the referrer did not gain referrer_points');
-});
+}, { needs: ['notifications API: drafts, photo, send'] });
 
 step('points: shopping points accumulate once a period is over (CLI)', async () => {
   const { execFileSync: run } = await import('node:child_process');
