@@ -43,9 +43,10 @@ func init() {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 				return
 			}
+			// one type's notifications, newest first
 			if _, err = tx.Exec(
 				ctx,
-				`CREATE INDEX notifications_notification_type_idx ON notifications (notification_type);`,
+				`CREATE INDEX notifications_notification_type_id_idx ON notifications (notification_type, id);`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 				return
