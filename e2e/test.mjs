@@ -2687,7 +2687,7 @@ step('receive: a buyer confirms or complains, auto-complete skips the complaint,
   const cancelled = sql(`SELECT status, sub_status, cancelled_by IS NOT NULL, cancellation_reason IS NULL, complaint FROM transactions WHERE id = '${complained}'`);
   console.log(`   cancelled: ${cancelled}`);
   if (cancelled !== '8|8|t|t|Tahu hancur') throw new Error('the complained order was not cancelled');
-});
+}, { needs: ['referral: the referee gets referee_points when the transaction completes (API)'] });
 
 step('wallet: spending, refunds and revision refunds are recorded, and balances match their rows (API)', async () => {
   const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
@@ -2769,7 +2769,7 @@ step('wallet: spending, refunds and revision refunds are recorded, and balances 
   console.log(`   order refunds: ${refundsOff} off their rows (${refunded})`);
   if (refundsOff !== '0') throw new Error('an order refund does not match its rows');
   if (mismatches !== '0') throw new Error('a balance does not match its rows');
-});
+}, { needs: ['receive: a buyer confirms or complains, auto-complete skips the complaint, the seller cancels it'] });
 
 step('payouts: a buyer asks, the seller rejects then transfers, and the wallet follows (API + UI)', async () => {
   const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
@@ -2827,7 +2827,7 @@ step('payouts: a buyer asks, the seller rejects then transfers, and the wallet f
   if (JSON.stringify(list.json?.data?.rows?.map((p) => p.status)) !== '[1,2]') throw new Error('the buyer list is wrong');
   const mismatches = sql(`SELECT count(*) FROM users u WHERE COALESCE(u.wallet, 0) <> (SELECT COALESCE(SUM(amount), 0) FROM wallets w WHERE w.user_id = u.id)`);
   if (mismatches !== '0') throw new Error('a wallet does not match its rows');
-});
+}, { needs: ['wallet: spending, refunds and revision refunds are recorded, and balances match their rows (API)'] });
 
 step('notifications: each transaction event notifies the buyer or every seller, linked to the transaction', async () => {
   const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
