@@ -2652,7 +2652,7 @@ step('receive: a buyer confirms or complains, auto-complete skips the complaint,
   const token = (await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login: 'tamuref', password: Buffer.from('rahasia123').toString('base64') })).json.data.id_token;
   // three shipped orders of the buyer, copied from a seeded one and shipped long enough ago to be completed automatically
   const columns = sql(`SELECT string_agg(column_name, ', ' ORDER BY ordinal_position) FROM information_schema.columns
-    WHERE table_name = 'transactions' AND column_name NOT IN ('id', 'reference_number', 'user_id', 'cart_id', 'status', 'sub_status',
+    WHERE table_name = 'transactions' AND is_generated = 'NEVER' AND column_name NOT IN ('id', 'reference_number', 'user_id', 'cart_id', 'status', 'sub_status',
       'shipped_at', 'payment_request_id', 'payment_token_id', 'payment_id')`);
   const shippedAt = BigInt(Date.now() - 2 * 86400000) * 1000000n;
   const [plain, complained, untouched] = ['LP26334101RCV1', 'LP26334102RCV2', 'LP26334103RCV3'].map((ref) => sql(`WITH cart AS (
@@ -2705,7 +2705,7 @@ step('wallet: spending, refunds and revision refunds are recorded, and balances 
   if (revisions !== '11') throw new Error('the revision refunds were not recorded');
   // a paid order: the cancellation reason is required, and the cancellation gives the payment back once
   const columns = sql(`SELECT string_agg(column_name, ', ' ORDER BY ordinal_position) FROM information_schema.columns
-    WHERE table_name = 'transactions' AND column_name NOT IN ('id', 'reference_number', 'user_id', 'cart_id', 'status', 'sub_status',
+    WHERE table_name = 'transactions' AND is_generated = 'NEVER' AND column_name NOT IN ('id', 'reference_number', 'user_id', 'cart_id', 'status', 'sub_status',
       'paid_at', 'payment_amount', 'payment_request_id', 'payment_token_id', 'payment_id', 'wallet_discount', 'points_discount', 'created_at')`);
   const now = BigInt(Date.now()) * 1000000n;
   const paid = sql(`WITH cart AS (INSERT INTO carts (created_at, updated_at) VALUES (${now}, ${now}) RETURNING id)
@@ -4122,6 +4122,247 @@ step('graceful stop: SIGTERM lets the running request finish, refuses new ones, 
     if (proc.exitCode === null) proc.kill('SIGKILL');
     fake.close();
   }
+});
+
+// --- coverage: the routes no step above calls ---
+
+const sellerToken = () => page.evaluate(() => JSON.parse(localStorage.getItem('laukpauk.seller.session')).token);
+const buyerToken = async (login = 'tamuref', password = 'rahasia123') =>
+  (await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login, password: Buffer.from(password).toString('base64') })).json?.data?.id_token;
+const expect = (ok, what) => { if (!ok) throw new Error(what); };
+
+step('delivery addresses: a buyer adds, reads, edits, picks the main one and deletes, distances by road (API)', async () => {
+  // a fake Routes API (computeRouteMatrix): 3.5 km for any pin, 7 km once moved east of 98.7
+  const { createServer } = await import('node:http');
+  const asked = [];
+  const routes = createServer((req, res) => {
+    let body = '';
+    req.on('data', (c) => { body += c; });
+    req.on('end', () => {
+      const b = JSON.parse(body);
+      asked.push({ key: req.headers['x-goog-api-key'], mask: req.headers['x-goog-fieldmask'], body: b });
+      const east = b.destinations[0].waypoint.location.latLng.longitude > 98.7;
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify([{ originIndex: 0, destinationIndex: 0, distanceMeters: east ? 7000 : 3500, condition: 'ROUTE_EXISTS' }]));
+    });
+  });
+  await new Promise((resolve) => routes.listen(18994, resolve));
+  try {
+    const token = await buyerToken();
+    const add = (pin, label, main) => apiAs(token, 'POST', '/v1/buyer/delivery_addresses', { destination_latitude: pin[0], destination_longitude: pin[1], street_address: `Jl. ${label} No. 1, Medan`, street_address_note: '', label, main });
+    const home = await add(['3.5952', '98.6722'], 'Rumah', true);
+    const office = await add(['3.5800', '98.6650'], 'Kantor', false);
+    expect(home.status === 201 && office.status === 201, `add: ${home.status} ${home.json?.message} / ${office.status} ${office.json?.message}`);
+    expect(home.json.data.distance_km === 4, `3500 m rounds up to 4 km, got ${home.json.data.distance_km}`);
+    expect(asked[0]?.key === 'x' && asked[0]?.mask === 'distanceMeters' && asked[0].body.travelMode === 'TWO_WHEELER', `routes call: ${JSON.stringify(asked[0])}`);
+    const again = await add(['3.5952', '98.6722'], 'Lagi', false);
+    expect(again.status === 422, `the same pin twice: ${again.status}`);
+
+    const list = await apiAs(token, 'GET', '/v1/buyer/delivery_addresses');
+    const ids = (list.json?.data ?? []).map((a) => a.id);
+    expect(list.status === 200 && ids.includes(home.json.data.id) && ids.includes(office.json.data.id), `list: ${list.status} ${ids}`);
+    const one = await apiAs(token, 'GET', `/v1/buyer/delivery_addresses/${office.json.data.id}`);
+    expect(one.status === 200 && one.json.data.label === 'Kantor', `detail: ${one.status}`);
+
+    const moved = await apiAs(token, 'PUT', `/v1/buyer/delivery_addresses/${office.json.data.id}`, { ...one.json.data, destination_longitude: '98.7100', label: 'Kantor Baru' });
+    expect(moved.status === 200 && moved.json.data.distance_km === 7 && moved.json.data.label === 'Kantor Baru', `moved: ${moved.status} ${moved.json?.data?.distance_km}`);
+
+    const main = await apiAs(token, 'PUT', `/v1/buyer/delivery_addresses/${office.json.data.id}/main`, {});
+    const after = (await apiAs(token, 'GET', '/v1/buyer/delivery_addresses')).json.data;
+    const mains = after.filter((a) => a.main).map((a) => a.label);
+    expect(main.status === 200 && mains.length === 1 && mains[0] === 'Kantor Baru', `main: ${main.status} ${mains}`);
+
+    const stranger = await buyerToken('rina');
+    const theirs = await apiAs(stranger, 'GET', `/v1/buyer/delivery_addresses/${office.json.data.id}`);
+    expect(theirs.status === 404, `another buyer's address: ${theirs.status}`);
+
+    const del = await apiAs(token, 'DELETE', `/v1/buyer/delivery_addresses/${home.json.data.id}`);
+    const gone = await apiAs(token, 'GET', `/v1/buyer/delivery_addresses/${home.json.data.id}`);
+    expect(del.status === 200 && gone.status === 404, `delete: ${del.status}, then ${gone.status}`);
+    console.log(`   routes calls: ${asked.length}; main now ${mains}`);
+  } finally {
+    routes.close();
+  }
+});
+
+step('a buyer\'s push target and signing out (API)', async () => {
+  const token = await buyerToken();
+  const saved = await apiAs(token, 'POST', '/v1/buyer/notification_targets', { fid: 'fid-e2e-buyer-1' });
+  const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
+  const stored = sql(`SELECT count(*) FROM notification_targets WHERE fid = 'fid-e2e-buyer-1'`);
+  expect(saved.status === 201 && stored === '1', `save: ${saved.status} ${saved.json?.message}, rows ${stored}`);
+  const removed = await apiAs(token, 'DELETE', '/v1/buyer/notification_targets/fid-e2e-buyer-1');
+  const left = sql(`SELECT count(*) FROM notification_targets WHERE fid = 'fid-e2e-buyer-1'`);
+  expect(removed.status === 200 && left === '0', `remove: ${removed.status} ${removed.json?.message}, rows ${left}`);
+  const out = await apiAs(token, 'DELETE', '/v1/buyer/users/sign_out');
+  const refused = await apiAs(token, 'GET', '/v1/buyer/users/me');
+  expect(out.status === 200 && refused.status === 401, `sign out: ${out.status}, then ${refused.status}`);
+});
+
+step('a buyer changes their password: the other sessions end, this one stays (API)', async () => {
+  const b64 = (s) => Buffer.from(s).toString('base64');
+  const other = await buyerToken();
+  const token = await buyerToken();
+  const wrong = await apiAs(token, 'PUT', '/v1/buyer/users/password', { current_password: b64('salah-12345'), new_password: b64('baru-12345') });
+  const changed = await apiAs(token, 'PUT', '/v1/buyer/users/password', { current_password: b64('rahasia123'), new_password: b64('baru-12345') });
+  const stays = await apiAs(token, 'GET', '/v1/buyer/users/me');
+  const ended = await apiAs(other, 'GET', '/v1/buyer/users/me');
+  const oldOne = await buyerToken('tamuref', 'rahasia123');
+  const newOne = await buyerToken('tamuref', 'baru-12345');
+  const back = await apiAs(newOne, 'PUT', '/v1/buyer/users/password', { current_password: b64('baru-12345'), new_password: b64('rahasia123') });
+  console.log(`   wrong ${wrong.status}, changed ${changed.status}, this ${stays.status}, other ${ended.status}, old password ${!!oldOne}, new ${!!newOne}, back ${back.status}`);
+  expect(wrong.status >= 400 && changed.status === 200 && stays.status === 200 && ended.status === 401 && !oldOne && newOne && back.status === 200, 'password change');
+});
+
+step('buyer lists and details: categories, recipes, orders, wallet, payouts and point caps (API)', async () => {
+  const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
+  const token = await buyerToken();
+  const get = async (path, t = token) => {
+    const r = await apiAs(t, 'GET', path);
+    expect(r.status === 200, `GET ${path}: ${r.status} ${r.json?.message}`);
+    return r.json.data;
+  };
+  const rowsOf = (data) => data?.rows ?? data ?? [];
+
+  const categories = rowsOf(await get('/v1/buyer/product_categories', null));
+  expect(categories.length > 0 && categories.every((c) => c.name && c.photo_url), `categories: ${categories.length}`);
+
+  const recipes = rowsOf(await get('/v1/buyer/recipes', null));
+  expect(recipes.length > 0, 'no recipes');
+  const recipe = await get(`/v1/buyer/recipes/${recipes[0].id}`, null);
+  expect(recipe.id === recipes[0].id && Array.isArray(recipe.items) && Array.isArray(recipe.guides), 'recipe detail');
+
+  const orders = rowsOf(await get('/v1/buyer/transactions'));
+  const mine = sql(`SELECT count(*) FROM transactions t JOIN users u ON u.id = t.user_id WHERE u.username = 'tamuref'`);
+  expect(orders.length === Math.min(Number(mine), 10), `orders: ${orders.length} of ${mine}`);
+  const order = await get(`/v1/buyer/transactions/${orders[0].id}`);
+  expect(order.id === orders[0].id && order.items?.length > 0, 'order detail');
+  const strangers = await apiAs(await buyerToken('rina'), 'GET', `/v1/buyer/transactions/${orders[0].id}`);
+  expect(strangers.status === 404, `another buyer's order: ${strangers.status}`);
+
+  const wallets = rowsOf(await get('/v1/buyer/wallets'));
+  const balance = (await get('/v1/buyer/users/me')).wallet;
+  const walletRows = sql(`SELECT count(*) FROM wallets w JOIN users u ON u.id = w.user_id WHERE u.username = 'tamuref'`);
+  expect(wallets.length === Math.min(Number(walletRows), 10), `wallet rows: ${wallets.length} of ${walletRows}`);
+
+  // a payout of rina's (the payouts step left one)
+  const rina = await buyerToken('rina');
+  const payouts = rowsOf(await get('/v1/buyer/payouts', rina));
+  if (payouts.length) {
+    const payout = await get(`/v1/buyer/payouts/${payouts[0].id}`, rina);
+    expect(payout.id === payouts[0].id, 'payout detail');
+    const notTheirs = await apiAs(token, 'GET', `/v1/buyer/payouts/${payouts[0].id}`);
+    expect(notTheirs.status === 404, `another buyer's payout: ${notTheirs.status}`);
+  }
+
+  const earning = rowsOf(await get('/v1/buyer/point_earning_caps', null));
+  const spending = rowsOf(await get('/v1/buyer/point_spending_caps', null));
+  const active = sql(`SELECT (SELECT count(*) FROM point_earning_caps WHERE record_status = 0) || '|' || (SELECT count(*) FROM point_spending_caps WHERE record_status = 0)`);
+  expect(`${earning.length}|${spending.length}` === active, `point caps ${earning.length}|${spending.length}, active ${active}`);
+  console.log(`   categories ${categories.length}, recipes ${recipes.length}, orders ${orders.length}, wallet ${wallets.length} rows (balance ${balance}), payouts ${payouts.length}, caps ${active}`);
+});
+
+step('seller details: every list\'s first row opens by its id (API)', async () => {
+  const token = await sellerToken();
+  const found = [];
+  for (const resource of ['banners', 'delivery_plans', 'gifts', 'payouts', 'point_earning_caps', 'point_spending_caps', 'points', 'search_synonyms']) {
+    const list = await apiAs(token, 'GET', `/v1/seller/${resource}?limit=1`);
+    const first = (list.json?.data?.rows ?? list.json?.data ?? [])[0];
+    expect(list.status === 200 && first, `${resource}: ${list.status}, no row`);
+    const one = await apiAs(token, 'GET', `/v1/seller/${resource}/${first.id}`);
+    expect(one.status === 200 && one.json.data.id === first.id, `${resource}/${first.id}: ${one.status} ${one.json?.message}`);
+    const missing = await apiAs(token, 'GET', `/v1/seller/${resource}/01a28efa-0000-7000-8000-000000000000`);
+    expect(missing.status === 404, `${resource}: an unknown id answers ${missing.status}`);
+    found.push(resource);
+  }
+  console.log(`   ${found.join(', ')}`);
+});
+
+step('seller edits: a recipe\'s ingredient and step, a promotion item, a home section item; deletes a recipe and a product (API)', async () => {
+  const token = await sellerToken();
+  const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
+  const ok = (r, what, status = 200) => expect(r.status === status, `${what}: ${r.status} ${r.json?.message}`);
+
+  // a recipe with two ingredients and two steps, of its own
+  const variants = sql(`SELECT v.id FROM product_variants v JOIN products p ON p.id = v.product_id WHERE v.record_status = 0 AND p.record_status = 0 ORDER BY v.id LIMIT 2`).split('\n');
+  const recipe = await apiAs(token, 'POST', '/v1/seller/recipes', { name: 'Resep Uji Cakupan', description: 'Untuk uji.', visible: true });
+  ok(recipe, 'recipe', 201);
+  const recipeId = recipe.json.data.id;
+  const items = [];
+  for (const [i, v] of variants.entries()) {
+    const item = await apiAs(token, 'POST', '/v1/seller/recipe_items', { recipe_id: recipeId, product_variant_id: v, quantity: i + 1, note: '' });
+    ok(item, 'recipe item', 201);
+    items.push(item.json.data);
+  }
+  const guides = [];
+  for (const text of ['Cuci bersih.', 'Masak.']) {
+    const guide = await apiAs(token, 'POST', '/v1/seller/recipe_guides', { recipe_id: recipeId, instruction: text });
+    ok(guide, 'recipe guide', 201);
+    guides.push(guide.json.data);
+  }
+  const item = await apiAs(token, 'GET', `/v1/seller/recipe_items/${items[0].id}`);
+  ok(item, 'recipe item detail');
+  ok(await apiAs(token, 'PUT', `/v1/seller/recipe_items/${items[0].id}`, { ...item.json.data, quantity: 3, note: 'Iris tipis' }), 'recipe item edit');
+  const edited = (await apiAs(token, 'GET', `/v1/seller/recipe_items/${items[0].id}`)).json.data;
+  expect(edited.quantity === 3 && edited.note === 'Iris tipis', `edited ingredient: ${edited.quantity} ${edited.note}`);
+  ok(await apiAs(token, 'GET', `/v1/seller/recipe_guides/${guides[0].id}`), 'recipe guide detail');
+  ok(await apiAs(token, 'DELETE', `/v1/seller/recipe_guides/${guides[0].id}`), 'recipe guide delete');
+  const left = (await apiAs(token, 'GET', `/v1/seller/recipes/${recipeId}`)).json.data;
+  expect(left.guides.length === 1 && left.guides[0].instruction === 'Masak.', `steps left: ${left.guides.map((g) => g.instruction)}`);
+  ok(await apiAs(token, 'DELETE', `/v1/seller/recipes/${recipeId}`), 'recipe delete');
+  const buyerSees = await apiAs(null, 'GET', `/v1/buyer/recipes/${recipeId}`);
+  expect(buyerSees.status === 404, `a deleted recipe answers buyers ${buyerSees.status}`);
+
+  // a promotion item: change its quantities, then delete it
+  const promotions = (await apiAs(token, 'GET', '/v1/seller/promotions?limit=100')).json.data.rows ?? [];
+  let promotion = null;
+  for (const p of promotions) {
+    const detail = (await apiAs(token, 'GET', `/v1/seller/promotions/${p.id}`)).json.data;
+    if (detail.items?.some((i) => i.sold_quantity === 0)) { promotion = detail; break; }
+  }
+  expect(promotion, 'no promotion item without sales');
+  const promoItem = promotion.items.find((i) => i.sold_quantity === 0);
+  const changed = await apiAs(token, 'PUT', `/v1/seller/promotions/${promotion.id}/items/${promoItem.id}`, { ...promoItem, total_quantity: promoItem.total_quantity + 5, max_quantity_per_buyer: 1 });
+  ok(changed, 'promotion item edit');
+  expect(changed.json.data.total_quantity === promoItem.total_quantity + 5 && changed.json.data.max_quantity_per_buyer === 1, 'promotion item not changed');
+  ok(await apiAs(token, 'DELETE', `/v1/seller/promotions/${promotion.id}/items/${promoItem.id}`), 'promotion item delete');
+  const afterPromo = (await apiAs(token, 'GET', `/v1/seller/promotions/${promotion.id}`)).json.data;
+  expect(!afterPromo.items?.some((i) => i.id === promoItem.id), 'the deleted promotion item is still listed');
+
+  // a home section's product item: hide it behind another product
+  const contents = (await apiAs(token, 'GET', '/v1/seller/contents?limit=100')).json.data.rows ?? [];
+  let section = null;
+  for (const c of contents) {
+    const detail = (await apiAs(token, 'GET', `/v1/seller/contents/${c.id}`)).json.data;
+    if (detail.content_type === 0 && detail.items?.length) { section = detail; break; }
+  }
+  expect(section, 'no products section with items');
+  const sectionItem = section.items[0];
+  const other = sql(`SELECT id FROM products WHERE record_status = 0 AND ready_stock AND id <> '${sectionItem.product_id}' AND id NOT IN (SELECT product_id FROM content_items WHERE content_id = '${section.id}' AND record_status = 0 AND product_id IS NOT NULL) LIMIT 1`);
+  const swapped = await apiAs(token, 'PUT', `/v1/seller/contents/${section.id}/items/${sectionItem.id}`, { ...sectionItem, product_id: other });
+  ok(swapped, 'section item edit');
+  expect(swapped.json.data.product_id === other, 'section item not changed');
+
+  // a product of its own, deleted: it leaves the seller's and buyers' lists
+  const category = sql(`SELECT id FROM product_categories WHERE record_status = 0 LIMIT 1`);
+  const product = await apiAs(token, 'POST', '/v1/seller/products', { name: 'Produk Hapus Uji', description: '', product_category_id: category, ready_stock: false, visible: true });
+  ok(product, 'product', 201);
+  ok(await apiAs(token, 'DELETE', `/v1/seller/products/${product.json.data.id}`), 'product delete');
+  const sellerOne = await apiAs(token, 'GET', `/v1/seller/products/${product.json.data.id}`);
+  const buyerOne = await apiAs(null, 'GET', `/v1/buyer/products/${product.json.data.id}`);
+  const status = sql(`SELECT record_status FROM products WHERE id = '${product.json.data.id}'`);
+  expect(buyerOne.status === 404 && status === '1', `deleted product: seller ${sellerOne.status}, buyer ${buyerOne.status}, record_status ${status}`);
+});
+
+step('WhatsApp webhook subscription check: echoes the challenge only with the verify token (API)', async () => {
+  const check = async (token) => {
+    const r = await fetch(`http://localhost:19000/whatsapp/v1/webhook?hub.mode=subscribe&hub.verify_token=${token}&hub.challenge=1158201444`);
+    return `${r.status} ${await r.text()}`;
+  };
+  const right = await check('x');
+  const wrong = await check('salah');
+  console.log(`   right ${right}, wrong ${wrong.slice(0, 40)}`);
+  expect(right === '200 1158201444' && wrong.startsWith('403'), 'subscription check');
 });
 
 step('a session the backend refuses ("missing or invalid API key") is cleared and Login shown; signing in returns to the page', async () => {
