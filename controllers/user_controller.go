@@ -715,7 +715,7 @@ var accountDeletionTemplate = template.Must(template.New("account_deletion").Par
 // @Tags			Account
 // @Produce		html
 // @Success		200	{string}	string	"an HTML page"
-// @Router			/v1/buyer/users/hapus-akun [get]
+// @Router			/hapus-akun [get]
 func (q *userController) AccountDeletionPage(c fiber.Ctx) error {
 	ctx := c.Context()
 	ctxt := "UserController-AccountDeletionPage"

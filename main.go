@@ -34,11 +34,6 @@
 // @accept						json
 // @produce					json
 //
-// @securityDefinitions.apikey	BearerAuth
-// @in							header
-// @name						Authorization
-// @description				"Bearer <id_token>" from sign_in
-//
 // @tag.name					Auth
 // @tag.description			Sign up, sign in, codes sent from WhatsApp, unlocking and password reset (buyers and sellers).
 // @tag.name					Account
@@ -107,6 +102,12 @@
 // @tag.description			Shop settings.
 // @tag.name					Webhooks
 // @tag.description			Called by payment gateways, WhatsApp (Meta) and Telegram, never by the apps.
+//
+// @securityDefinitions.apikey	BearerAuth
+// @in							header
+// @name						Authorization
+// @description				"Bearer <id_token>" from sign_in
+//
 package main
 
 import (
