@@ -61,7 +61,7 @@ jobs:
         ports: ["6379:6379"]
     env:
       DB_WRITE_URL: postgres://postgres:postgres@localhost:5432/laukpauk?sslmode=disable
-      E2E_ONLY: "${{ inputs.only || 'payouts. a buyer asks' }}"
+      E2E_ONLY: ${{ inputs.only }}
       SELLER_APP_DIR: ${{ github.workspace }}/seller
     steps:
       - uses: actions/checkout@v5

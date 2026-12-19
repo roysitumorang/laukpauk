@@ -78,7 +78,11 @@ step('vouchers: a voucher for new buyers only (API)', async () => {
   - Names must be unique.
   - `setup: true` marks a step that `E2E_ONLY` always runs, because most steps depend on it: signing in, the first
     categories and products, settings, seeding orders.
-  - `needs` names the earlier steps this one depends on, beyond the setup steps. `E2E_ONLY` runs those too.
+  - `needs` names the earlier steps this one depends on, beyond the setup steps. `E2E_ONLY` runs those too, and
+    their own `needs`.
+  - Not every step declares its `needs` yet. Steps early in the file run fine with `E2E_ONLY`; a late one can fail
+    because a record an earlier step makes is missing (a buyer like `rina` or `tamuref`, an order). When that
+    happens, add the step that makes it to `needs`, or run the whole suite (about 5 minutes).
 - `until(check, message, { deadline, every })` polls for something a background job or webhook does, instead of
   sleeping. It throws `message` when the deadline passes; with `message` null, it just returns false.
 - Write the step name in the app's terms, and add `(API)` when the step only calls the API.
