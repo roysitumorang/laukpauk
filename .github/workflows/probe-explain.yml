@@ -3,25 +3,63 @@ on:
   push:
     branches: [probe-explain]
 jobs:
-  schema:
+  explain:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     env:
       DB_WRITE_URL: postgres://postgres:postgres@localhost:5432/laukpauk?sslmode=disable
     steps:
       - uses: actions/checkout@v5
-      - run: |
-          docker run -d --name pg -p 5432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=laukpauk pgvector/pgvector:pg18
+      - name: services
+        run: |
+          docker run -d --name pg -p 5432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=laukpauk pgvector/pgvector:pg18 \
+            -c shared_preload_libraries=auto_explain,pg_stat_statements -c "log_line_prefix=%m [%p] %a " \
+            -c auto_explain.log_min_duration=-1 -c auto_explain.log_analyze=on -c auto_explain.log_buffers=on \
+            -c auto_explain.log_format=json -c pg_stat_statements.track=top \
+            -c shared_buffers=512MB -c max_wal_size=8GB -c checkpoint_timeout=30min
           docker run -d --name valkey -p 6379:6379 valkey/valkey:8
           sudo apt-get update >/dev/null && sudo apt-get install -y libwebp-dev postgresql-client >/dev/null
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
-      - name: build and migrate
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: build, migrate and seed year-one data
         shell: bash
         run: |
-          go build -ldflags "-X github.com/roysitumorang/laukpauk/config.AppName=laukpauk" -o laukpauk . 
+          go build -ldflags "-X github.com/roysitumorang/laukpauk/config.AppName=laukpauk" -o laukpauk .
           bash e2e/env.sh
-          for i in $(seq 1 30); do pg_isready -h localhost -U postgres && break; sleep 2; done
-          ./laukpauk migration run 2>&1 | tail -5 | sed 's/^/MIG: /'
-          pg_dump -s --no-owner --no-privileges "$DB_WRITE_URL" | grep -v '^--' | grep -v '^$' | grep -v '^SET \|^SELECT pg_catalog' | sed 's/^/SCHEMA: /'
-          psql "$DB_WRITE_URL" -Atc "select relname, n_live_tup from pg_stat_user_tables where n_live_tup > 0 order by 1" | sed 's/^/ROWS: /'
+          for i in $(seq 1 30); do pg_isready -h localhost -U postgres >/dev/null && break; sleep 2; done
+          ./laukpauk migration run 2>&1 | tail -2 | cut -c1-200 | sed 's/^/MIG: /'
+          start=$(date +%s)
+          psql "$DB_WRITE_URL" -q -f e2e/volume.sql 2>&1 | sed 's/^/SEED: /'
+          echo "SEED: took $(( $(date +%s) - start ))s"
+          psql "$DB_WRITE_URL" -qc "CREATE EXTENSION IF NOT EXISTS pg_stat_statements"
+          psql "$DB_WRITE_URL" -qc "ALTER SYSTEM SET auto_explain.log_min_duration = 0" -c "SELECT pg_reload_conf()" -c "SELECT pg_stat_statements_reset()" >/dev/null
+      - name: start backend
+        shell: bash
+        run: |
+          nohup ./laukpauk run > /tmp/backend.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:19000/ping >/dev/null && break; sleep 2; done
+          curl -s http://localhost:19000/ping | sed 's/^/PING: /' || true
+      - name: e2e on year-one data
+        working-directory: e2e
+        shell: bash
+        continue-on-error: true
+        run: |
+          npm init -y >/dev/null && npm i playwright@latest >/dev/null 2>&1 && npx playwright install --with-deps chromium >/dev/null 2>&1
+          python3 -m http.server 8080 -d app > /tmp/static.log 2>&1 &
+          python3 -c "import zlib,struct;w=h=64;raw=b''.join(b'\x00'+bytes([46,160,90])*w for _ in range(h));c=lambda t,d:struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)&0xffffffff);open('photo.png','wb').write(b'\x89PNG\r\n\x1a\n'+c(b'IHDR',struct.pack('>IIBBBBB',w,h,8,2,0,0,0))+c(b'IDAT',zlib.compress(raw))+c(b'IEND',b''))"
+          PHOTO_FILE=$PWD/photo.png timeout 2400 node test.mjs > /tmp/e2e.log 2>&1; echo "E2E: exit $?"
+          grep -E "^RESULT|FAIL" /tmp/e2e.log | head -40 | cut -c1-300 | sed 's/^/E2E: /'
+      - name: sweep every GET route
+        shell: bash
+        run: python3 e2e/sweep.py
+      - name: report
+        if: always()
+        shell: bash
+        run: |
+          docker logs pg 2>&1 | python3 e2e/explain_report.py
+          psql "$DB_WRITE_URL" -Atc "SELECT round(total_exec_time::numeric, 1), calls, round(mean_exec_time::numeric, 2), left(regexp_replace(query, '\s+', ' ', 'g'), 200) FROM pg_stat_statements WHERE query NOT LIKE '%pg_stat%' ORDER BY total_exec_time DESC LIMIT 40" | sed 's/^/STAT: /'
+          grep -iE '"level":"ERROR"' /tmp/backend.log | tail -15 | cut -c1-300 | sed 's/^/BACKEND: /' || true
