@@ -458,17 +458,11 @@ func (q *userRepository) buildCondition(request *models.UserFilter, sb *strings.
 	}
 	if request.Keyword != "" {
 		sb.Reset()
-		_, _ = fmt.Fprintf(sb, "%%%s%%", request.Keyword)
+		// search_text: name, username and mobile phone lowercased, served by a trigram index
+		_, _ = fmt.Fprintf(sb, "%%%s%%", strings.ToLower(request.Keyword))
 		params = append(params, sb.String())
-		n := len(params)
 		sb.Reset()
-		_, _ = fmt.Fprintf(
-			sb,
-			`(name LIKE $%d
-				OR username LIKE $%d
-				OR mobile_phone LIKE $%d)`,
-			n, n, n,
-		)
+		_, _ = fmt.Fprintf(sb, "search_text LIKE $%d", len(params))
 		conds = append(conds, sb.String())
 	}
 	if request.Username != "" {
