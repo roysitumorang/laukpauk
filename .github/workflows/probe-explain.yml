@@ -20,26 +20,7 @@ jobs:
         shell: bash
         run: |
           go build -ldflags "-X github.com/roysitumorang/laukpauk/config.AppName=laukpauk" -o laukpauk . 
-          openssl genrsa -out /tmp/key.pem 2048 2>/dev/null; openssl rsa -in /tmp/key.pem -pubout -out /tmp/pub.pem 2>/dev/null
-          cat > .env <<ENV
-          ENV=development
-          DB_WRITE_URL=$DB_WRITE_URL
-          DB_READ_URL=$DB_WRITE_URL
-          DB_MAX_CONNECTIONS=10
-          REDIS_URL=redis://localhost:6379
-          TZ=Asia/Jakarta
-          RSA_PRIVATE_KEY=$(base64 -w0 /tmp/key.pem)
-          RSA_PUBLIC_KEY=$(base64 -w0 /tmp/pub.pem)
-          JOB_QUEUE_DRIVER=postgres
-          EXTERNAL_API_CALL_TIMEOUT_DURATION=10s
-          PAYMENT_GATEWAY=kasera
-          KASERA_PAY_KEY=kp_test_x
-          KASERA_PAY_WEBHOOK_SECRET=x
-          ENCRYPTION_SECRET_KEY=0123456789abcdef0123456789abcdef
-          DOMAIN=http://localhost:19000
-          SQIDS_MIN_LENGTH=6
-          PHOTO_DIRECTORY=images
-          ENV
+          bash e2e/env.sh
           for i in $(seq 1 30); do pg_isready -h localhost -U postgres && break; sleep 2; done
           ./laukpauk migration run 2>&1 | tail -5 | sed 's/^/MIG: /'
           pg_dump -s --no-owner --no-privileges "$DB_WRITE_URL" | grep -v '^--' | grep -v '^$' | grep -v '^SET \|^SELECT pg_catalog' | sed 's/^/SCHEMA: /'
