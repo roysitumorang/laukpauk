@@ -92,7 +92,8 @@ extras = [
     ('seller', '/users/v1/seller?role=buyer&q=Pembeli%201234'), ('seller', '/users/v1/seller?role=buyer&page=500'),
     ('seller', '/payouts/v1/seller?status=0'), ('seller', '/points/v1/seller?page=100'),
     ('seller', '/notifications/v1/seller/outbox'), ('seller', '/search/v1/seller/misses?page=50'),
-    ('seller', '/statistics/v1/seller/dashboard?start_date=2026-01-01T00:00:00%2B07:00&end_date=2026-12-31T23:59:59%2B07:00'),
+    ('seller', '/statistics/v1/seller/dashboard?period_start=2026-01-01T00:00:00%2B07:00&period_end=2026-12-31T23:59:59%2B07:00'),
+    ('seller', '/statistics/v1/seller/dashboard?period_start=2026-12-01T00:00:00%2B07:00&period_end=2026-12-31T23:59:59%2B07:00&interval=day'),
 ]
 calls = []
 for line in open(os.path.join(os.path.dirname(__file__), 'routes.txt')):
