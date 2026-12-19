@@ -31,7 +31,7 @@ type Cart struct {
 	Gift *Gift `json:"gift"`
 	// SkipUnavailable (request only): leave out the items whose variant is gone or out of stock instead of
 	// answering 400; they are listed in SkippedProductVariantIDs.
-	SkipUnavailable bool `json:"skip_unavailable,omitempty"`
+	SkipUnavailable bool `json:"skip_unavailable,omitempty" example:"true"`
 	// variants left out because they are gone or out of stock
 	SkippedProductVariantIDs []uuid.UUID `json:"skipped_product_variant_ids,omitempty"`
 }

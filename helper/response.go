@@ -11,16 +11,24 @@ import (
 )
 
 type Response struct {
-	RequestID  string    `json:"request_id" msgpack:"request_id" example:"6ba3451b-ac73-483e-8481-2ac53f5e75a2"`
-	RequestURL string    `json:"request_url" msgpack:"request_url" example:"GET http://localhost:19000/ping"`
-	StatusCode int       `json:"status_code" msgpack:"status_code" example:"200"`
-	Status     string    `json:"status" msgpack:"status" example:"OK"`
-	Message    string    `json:"message" msgpack:"message" example:""`
-	Timestamp  time.Time `json:"timestamp" msgpack:"timestamp" example:"2025-02-05T12:22:47.608963985+07:00"`
-	Latency    string    `json:"latency" msgpack:"latency" example:"7.746177ms"`
+	// echoes the X-Request-ID header; quote it when reporting a problem
+	RequestID string `json:"request_id" msgpack:"request_id" example:"6ba3451b-ac73-483e-8481-2ac53f5e75a2"`
+	// the path called
+	RequestURL string `json:"request_url" msgpack:"request_url" example:"GET http://localhost:19000/ping"`
+	// the HTTP status
+	StatusCode int `json:"status_code" msgpack:"status_code" example:"200"`
+	// the HTTP status text
+	Status string `json:"status" msgpack:"status" example:"OK"`
+	// a short note; on errors, what went wrong
+	Message string `json:"message" msgpack:"message" example:""`
+	// when the answer was made
+	Timestamp time.Time `json:"timestamp" msgpack:"timestamp" example:"2025-02-05T12:22:47.608963985+07:00"`
+	// time spent
+	Latency string `json:"latency" msgpack:"latency" example:"7.746177ms"`
 	// the answer; see each route
-	Data any    `json:"data,omitzero" msgpack:"data,omitempty"`
-	App  string `json:"app" msgpack:"app" example:"laukpauk"`
+	Data any `json:"data,omitzero" msgpack:"data,omitempty"`
+	// the app's name and version
+	App string `json:"app" msgpack:"app" example:"laukpauk"`
 }
 
 func NewResponse(statusCode int) *Response {
