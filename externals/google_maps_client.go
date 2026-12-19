@@ -29,10 +29,12 @@ type GoogleMapsClient struct {
 // Place is a place a text search found; its coordinates are decimals, like every coordinate the backend keeps (as
 // JSON strings).
 type Place struct {
-	Name      string          `json:"name"`
-	Address   string          `json:"address"`
-	Latitude  decimal.Decimal `json:"latitude"`
-	Longitude decimal.Decimal `json:"longitude"`
+	// the place's name
+	Name string `json:"name" example:"Pasar Petisah"`
+	// its address
+	Address   string          `json:"address" example:"Jl. Kota Baru III, Medan"`
+	Latitude  decimal.Decimal `json:"latitude" example:"3.5913"`
+	Longitude decimal.Decimal `json:"longitude" example:"98.6704"`
 }
 
 var ErrGoogleMaps = errors.New("google maps: request failed")

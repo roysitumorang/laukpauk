@@ -5,39 +5,54 @@ definitions:
   externals.Place:
     properties:
       address:
+        description: its address
+        example: Jl. Kota Baru III, Medan
         type: string
       latitude:
+        example: 3.5913
         type: number
       longitude:
+        example: 98.6704
         type: number
       name:
+        description: the place's name
+        example: Pasar Petisah
         type: string
     type: object
   helper.Response:
     properties:
       app:
+        description: the app's name and version
         example: laukpauk
         type: string
-      data: {}
+      data:
+        description: the answer; see each route
       latency:
+        description: time spent
         example: 7.746177ms
         type: string
       message:
+        description: a short note; on errors, what went wrong
         example: ""
         type: string
       request_id:
+        description: echoes the X-Request-ID header; quote it when reporting a problem
         example: 6ba3451b-ac73-483e-8481-2ac53f5e75a2
         type: string
       request_url:
+        description: the path called
         example: GET http://localhost:19000/ping
         type: string
       status:
+        description: the HTTP status text
         example: OK
         type: string
       status_code:
+        description: the HTTP status
         example: 200
         type: integer
       timestamp:
+        description: when the answer was made
         example: "2025-02-05T12:22:47.608963985+07:00"
         type: string
     type: object
@@ -51,116 +66,201 @@ definitions:
   models.Banner:
     properties:
       created_at:
+        description: when it was created
+        example: "2026-12-19T03:15:00Z"
         type: string
       created_by:
+        description: the seller who created it
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
       deleted_at:
+        description: when it was deleted; null while active
         type: string
       deleted_by:
+        description: the seller who deleted it
         type: string
       deletion_reason:
+        description: why it was deleted
         type: string
       description:
+        description: free text shown to buyers
+        example: Ayam broiler dipotong 8, dikemas di hari pengiriman.
         type: string
       id:
+        description: 'id (uuid v7: sorts by creation time)'
+        example: 01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
       name:
+        description: the banner's name (sellers only)
+        example: Promo akhir tahun
         type: string
       photo:
+        description: photo file name; photo_url is its full URL
+        example: 01a28efa-e856-7a4a-a63f-c09049acf039.webp
         type: string
       record_status:
-        $ref: '#/definitions/models.RecordStatus'
+        allOf:
+        - $ref: '#/definitions/models.RecordStatus'
+        description: '0 active, 1 deleted (soft deletion: deleted rows leave every
+          list)'
       updated_at:
+        description: when it last changed
+        example: "2026-12-19T03:15:00Z"
         type: string
       updated_by:
+        description: the seller who last changed it
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
       visible:
+        description: shown to buyers
+        example: true
         type: boolean
     type: object
   models.Cart:
     properties:
       gift:
-        $ref: '#/definitions/models.Gift'
+        allOf:
+        - $ref: '#/definitions/models.Gift'
+        description: the gift the cart reached, when gifts are on
       gift_id:
         description: the gift the cart reached (see Gift), checked again on every
           change of the cart; Gift is answered with the cart
         type: string
       id:
+        description: the cart
+        example: 01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
       items:
+        description: the lines
         items:
           $ref: '#/definitions/models.CartItem'
         type: array
       quantity:
+        description: units in the cart (the cart badge)
+        example: 5
         type: integer
       skip_unavailable:
         description: |-
           SkipUnavailable (request only): leave out the items whose variant is gone or out of stock instead of
           answering 400; they are listed in SkippedProductVariantIDs.
+        example: true
         type: boolean
       skipped_product_variant_ids:
+        description: variants left out because they are gone or out of stock
         items:
           type: string
         type: array
       user_id:
+        description: the buyer
+        example: 01a28ee8-8cd6-72bc-8d03-c41e10f77564
         type: string
     type: object
   models.CartItem:
     properties:
       description:
+        description: the variant's description
+        example: ""
         type: string
       discount_amount:
+        description: rupiah off each unit
+        example: 4000
         type: integer
       discount_minimum_quantity:
+        description: the discount applies from this many units
+        example: 1
         type: integer
       discount_rate:
+        description: percent off, with discount_type 1
+        example: 10
         type: integer
       discount_type:
-        $ref: '#/definitions/models.DiscountType'
+        allOf:
+        - $ref: '#/definitions/models.DiscountType'
+        description: 0 fixed amount, 1 percentage
       discount_type_name:
+        description: discount_type as text
+        example: percentage
         type: string
       id:
+        description: 'the cart line: send it as cart_item_id at checkout'
+        example: 01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
       note:
+        description: the buyer's note
+        example: Potong kecil-kecil
         type: string
       product_category_id:
+        description: the product's category
+        example: 01a28ee8-8cd6-72bc-8d03-c41e10f77564
         type: string
       product_category_name:
+        description: the category's name, copied
+        example: Daging
         type: string
       product_id:
+        description: the product
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
       product_name:
+        description: the product's name, copied
+        example: Ayam Potong Segar
         type: string
       product_photo:
+        description: the product's photo file name, copied (product_photo_url is its
+          URL)
+        example: 01a28efa-e856-7a4a-a63f-c09049acf039.webp
         type: string
       product_ready_stock:
+        description: whether the product can be ordered now
+        example: true
         type: boolean
       product_variant_id:
+        description: the variant
+        example: 01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
       quantity:
+        description: units
+        example: 2
         type: integer
       sale_price:
+        description: price per unit after the variant's discount, rupiah
+        example: 36000
         type: integer
       selling_price:
+        description: price per unit before discounts, rupiah
+        example: 40000
         type: integer
       stock_unit:
+        description: the unit a variant is sold in
+        example: 1 kg
         type: string
     type: object
   models.Content:
     properties:
       content_type:
-        $ref: '#/definitions/models.ContentType'
+        allOf:
+        - $ref: '#/definitions/models.ContentType'
+        description: 0 products, 1 banners
       created_at:
+        description: when it was created
+        example: "2026-12-19T03:15:00Z"
         type: string
       created_by:
+        description: the seller who created it
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
       deleted_at:
+        description: when it was deleted; null while active
         type: string
       deleted_by:
+        description: the seller who deleted it
         type: string
       deletion_reason:
+        description: why it was deleted
         type: string
       id:
+        description: 'id (uuid v7: sorts by creation time)'
+        example: 01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
       items:
         description: filled in by the endpoints that show them; not stored here
@@ -168,43 +268,76 @@ definitions:
           $ref: '#/definitions/models.ContentItem'
         type: array
       link:
+        description: 'banners section: what a banner opens (products, promotions,
+          recipes, vouchers); null for products'
         type: string
       position:
+        description: order on the screen, from 1
+        example: 1
         type: integer
       record_status:
-        $ref: '#/definitions/models.RecordStatus'
+        allOf:
+        - $ref: '#/definitions/models.RecordStatus'
+        description: '0 active, 1 deleted (soft deletion: deleted rows leave every
+          list)'
       screen:
-        $ref: '#/definitions/models.ContentScreen'
+        allOf:
+        - $ref: '#/definitions/models.ContentScreen'
+        description: 0 home, 1 search
       title:
+        description: the section's title
+        example: Sayur Pilihan
         type: string
       updated_at:
+        description: when it last changed
+        example: "2026-12-19T03:15:00Z"
         type: string
       updated_by:
+        description: the seller who last changed it
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
       visible:
+        description: shown to buyers
+        example: true
         type: boolean
     type: object
   models.ContentItem:
     properties:
       caption:
+        description: banner caption
+        example: Diskon sayur
         type: string
       content_id:
+        description: the section
+        example: 01a28ee8-8cd6-72bc-8d03-c41e10f77564
         type: string
       created_at:
+        description: when it was created
+        example: "2026-12-19T03:15:00Z"
         type: string
       created_by:
+        description: the seller who created it
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
       deleted_at:
+        description: when it was deleted; null while active
         type: string
       deleted_by:
+        description: the seller who deleted it
         type: string
       deletion_reason:
+        description: why it was deleted
         type: string
       id:
+        description: 'id (uuid v7: sorts by creation time)'
+        example: 01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
       link_id:
+        description: 'banner: the record it opens (a product, promotion, recipe or
+          voucher); null opens nothing'
         type: string
       photo:
+        description: banner photo file name; null for a product item
         type: string
       product:
         allOf:
@@ -212,12 +345,21 @@ definitions:
         description: a products section's product, filled in by the endpoints; not
           stored here
       product_id:
+        description: 'product item: the product; null for a banner'
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
       record_status:
-        $ref: '#/definitions/models.RecordStatus'
+        allOf:
+        - $ref: '#/definitions/models.RecordStatus'
+        description: '0 active, 1 deleted (soft deletion: deleted rows leave every
+          list)'
       updated_at:
+        description: when it last changed
+        example: "2026-12-19T03:15:00Z"
         type: string
       updated_by:
+        description: the seller who last changed it
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
     type: object
   models.ContentScreen:
@@ -268,59 +410,78 @@ definitions:
   models.DailyStatistic:
     properties:
       cancelled_orders:
+        description: orders cancelled
+        example: 22
         type: integer
       completed_orders:
+        description: orders completed
+        example: 520
         type: integer
       cost_of_goods:
         description: 'CostOfGoods (Modal): the goods'' cost prices (Harga modal) times
           the quantities sold'
+        example: 30000000
         type: integer
       created_orders:
         description: 'CreatedOrders: orders placed; CompletedOrders and CancelledOrders:
           orders completed, cancelled'
+        example: 548
         type: integer
       date:
+        description: the day (bucket start)
+        example: "2026-12-19"
         type: string
       delivery_costs:
         description: 'DeliveryCosts (Biaya kirim): what delivering the orders actually
           cost (entered when shipping)'
+        example: 5480000
         type: integer
       delivery_fees:
         description: 'DeliveryFees (Ongkir): the delivery the buyers were charged'
+        example: 5480000
         type: integer
       discounts:
         description: |-
           Discounts (Diskon): what the store gave off: promotions, vouchers and points (the buyer's wallet is the
           buyer's own money, not a discount)
+        example: 1200000
         type: integer
       first_time_buyers:
         description: 'FirstTimeBuyers: buyers whose first order ever was placed then'
+        example: 20
         type: integer
       gross_profit:
         description: 'GrossProfit (Laba kotor): GrossSales - CostOfGoods, the margin
           on the goods before discounts and costs'
+        example: 13840000
         type: integer
       gross_sales:
         description: 'GrossSales (Penjualan): the completed orders'' goods at their
           selling prices, after the seller''s revisions'
+        example: 43840000
         type: integer
       net_profit:
         description: 'NetProfit (Laba bersih): Revenue - CostOfGoods - DeliveryCosts
           - PaymentFees'
+        example: 13500000
         type: integer
       new_buyers:
         description: 'NewBuyers: buyer accounts created'
+        example: 55
         type: integer
       ordering_buyers:
         description: 'OrderingBuyers: buyers who placed at least one order (each counted
           once in a period)'
+        example: 400
         type: integer
       payment_fees:
         description: 'PaymentFees (Biaya pembayaran): the payment gateway''s fees'
+        example: 340000
         type: integer
       revenue:
         description: 'Revenue (Pendapatan): GrossSales + DeliveryFees - Discounts,
           what the buyers paid for the orders'
+        example: 49320000
         type: integer
     type: object
   models.Dashboard:
@@ -328,6 +489,7 @@ definitions:
       average_order_value:
         description: 'AverageOrderValue: Revenue / CompletedOrders (0 without completed
           orders)'
+        example: 94846
         type: integer
       best_selling_products:
         description: 'BestSellingProducts: the setting''s best_selling_products_count
@@ -336,17 +498,27 @@ definitions:
           $ref: '#/definitions/models.ProductSales'
         type: array
       interval:
+        description: day or month
+        example: day
         type: string
       period_end:
+        description: last day
+        example: "2026-12-31"
         type: string
       period_start:
+        description: first day
+        example: "2026-12-01"
         type: string
       previous:
-        $ref: '#/definitions/models.StatisticFigures'
+        allOf:
+        - $ref: '#/definitions/models.StatisticFigures'
+        description: the same figures for the period just before, to compare
       previous_period_end:
+        example: "2026-11-30"
         type: string
       previous_period_start:
         description: the period of the same length just before, to compare with
+        example: "2026-11-01"
         type: string
       series:
         description: 'Series: every day (or month) of the period, in order, zeros
@@ -355,10 +527,13 @@ definitions:
           $ref: '#/definitions/models.DailyStatistic'
         type: array
       totals:
-        $ref: '#/definitions/models.StatisticFigures'
+        allOf:
+        - $ref: '#/definitions/models.StatisticFigures'
+        description: the whole period
       updated_at:
         description: 'UpdatedAt: when the period''s statistics were last recomputed
           (null before the first time)'
+        example: "2026-12-19T03:15:00Z"
         type: string
     type: object
   models.Deactivation:
@@ -371,81 +546,147 @@ definitions:
   models.DeliveryAddress:
     properties:
       destination_latitude:
+        description: the pin
+        example: 3.5952
         type: number
       destination_longitude:
+        description: the pin
+        example: 98.6722
         type: number
       distance_km:
+        description: road distance from the shop; delivery cost = distance_km × delivery_cost_per_km
+        example: 4
         type: integer
       id:
+        description: 'id (uuid v7: sorts by creation time)'
+        example: 01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
       label:
+        description: the buyer's name for it
+        example: Rumah
         type: string
       main:
+        description: chosen first at checkout
+        example: true
         type: boolean
       origin_latitude:
+        description: the shop
+        example: 3.5897
         type: number
       origin_longitude:
+        description: the shop
+        example: 98.6739
         type: number
       record_status:
-        $ref: '#/definitions/models.RecordStatus'
+        allOf:
+        - $ref: '#/definitions/models.RecordStatus'
+        description: '0 active, 1 deleted (soft deletion: deleted rows leave every
+          list)'
       street_address:
+        description: the address
+        example: Jl. Gatot Subroto No. 12, Medan
         type: string
       street_address_note:
+        description: for the courier
+        example: Pagar hijau
         type: string
       user_id:
+        description: the buyer
+        example: 01a28ee8-8cd6-72bc-8d03-c41e10f77564
         type: string
     type: object
   models.DeliveryPlan:
     properties:
       created_at:
+        description: when it was created
+        example: "2026-12-19T03:15:00Z"
         type: string
       created_by:
+        description: the seller who created it
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
       deleted_at:
+        description: when it was deleted; null while active
         type: string
       deleted_by:
+        description: the seller who deleted it
         type: string
       deletion_reason:
+        description: why it was deleted
         type: string
       delivery_time_interval:
+        description: the length of one delivery window
+        example: 2h0m0s
         type: string
       delivery_times:
+        description: the windows an order placed now can be delivered in (buyer endpoint)
         items:
           type: string
         type: array
       id:
+        description: 'id (uuid v7: sorts by creation time)'
+        example: 01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
       name:
+        description: the plan's name
+        example: Jadwal biasa
         type: string
       next_day:
+        description: the next day
+        example: true
         type: boolean
       next_day_window_max:
+        example: "1020"
         type: string
       next_day_window_min:
+        example: "480"
         type: string
       next_two_day:
+        description: the day after next
+        example: false
         type: boolean
       next_two_day_window_max:
+        example: "1020"
         type: string
       next_two_day_window_min:
+        example: "480"
         type: string
       record_status:
-        $ref: '#/definitions/models.RecordStatus'
+        allOf:
+        - $ref: '#/definitions/models.RecordStatus'
+        description: '0 active, 1 deleted (soft deletion: deleted rows leave every
+          list)'
       same_day:
+        description: orders can be delivered the same day
+        example: true
         type: boolean
       same_day_window_max:
+        description: last same-day window start, minutes after midnight
+        example: "1020"
         type: string
       same_day_window_min:
+        description: first same-day window start, minutes after midnight
+        example: "600"
         type: string
       transaction_window_max:
+        description: orders are taken until, minutes after midnight
+        example: "1380"
         type: string
       transaction_window_min:
+        description: orders are taken from, minutes after midnight
+        example: "0"
         type: string
       updated_at:
+        description: when it last changed
+        example: "2026-12-19T03:15:00Z"
         type: string
       updated_by:
+        description: the seller who last changed it
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
       weekday:
+        description: 0 Sunday … 6 Saturday
+        example: 1
         type: integer
     type: object
   models.DiscountType:
@@ -460,8 +701,11 @@ definitions:
   models.EventTicket:
     properties:
       expired_at:
+        example: "2026-12-19T03:15:00Z"
         type: string
       ticket:
+        description: opens one event stream, once, within a minute
+        example: tk_4f1a9c0d2e
         type: string
     type: object
   models.GeocodeResult:
@@ -474,45 +718,79 @@ definitions:
   models.Gift:
     properties:
       created_at:
+        description: when it was created
+        example: "2026-12-19T03:15:00Z"
         type: string
       created_by:
+        description: the seller who created it
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
       deleted_at:
+        description: when it was deleted; null while active
         type: string
       deleted_by:
+        description: the seller who deleted it
         type: string
       description:
+        description: free text shown to buyers
+        example: Ayam broiler dipotong 8, dikemas di hari pengiriman.
         type: string
       id:
+        description: 'id (uuid v7: sorts by creation time)'
+        example: 01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
       minimum_purchase:
+        description: the order's eligible items must reach this, rupiah
+        example: 100000
         type: integer
       name:
+        description: the gift
+        example: Minyak goreng 1 L
         type: string
       photo:
+        description: photo file name; photo_url is its full URL
+        example: 01a28efa-e856-7a4a-a63f-c09049acf039.webp
         type: string
       quota:
+        description: orders that can get it
+        example: 100
         type: integer
       record_status:
-        $ref: '#/definitions/models.RecordStatus'
+        allOf:
+        - $ref: '#/definitions/models.RecordStatus'
+        description: '0 active, 1 deleted (soft deletion: deleted rows leave every
+          list)'
       updated_at:
+        description: when it last changed
+        example: "2026-12-19T03:15:00Z"
         type: string
       updated_by:
+        description: the seller who last changed it
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
       valid_from:
+        example: "2026-12-01T00:00:00Z"
         type: string
       valid_until:
+        example: "2026-12-31T16:59:59Z"
         type: string
     type: object
   models.InfiniteScroll:
     properties:
       current:
+        description: this page's URL
+        example: https://api.sadia.id/v1/buyer/products?limit=10
         type: string
       limit:
+        description: rows per page
+        example: 10
         type: integer
       next:
+        description: the next page's URL; null on the last page
+        example: https://api.sadia.id/v1/buyer/products?limit=10&next_row_no=11
         type: string
       rows:
+        description: the page's rows
         items: {}
         type: array
     type: object
@@ -537,62 +815,102 @@ definitions:
   models.Notification:
     properties:
       body:
+        description: the text
+        example: Pesanan LP20261219001ABCD sudah dikirim.
         type: string
       created_at:
+        description: when it was created
+        example: "2026-12-19T03:15:00Z"
         type: string
       created_by:
+        description: the seller who wrote it; null for automatic ones
         type: string
       id:
+        description: 'id (uuid v7: sorts by creation time)'
+        example: 01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
       link:
+        description: what the app opens, e.g. /transactions/<id>; null for none
+        example: /transactions/01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
       link_id:
+        description: the record the link opens
+        example: 01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
       notification_type:
-        $ref: '#/definitions/models.NotificationType'
+        allOf:
+        - $ref: '#/definitions/models.NotificationType'
+        description: transaction, voucher, wallet, feedback or other
       params:
         additionalProperties:
           type: string
+        description: extra data for the app
         type: object
       photo:
+        description: optional picture file name
         type: string
       queued_at:
+        description: when it was sent to the queue; null while a draft
+        example: "2026-12-19T03:15:00Z"
         type: string
       read_at:
+        description: when the user opened it; null while unread
         type: string
       recipient:
         allOf:
         - $ref: '#/definitions/models.NotificationRecipient'
         description: Recipient is filled in by the seller endpoints, not stored.
       sent_at:
+        description: when push sent it
+        example: "2026-12-19T03:15:00Z"
         type: string
       subject:
+        description: the title
+        example: Pesanan dikirim
         type: string
       user_id:
+        description: who it is for
+        example: 01a28ee8-8cd6-72bc-8d03-c41e10f77564
         type: string
     type: object
   models.NotificationRecipient:
     properties:
       id:
+        example: 01a28ee8-8cd6-72bc-8d03-c41e10f77564
         type: string
       mobile_phone:
+        description: E.164
+        example: "+6281234567890"
         type: string
       name:
+        example: Rina Wulandari
         type: string
       username:
+        description: unique, lowercased
+        example: rina
         type: string
     type: object
   models.NotificationTarget:
     properties:
       created_at:
+        description: when it was created
+        example: "2026-12-19T03:15:00Z"
         type: string
       fid:
+        description: the device's Firebase installation id
+        example: cXk1Zr0aTz2nQ4bH9wE3Lm
         type: string
       id:
+        description: 'id (uuid v7: sorts by creation time)'
+        example: 01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
       updated_at:
+        description: when it last changed
+        example: "2026-12-19T03:15:00Z"
         type: string
       user_id:
+        description: the user
+        example: 01a28ee8-8cd6-72bc-8d03-c41e10f77564
         type: string
     type: object
   models.NotificationType:
@@ -677,13 +995,22 @@ definitions:
   models.PaymentChannel:
     properties:
       channel_code:
+        description: the gateway's code for it
+        example: BCA_VIRTUAL_ACCOUNT
         type: string
       id:
+        description: 'id (uuid v7: sorts by creation time)'
+        example: 01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
       name:
+        description: shown to the buyer
+        example: BCA Virtual Account
         type: string
       payment_type:
-        $ref: '#/definitions/models.PaymentType'
+        allOf:
+        - $ref: '#/definitions/models.PaymentType'
+        description: 0 a code to pay (virtual account or retail), 1 QRIS, 2 a page
+          to open
     type: object
   models.PaymentGateway:
     enum:
@@ -699,10 +1026,16 @@ definitions:
   models.PaymentInstructions:
     properties:
       steps:
+        description: in order
+        example:
+        - Buka m-BCA
+        - Pilih m-Transfer > BCA Virtual Account
+        - Masukkan nomor virtual account
         items:
           type: string
         type: array
       title:
+        example: Cara bayar dengan BCA Virtual Account
         type: string
     type: object
   models.PaymentStatus:
@@ -734,36 +1067,60 @@ definitions:
   models.Payout:
     properties:
       amount:
+        description: rupiah; left the wallet when asked
+        example: 50000
         type: integer
       bank_account_holder:
+        example: Rina Wulandari
         type: string
       bank_account_number:
+        example: "1234567890"
         type: string
       bank_name:
+        example: BCA
         type: string
       buyer_mobile_phone:
+        description: the buyer's phone, for sellers
+        example: "+6281234567890"
         type: string
       buyer_name:
+        description: the buyer's name, for sellers
+        example: Rina Wulandari
         type: string
       created_at:
+        description: when it was created
+        example: "2026-12-19T03:15:00Z"
         type: string
       id:
+        description: 'id (uuid v7: sorts by creation time)'
+        example: 01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
       note:
+        description: the buyer's note
+        example: ""
         type: string
       rejection_reason:
+        description: once rejected
         type: string
       reviewed_at:
+        description: when the seller approved or rejected it
         type: string
       reviewed_by:
         type: string
       status:
-        $ref: '#/definitions/models.PayoutStatus'
+        allOf:
+        - $ref: '#/definitions/models.PayoutStatus'
+        description: 0 pending, 1 approved (transferred), 2 rejected
       transfer_reference:
+        description: the bank's reference, once approved
         type: string
       updated_at:
+        description: when it last changed
+        example: "2026-12-19T03:15:00Z"
         type: string
       user_id:
+        description: the buyer
+        example: 01a28ee8-8cd6-72bc-8d03-c41e10f77564
         type: string
     type: object
   models.PayoutApproval:
@@ -817,129 +1174,235 @@ definitions:
   models.Photo:
     properties:
       bytesize:
+        description: bytes
+        example: 48213
         type: integer
       checksum:
+        description: sha256 of the file
+        example: e3b0c44298fc1c149afbf4c8996fb924
         type: string
       created_at:
+        description: when it was created
+        example: "2026-12-19T03:15:00Z"
         type: string
       created_by:
+        description: the seller who created it
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
       deleted_at:
+        description: when it was deleted; null while active
         type: string
       deleted_by:
+        description: the seller who deleted it
         type: string
       deletion_reason:
+        description: why it was deleted
         type: string
       filename:
+        description: save this on the record
+        example: 01a28efa-e856-7a4a-a63f-c09049acf039.webp
         type: string
       id:
+        description: 'id (uuid v7: sorts by creation time)'
+        example: 01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
       mimetype:
+        example: image/webp
         type: string
       record_status:
-        $ref: '#/definitions/models.RecordStatus'
+        allOf:
+        - $ref: '#/definitions/models.RecordStatus'
+        description: '0 active, 1 deleted (soft deletion: deleted rows leave every
+          list)'
       table_id:
+        description: the record using it, once saved
         type: string
       table_name:
+        description: the table it is for
+        example: products
         type: string
       updated_at:
+        description: when it last changed
+        example: "2026-12-19T03:15:00Z"
         type: string
       updated_by:
+        description: the seller who last changed it
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
     type: object
   models.Point:
     properties:
       amount:
+        description: points; negative when spent
+        example: 25
         type: integer
       buyer_mobile_phone:
+        description: the buyer's phone, for sellers
+        example: "+6281234567890"
         type: string
       buyer_name:
+        description: the buyer's name, for sellers
+        example: Rina Wulandari
         type: string
       buyer_referral_code:
+        description: the buyer's referral code
+        example: R0000001
         type: string
       buyer_username:
+        description: the buyer's username, for sellers
+        example: rina
         type: string
       created_at:
+        description: when it was created
+        example: "2026-12-19T03:15:00Z"
         type: string
       created_by:
+        description: the seller who created it
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
       deleted_at:
+        description: when it was deleted; null while active
         type: string
       deleted_by:
+        description: the seller who deleted it
         type: string
       deletion_reason:
+        description: why it was deleted
         type: string
       description:
+        example: Poin belanja LP20261219001ABCD
         type: string
       id:
+        description: 'id (uuid v7: sorts by creation time)'
+        example: 01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
       point_type:
-        $ref: '#/definitions/models.PointType'
+        allOf:
+        - $ref: '#/definitions/models.PointType'
+        description: 0 referral, 1 shopping, 2 spent on an order, 3 given back on
+          cancellation
       record_status:
-        $ref: '#/definitions/models.RecordStatus'
+        allOf:
+        - $ref: '#/definitions/models.RecordStatus'
+        description: '0 active, 1 deleted (soft deletion: deleted rows leave every
+          list)'
       transaction_id:
+        description: the order
+        example: 01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
       transaction_reference_number:
+        description: the order's reference number
+        example: LP20261219001ABCD
         type: string
       updated_at:
+        description: when it last changed
+        example: "2026-12-19T03:15:00Z"
         type: string
       updated_by:
+        description: the seller who last changed it
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
       user_id:
+        description: the buyer
+        example: 01a28ee8-8cd6-72bc-8d03-c41e10f77564
         type: string
     type: object
   models.PointEarningCap:
     properties:
       created_at:
+        description: when it was created
+        example: "2026-12-19T03:15:00Z"
         type: string
       created_by:
+        description: the seller who created it
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
       deleted_at:
+        description: when it was deleted; null while active
         type: string
       deleted_by:
+        description: the seller who deleted it
         type: string
       deletion_reason:
+        description: why it was deleted
         type: string
       earned_points:
+        description: points an order in this range earns at most
+        example: 50
         type: integer
       id:
+        description: 'id (uuid v7: sorts by creation time)'
+        example: 01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
       maximum_shopping_cost:
+        description: up to this order total, rupiah; 0 no upper limit
+        example: 200000
         type: integer
       minimum_shopping_cost:
+        description: the rule applies from this order total, rupiah
+        example: 50000
         type: integer
       record_status:
-        $ref: '#/definitions/models.RecordStatus'
+        allOf:
+        - $ref: '#/definitions/models.RecordStatus'
+        description: '0 active, 1 deleted (soft deletion: deleted rows leave every
+          list)'
       updated_at:
+        description: when it last changed
+        example: "2026-12-19T03:15:00Z"
         type: string
       updated_by:
+        description: the seller who last changed it
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
     type: object
   models.PointSpendingCap:
     properties:
       created_at:
+        description: when it was created
+        example: "2026-12-19T03:15:00Z"
         type: string
       created_by:
+        description: the seller who created it
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
       deleted_at:
+        description: when it was deleted; null while active
         type: string
       deleted_by:
+        description: the seller who deleted it
         type: string
       deletion_reason:
+        description: why it was deleted
         type: string
       id:
+        description: 'id (uuid v7: sorts by creation time)'
+        example: 01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
       max_spendable_points:
+        description: points an order in this range can spend at most
+        example: 100
         type: integer
       maximum_shopping_cost:
+        description: up to this order total, rupiah; 0 no upper limit
+        example: 200000
         type: integer
       minimum_shopping_cost:
+        description: the rule applies from this order total, rupiah
+        example: 50000
         type: integer
       record_status:
-        $ref: '#/definitions/models.RecordStatus'
+        allOf:
+        - $ref: '#/definitions/models.RecordStatus'
+        description: '0 active, 1 deleted (soft deletion: deleted rows leave every
+          list)'
       updated_at:
+        description: when it last changed
+        example: "2026-12-19T03:15:00Z"
         type: string
       updated_by:
+        description: the seller who last changed it
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
     type: object
   models.PointType:
@@ -965,33 +1428,54 @@ definitions:
           $ref: '#/definitions/models.Product'
         type: array
       category_id:
+        description: the category
+        example: 01a28ee8-8cd6-72bc-8d03-c41e10f77564
         type: string
       category_name:
+        example: Daging
         type: string
       created_at:
+        description: when it was created
+        example: "2026-12-19T03:15:00Z"
         type: string
       created_by:
+        description: the seller who created it
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
       deleted_at:
+        description: when it was deleted; null while active
         type: string
       deleted_by:
+        description: the seller who deleted it
         type: string
       deletion_reason:
+        description: why it was deleted
         type: string
       description:
+        description: free text shown to buyers
+        example: Ayam broiler dipotong 8, dikemas di hari pengiriman.
         type: string
       hits:
+        description: detail views
+        example: 120
         type: integer
       id:
+        description: 'id (uuid v7: sorts by creation time)'
+        example: 01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
       lowest_selling_price:
+        description: the cheapest variant's price ("Mulai")
+        example: 19000
         type: integer
       name:
+        description: name
+        example: Ayam Potong Segar
         type: string
       orders_30_days:
         description: |-
           popularity: the completed orders of the last 30 days holding the product (refreshed daily, see
           ProductService.RefreshPopularity)
+        example: 18
         type: integer
       other_products:
         description: |-
@@ -1001,18 +1485,32 @@ definitions:
           $ref: '#/definitions/models.Product'
         type: array
       photo:
+        description: photo file name; photo_url is its full URL
+        example: 01a28efa-e856-7a4a-a63f-c09049acf039.webp
         type: string
       pinned:
+        description: shown first in lists
+        example: false
         type: boolean
       ready_stock:
+        description: can be ordered now; out-of-stock products are hidden from buyers
+        example: true
         type: boolean
       record_status:
-        $ref: '#/definitions/models.RecordStatus'
+        allOf:
+        - $ref: '#/definitions/models.RecordStatus'
+        description: '0 active, 1 deleted (soft deletion: deleted rows leave every
+          list)'
       updated_at:
+        description: when it last changed
+        example: "2026-12-19T03:15:00Z"
         type: string
       updated_by:
+        description: the seller who last changed it
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
       variants:
+        description: the units it is sold in
         items:
           $ref: '#/definitions/models.ProductVariant'
         type: array
@@ -1020,33 +1518,56 @@ definitions:
   models.ProductCategory:
     properties:
       created_at:
+        description: when it was created
+        example: "2026-12-19T03:15:00Z"
         type: string
       created_by:
+        description: the seller who created it
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
       deleted_at:
+        description: when it was deleted; null while active
         type: string
       deleted_by:
+        description: the seller who deleted it
         type: string
       deletion_reason:
+        description: why it was deleted
         type: string
       description:
+        description: free text shown to buyers
+        example: Ayam broiler dipotong 8, dikemas di hari pengiriman.
         type: string
       id:
+        description: 'id (uuid v7: sorts by creation time)'
+        example: 01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
       name:
+        description: name
+        example: Ayam Potong Segar
         type: string
       photo:
+        description: photo file name; photo_url is its full URL
+        example: 01a28efa-e856-7a4a-a63f-c09049acf039.webp
         type: string
       record_status:
-        $ref: '#/definitions/models.RecordStatus'
+        allOf:
+        - $ref: '#/definitions/models.RecordStatus'
+        description: '0 active, 1 deleted (soft deletion: deleted rows leave every
+          list)'
       updated_at:
+        description: when it last changed
+        example: "2026-12-19T03:15:00Z"
         type: string
       updated_by:
+        description: the seller who last changed it
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
     type: object
   models.ProductRows:
     properties:
       rows:
+        description: the page's rows
         items:
           $ref: '#/definitions/models.Product'
         type: array
@@ -1054,99 +1575,181 @@ definitions:
   models.ProductSales:
     properties:
       cost_of_goods:
+        description: cost price of what was sold, rupiah
+        example: 30000000
         type: integer
       orders:
         description: 'Orders: completed orders holding the product'
+        example: 18
         type: integer
       product_id:
+        description: the product
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
       product_name:
+        description: the product's name, copied
+        example: Ayam Potong Segar
         type: string
       quantity:
+        description: units sold
+        example: 36
         type: integer
       sales:
+        description: rupiah
+        example: 360000
         type: integer
     type: object
   models.ProductVariant:
     properties:
       cost_price:
+        description: 'what the shop pays per unit, rupiah (sellers only: hidden from
+          buyers)'
+        example: 30000
         type: integer
       created_at:
+        description: when it was created
+        example: "2026-12-19T03:15:00Z"
         type: string
       created_by:
+        description: the seller who created it
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
       deleted_at:
+        description: when it was deleted; null while active
         type: string
       deleted_by:
+        description: the seller who deleted it
         type: string
       deletion_reason:
+        description: why it was deleted
         type: string
       description:
+        description: free text shown to buyers
+        example: Ayam broiler dipotong 8, dikemas di hari pengiriman.
         type: string
       discount_amount:
+        description: rupiah off each unit
+        example: 4000
         type: integer
       discount_minimum_quantity:
+        description: the discount applies from this many units
+        example: 1
         type: integer
       discount_rate:
+        description: percent off, with discount_type 1
+        example: 10
         type: integer
       discount_type:
-        $ref: '#/definitions/models.DiscountType'
+        allOf:
+        - $ref: '#/definitions/models.DiscountType'
+        description: 0 fixed amount, 1 percentage
       discount_type_name:
+        description: discount_type as text
+        example: percentage
         type: string
       id:
+        description: 'id (uuid v7: sorts by creation time)'
+        example: 01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
       product_category_id:
+        description: the product's category
+        example: 01a28ee8-8cd6-72bc-8d03-c41e10f77564
         type: string
       product_category_name:
+        description: the category's name, copied
+        example: Daging
         type: string
       product_id:
+        description: the product
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
       product_name:
+        description: the product's name, copied
+        example: Ayam Potong Segar
         type: string
       product_photo:
+        description: the product's photo file name, copied (product_photo_url is its
+          URL)
+        example: 01a28efa-e856-7a4a-a63f-c09049acf039.webp
         type: string
       product_ready_stock:
+        description: whether the product can be ordered now
+        example: true
         type: boolean
       record_status:
-        $ref: '#/definitions/models.RecordStatus'
+        allOf:
+        - $ref: '#/definitions/models.RecordStatus'
+        description: '0 active, 1 deleted (soft deletion: deleted rows leave every
+          list)'
       sale_price:
+        description: price per unit after the variant's discount, rupiah
+        example: 36000
         type: integer
       selling_price:
+        description: price per unit before discounts, rupiah
+        example: 40000
         type: integer
       stock_unit:
+        description: the unit a variant is sold in
+        example: 1 kg
         type: string
       updated_at:
+        description: when it last changed
+        example: "2026-12-19T03:15:00Z"
         type: string
       updated_by:
+        description: the seller who last changed it
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
       weight_in_grams:
+        description: for delivery
+        example: 1000
         type: integer
     type: object
   models.Promotion:
     properties:
       code:
+        description: 'promotion code: what the buyer types; null for a product promotion'
         type: string
       created_at:
+        description: when it was created
+        example: "2026-12-19T03:15:00Z"
         type: string
       created_by:
+        description: the seller who created it
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
       deleted_at:
+        description: when it was deleted; null while active
         type: string
       deleted_by:
+        description: the seller who deleted it
         type: string
       deleted_code:
+        description: the code it had before deletion (the code is freed for reuse)
         type: string
       deletion_reason:
+        description: why it was deleted
         type: string
       description:
+        description: free text shown to buyers
+        example: Ayam broiler dipotong 8, dikemas di hari pengiriman.
         type: string
       discount:
+        description: 'promotion code: rupiah off the order'
+        example: 0
         type: integer
       effective_end_date:
+        description: last moment it applies
+        example: "2026-12-31T16:59:59Z"
         type: string
       effective_start_date:
+        description: first moment it applies
+        example: "2026-12-01T00:00:00Z"
         type: string
       id:
+        description: 'id (uuid v7: sorts by creation time)'
+        example: 01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
       items:
         description: a product promotion's items, filled in by the endpoints that
@@ -1155,18 +1758,32 @@ definitions:
           $ref: '#/definitions/models.PromotionItem'
         type: array
       name:
+        example: Promo Ayam Akhir Pekan
         type: string
       promotion_type:
-        $ref: '#/definitions/models.PromotionType'
+        allOf:
+        - $ref: '#/definitions/models.PromotionType'
+        description: 0 promotion code, 1 product promotion
       quota_per_buyer:
+        description: uses per buyer
+        example: 1
         type: integer
       record_status:
-        $ref: '#/definitions/models.RecordStatus'
+        allOf:
+        - $ref: '#/definitions/models.RecordStatus'
+        description: '0 active, 1 deleted (soft deletion: deleted rows leave every
+          list)'
       updated_at:
+        description: when it last changed
+        example: "2026-12-19T03:15:00Z"
         type: string
       updated_by:
+        description: the seller who last changed it
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
       usages:
+        description: how many times the signed-in buyer used it (buyer endpoints)
+        example: 0
         type: integer
     type: object
   models.PromotionItem:
@@ -1174,72 +1791,136 @@ definitions:
       bought:
         description: 'buyer endpoints only: the buyer already bought it in an order,
           so it is not at the promo price for them again'
+        example: false
         type: boolean
       created_at:
+        description: when it was created
+        example: "2026-12-19T03:15:00Z"
         type: string
       created_by:
+        description: the seller who created it
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
       deleted_at:
+        description: when it was deleted; null while active
         type: string
       deleted_by:
+        description: the seller who deleted it
         type: string
       deletion_reason:
+        description: why it was deleted
         type: string
       description:
+        example: ""
         type: string
       discount_amount:
+        description: rupiah off each unit
+        example: 4000
         type: integer
       discount_minimum_quantity:
+        description: the discount applies from this many units
+        example: 1
         type: integer
       discount_rate:
+        description: percent off, with discount_type 1
+        example: 10
         type: integer
       discount_type:
-        $ref: '#/definitions/models.DiscountType'
+        allOf:
+        - $ref: '#/definitions/models.DiscountType'
+        description: 0 fixed amount, 1 percentage
       effective_end_date:
+        example: "2026-12-21T16:59:59Z"
         type: string
       effective_start_date:
+        description: copied from the promotion
+        example: "2026-12-20T00:00:00Z"
         type: string
       id:
+        description: 'id (uuid v7: sorts by creation time)'
+        example: 01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
       max_quantity_per_buyer:
+        description: units one buyer can order
+        example: 2
         type: integer
       product_category_id:
+        description: the product's category
+        example: 01a28ee8-8cd6-72bc-8d03-c41e10f77564
         type: string
       product_category_name:
+        description: the category's name, copied
+        example: Daging
         type: string
       product_id:
+        description: the product
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
       product_name:
+        description: the product's name, copied
+        example: Ayam Potong Segar
         type: string
       product_photo:
+        description: the product's photo file name, copied (product_photo_url is its
+          URL)
+        example: 01a28efa-e856-7a4a-a63f-c09049acf039.webp
         type: string
       product_ready_stock:
+        description: whether the product can be ordered now
+        example: true
         type: boolean
       product_variant_id:
+        description: the variant
+        example: 01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
       promo_price:
+        description: sale_price − promotion_discount, rupiah
+        example: 32000
         type: integer
       promotion_discount:
+        description: rupiah off each unit
+        example: 4000
         type: integer
       promotion_id:
+        description: the promotion
+        example: 01a28ee8-8cd6-72bc-8d03-c41e10f77564
         type: string
       record_status:
-        $ref: '#/definitions/models.RecordStatus'
+        allOf:
+        - $ref: '#/definitions/models.RecordStatus'
+        description: '0 active, 1 deleted (soft deletion: deleted rows leave every
+          list)'
       sale_price:
+        description: price per unit after the variant's discount, rupiah
+        example: 36000
         type: integer
       selling_price:
+        description: price per unit before discounts, rupiah
+        example: 40000
         type: integer
       sold_quantity:
+        description: units sold so far
+        example: 12
         type: integer
       stock_unit:
+        description: the unit a variant is sold in
+        example: 1 kg
         type: string
       total_quantity:
+        description: units on offer
+        example: 100
         type: integer
       updated_at:
+        description: when it last changed
+        example: "2026-12-19T03:15:00Z"
         type: string
       updated_by:
+        description: the seller who last changed it
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
       weight_in_grams:
+        description: for delivery
+        example: 1000
         type: integer
     type: object
   models.PromotionType:
@@ -1261,106 +1942,186 @@ definitions:
   models.Recipe:
     properties:
       created_at:
+        description: when it was created
+        example: "2026-12-19T03:15:00Z"
         type: string
       created_by:
+        description: the seller who created it
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
       deleted_at:
+        description: when it was deleted; null while active
         type: string
       deleted_by:
+        description: the seller who deleted it
         type: string
       deleted_name:
+        description: its name before deletion (the name is freed)
         type: string
       deletion_reason:
+        description: why it was deleted
         type: string
       description:
+        description: free text shown to buyers
+        example: Ayam broiler dipotong 8, dikemas di hari pengiriman.
         type: string
       facebook_link:
+        example: ""
         type: string
       guides:
+        description: its steps (detail)
         items:
           $ref: '#/definitions/models.RecipeGuide'
         type: array
       id:
+        description: 'id (uuid v7: sorts by creation time)'
+        example: 01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
       instagram_link:
+        example: https://www.instagram.com/p/xyz
         type: string
       items:
+        description: its ingredients (detail)
         items:
           $ref: '#/definitions/models.RecipeItem'
         type: array
       name:
+        example: Sop Ayam Kampung
         type: string
       photo:
+        description: photo file name; photo_url is its full URL
+        example: 01a28efa-e856-7a4a-a63f-c09049acf039.webp
         type: string
       record_status:
-        $ref: '#/definitions/models.RecordStatus'
+        allOf:
+        - $ref: '#/definitions/models.RecordStatus'
+        description: '0 active, 1 deleted (soft deletion: deleted rows leave every
+          list)'
       updated_at:
+        description: when it last changed
+        example: "2026-12-19T03:15:00Z"
         type: string
       updated_by:
+        description: the seller who last changed it
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
     type: object
   models.RecipeGuide:
     properties:
       created_at:
+        description: when it was created
+        example: "2026-12-19T03:15:00Z"
         type: string
       created_by:
+        description: the seller who created it
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
       deleted_at:
+        description: when it was deleted; null while active
         type: string
       deleted_by:
+        description: the seller who deleted it
         type: string
       deletion_reason:
+        description: why it was deleted
         type: string
       id:
+        description: 'id (uuid v7: sorts by creation time)'
+        example: 01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
       instruction:
+        description: one step
+        example: Rebus ayam hingga empuk.
         type: string
       recipe_id:
+        description: the recipe
+        example: 01a28ee8-8cd6-72bc-8d03-c41e10f77564
         type: string
       record_status:
-        $ref: '#/definitions/models.RecordStatus'
+        allOf:
+        - $ref: '#/definitions/models.RecordStatus'
+        description: '0 active, 1 deleted (soft deletion: deleted rows leave every
+          list)'
       updated_at:
+        description: when it last changed
+        example: "2026-12-19T03:15:00Z"
         type: string
       updated_by:
+        description: the seller who last changed it
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
     type: object
   models.RecipeItem:
     properties:
       created_at:
+        description: when it was created
+        example: "2026-12-19T03:15:00Z"
         type: string
       created_by:
+        description: the seller who created it
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
       deleted_at:
+        description: when it was deleted; null while active
         type: string
       deleted_by:
+        description: the seller who deleted it
         type: string
       deletion_reason:
+        description: why it was deleted
         type: string
       id:
+        description: 'id (uuid v7: sorts by creation time)'
+        example: 01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
       note:
+        example: Potong dadu
         type: string
       product_id:
+        description: the product
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
       product_name:
+        description: the product's name, copied
+        example: Ayam Potong Segar
         type: string
       product_photo:
+        description: the product's photo file name, copied (product_photo_url is its
+          URL)
+        example: 01a28efa-e856-7a4a-a63f-c09049acf039.webp
         type: string
       product_ready_stock:
+        description: whether the product can be ordered now
+        example: true
         type: boolean
       product_variant_id:
+        description: the variant
+        example: 01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
       product_variant_stock_unit:
+        description: the variant's unit
+        example: 1 kg
         type: string
       quantity:
+        description: units
+        example: 2
         type: integer
       recipe_id:
+        description: the recipe
+        example: 01a28ee8-8cd6-72bc-8d03-c41e10f77564
         type: string
       record_status:
-        $ref: '#/definitions/models.RecordStatus'
+        allOf:
+        - $ref: '#/definitions/models.RecordStatus'
+        description: '0 active, 1 deleted (soft deletion: deleted rows leave every
+          list)'
       updated_at:
+        description: when it last changed
+        example: "2026-12-19T03:15:00Z"
         type: string
       updated_by:
+        description: the seller who last changed it
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
     type: object
   models.RecordStatus:
@@ -1375,17 +2136,26 @@ definitions:
   models.SearchHistory:
     properties:
       id:
+        description: 'id (uuid v7: sorts by creation time)'
+        example: 01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
       keyword:
+        description: the search, normalized
+        example: bayam
         type: string
       last_searched_at:
+        description: last time
+        example: "2026-12-19T03:15:00Z"
         type: string
       searches:
+        description: how many times
+        example: 3
         type: integer
     type: object
   models.SearchHistoryRows:
     properties:
       rows:
+        description: the page's rows
         items:
           $ref: '#/definitions/models.SearchHistory'
         type: array
@@ -1393,29 +2163,53 @@ definitions:
   models.SearchMiss:
     properties:
       first_searched_at:
+        description: first time
+        example: "2026-12-19T03:15:00Z"
         type: string
       id:
+        description: 'id (uuid v7: sorts by creation time)'
+        example: 01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
       keyword:
+        description: the search, normalized
+        example: bayam
         type: string
       last_searched_at:
+        description: last time
+        example: "2026-12-19T03:15:00Z"
         type: string
       searches:
+        description: how many times
+        example: 3
         type: integer
     type: object
   models.SearchSynonym:
     properties:
       created_at:
+        description: when it was created
+        example: "2026-12-19T03:15:00Z"
         type: string
       created_by:
+        description: the seller who created it
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
       id:
+        description: 'id (uuid v7: sorts by creation time)'
+        example: 01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
       updated_at:
+        description: when it last changed
+        example: "2026-12-19T03:15:00Z"
         type: string
       updated_by:
+        description: the seller who last changed it
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
       words:
+        description: words searched as each other
+        example:
+        - kol
+        - kubis
         items:
           type: string
         type: array
@@ -1450,86 +2244,141 @@ definitions:
   models.Setting:
     properties:
       bank_account_holder:
+        description: the shop's bank account, shown for transfers
+        example: Laukpauk
         type: string
       bank_account_number:
+        example: "1234567890"
         type: string
       banner_default_photo:
+        example: banner-default.png
         type: string
       best_selling_products_count:
         description: 'BestSellingProductsCount: how many best-selling products the
           seller dashboard lists (1 to 50)'
+        example: 10
         type: integer
       buyer_default_photo:
+        example: buyer-default.png
         type: string
       deleted_mobile_phone_block_in_days:
+        description: a deleted account's number can't sign up again for this many
+          days
+        example: 30
         type: integer
       delivery_cost_per_km:
+        description: delivery cost = distance_km × this, rupiah
+        example: 2500
         type: integer
       delivery_max_distance_km:
+        description: addresses farther away are refused
+        example: 15
         type: integer
       delivery_origin_latitude:
+        description: the shop
+        example: 3.5897
         type: number
       delivery_origin_longitude:
+        description: the shop
+        example: 98.6739
         type: number
       gift_enabled:
         description: 'GiftEnabled: a cart reaching a gift''s minimum purchase gets
           the gift, which goes with the order'
+        example: true
         type: boolean
       maximum_delivery_time:
+        example: 24h0m0s
         type: string
       messaging_channel:
         description: MessagingChannel is env MESSAGING_CHANNEL (whatsapp or telegram),
           answered with the setting, never stored
+        example: whatsapp
         type: string
       minimum_payout_amount:
+        description: rupiah
+        example: 50000
         type: integer
       otp_required_for_login:
+        description: sign-in needs a code after the password
+        example: false
         type: boolean
       payment_terms:
+        description: how long an order waits for payment
+        example: 1h0m0s
         type: string
       points_accumulation_window_in_days:
+        example: 30
         type: integer
       privacy_policy_url:
+        example: https://laukpauk.id/privasi
         type: string
       product_category_default_photo:
+        example: product-category-default.png
         type: string
       product_default_photo:
+        example: product-default.png
         type: string
       recipe_default_photo:
+        example: recipe-default.png
         type: string
       referee_points:
+        description: points a new buyer gets with a referral code, after the first
+          completed order
+        example: 20
         type: integer
       referral_points_enabled:
+        description: referral points are on
+        example: true
         type: boolean
       referral_points_minimum_shopping_cost:
+        description: the first order must reach this, rupiah
+        example: 50000
         type: integer
       referrer_points_amount:
+        description: points the inviting buyer gets
+        example: 20
         type: integer
       referrer_points_slots:
+        description: how the points split over orders
         items:
           type: integer
         type: array
       seller_default_photo:
+        example: seller-default.png
         type: string
       telegram_phone_number:
         description: 'TelegramPhoneNumber: the store''s Telegram number for "Hubungi
           Kami" in Telegram mode (E.164, or empty)'
+        example: ""
         type: string
       transaction_auto_cancellation_enabled:
+        description: unpaid orders are cancelled after payment_terms
+        example: true
         type: boolean
       transaction_auto_cancellation_window_max:
+        example: "0"
         type: string
       transaction_auto_cancellation_window_min:
+        example: "0"
         type: string
       vacation_end_date:
+        description: when it opens again
         type: string
       vacation_mode:
+        description: 'the shop is closed: no orders'
+        example: false
         type: boolean
       voucher_default_photo:
+        example: voucher-default.png
         type: string
       voucher_enabled:
+        description: vouchers are on
+        example: true
         type: boolean
       whatsapp_phone_number:
+        description: where users send their codes
+        example: "+6281100000000"
         type: string
     type: object
   models.SignInRequest:
@@ -1554,7 +2403,9 @@ definitions:
         example: eyJhbGciOiJSUzI1NiIs...
         type: string
       user:
-        $ref: '#/definitions/models.User'
+        allOf:
+        - $ref: '#/definitions/models.User'
+        description: the signed-in user
     type: object
   models.SignUp:
     properties:
@@ -1582,106 +2433,155 @@ definitions:
   models.StatisticFigures:
     properties:
       cancelled_orders:
+        description: orders cancelled
+        example: 22
         type: integer
       completed_orders:
+        description: orders completed
+        example: 520
         type: integer
       cost_of_goods:
         description: 'CostOfGoods (Modal): the goods'' cost prices (Harga modal) times
           the quantities sold'
+        example: 30000000
         type: integer
       created_orders:
         description: 'CreatedOrders: orders placed; CompletedOrders and CancelledOrders:
           orders completed, cancelled'
+        example: 548
         type: integer
       delivery_costs:
         description: 'DeliveryCosts (Biaya kirim): what delivering the orders actually
           cost (entered when shipping)'
+        example: 5480000
         type: integer
       delivery_fees:
         description: 'DeliveryFees (Ongkir): the delivery the buyers were charged'
+        example: 5480000
         type: integer
       discounts:
         description: |-
           Discounts (Diskon): what the store gave off: promotions, vouchers and points (the buyer's wallet is the
           buyer's own money, not a discount)
+        example: 1200000
         type: integer
       first_time_buyers:
         description: 'FirstTimeBuyers: buyers whose first order ever was placed then'
+        example: 20
         type: integer
       gross_profit:
         description: 'GrossProfit (Laba kotor): GrossSales - CostOfGoods, the margin
           on the goods before discounts and costs'
+        example: 13840000
         type: integer
       gross_sales:
         description: 'GrossSales (Penjualan): the completed orders'' goods at their
           selling prices, after the seller''s revisions'
+        example: 43840000
         type: integer
       net_profit:
         description: 'NetProfit (Laba bersih): Revenue - CostOfGoods - DeliveryCosts
           - PaymentFees'
+        example: 13500000
         type: integer
       new_buyers:
         description: 'NewBuyers: buyer accounts created'
+        example: 55
         type: integer
       ordering_buyers:
         description: 'OrderingBuyers: buyers who placed at least one order (each counted
           once in a period)'
+        example: 400
         type: integer
       payment_fees:
         description: 'PaymentFees (Biaya pembayaran): the payment gateway''s fees'
+        example: 340000
         type: integer
       revenue:
         description: 'Revenue (Pendapatan): GrossSales + DeliveryFees - Discounts,
           what the buyers paid for the orders'
+        example: 49320000
         type: integer
     type: object
   models.Transaction:
     properties:
       buyer_note:
+        description: for the shop
+        example: Tolong telepon dulu
         type: string
       cancellation_reason:
         type: string
       cancellation_refund:
+        description: rupiah back to the wallet on cancellation
+        example: 0
         type: integer
       cancellation_requested_at:
         type: string
       cancelled_at:
         type: string
       cancelled_by:
+        description: null when cancelled automatically
         type: string
       cart_id:
+        description: the cart it came from
+        example: 01a28ee8-8cd6-72bc-8d03-c41e10f77564
         type: string
       complaint:
+        description: the buyer's complaint on receiving
         type: string
       completed_at:
         type: string
       completed_by:
+        description: null when completed automatically
         type: string
       created_at:
+        description: when it was created
+        example: "2026-12-19T03:15:00Z"
         type: string
       delivery_actual_cost:
+        description: what delivery really cost (set when shipped)
+        example: 10000
         type: integer
       delivery_address_id:
+        description: the address chosen
+        example: 01a28ee8-8cd6-72bc-8d03-c41e10f77564
         type: string
       delivery_datetime:
+        description: the chosen delivery window's start
+        example: "2026-12-20T03:00:00Z"
         type: string
       delivery_destination_latitude:
+        description: copied from the address
+        example: 3.5952
         type: number
       delivery_destination_longitude:
+        example: 98.6722
         type: number
       delivery_distance_km:
+        example: 4
         type: integer
       delivery_estimated_cost:
+        description: distance_km × delivery_cost_per_km, rupiah
+        example: 10000
         type: integer
       delivery_instruction:
+        description: for the courier
+        example: ""
         type: string
       delivery_street_address:
+        description: 'copied: later address edits don''t change it'
+        example: Jl. Gatot Subroto No. 12, Medan
         type: string
       delivery_street_address_note:
+        example: Pagar hijau
         type: string
       discounted_delivery_estimated_cost:
+        description: after a delivery voucher
+        example: 10000
         type: integer
       discounted_shopping_cost:
+        description: shopping_cost after discounts
+        example: 80000
         type: integer
       gift_description:
         type: string
@@ -1695,28 +2595,43 @@ definitions:
       gift_photo:
         type: string
       id:
+        description: 'id (uuid v7: sorts by creation time)'
+        example: 01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
       items:
+        description: its lines
         items:
           $ref: '#/definitions/models.TransactionItem'
         type: array
       paid_at:
+        example: "2026-12-19T03:15:00Z"
         type: string
       parent_id:
+        description: the order it was reordered from
         type: string
       payment_amount:
+        description: what the buyer pays, rupiah
+        example: 90000
         type: integer
       payment_channel_id:
+        example: 01a28ee8-8cd6-72bc-8d03-c41e10f77564
         type: string
       payment_channel_name:
+        example: BCA Virtual Account
         type: string
       payment_code:
+        description: the virtual account number, retail code or QRIS string
+        example: "8808123456789012"
         type: string
       payment_due_date:
+        description: unpaid after this, the order is cancelled
+        example: "2026-12-19T04:15:00Z"
         type: string
       payment_failure_reason:
         type: string
       payment_fee:
+        description: the gateway's fee, rupiah
+        example: 4000
         type: integer
       payment_gateway:
         allOf:
@@ -1725,23 +2640,39 @@ definitions:
           the payment at its gateway: paid through PaymentGateway with the reference it gave; PaymentType decides
           whether the buyer copies PaymentCode, scans it as a QR code, or opens PaymentURL
       payment_instructions:
-        $ref: '#/definitions/models.PaymentInstructions'
+        allOf:
+        - $ref: '#/definitions/models.PaymentInstructions'
+        description: the gateway's steps
       payment_notification_id:
         description: the gateway's notification that marked the order paid
         type: string
       payment_reference:
+        description: the gateway's id of the payment
+        example: txn_4f1a9c0d2e
         type: string
       payment_status:
-        $ref: '#/definitions/models.PaymentStatus'
+        allOf:
+        - $ref: '#/definitions/models.PaymentStatus'
+        description: 0 pending, 1 paid, 2 failed, 3 expired, 4 cancelled
       payment_type:
-        $ref: '#/definitions/models.PaymentType'
+        allOf:
+        - $ref: '#/definitions/models.PaymentType'
+        description: 0 a code to pay (virtual account or retail), 1 QRIS, 2 a page
+          to open
       payment_url:
+        description: the page to open (payment_type 2)
         type: string
       points_discount:
+        description: points spent (1 point = Rp1)
+        example: 0
         type: integer
       points_discounted:
+        description: points were spent
+        example: false
         type: boolean
       points_refund:
+        description: points given back
+        example: 0
         type: integer
       processed_at:
         type: string
@@ -1750,60 +2681,104 @@ definitions:
       promotion_code:
         type: string
       promotion_discount:
+        description: rupiah
+        example: 0
         type: integer
       promotion_id:
+        description: the promotion code used
         type: string
       received_at:
+        description: when the buyer confirmed it arrived
         type: string
       recipient_mobile_phone:
+        example: "+6281234567890"
         type: string
       recipient_name:
+        example: Rina Wulandari
         type: string
       referee_points:
+        description: points this buyer gets for being invited
+        example: 0
         type: integer
       reference_number:
+        description: what people quote
+        example: LP20261219001ABCD
         type: string
       referral_code:
+        description: the referral code used by this (first) order
         type: string
       referrer_id:
         type: string
       referrer_points:
+        description: points the inviting buyer gets
+        example: 0
         type: integer
       reordered:
+        description: made with "Pesan Lagi"
+        example: false
         type: boolean
       revised_discounted_shopping_cost:
+        example: 80000
         type: integer
       revised_payment_amount:
+        example: 90000
         type: integer
       revised_shopping_cost:
+        description: after the shop revised quantities
+        example: 80000
         type: integer
       revision_refund:
+        description: rupiah back to the wallet for revised quantities
+        example: 0
         type: integer
       shipped_at:
         type: string
       shipped_by:
         type: string
       shopping_cost:
+        description: items at their prices, rupiah
+        example: 80000
         type: integer
       status:
-        $ref: '#/definitions/models.TransactionStatus'
+        allOf:
+        - $ref: '#/definitions/models.TransactionStatus'
+        description: 0 pending payment, 1 paid, 3 processed, 4 shipped, 7 completed,
+          8 cancelled
       sub_status:
-        $ref: '#/definitions/models.TransactionStatus'
+        allOf:
+        - $ref: '#/definitions/models.TransactionStatus'
+        description: 'inside paid/shipped: 2 cancellation requested, 5 received, 6
+          complained; else equal to status'
       updated_at:
+        description: when it last changed
+        example: "2026-12-19T03:15:00Z"
         type: string
       user_id:
+        description: the buyer
+        example: 01a28ee8-8cd6-72bc-8d03-c41e10f77564
         type: string
       voucher_discount:
+        description: rupiah
+        example: 0
         type: integer
       voucher_id:
+        description: the voucher used
         type: string
       voucher_type:
-        $ref: '#/definitions/models.VoucherType'
+        allOf:
+        - $ref: '#/definitions/models.VoucherType'
+        description: 0 delivery, 1 shopping
       wallet_amount:
+        description: the wallet balance at checkout
+        example: 0
         type: integer
       wallet_discount:
+        description: rupiah taken from the wallet
+        example: 0
         type: integer
       wallet_discounted:
+        description: wallet was spent
+        example: false
         type: boolean
     type: object
   models.TransactionCancellation:
@@ -1816,34 +2791,56 @@ definitions:
   models.TransactionItem:
     properties:
       buyer_note:
+        example: ""
         type: string
       cart_item_id:
         description: |-
           CartItemID is input only: it picks the cart item a new transaction item
           comes from. It is not stored, so it is empty when read back.
+        example: 01a28ee8-8cd6-72bc-8d03-c41e10f77564
         type: string
       discount_amount:
+        description: rupiah off each unit
+        example: 4000
         type: integer
       discount_minimum_quantity:
+        description: the discount applies from this many units
+        example: 1
         type: integer
       excluded_from_voucher:
         description: |-
           the item's product is excluded from the order's voucher: its subtotal counts toward neither the voucher's
           minimum purchase nor its discount (set by checkout only, never from the request)
+        example: false
         type: boolean
       id:
+        description: 'id (uuid v7: sorts by creation time)'
+        example: 01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
       out_of_stock:
+        description: the shop marked it out of stock when processing
+        example: false
         type: boolean
       product_id:
+        description: the product
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
       product_name:
+        description: the product's name, copied
+        example: Ayam Potong Segar
         type: string
       product_photo:
+        description: the product's photo file name, copied (product_photo_url is its
+          URL)
+        example: 01a28efa-e856-7a4a-a63f-c09049acf039.webp
         type: string
       product_variant_id:
+        description: the variant
+        example: 01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
       promotion_discount:
+        description: rupiah off each unit from the promotion
+        example: 0
         type: integer
       promotion_item_id:
         description: |-
@@ -1851,20 +2848,35 @@ definitions:
           every unit (set by checkout only, never from the request)
         type: string
       quantity:
+        description: units
+        example: 2
         type: integer
       revised_quantity:
+        description: units actually sent
+        example: 2
         type: integer
       revised_subtotal:
+        example: 72000
         type: integer
       revision_note:
+        description: why the quantity changed
+        example: ""
         type: string
       selling_price:
+        description: price per unit before discounts, rupiah
+        example: 40000
         type: integer
       stock_unit:
+        description: the unit a variant is sold in
+        example: 1 kg
         type: string
       subtotal:
+        description: price × quantity, rupiah
+        example: 72000
         type: integer
       transaction_id:
+        description: the order
+        example: 01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
     type: object
   models.TransactionItemRevision:
@@ -1892,6 +2904,7 @@ definitions:
   models.TransactionRevision:
     properties:
       items:
+        description: the lines whose quantity changed
         items:
           $ref: '#/definitions/models.TransactionItemRevision'
         type: array
@@ -1929,52 +2942,87 @@ definitions:
   models.User:
     properties:
       created_at:
+        description: when it was created
+        example: "2026-12-19T03:15:00Z"
         type: string
       current_sign_in_at:
+        example: "2026-12-19T03:15:00Z"
         type: string
       current_sign_in_ip:
+        example: 203.0.113.7
         type: string
       failed_attempts:
+        description: wrong passwords since the last sign-in
+        example: 0
         type: integer
       id:
+        description: 'id (uuid v7: sorts by creation time)'
+        example: 01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
       last_sign_in_at:
+        example: "2026-12-19T03:15:00Z"
         type: string
       last_sign_in_ip:
+        example: 203.0.113.7
         type: string
       locked_at:
+        description: set while locked after failed sign-ins
         type: string
       mobile_phone:
+        description: E.164
+        example: "+6281234567890"
         type: string
       mobile_phone_confirmed_at:
+        description: null until confirmed with a code
+        example: "2026-12-19T03:15:00Z"
         type: string
       name:
+        example: Rina Wulandari
         type: string
       password_changed_at:
         type: string
       photo:
+        description: photo file name; photo_url is its full URL
+        example: buyer-default.png
         type: string
       points:
+        description: point balance (buyers)
+        example: 120
         type: integer
       referral_code:
+        description: to share (buyers)
+        example: R0000001
         type: string
       referrer_id:
+        description: the buyer who invited them
         type: string
       role:
+        description: buyer or seller
+        example: buyer
         type: string
       sign_in_count:
+        example: 12
         type: integer
       status:
+        description: active, deactivated or deleted
+        example: active
         type: string
       unread_notifications:
         description: notifications queued to the user and not read yet, kept in step
           with them (the badge)
+        example: 3
         type: integer
       user_level:
+        description: owner or staff (sellers); buyer
+        example: buyer
         type: string
       username:
+        description: unique, lowercased
+        example: rina
         type: string
       wallet:
+        description: wallet balance, rupiah (buyers)
+        example: 15000
         type: integer
     type: object
   models.UserProfile:
@@ -1995,36 +3043,60 @@ definitions:
   models.Voucher:
     properties:
       code:
+        example: HEMAT10
         type: string
       created_at:
+        description: when it was created
+        example: "2026-12-19T03:15:00Z"
         type: string
       created_by:
+        description: the seller who created it
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
       deleted_at:
+        description: when it was deleted; null while active
         type: string
       deleted_by:
+        description: the seller who deleted it
         type: string
       deleted_code:
+        description: the code it had before deletion (the code is freed for reuse)
         type: string
       deletion_reason:
+        description: why it was deleted
         type: string
       description:
+        description: free text shown to buyers
+        example: Ayam broiler dipotong 8, dikemas di hari pengiriman.
         type: string
       discount:
+        description: rupiah off
+        example: 10000
         type: integer
       effective_end_date:
+        description: last moment it applies
+        example: "2026-12-31T16:59:59Z"
         type: string
       effective_end_time:
+        description: daily end (only the time of day counts)
+        example: "2026-12-01T16:59:59Z"
         type: string
       effective_start_date:
+        description: first moment it applies
+        example: "2026-12-01T00:00:00Z"
         type: string
       effective_start_time:
+        description: daily start (only the time of day counts)
+        example: "2026-12-01T00:00:00Z"
         type: string
       excluded_product_ids:
+        description: 'request: products that don''t count toward the minimum and get
+          no discount'
         items:
           type: string
         type: array
       excluded_products:
+        description: those products (detail)
         items:
           $ref: '#/definitions/models.VoucherExcludedProduct'
         type: array
@@ -2033,44 +3105,78 @@ definitions:
           the products the voucher doesn't apply to, with all their variants: they count toward neither the minimum
           purchase nor the discount. ExcludedProductIDs is what the seller sends; the details answer both it and
           ExcludedProducts, the buyer list ExcludedProductIDs (to check the cart), the seller list neither.
+        example: 2
         type: integer
       id:
+        description: 'id (uuid v7: sorts by creation time)'
+        example: 01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
       minimum_purchase:
+        description: the order's eligible items must reach this, rupiah
+        example: 100000
         type: integer
       name:
+        example: Hemat Rp10.000
         type: string
       photo:
+        description: photo file name; photo_url is its full URL
+        example: 01a28efa-e856-7a4a-a63f-c09049acf039.webp
         type: string
       quota_per_buyer:
+        description: uses per buyer
+        example: 1
         type: integer
       record_status:
-        $ref: '#/definitions/models.RecordStatus'
+        allOf:
+        - $ref: '#/definitions/models.RecordStatus'
+        description: '0 active, 1 deleted (soft deletion: deleted rows leave every
+          list)'
       target_audience:
-        $ref: '#/definitions/models.VoucherTargetAudience'
+        allOf:
+        - $ref: '#/definitions/models.VoucherTargetAudience'
+        description: 0 all buyers, 1 new buyers, 2 loyal buyers, 3 early shoppers
       target_audience_name:
+        example: all
         type: string
       updated_at:
+        description: when it last changed
+        example: "2026-12-19T03:15:00Z"
         type: string
       updated_by:
+        description: the seller who last changed it
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
       usages:
+        description: how many times the signed-in buyer used it (buyer endpoints)
+        example: 0
         type: integer
       voucher_type:
-        $ref: '#/definitions/models.VoucherType'
+        allOf:
+        - $ref: '#/definitions/models.VoucherType'
+        description: 0 delivery, 1 shopping
       voucher_type_name:
+        example: shopping
         type: string
     type: object
   models.VoucherExcludedProduct:
     properties:
       product_id:
+        description: the product
+        example: 01a28efa-e842-722b-b2f9-ddc3edab080d
         type: string
       product_name:
+        description: the product's name, copied
+        example: Ayam Potong Segar
         type: string
       product_photo:
+        description: the product's photo file name, copied (product_photo_url is its
+          URL)
+        example: 01a28efa-e856-7a4a-a63f-c09049acf039.webp
         type: string
       product_record_status:
-        $ref: '#/definitions/models.RecordStatus'
+        allOf:
+        - $ref: '#/definitions/models.RecordStatus'
+        description: 0 active, 1 deleted
     type: object
   models.VoucherTargetAudience:
     enum:
@@ -2099,23 +3205,40 @@ definitions:
   models.Wallet:
     properties:
       amount:
+        description: rupiah; negative when it leaves the wallet
+        example: -5000
         type: integer
       created_at:
+        description: when it was created
+        example: "2026-12-19T03:15:00Z"
         type: string
       description:
+        example: Potongan dompet LP20261219001ABCD
         type: string
       id:
+        description: 'id (uuid v7: sorts by creation time)'
+        example: 01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
       payout_id:
+        description: the payout, for types 3 and 4
         type: string
       transaction_id:
+        description: the order
+        example: 01a28efa-0d98-7e84-b68f-9db74be11c82
         type: string
       transaction_reference_number:
+        description: the order's reference number
+        example: LP20261219001ABCD
         type: string
       user_id:
+        description: the buyer
+        example: 01a28ee8-8cd6-72bc-8d03-c41e10f77564
         type: string
       wallet_transfer_type:
-        $ref: '#/definitions/models.WalletTransferType'
+        allOf:
+        - $ref: '#/definitions/models.WalletTransferType'
+        description: 0 payment, 1 cancellation refund, 2 revision refund, 3 payout,
+          4 payout rejected
     type: object
   models.WalletTransferType:
     enum:
@@ -10704,9 +11827,9 @@ paths:
       consumes:
       - application/json
       description: |-
-        A voucher (`voucher_type` 0 shopping, 1 delivery) takes `discount` off orders whose eligible items reach
+        A voucher (`voucher_type` 0 delivery, 1 shopping) takes `discount` off orders whose eligible items reach
         `minimum_purchase`, between its dates and daily times, up to `quota_per_buyer` uses; `target_audience` all
-        buyers or chosen ones (`user_ids`); `excluded_product_ids` don't count toward the minimum and get no discount.
+        buyers, new buyers, loyal buyers or early shoppers; `excluded_product_ids` don't count toward the minimum and get no discount.
       parameters:
       - description: the request
         in: body
@@ -10821,9 +11944,9 @@ paths:
       consumes:
       - application/json
       description: |-
-        A voucher (`voucher_type` 0 shopping, 1 delivery) takes `discount` off orders whose eligible items reach
+        A voucher (`voucher_type` 0 delivery, 1 shopping) takes `discount` off orders whose eligible items reach
         `minimum_purchase`, between its dates and daily times, up to `quota_per_buyer` uses; `target_audience` all
-        buyers or chosen ones (`user_ids`); `excluded_product_ids` don't count toward the minimum and get no discount.
+        buyers, new buyers, loyal buyers or early shoppers; `excluded_product_ids` don't count toward the minimum and get no discount.
         The whole record is sent.
       parameters:
       - description: the record's id (uuid)

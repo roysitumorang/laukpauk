@@ -58,22 +58,37 @@ var MapContentSortings = map[string]struct{}{
 
 // Content is a section of the home or search screen, in position order (legacy konten).
 type Content struct {
-	RowNo          int64         `json:"-"`
-	ID             uuid.UUID     `json:"id"`
-	RecordStatus   RecordStatus  `json:"record_status"`
-	Screen         ContentScreen `json:"screen"`
-	ContentType    ContentType   `json:"content_type"`
-	Title          string        `json:"title"`
-	Position       int64         `json:"position"`
-	Link           *string       `json:"link"`
-	Visible        bool          `json:"visible"`
-	CreatedBy      uuid.UUID     `json:"created_by"`
-	CreatedAt      NanoTime      `json:"created_at"`
-	UpdatedBy      uuid.UUID     `json:"updated_by"`
-	UpdatedAt      NanoTime      `json:"updated_at"`
-	DeletedBy      *uuid.UUID    `json:"deleted_by"`
-	DeletedAt      *NanoTime     `json:"deleted_at"`
-	DeletionReason *string       `json:"deletion_reason"`
+	RowNo int64 `json:"-"`
+	// id (uuid v7: sorts by creation time)
+	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
+	// 0 active, 1 deleted (soft deletion: deleted rows leave every list)
+	RecordStatus RecordStatus `json:"record_status"`
+	// 0 home, 1 search
+	Screen ContentScreen `json:"screen"`
+	// 0 products, 1 banners
+	ContentType ContentType `json:"content_type"`
+	// the section's title
+	Title string `json:"title" example:"Sayur Pilihan"`
+	// order on the screen, from 1
+	Position int64 `json:"position" example:"1"`
+	// banners section: what a banner opens (products, promotions, recipes, vouchers); null for products
+	Link *string `json:"link"`
+	// shown to buyers
+	Visible bool `json:"visible" example:"true"`
+	// the seller who created it
+	CreatedBy uuid.UUID `json:"created_by" example:"01a28efa-e842-722b-b2f9-ddc3edab080d"`
+	// when it was created
+	CreatedAt NanoTime `json:"created_at" example:"2026-12-19T03:15:00Z"`
+	// the seller who last changed it
+	UpdatedBy uuid.UUID `json:"updated_by" example:"01a28efa-e842-722b-b2f9-ddc3edab080d"`
+	// when it last changed
+	UpdatedAt NanoTime `json:"updated_at" example:"2026-12-19T03:15:00Z"`
+	// the seller who deleted it
+	DeletedBy *uuid.UUID `json:"deleted_by"`
+	// when it was deleted; null while active
+	DeletedAt *NanoTime `json:"deleted_at"`
+	// why it was deleted
+	DeletionReason *string `json:"deletion_reason"`
 	// filled in by the endpoints that show them; not stored here
 	Items []*ContentItem `json:"items,omitempty"`
 }
@@ -111,21 +126,35 @@ func (q *Content) Validate() error {
 // ContentItem is a product of a products section, or a banner (photo, caption, the link_id its section's link
 // opens) of a banners section (legacy konten_item); newest first.
 type ContentItem struct {
-	RowNo          int64        `json:"-"`
-	ID             uuid.UUID    `json:"id"`
-	RecordStatus   RecordStatus `json:"record_status"`
-	ContentID      uuid.UUID    `json:"content_id"`
-	ProductID      *uuid.UUID   `json:"product_id"`
-	Photo          *string      `json:"photo"`
-	LinkID         *uuid.UUID   `json:"link_id"`
-	Caption        string       `json:"caption"`
-	CreatedBy      uuid.UUID    `json:"created_by"`
-	CreatedAt      NanoTime     `json:"created_at"`
-	UpdatedBy      uuid.UUID    `json:"updated_by"`
-	UpdatedAt      NanoTime     `json:"updated_at"`
-	DeletedBy      *uuid.UUID   `json:"deleted_by"`
-	DeletedAt      *NanoTime    `json:"deleted_at"`
-	DeletionReason *string      `json:"deletion_reason"`
+	RowNo int64 `json:"-"`
+	// id (uuid v7: sorts by creation time)
+	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
+	// 0 active, 1 deleted (soft deletion: deleted rows leave every list)
+	RecordStatus RecordStatus `json:"record_status"`
+	// the section
+	ContentID uuid.UUID `json:"content_id" example:"01a28ee8-8cd6-72bc-8d03-c41e10f77564"`
+	// product item: the product; null for a banner
+	ProductID *uuid.UUID `json:"product_id" example:"01a28efa-e842-722b-b2f9-ddc3edab080d"`
+	// banner photo file name; null for a product item
+	Photo *string `json:"photo"`
+	// banner: the record it opens (a product, promotion, recipe or voucher); null opens nothing
+	LinkID *uuid.UUID `json:"link_id"`
+	// banner caption
+	Caption string `json:"caption" example:"Diskon sayur"`
+	// the seller who created it
+	CreatedBy uuid.UUID `json:"created_by" example:"01a28efa-e842-722b-b2f9-ddc3edab080d"`
+	// when it was created
+	CreatedAt NanoTime `json:"created_at" example:"2026-12-19T03:15:00Z"`
+	// the seller who last changed it
+	UpdatedBy uuid.UUID `json:"updated_by" example:"01a28efa-e842-722b-b2f9-ddc3edab080d"`
+	// when it last changed
+	UpdatedAt NanoTime `json:"updated_at" example:"2026-12-19T03:15:00Z"`
+	// the seller who deleted it
+	DeletedBy *uuid.UUID `json:"deleted_by"`
+	// when it was deleted; null while active
+	DeletedAt *NanoTime `json:"deleted_at"`
+	// why it was deleted
+	DeletionReason *string `json:"deletion_reason"`
 	// a products section's product, filled in by the endpoints; not stored here
 	Product *Product `json:"product,omitempty"`
 }

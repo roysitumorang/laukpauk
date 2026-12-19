@@ -53,23 +53,35 @@ var MapPayoutSortings = map[string]struct{}{
 }
 
 type Payout struct {
-	RowNo             int64        `json:"-"`
-	ID                uuid.UUID    `json:"id"`
-	UserID            uuid.UUID    `json:"user_id"`
-	BuyerName         string       `json:"buyer_name"`
-	BuyerMobilePhone  string       `json:"buyer_mobile_phone"`
-	Status            PayoutStatus `json:"status"`
-	Amount            int64        `json:"amount"`
-	BankName          string       `json:"bank_name"`
-	BankAccountNumber string       `json:"bank_account_number"`
-	BankAccountHolder string       `json:"bank_account_holder"`
-	Note              *string      `json:"note"`
-	ReviewedBy        *uuid.UUID   `json:"reviewed_by"`
-	ReviewedAt        *NanoTime    `json:"reviewed_at"`
-	TransferReference *string      `json:"transfer_reference"`
-	RejectionReason   *string      `json:"rejection_reason"`
-	CreatedAt         NanoTime     `json:"created_at"`
-	UpdatedAt         NanoTime     `json:"updated_at"`
+	RowNo int64 `json:"-"`
+	// id (uuid v7: sorts by creation time)
+	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
+	// the buyer
+	UserID uuid.UUID `json:"user_id" example:"01a28ee8-8cd6-72bc-8d03-c41e10f77564"`
+	// the buyer's name, for sellers
+	BuyerName string `json:"buyer_name" example:"Rina Wulandari"`
+	// the buyer's phone, for sellers
+	BuyerMobilePhone string `json:"buyer_mobile_phone" example:"+6281234567890"`
+	// 0 pending, 1 approved (transferred), 2 rejected
+	Status PayoutStatus `json:"status"`
+	// rupiah; left the wallet when asked
+	Amount            int64  `json:"amount" example:"50000"`
+	BankName          string `json:"bank_name" example:"BCA"`
+	BankAccountNumber string `json:"bank_account_number" example:"1234567890"`
+	BankAccountHolder string `json:"bank_account_holder" example:"Rina Wulandari"`
+	// the buyer's note
+	Note       *string    `json:"note" example:""`
+	ReviewedBy *uuid.UUID `json:"reviewed_by"`
+	// when the seller approved or rejected it
+	ReviewedAt *NanoTime `json:"reviewed_at"`
+	// the bank's reference, once approved
+	TransferReference *string `json:"transfer_reference"`
+	// once rejected
+	RejectionReason *string `json:"rejection_reason"`
+	// when it was created
+	CreatedAt NanoTime `json:"created_at" example:"2026-12-19T03:15:00Z"`
+	// when it last changed
+	UpdatedAt NanoTime `json:"updated_at" example:"2026-12-19T03:15:00Z"`
 }
 
 // PayoutRequest is what a buyer sends to move wallet money to their bank account, typed in for each payout.

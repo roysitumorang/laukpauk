@@ -95,124 +95,192 @@ func (q TransactionStatus) Equal(v TransactionStatus) bool {
 }
 
 type Transaction struct {
-	RowNo                int64             `json:"-"`
-	ID                   uuid.UUID         `json:"id"`
-	ParentID             *uuid.UUID        `json:"parent_id"`
-	Reordered            bool              `json:"reordered"`
-	UserID               uuid.UUID         `json:"user_id"`
-	CartID               *uuid.UUID        `json:"cart_id"`
-	ReferenceNumber      string            `json:"reference_number"`
-	Status               TransactionStatus `json:"status"`
+	RowNo int64 `json:"-"`
+	// id (uuid v7: sorts by creation time)
+	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
+	// the order it was reordered from
+	ParentID *uuid.UUID `json:"parent_id"`
+	// made with "Pesan Lagi"
+	Reordered bool `json:"reordered" example:"false"`
+	// the buyer
+	UserID uuid.UUID `json:"user_id" example:"01a28ee8-8cd6-72bc-8d03-c41e10f77564"`
+	// the cart it came from
+	CartID *uuid.UUID `json:"cart_id" example:"01a28ee8-8cd6-72bc-8d03-c41e10f77564"`
+	// what people quote
+	ReferenceNumber string `json:"reference_number" example:"LP20261219001ABCD"`
+	// 0 pending payment, 1 paid, 3 processed, 4 shipped, 7 completed, 8 cancelled
+	Status TransactionStatus `json:"status"`
+	// inside paid/shipped: 2 cancellation requested, 5 received, 6 complained; else equal to status
 	SubStatus            TransactionStatus `json:"sub_status"`
-	RecipientName        string            `json:"recipient_name"`
-	RecipientMobilePhone string            `json:"recipient_mobile_phone"`
-	BuyerNote            string            `json:"buyer_note"`
-	ShoppingCost         int64             `json:"shopping_cost"`
-	ReferrerID           *uuid.UUID        `json:"referrer_id"`
-	ReferralCode         *string           `json:"referral_code"`
-	ReferrerPoints       int64             `json:"referrer_points"`
-	RefereePoints        int64             `json:"referee_points"`
-	VoucherID            *uuid.UUID        `json:"voucher_id"`
-	VoucherType          *VoucherType      `json:"voucher_type"`
-	VoucherDiscount      int64             `json:"voucher_discount"`
-	PromotionID          *uuid.UUID        `json:"promotion_id"`
-	PromotionCode        *string           `json:"promotion_code"`
+	RecipientName        string            `json:"recipient_name" example:"Rina Wulandari"`
+	RecipientMobilePhone string            `json:"recipient_mobile_phone" example:"+6281234567890"`
+	// for the shop
+	BuyerNote string `json:"buyer_note" example:"Tolong telepon dulu"`
+	// items at their prices, rupiah
+	ShoppingCost int64      `json:"shopping_cost" example:"80000"`
+	ReferrerID   *uuid.UUID `json:"referrer_id"`
+	// the referral code used by this (first) order
+	ReferralCode *string `json:"referral_code"`
+	// points the inviting buyer gets
+	ReferrerPoints int64 `json:"referrer_points" example:"0"`
+	// points this buyer gets for being invited
+	RefereePoints int64 `json:"referee_points" example:"0"`
+	// the voucher used
+	VoucherID *uuid.UUID `json:"voucher_id"`
+	// 0 delivery, 1 shopping
+	VoucherType *VoucherType `json:"voucher_type"`
+	// rupiah
+	VoucherDiscount int64 `json:"voucher_discount" example:"0"`
+	// the promotion code used
+	PromotionID   *uuid.UUID `json:"promotion_id"`
+	PromotionCode *string    `json:"promotion_code"`
 	// the gift that came with the order (see Gift), with a copy of its name, description and photo; set by checkout
 	// only, never from the request
-	GiftID                          *uuid.UUID      `json:"gift_id"`
-	GiftName                        *string         `json:"gift_name"`
-	GiftDescription                 *string         `json:"gift_description"`
-	GiftPhoto                       *string         `json:"gift_photo"`
-	PromotionDiscount               int64           `json:"promotion_discount"`
-	PointsDiscounted                bool            `json:"points_discounted"`
-	PointsDiscount                  int64           `json:"points_discount"`
-	WalletDiscounted                bool            `json:"wallet_discounted"`
-	WalletAmount                    int64           `json:"wallet_amount"`
-	WalletDiscount                  int64           `json:"wallet_discount"`
-	DiscountedShoppingCost          int64           `json:"discounted_shopping_cost"`
-	DeliveryEstimatedCost           int64           `json:"delivery_estimated_cost"`
-	DiscountedDeliveryEstimatedCost int64           `json:"discounted_delivery_estimated_cost"`
-	DeliveryAddressID               uuid.UUID       `json:"delivery_address_id"`
-	DeliveryDestinationLatitude     decimal.Decimal `json:"delivery_destination_latitude"`
-	DeliveryDestinationLongitude    decimal.Decimal `json:"delivery_destination_longitude"`
-	DeliveryDistanceKM              int64           `json:"delivery_distance_km"`
-	DeliveryStreetAddress           string          `json:"delivery_street_address"`
-	DeliveryStreetAddressNote       string          `json:"delivery_street_address_note"`
-	DeliveryInstruction             string          `json:"delivery_instruction"`
-	DeliveryDatetime                NanoTime        `json:"delivery_datetime"`
-	PaymentAmount                   int64           `json:"payment_amount"`
-	PaymentDueDate                  *NanoTime       `json:"payment_due_date"`
-	PaymentChannelID                *uuid.UUID      `json:"payment_channel_id"`
-	PaymentChannelName              *string         `json:"payment_channel_name"`
+	GiftID          *uuid.UUID `json:"gift_id"`
+	GiftName        *string    `json:"gift_name"`
+	GiftDescription *string    `json:"gift_description"`
+	GiftPhoto       *string    `json:"gift_photo"`
+	// rupiah
+	PromotionDiscount int64 `json:"promotion_discount" example:"0"`
+	// points were spent
+	PointsDiscounted bool `json:"points_discounted" example:"false"`
+	// points spent (1 point = Rp1)
+	PointsDiscount int64 `json:"points_discount" example:"0"`
+	// wallet was spent
+	WalletDiscounted bool `json:"wallet_discounted" example:"false"`
+	// the wallet balance at checkout
+	WalletAmount int64 `json:"wallet_amount" example:"0"`
+	// rupiah taken from the wallet
+	WalletDiscount int64 `json:"wallet_discount" example:"0"`
+	// shopping_cost after discounts
+	DiscountedShoppingCost int64 `json:"discounted_shopping_cost" example:"80000"`
+	// distance_km × delivery_cost_per_km, rupiah
+	DeliveryEstimatedCost int64 `json:"delivery_estimated_cost" example:"10000"`
+	// after a delivery voucher
+	DiscountedDeliveryEstimatedCost int64 `json:"discounted_delivery_estimated_cost" example:"10000"`
+	// the address chosen
+	DeliveryAddressID uuid.UUID `json:"delivery_address_id" example:"01a28ee8-8cd6-72bc-8d03-c41e10f77564"`
+	// copied from the address
+	DeliveryDestinationLatitude  decimal.Decimal `json:"delivery_destination_latitude" example:"3.5952"`
+	DeliveryDestinationLongitude decimal.Decimal `json:"delivery_destination_longitude" example:"98.6722"`
+	DeliveryDistanceKM           int64           `json:"delivery_distance_km" example:"4"`
+	// copied: later address edits don't change it
+	DeliveryStreetAddress     string `json:"delivery_street_address" example:"Jl. Gatot Subroto No. 12, Medan"`
+	DeliveryStreetAddressNote string `json:"delivery_street_address_note" example:"Pagar hijau"`
+	// for the courier
+	DeliveryInstruction string `json:"delivery_instruction" example:""`
+	// the chosen delivery window's start
+	DeliveryDatetime NanoTime `json:"delivery_datetime" example:"2026-12-20T03:00:00Z"`
+	// what the buyer pays, rupiah
+	PaymentAmount int64 `json:"payment_amount" example:"90000"`
+	// unpaid after this, the order is cancelled
+	PaymentDueDate     *NanoTime  `json:"payment_due_date" example:"2026-12-19T04:15:00Z"`
+	PaymentChannelID   *uuid.UUID `json:"payment_channel_id" example:"01a28ee8-8cd6-72bc-8d03-c41e10f77564"`
+	PaymentChannelName *string    `json:"payment_channel_name" example:"BCA Virtual Account"`
 	// the payment at its gateway: paid through PaymentGateway with the reference it gave; PaymentType decides
 	// whether the buyer copies PaymentCode, scans it as a QR code, or opens PaymentURL
-	PaymentGateway       *PaymentGateway      `json:"payment_gateway"`
-	PaymentReference     *string              `json:"payment_reference"`
-	PaymentType          *PaymentType         `json:"payment_type"`
-	PaymentCode          *string              `json:"payment_code"`
-	PaymentURL           *string              `json:"payment_url"`
-	PaymentInstructions  *PaymentInstructions `json:"payment_instructions"`
-	CreatedAt            NanoTime             `json:"created_at"`
-	UpdatedAt            NanoTime             `json:"updated_at"`
-	CancelledAt          *NanoTime            `json:"cancelled_at"`
-	PaymentStatus        *PaymentStatus       `json:"payment_status"`
-	PaymentFailureReason *string              `json:"payment_failure_reason"`
-	PaymentFee           *int64               `json:"payment_fee"`
+	PaymentGateway *PaymentGateway `json:"payment_gateway"`
+	// the gateway's id of the payment
+	PaymentReference *string `json:"payment_reference" example:"txn_4f1a9c0d2e"`
+	// 0 a code to pay (virtual account or retail), 1 QRIS, 2 a page to open
+	PaymentType *PaymentType `json:"payment_type"`
+	// the virtual account number, retail code or QRIS string
+	PaymentCode *string `json:"payment_code" example:"8808123456789012"`
+	// the page to open (payment_type 2)
+	PaymentURL *string `json:"payment_url"`
+	// the gateway's steps
+	PaymentInstructions *PaymentInstructions `json:"payment_instructions"`
+	// when it was created
+	CreatedAt NanoTime `json:"created_at" example:"2026-12-19T03:15:00Z"`
+	// when it last changed
+	UpdatedAt   NanoTime  `json:"updated_at" example:"2026-12-19T03:15:00Z"`
+	CancelledAt *NanoTime `json:"cancelled_at"`
+	// 0 pending, 1 paid, 2 failed, 3 expired, 4 cancelled
+	PaymentStatus        *PaymentStatus `json:"payment_status"`
+	PaymentFailureReason *string        `json:"payment_failure_reason"`
+	// the gateway's fee, rupiah
+	PaymentFee *int64 `json:"payment_fee" example:"4000"`
 	// the gateway's notification that marked the order paid
-	PaymentNotificationID         *string            `json:"payment_notification_id"`
-	PaymentDetails                map[string]any     `json:"-"`
-	PaidAt                        *NanoTime          `json:"paid_at"`
-	CancellationRequestedAt       *NanoTime          `json:"cancellation_requested_at"`
-	CancellationReason            *string            `json:"cancellation_reason"`
-	CancelledBy                   *uuid.UUID         `json:"cancelled_by"`
-	ProcessedBy                   *uuid.UUID         `json:"processed_by"`
-	ProcessedAt                   *NanoTime          `json:"processed_at"`
-	RevisedShoppingCost           int64              `json:"revised_shopping_cost"`
-	RevisedDiscountedShoppingCost int64              `json:"revised_discounted_shopping_cost"`
-	RevisedPaymentAmount          int64              `json:"revised_payment_amount"`
-	RevisionRefund                int64              `json:"revision_refund"`
-	CancellationRefund            int64              `json:"cancellation_refund"`
-	PointsRefund                  int64              `json:"points_refund"`
-	ShippedBy                     *uuid.UUID         `json:"shipped_by"`
-	ShippedAt                     *NanoTime          `json:"shipped_at"`
-	DeliveryActualCost            int64              `json:"delivery_actual_cost"`
-	ReceivedAt                    *NanoTime          `json:"received_at"`
-	Complaint                     *string            `json:"complaint"`
-	CompletedBy                   *uuid.UUID         `json:"completed_by"`
-	CompletedAt                   *NanoTime          `json:"completed_at"`
-	Items                         []*TransactionItem `json:"items"`
+	PaymentNotificationID   *string        `json:"payment_notification_id"`
+	PaymentDetails          map[string]any `json:"-"`
+	PaidAt                  *NanoTime      `json:"paid_at" example:"2026-12-19T03:15:00Z"`
+	CancellationRequestedAt *NanoTime      `json:"cancellation_requested_at"`
+	CancellationReason      *string        `json:"cancellation_reason"`
+	// null when cancelled automatically
+	CancelledBy *uuid.UUID `json:"cancelled_by"`
+	ProcessedBy *uuid.UUID `json:"processed_by"`
+	ProcessedAt *NanoTime  `json:"processed_at"`
+	// after the shop revised quantities
+	RevisedShoppingCost           int64 `json:"revised_shopping_cost" example:"80000"`
+	RevisedDiscountedShoppingCost int64 `json:"revised_discounted_shopping_cost" example:"80000"`
+	RevisedPaymentAmount          int64 `json:"revised_payment_amount" example:"90000"`
+	// rupiah back to the wallet for revised quantities
+	RevisionRefund int64 `json:"revision_refund" example:"0"`
+	// rupiah back to the wallet on cancellation
+	CancellationRefund int64 `json:"cancellation_refund" example:"0"`
+	// points given back
+	PointsRefund int64      `json:"points_refund" example:"0"`
+	ShippedBy    *uuid.UUID `json:"shipped_by"`
+	ShippedAt    *NanoTime  `json:"shipped_at"`
+	// what delivery really cost (set when shipped)
+	DeliveryActualCost int64 `json:"delivery_actual_cost" example:"10000"`
+	// when the buyer confirmed it arrived
+	ReceivedAt *NanoTime `json:"received_at"`
+	// the buyer's complaint on receiving
+	Complaint *string `json:"complaint"`
+	// null when completed automatically
+	CompletedBy *uuid.UUID `json:"completed_by"`
+	CompletedAt *NanoTime  `json:"completed_at"`
+	// its lines
+	Items []*TransactionItem `json:"items"`
 }
 
 type TransactionItem struct {
-	RowNo         int64     `json:"-"`
-	ID            uuid.UUID `json:"id"`
-	TransactionID uuid.UUID `json:"transaction_id"`
+	RowNo int64 `json:"-"`
+	// id (uuid v7: sorts by creation time)
+	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
+	// the order
+	TransactionID uuid.UUID `json:"transaction_id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
 	// CartItemID is input only: it picks the cart item a new transaction item
 	// comes from. It is not stored, so it is empty when read back.
-	CartItemID              *uuid.UUID `json:"cart_item_id,omitempty"`
-	ProductVariantID        uuid.UUID  `json:"product_variant_id"`
-	ProductID               uuid.UUID  `json:"product_id"`
-	ProductName             string     `json:"product_name"`
-	ProductPhoto            string     `json:"product_photo"`
-	StockUnit               string     `json:"stock_unit"`
-	CostPrice               int64      `json:"-"`
-	SellingPrice            int64      `json:"selling_price"`
-	DiscountMinimumQuantity int64      `json:"discount_minimum_quantity"`
-	DiscountAmount          int64      `json:"discount_amount"`
-	Quantity                int64      `json:"quantity"`
-	Subtotal                int64      `json:"subtotal"`
-	BuyerNote               string     `json:"buyer_note"`
-	RevisedQuantity         int64      `json:"revised_quantity"`
-	RevisedSubtotal         int64      `json:"revised_subtotal"`
-	RevisionNote            string     `json:"revision_note"`
-	OutOfStock              bool       `json:"out_of_stock"`
+	CartItemID *uuid.UUID `json:"cart_item_id,omitempty" example:"01a28ee8-8cd6-72bc-8d03-c41e10f77564"`
+	// the variant
+	ProductVariantID uuid.UUID `json:"product_variant_id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
+	// the product
+	ProductID uuid.UUID `json:"product_id" example:"01a28efa-e842-722b-b2f9-ddc3edab080d"`
+	// the product's name, copied
+	ProductName string `json:"product_name" example:"Ayam Potong Segar"`
+	// the product's photo file name, copied (product_photo_url is its URL)
+	ProductPhoto string `json:"product_photo" example:"01a28efa-e856-7a4a-a63f-c09049acf039.webp"`
+	// the unit a variant is sold in
+	StockUnit string `json:"stock_unit" example:"1 kg"`
+	CostPrice int64  `json:"-"`
+	// price per unit before discounts, rupiah
+	SellingPrice int64 `json:"selling_price" example:"40000"`
+	// the discount applies from this many units
+	DiscountMinimumQuantity int64 `json:"discount_minimum_quantity" example:"1"`
+	// rupiah off each unit
+	DiscountAmount int64 `json:"discount_amount" example:"4000"`
+	// units
+	Quantity int64 `json:"quantity" example:"2"`
+	// price × quantity, rupiah
+	Subtotal  int64  `json:"subtotal" example:"72000"`
+	BuyerNote string `json:"buyer_note" example:""`
+	// units actually sent
+	RevisedQuantity int64 `json:"revised_quantity" example:"2"`
+	RevisedSubtotal int64 `json:"revised_subtotal" example:"72000"`
+	// why the quantity changed
+	RevisionNote string `json:"revision_note" example:""`
+	// the shop marked it out of stock when processing
+	OutOfStock bool `json:"out_of_stock" example:"false"`
 	// bought at a promotion item's price: promo_price = selling_price - discount_amount - promotion_discount for
 	// every unit (set by checkout only, never from the request)
-	PromotionItemID   *uuid.UUID `json:"promotion_item_id"`
-	PromotionDiscount int64      `json:"promotion_discount"`
+	PromotionItemID *uuid.UUID `json:"promotion_item_id"`
+	// rupiah off each unit from the promotion
+	PromotionDiscount int64 `json:"promotion_discount" example:"0"`
 	// the item's product is excluded from the order's voucher: its subtotal counts toward neither the voucher's
 	// minimum purchase nor its discount (set by checkout only, never from the request)
-	ExcludedFromVoucher bool `json:"excluded_from_voucher"`
+	ExcludedFromVoucher bool `json:"excluded_from_voucher" example:"false"`
 }
 
 // UnitPrice is what one unit costs when quantity units are bought: the promotion item's promo price, else the
@@ -602,6 +670,7 @@ func (q *TransactionReceipt) Validate() error {
 // TransactionRevision is what a seller sends to process a paid transaction: the quantity each item can be supplied
 // with, and a note when that is less than ordered. Items left out keep their quantity.
 type TransactionRevision struct {
+	// the lines whose quantity changed
 	Items []*TransactionItemRevision `json:"items"`
 }
 

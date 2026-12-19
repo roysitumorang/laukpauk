@@ -103,9 +103,9 @@ func (q *voucherController) V1SellerIndex(c fiber.Ctx) (err error) {
 }
 
 // @Summary		Add a voucher
-// @Description	A voucher (`voucher_type` 0 shopping, 1 delivery) takes `discount` off orders whose eligible items reach
+// @Description	A voucher (`voucher_type` 0 delivery, 1 shopping) takes `discount` off orders whose eligible items reach
 // @Description	`minimum_purchase`, between its dates and daily times, up to `quota_per_buyer` uses; `target_audience` all
-// @Description	buyers or chosen ones (`user_ids`); `excluded_product_ids` don't count toward the minimum and get no discount.
+// @Description	buyers, new buyers, loyal buyers or early shoppers; `excluded_product_ids` don't count toward the minimum and get no discount.
 // @Tags			Seller: Vouchers
 // @Accept			json
 // @Produce		json
@@ -308,9 +308,9 @@ func (q *voucherController) V1SellerShow(c fiber.Ctx) (err error) {
 }
 
 // @Summary		Edit a voucher
-// @Description	A voucher (`voucher_type` 0 shopping, 1 delivery) takes `discount` off orders whose eligible items reach
+// @Description	A voucher (`voucher_type` 0 delivery, 1 shopping) takes `discount` off orders whose eligible items reach
 // @Description	`minimum_purchase`, between its dates and daily times, up to `quota_per_buyer` uses; `target_audience` all
-// @Description	buyers or chosen ones (`user_ids`); `excluded_product_ids` don't count toward the minimum and get no discount.
+// @Description	buyers, new buyers, loyal buyers or early shoppers; `excluded_product_ids` don't count toward the minimum and get no discount.
 // @Description	The whole record is sent.
 // @Tags			Seller: Vouchers
 // @Accept			json

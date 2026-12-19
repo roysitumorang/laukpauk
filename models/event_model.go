@@ -82,8 +82,9 @@ type (
 
 	// EventTicket opens one event stream of the user who asked for it, until ExpiredAt
 	EventTicket struct {
-		Ticket    string    `json:"ticket"`
-		ExpiredAt time.Time `json:"expired_at"`
+		// opens one event stream, once, within a minute
+		Ticket    string    `json:"ticket" example:"tk_4f1a9c0d2e"`
+		ExpiredAt time.Time `json:"expired_at" example:"2026-12-19T03:15:00Z"`
 	}
 )
 

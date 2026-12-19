@@ -13336,7 +13336,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "A voucher (` + "`" + `voucher_type` + "`" + ` 0 shopping, 1 delivery) takes ` + "`" + `discount` + "`" + ` off orders whose eligible items reach\n` + "`" + `minimum_purchase` + "`" + `, between its dates and daily times, up to ` + "`" + `quota_per_buyer` + "`" + ` uses; ` + "`" + `target_audience` + "`" + ` all\nbuyers or chosen ones (` + "`" + `user_ids` + "`" + `); ` + "`" + `excluded_product_ids` + "`" + ` don't count toward the minimum and get no discount.",
+                "description": "A voucher (` + "`" + `voucher_type` + "`" + ` 0 delivery, 1 shopping) takes ` + "`" + `discount` + "`" + ` off orders whose eligible items reach\n` + "`" + `minimum_purchase` + "`" + `, between its dates and daily times, up to ` + "`" + `quota_per_buyer` + "`" + ` uses; ` + "`" + `target_audience` + "`" + ` all\nbuyers, new buyers, loyal buyers or early shoppers; ` + "`" + `excluded_product_ids` + "`" + ` don't count toward the minimum and get no discount.",
                 "consumes": [
                     "application/json"
                 ],
@@ -13461,7 +13461,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "A voucher (` + "`" + `voucher_type` + "`" + ` 0 shopping, 1 delivery) takes ` + "`" + `discount` + "`" + ` off orders whose eligible items reach\n` + "`" + `minimum_purchase` + "`" + `, between its dates and daily times, up to ` + "`" + `quota_per_buyer` + "`" + ` uses; ` + "`" + `target_audience` + "`" + ` all\nbuyers or chosen ones (` + "`" + `user_ids` + "`" + `); ` + "`" + `excluded_product_ids` + "`" + ` don't count toward the minimum and get no discount.\nThe whole record is sent.",
+                "description": "A voucher (` + "`" + `voucher_type` + "`" + ` 0 delivery, 1 shopping) takes ` + "`" + `discount` + "`" + ` off orders whose eligible items reach\n` + "`" + `minimum_purchase` + "`" + `, between its dates and daily times, up to ` + "`" + `quota_per_buyer` + "`" + ` uses; ` + "`" + `target_audience` + "`" + ` all\nbuyers, new buyers, loyal buyers or early shoppers; ` + "`" + `excluded_product_ids` + "`" + ` don't count toward the minimum and get no discount.\nThe whole record is sent.",
                 "consumes": [
                     "application/json"
                 ],
@@ -13749,16 +13749,22 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "address": {
-                    "type": "string"
+                    "description": "its address",
+                    "type": "string",
+                    "example": "Jl. Kota Baru III, Medan"
                 },
                 "latitude": {
-                    "type": "number"
+                    "type": "number",
+                    "example": 3.5913
                 },
                 "longitude": {
-                    "type": "number"
+                    "type": "number",
+                    "example": 98.6704
                 },
                 "name": {
-                    "type": "string"
+                    "description": "the place's name",
+                    "type": "string",
+                    "example": "Pasar Petisah"
                 }
             }
         },
@@ -13766,35 +13772,45 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "app": {
+                    "description": "the app's name and version",
                     "type": "string",
                     "example": "laukpauk"
                 },
-                "data": {},
+                "data": {
+                    "description": "the answer; see each route"
+                },
                 "latency": {
+                    "description": "time spent",
                     "type": "string",
                     "example": "7.746177ms"
                 },
                 "message": {
+                    "description": "a short note; on errors, what went wrong",
                     "type": "string",
                     "example": ""
                 },
                 "request_id": {
+                    "description": "echoes the X-Request-ID header; quote it when reporting a problem",
                     "type": "string",
                     "example": "6ba3451b-ac73-483e-8481-2ac53f5e75a2"
                 },
                 "request_url": {
+                    "description": "the path called",
                     "type": "string",
                     "example": "GET http://localhost:19000/ping"
                 },
                 "status": {
+                    "description": "the HTTP status text",
                     "type": "string",
                     "example": "OK"
                 },
                 "status_code": {
+                    "description": "the HTTP status",
                     "type": "integer",
                     "example": 200
                 },
                 "timestamp": {
+                    "description": "when the answer was made",
                     "type": "string",
                     "example": "2025-02-05T12:22:47.608963985+07:00"
                 }
@@ -13814,43 +13830,69 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "created_at": {
-                    "type": "string"
+                    "description": "when it was created",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "created_by": {
-                    "type": "string"
+                    "description": "the seller who created it",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 },
                 "deleted_at": {
+                    "description": "when it was deleted; null while active",
                     "type": "string"
                 },
                 "deleted_by": {
+                    "description": "the seller who deleted it",
                     "type": "string"
                 },
                 "deletion_reason": {
+                    "description": "why it was deleted",
                     "type": "string"
                 },
                 "description": {
-                    "type": "string"
+                    "description": "free text shown to buyers",
+                    "type": "string",
+                    "example": "Ayam broiler dipotong 8, dikemas di hari pengiriman."
                 },
                 "id": {
-                    "type": "string"
+                    "description": "id (uuid v7: sorts by creation time)",
+                    "type": "string",
+                    "example": "01a28efa-0d98-7e84-b68f-9db74be11c82"
                 },
                 "name": {
-                    "type": "string"
+                    "description": "the banner's name (sellers only)",
+                    "type": "string",
+                    "example": "Promo akhir tahun"
                 },
                 "photo": {
-                    "type": "string"
+                    "description": "photo file name; photo_url is its full URL",
+                    "type": "string",
+                    "example": "01a28efa-e856-7a4a-a63f-c09049acf039.webp"
                 },
                 "record_status": {
-                    "$ref": "#/definitions/models.RecordStatus"
+                    "description": "0 active, 1 deleted (soft deletion: deleted rows leave every list)",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.RecordStatus"
+                        }
+                    ]
                 },
                 "updated_at": {
-                    "type": "string"
+                    "description": "when it last changed",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "updated_by": {
-                    "type": "string"
+                    "description": "the seller who last changed it",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 },
                 "visible": {
-                    "type": "boolean"
+                    "description": "shown to buyers",
+                    "type": "boolean",
+                    "example": true
                 }
             }
         },
@@ -13858,36 +13900,50 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "gift": {
-                    "$ref": "#/definitions/models.Gift"
+                    "description": "the gift the cart reached, when gifts are on",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.Gift"
+                        }
+                    ]
                 },
                 "gift_id": {
                     "description": "the gift the cart reached (see Gift), checked again on every change of the cart; Gift is answered with the cart",
                     "type": "string"
                 },
                 "id": {
-                    "type": "string"
+                    "description": "the cart",
+                    "type": "string",
+                    "example": "01a28efa-0d98-7e84-b68f-9db74be11c82"
                 },
                 "items": {
+                    "description": "the lines",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/models.CartItem"
                     }
                 },
                 "quantity": {
-                    "type": "integer"
+                    "description": "units in the cart (the cart badge)",
+                    "type": "integer",
+                    "example": 5
                 },
                 "skip_unavailable": {
                     "description": "SkipUnavailable (request only): leave out the items whose variant is gone or out of stock instead of\nanswering 400; they are listed in SkippedProductVariantIDs.",
-                    "type": "boolean"
+                    "type": "boolean",
+                    "example": true
                 },
                 "skipped_product_variant_ids": {
+                    "description": "variants left out because they are gone or out of stock",
                     "type": "array",
                     "items": {
                         "type": "string"
                     }
                 },
                 "user_id": {
-                    "type": "string"
+                    "description": "the buyer",
+                    "type": "string",
+                    "example": "01a28ee8-8cd6-72bc-8d03-c41e10f77564"
                 }
             }
         },
@@ -13895,61 +13951,102 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "description": {
-                    "type": "string"
+                    "description": "the variant's description",
+                    "type": "string",
+                    "example": ""
                 },
                 "discount_amount": {
-                    "type": "integer"
+                    "description": "rupiah off each unit",
+                    "type": "integer",
+                    "example": 4000
                 },
                 "discount_minimum_quantity": {
-                    "type": "integer"
+                    "description": "the discount applies from this many units",
+                    "type": "integer",
+                    "example": 1
                 },
                 "discount_rate": {
-                    "type": "integer"
+                    "description": "percent off, with discount_type 1",
+                    "type": "integer",
+                    "example": 10
                 },
                 "discount_type": {
-                    "$ref": "#/definitions/models.DiscountType"
+                    "description": "0 fixed amount, 1 percentage",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.DiscountType"
+                        }
+                    ]
                 },
                 "discount_type_name": {
-                    "type": "string"
+                    "description": "discount_type as text",
+                    "type": "string",
+                    "example": "percentage"
                 },
                 "id": {
-                    "type": "string"
+                    "description": "the cart line: send it as cart_item_id at checkout",
+                    "type": "string",
+                    "example": "01a28efa-0d98-7e84-b68f-9db74be11c82"
                 },
                 "note": {
-                    "type": "string"
+                    "description": "the buyer's note",
+                    "type": "string",
+                    "example": "Potong kecil-kecil"
                 },
                 "product_category_id": {
-                    "type": "string"
+                    "description": "the product's category",
+                    "type": "string",
+                    "example": "01a28ee8-8cd6-72bc-8d03-c41e10f77564"
                 },
                 "product_category_name": {
-                    "type": "string"
+                    "description": "the category's name, copied",
+                    "type": "string",
+                    "example": "Daging"
                 },
                 "product_id": {
-                    "type": "string"
+                    "description": "the product",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 },
                 "product_name": {
-                    "type": "string"
+                    "description": "the product's name, copied",
+                    "type": "string",
+                    "example": "Ayam Potong Segar"
                 },
                 "product_photo": {
-                    "type": "string"
+                    "description": "the product's photo file name, copied (product_photo_url is its URL)",
+                    "type": "string",
+                    "example": "01a28efa-e856-7a4a-a63f-c09049acf039.webp"
                 },
                 "product_ready_stock": {
-                    "type": "boolean"
+                    "description": "whether the product can be ordered now",
+                    "type": "boolean",
+                    "example": true
                 },
                 "product_variant_id": {
-                    "type": "string"
+                    "description": "the variant",
+                    "type": "string",
+                    "example": "01a28efa-0d98-7e84-b68f-9db74be11c82"
                 },
                 "quantity": {
-                    "type": "integer"
+                    "description": "units",
+                    "type": "integer",
+                    "example": 2
                 },
                 "sale_price": {
-                    "type": "integer"
+                    "description": "price per unit after the variant's discount, rupiah",
+                    "type": "integer",
+                    "example": 36000
                 },
                 "selling_price": {
-                    "type": "integer"
+                    "description": "price per unit before discounts, rupiah",
+                    "type": "integer",
+                    "example": 40000
                 },
                 "stock_unit": {
-                    "type": "string"
+                    "description": "the unit a variant is sold in",
+                    "type": "string",
+                    "example": "1 kg"
                 }
             }
         },
@@ -13957,25 +14054,39 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "content_type": {
-                    "$ref": "#/definitions/models.ContentType"
+                    "description": "0 products, 1 banners",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.ContentType"
+                        }
+                    ]
                 },
                 "created_at": {
-                    "type": "string"
+                    "description": "when it was created",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "created_by": {
-                    "type": "string"
+                    "description": "the seller who created it",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 },
                 "deleted_at": {
+                    "description": "when it was deleted; null while active",
                     "type": "string"
                 },
                 "deleted_by": {
+                    "description": "the seller who deleted it",
                     "type": "string"
                 },
                 "deletion_reason": {
+                    "description": "why it was deleted",
                     "type": "string"
                 },
                 "id": {
-                    "type": "string"
+                    "description": "id (uuid v7: sorts by creation time)",
+                    "type": "string",
+                    "example": "01a28efa-0d98-7e84-b68f-9db74be11c82"
                 },
                 "items": {
                     "description": "filled in by the endpoints that show them; not stored here",
@@ -13985,28 +14096,49 @@ const docTemplate = `{
                     }
                 },
                 "link": {
+                    "description": "banners section: what a banner opens (products, promotions, recipes, vouchers); null for products",
                     "type": "string"
                 },
                 "position": {
-                    "type": "integer"
+                    "description": "order on the screen, from 1",
+                    "type": "integer",
+                    "example": 1
                 },
                 "record_status": {
-                    "$ref": "#/definitions/models.RecordStatus"
+                    "description": "0 active, 1 deleted (soft deletion: deleted rows leave every list)",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.RecordStatus"
+                        }
+                    ]
                 },
                 "screen": {
-                    "$ref": "#/definitions/models.ContentScreen"
+                    "description": "0 home, 1 search",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.ContentScreen"
+                        }
+                    ]
                 },
                 "title": {
-                    "type": "string"
+                    "description": "the section's title",
+                    "type": "string",
+                    "example": "Sayur Pilihan"
                 },
                 "updated_at": {
-                    "type": "string"
+                    "description": "when it last changed",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "updated_by": {
-                    "type": "string"
+                    "description": "the seller who last changed it",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 },
                 "visible": {
-                    "type": "boolean"
+                    "description": "shown to buyers",
+                    "type": "boolean",
+                    "example": true
                 }
             }
         },
@@ -14014,33 +14146,48 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "caption": {
-                    "type": "string"
+                    "description": "banner caption",
+                    "type": "string",
+                    "example": "Diskon sayur"
                 },
                 "content_id": {
-                    "type": "string"
+                    "description": "the section",
+                    "type": "string",
+                    "example": "01a28ee8-8cd6-72bc-8d03-c41e10f77564"
                 },
                 "created_at": {
-                    "type": "string"
+                    "description": "when it was created",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "created_by": {
-                    "type": "string"
+                    "description": "the seller who created it",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 },
                 "deleted_at": {
+                    "description": "when it was deleted; null while active",
                     "type": "string"
                 },
                 "deleted_by": {
+                    "description": "the seller who deleted it",
                     "type": "string"
                 },
                 "deletion_reason": {
+                    "description": "why it was deleted",
                     "type": "string"
                 },
                 "id": {
-                    "type": "string"
+                    "description": "id (uuid v7: sorts by creation time)",
+                    "type": "string",
+                    "example": "01a28efa-0d98-7e84-b68f-9db74be11c82"
                 },
                 "link_id": {
+                    "description": "banner: the record it opens (a product, promotion, recipe or voucher); null opens nothing",
                     "type": "string"
                 },
                 "photo": {
+                    "description": "banner photo file name; null for a product item",
                     "type": "string"
                 },
                 "product": {
@@ -14052,16 +14199,27 @@ const docTemplate = `{
                     ]
                 },
                 "product_id": {
-                    "type": "string"
+                    "description": "product item: the product; null for a banner",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 },
                 "record_status": {
-                    "$ref": "#/definitions/models.RecordStatus"
+                    "description": "0 active, 1 deleted (soft deletion: deleted rows leave every list)",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.RecordStatus"
+                        }
+                    ]
                 },
                 "updated_at": {
-                    "type": "string"
+                    "description": "when it last changed",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "updated_by": {
-                    "type": "string"
+                    "description": "the seller who last changed it",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 }
             }
         },
@@ -14132,65 +14290,84 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "cancelled_orders": {
-                    "type": "integer"
+                    "description": "orders cancelled",
+                    "type": "integer",
+                    "example": 22
                 },
                 "completed_orders": {
-                    "type": "integer"
+                    "description": "orders completed",
+                    "type": "integer",
+                    "example": 520
                 },
                 "cost_of_goods": {
                     "description": "CostOfGoods (Modal): the goods' cost prices (Harga modal) times the quantities sold",
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 30000000
                 },
                 "created_orders": {
                     "description": "CreatedOrders: orders placed; CompletedOrders and CancelledOrders: orders completed, cancelled",
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 548
                 },
                 "date": {
-                    "type": "string"
+                    "description": "the day (bucket start)",
+                    "type": "string",
+                    "example": "2026-12-19"
                 },
                 "delivery_costs": {
                     "description": "DeliveryCosts (Biaya kirim): what delivering the orders actually cost (entered when shipping)",
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 5480000
                 },
                 "delivery_fees": {
                     "description": "DeliveryFees (Ongkir): the delivery the buyers were charged",
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 5480000
                 },
                 "discounts": {
                     "description": "Discounts (Diskon): what the store gave off: promotions, vouchers and points (the buyer's wallet is the\nbuyer's own money, not a discount)",
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 1200000
                 },
                 "first_time_buyers": {
                     "description": "FirstTimeBuyers: buyers whose first order ever was placed then",
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 20
                 },
                 "gross_profit": {
                     "description": "GrossProfit (Laba kotor): GrossSales - CostOfGoods, the margin on the goods before discounts and costs",
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 13840000
                 },
                 "gross_sales": {
                     "description": "GrossSales (Penjualan): the completed orders' goods at their selling prices, after the seller's revisions",
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 43840000
                 },
                 "net_profit": {
                     "description": "NetProfit (Laba bersih): Revenue - CostOfGoods - DeliveryCosts - PaymentFees",
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 13500000
                 },
                 "new_buyers": {
                     "description": "NewBuyers: buyer accounts created",
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 55
                 },
                 "ordering_buyers": {
                     "description": "OrderingBuyers: buyers who placed at least one order (each counted once in a period)",
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 400
                 },
                 "payment_fees": {
                     "description": "PaymentFees (Biaya pembayaran): the payment gateway's fees",
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 340000
                 },
                 "revenue": {
                     "description": "Revenue (Pendapatan): GrossSales + DeliveryFees - Discounts, what the buyers paid for the orders",
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 49320000
                 }
             }
         },
@@ -14199,7 +14376,8 @@ const docTemplate = `{
             "properties": {
                 "average_order_value": {
                     "description": "AverageOrderValue: Revenue / CompletedOrders (0 without completed orders)",
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 94846
                 },
                 "best_selling_products": {
                     "description": "BestSellingProducts: the setting's best_selling_products_count products completed in the most orders",
@@ -14209,23 +14387,36 @@ const docTemplate = `{
                     }
                 },
                 "interval": {
-                    "type": "string"
+                    "description": "day or month",
+                    "type": "string",
+                    "example": "day"
                 },
                 "period_end": {
-                    "type": "string"
+                    "description": "last day",
+                    "type": "string",
+                    "example": "2026-12-31"
                 },
                 "period_start": {
-                    "type": "string"
+                    "description": "first day",
+                    "type": "string",
+                    "example": "2026-12-01"
                 },
                 "previous": {
-                    "$ref": "#/definitions/models.StatisticFigures"
+                    "description": "the same figures for the period just before, to compare",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.StatisticFigures"
+                        }
+                    ]
                 },
                 "previous_period_end": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "2026-11-30"
                 },
                 "previous_period_start": {
                     "description": "the period of the same length just before, to compare with",
-                    "type": "string"
+                    "type": "string",
+                    "example": "2026-11-01"
                 },
                 "series": {
                     "description": "Series: every day (or month) of the period, in order, zeros where nothing happened",
@@ -14235,11 +14426,17 @@ const docTemplate = `{
                     }
                 },
                 "totals": {
-                    "$ref": "#/definitions/models.StatisticFigures"
+                    "description": "the whole period",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.StatisticFigures"
+                        }
+                    ]
                 },
                 "updated_at": {
                     "description": "UpdatedAt: when the period's statistics were last recomputed (null before the first time)",
-                    "type": "string"
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 }
             }
         },
@@ -14257,40 +14454,67 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "destination_latitude": {
-                    "type": "number"
+                    "description": "the pin",
+                    "type": "number",
+                    "example": 3.5952
                 },
                 "destination_longitude": {
-                    "type": "number"
+                    "description": "the pin",
+                    "type": "number",
+                    "example": 98.6722
                 },
                 "distance_km": {
-                    "type": "integer"
+                    "description": "road distance from the shop; delivery cost = distance_km × delivery_cost_per_km",
+                    "type": "integer",
+                    "example": 4
                 },
                 "id": {
-                    "type": "string"
+                    "description": "id (uuid v7: sorts by creation time)",
+                    "type": "string",
+                    "example": "01a28efa-0d98-7e84-b68f-9db74be11c82"
                 },
                 "label": {
-                    "type": "string"
+                    "description": "the buyer's name for it",
+                    "type": "string",
+                    "example": "Rumah"
                 },
                 "main": {
-                    "type": "boolean"
+                    "description": "chosen first at checkout",
+                    "type": "boolean",
+                    "example": true
                 },
                 "origin_latitude": {
-                    "type": "number"
+                    "description": "the shop",
+                    "type": "number",
+                    "example": 3.5897
                 },
                 "origin_longitude": {
-                    "type": "number"
+                    "description": "the shop",
+                    "type": "number",
+                    "example": 98.6739
                 },
                 "record_status": {
-                    "$ref": "#/definitions/models.RecordStatus"
+                    "description": "0 active, 1 deleted (soft deletion: deleted rows leave every list)",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.RecordStatus"
+                        }
+                    ]
                 },
                 "street_address": {
-                    "type": "string"
+                    "description": "the address",
+                    "type": "string",
+                    "example": "Jl. Gatot Subroto No. 12, Medan"
                 },
                 "street_address_note": {
-                    "type": "string"
+                    "description": "for the courier",
+                    "type": "string",
+                    "example": "Pagar hijau"
                 },
                 "user_id": {
-                    "type": "string"
+                    "description": "the buyer",
+                    "type": "string",
+                    "example": "01a28ee8-8cd6-72bc-8d03-c41e10f77564"
                 }
             }
         },
@@ -14298,79 +14522,122 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "created_at": {
-                    "type": "string"
+                    "description": "when it was created",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "created_by": {
-                    "type": "string"
+                    "description": "the seller who created it",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 },
                 "deleted_at": {
+                    "description": "when it was deleted; null while active",
                     "type": "string"
                 },
                 "deleted_by": {
+                    "description": "the seller who deleted it",
                     "type": "string"
                 },
                 "deletion_reason": {
+                    "description": "why it was deleted",
                     "type": "string"
                 },
                 "delivery_time_interval": {
-                    "type": "string"
+                    "description": "the length of one delivery window",
+                    "type": "string",
+                    "example": "2h0m0s"
                 },
                 "delivery_times": {
+                    "description": "the windows an order placed now can be delivered in (buyer endpoint)",
                     "type": "array",
                     "items": {
                         "type": "string"
                     }
                 },
                 "id": {
-                    "type": "string"
+                    "description": "id (uuid v7: sorts by creation time)",
+                    "type": "string",
+                    "example": "01a28efa-0d98-7e84-b68f-9db74be11c82"
                 },
                 "name": {
-                    "type": "string"
+                    "description": "the plan's name",
+                    "type": "string",
+                    "example": "Jadwal biasa"
                 },
                 "next_day": {
-                    "type": "boolean"
+                    "description": "the next day",
+                    "type": "boolean",
+                    "example": true
                 },
                 "next_day_window_max": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "1020"
                 },
                 "next_day_window_min": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "480"
                 },
                 "next_two_day": {
-                    "type": "boolean"
+                    "description": "the day after next",
+                    "type": "boolean",
+                    "example": false
                 },
                 "next_two_day_window_max": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "1020"
                 },
                 "next_two_day_window_min": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "480"
                 },
                 "record_status": {
-                    "$ref": "#/definitions/models.RecordStatus"
+                    "description": "0 active, 1 deleted (soft deletion: deleted rows leave every list)",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.RecordStatus"
+                        }
+                    ]
                 },
                 "same_day": {
-                    "type": "boolean"
+                    "description": "orders can be delivered the same day",
+                    "type": "boolean",
+                    "example": true
                 },
                 "same_day_window_max": {
-                    "type": "string"
+                    "description": "last same-day window start, minutes after midnight",
+                    "type": "string",
+                    "example": "1020"
                 },
                 "same_day_window_min": {
-                    "type": "string"
+                    "description": "first same-day window start, minutes after midnight",
+                    "type": "string",
+                    "example": "600"
                 },
                 "transaction_window_max": {
-                    "type": "string"
+                    "description": "orders are taken until, minutes after midnight",
+                    "type": "string",
+                    "example": "1380"
                 },
                 "transaction_window_min": {
-                    "type": "string"
+                    "description": "orders are taken from, minutes after midnight",
+                    "type": "string",
+                    "example": "0"
                 },
                 "updated_at": {
-                    "type": "string"
+                    "description": "when it last changed",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "updated_by": {
-                    "type": "string"
+                    "description": "the seller who last changed it",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 },
                 "weekday": {
-                    "type": "integer"
+                    "description": "0 Sunday … 6 Saturday",
+                    "type": "integer",
+                    "example": 1
                 }
             }
         },
@@ -14390,10 +14657,13 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "expired_at": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "ticket": {
-                    "type": "string"
+                    "description": "opens one event stream, once, within a minute",
+                    "type": "string",
+                    "example": "tk_4f1a9c0d2e"
                 }
             }
         },
@@ -14411,49 +14681,78 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "created_at": {
-                    "type": "string"
+                    "description": "when it was created",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "created_by": {
-                    "type": "string"
+                    "description": "the seller who created it",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 },
                 "deleted_at": {
+                    "description": "when it was deleted; null while active",
                     "type": "string"
                 },
                 "deleted_by": {
+                    "description": "the seller who deleted it",
                     "type": "string"
                 },
                 "description": {
-                    "type": "string"
+                    "description": "free text shown to buyers",
+                    "type": "string",
+                    "example": "Ayam broiler dipotong 8, dikemas di hari pengiriman."
                 },
                 "id": {
-                    "type": "string"
+                    "description": "id (uuid v7: sorts by creation time)",
+                    "type": "string",
+                    "example": "01a28efa-0d98-7e84-b68f-9db74be11c82"
                 },
                 "minimum_purchase": {
-                    "type": "integer"
+                    "description": "the order's eligible items must reach this, rupiah",
+                    "type": "integer",
+                    "example": 100000
                 },
                 "name": {
-                    "type": "string"
+                    "description": "the gift",
+                    "type": "string",
+                    "example": "Minyak goreng 1 L"
                 },
                 "photo": {
-                    "type": "string"
+                    "description": "photo file name; photo_url is its full URL",
+                    "type": "string",
+                    "example": "01a28efa-e856-7a4a-a63f-c09049acf039.webp"
                 },
                 "quota": {
-                    "type": "integer"
+                    "description": "orders that can get it",
+                    "type": "integer",
+                    "example": 100
                 },
                 "record_status": {
-                    "$ref": "#/definitions/models.RecordStatus"
+                    "description": "0 active, 1 deleted (soft deletion: deleted rows leave every list)",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.RecordStatus"
+                        }
+                    ]
                 },
                 "updated_at": {
-                    "type": "string"
+                    "description": "when it last changed",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "updated_by": {
-                    "type": "string"
+                    "description": "the seller who last changed it",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 },
                 "valid_from": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "2026-12-01T00:00:00Z"
                 },
                 "valid_until": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "2026-12-31T16:59:59Z"
                 }
             }
         },
@@ -14461,15 +14760,22 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "current": {
-                    "type": "string"
+                    "description": "this page's URL",
+                    "type": "string",
+                    "example": "https://api.sadia.id/v1/buyer/products?limit=10"
                 },
                 "limit": {
-                    "type": "integer"
+                    "description": "rows per page",
+                    "type": "integer",
+                    "example": 10
                 },
                 "next": {
-                    "type": "string"
+                    "description": "the next page's URL; null on the last page",
+                    "type": "string",
+                    "example": "https://api.sadia.id/v1/buyer/products?limit=10\u0026next_row_no=11"
                 },
                 "rows": {
+                    "description": "the page's rows",
                     "type": "array",
                     "items": {}
                 }
@@ -14504,39 +14810,60 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "body": {
-                    "type": "string"
+                    "description": "the text",
+                    "type": "string",
+                    "example": "Pesanan LP20261219001ABCD sudah dikirim."
                 },
                 "created_at": {
-                    "type": "string"
+                    "description": "when it was created",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "created_by": {
+                    "description": "the seller who wrote it; null for automatic ones",
                     "type": "string"
                 },
                 "id": {
-                    "type": "string"
+                    "description": "id (uuid v7: sorts by creation time)",
+                    "type": "string",
+                    "example": "01a28efa-0d98-7e84-b68f-9db74be11c82"
                 },
                 "link": {
-                    "type": "string"
+                    "description": "what the app opens, e.g. /transactions/\u003cid\u003e; null for none",
+                    "type": "string",
+                    "example": "/transactions/01a28efa-0d98-7e84-b68f-9db74be11c82"
                 },
                 "link_id": {
-                    "type": "string"
+                    "description": "the record the link opens",
+                    "type": "string",
+                    "example": "01a28efa-0d98-7e84-b68f-9db74be11c82"
                 },
                 "notification_type": {
-                    "$ref": "#/definitions/models.NotificationType"
+                    "description": "transaction, voucher, wallet, feedback or other",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.NotificationType"
+                        }
+                    ]
                 },
                 "params": {
+                    "description": "extra data for the app",
                     "type": "object",
                     "additionalProperties": {
                         "type": "string"
                     }
                 },
                 "photo": {
+                    "description": "optional picture file name",
                     "type": "string"
                 },
                 "queued_at": {
-                    "type": "string"
+                    "description": "when it was sent to the queue; null while a draft",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "read_at": {
+                    "description": "when the user opened it; null while unread",
                     "type": "string"
                 },
                 "recipient": {
@@ -14548,13 +14875,19 @@ const docTemplate = `{
                     ]
                 },
                 "sent_at": {
-                    "type": "string"
+                    "description": "when push sent it",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "subject": {
-                    "type": "string"
+                    "description": "the title",
+                    "type": "string",
+                    "example": "Pesanan dikirim"
                 },
                 "user_id": {
-                    "type": "string"
+                    "description": "who it is for",
+                    "type": "string",
+                    "example": "01a28ee8-8cd6-72bc-8d03-c41e10f77564"
                 }
             }
         },
@@ -14562,16 +14895,22 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "id": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "01a28ee8-8cd6-72bc-8d03-c41e10f77564"
                 },
                 "mobile_phone": {
-                    "type": "string"
+                    "description": "E.164",
+                    "type": "string",
+                    "example": "+6281234567890"
                 },
                 "name": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "Rina Wulandari"
                 },
                 "username": {
-                    "type": "string"
+                    "description": "unique, lowercased",
+                    "type": "string",
+                    "example": "rina"
                 }
             }
         },
@@ -14579,19 +14918,29 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "created_at": {
-                    "type": "string"
+                    "description": "when it was created",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "fid": {
-                    "type": "string"
+                    "description": "the device's Firebase installation id",
+                    "type": "string",
+                    "example": "cXk1Zr0aTz2nQ4bH9wE3Lm"
                 },
                 "id": {
-                    "type": "string"
+                    "description": "id (uuid v7: sorts by creation time)",
+                    "type": "string",
+                    "example": "01a28efa-0d98-7e84-b68f-9db74be11c82"
                 },
                 "updated_at": {
-                    "type": "string"
+                    "description": "when it last changed",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "user_id": {
-                    "type": "string"
+                    "description": "the user",
+                    "type": "string",
+                    "example": "01a28ee8-8cd6-72bc-8d03-c41e10f77564"
                 }
             }
         },
@@ -14706,16 +15055,27 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "channel_code": {
-                    "type": "string"
+                    "description": "the gateway's code for it",
+                    "type": "string",
+                    "example": "BCA_VIRTUAL_ACCOUNT"
                 },
                 "id": {
-                    "type": "string"
+                    "description": "id (uuid v7: sorts by creation time)",
+                    "type": "string",
+                    "example": "01a28efa-0d98-7e84-b68f-9db74be11c82"
                 },
                 "name": {
-                    "type": "string"
+                    "description": "shown to the buyer",
+                    "type": "string",
+                    "example": "BCA Virtual Account"
                 },
                 "payment_type": {
-                    "$ref": "#/definitions/models.PaymentType"
+                    "description": "0 a code to pay (virtual account or retail), 1 QRIS, 2 a page to open",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.PaymentType"
+                        }
+                    ]
                 }
             }
         },
@@ -14737,13 +15097,20 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "steps": {
+                    "description": "in order",
                     "type": "array",
                     "items": {
                         "type": "string"
-                    }
+                    },
+                    "example": [
+                        "Buka m-BCA",
+                        "Pilih m-Transfer \u003e BCA Virtual Account",
+                        "Masukkan nomor virtual account"
+                    ]
                 },
                 "title": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "Cara bayar dengan BCA Virtual Account"
                 }
             }
         },
@@ -14783,52 +15150,79 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "amount": {
-                    "type": "integer"
+                    "description": "rupiah; left the wallet when asked",
+                    "type": "integer",
+                    "example": 50000
                 },
                 "bank_account_holder": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "Rina Wulandari"
                 },
                 "bank_account_number": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "1234567890"
                 },
                 "bank_name": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "BCA"
                 },
                 "buyer_mobile_phone": {
-                    "type": "string"
+                    "description": "the buyer's phone, for sellers",
+                    "type": "string",
+                    "example": "+6281234567890"
                 },
                 "buyer_name": {
-                    "type": "string"
+                    "description": "the buyer's name, for sellers",
+                    "type": "string",
+                    "example": "Rina Wulandari"
                 },
                 "created_at": {
-                    "type": "string"
+                    "description": "when it was created",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "id": {
-                    "type": "string"
+                    "description": "id (uuid v7: sorts by creation time)",
+                    "type": "string",
+                    "example": "01a28efa-0d98-7e84-b68f-9db74be11c82"
                 },
                 "note": {
-                    "type": "string"
+                    "description": "the buyer's note",
+                    "type": "string",
+                    "example": ""
                 },
                 "rejection_reason": {
+                    "description": "once rejected",
                     "type": "string"
                 },
                 "reviewed_at": {
+                    "description": "when the seller approved or rejected it",
                     "type": "string"
                 },
                 "reviewed_by": {
                     "type": "string"
                 },
                 "status": {
-                    "$ref": "#/definitions/models.PayoutStatus"
+                    "description": "0 pending, 1 approved (transferred), 2 rejected",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.PayoutStatus"
+                        }
+                    ]
                 },
                 "transfer_reference": {
+                    "description": "the bank's reference, once approved",
                     "type": "string"
                 },
                 "updated_at": {
-                    "type": "string"
+                    "description": "when it last changed",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "user_id": {
-                    "type": "string"
+                    "description": "the buyer",
+                    "type": "string",
+                    "example": "01a28ee8-8cd6-72bc-8d03-c41e10f77564"
                 }
             }
         },
@@ -14900,49 +15294,77 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "bytesize": {
-                    "type": "integer"
+                    "description": "bytes",
+                    "type": "integer",
+                    "example": 48213
                 },
                 "checksum": {
-                    "type": "string"
+                    "description": "sha256 of the file",
+                    "type": "string",
+                    "example": "e3b0c44298fc1c149afbf4c8996fb924"
                 },
                 "created_at": {
-                    "type": "string"
+                    "description": "when it was created",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "created_by": {
-                    "type": "string"
+                    "description": "the seller who created it",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 },
                 "deleted_at": {
+                    "description": "when it was deleted; null while active",
                     "type": "string"
                 },
                 "deleted_by": {
+                    "description": "the seller who deleted it",
                     "type": "string"
                 },
                 "deletion_reason": {
+                    "description": "why it was deleted",
                     "type": "string"
                 },
                 "filename": {
-                    "type": "string"
+                    "description": "save this on the record",
+                    "type": "string",
+                    "example": "01a28efa-e856-7a4a-a63f-c09049acf039.webp"
                 },
                 "id": {
-                    "type": "string"
+                    "description": "id (uuid v7: sorts by creation time)",
+                    "type": "string",
+                    "example": "01a28efa-0d98-7e84-b68f-9db74be11c82"
                 },
                 "mimetype": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "image/webp"
                 },
                 "record_status": {
-                    "$ref": "#/definitions/models.RecordStatus"
+                    "description": "0 active, 1 deleted (soft deletion: deleted rows leave every list)",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.RecordStatus"
+                        }
+                    ]
                 },
                 "table_id": {
+                    "description": "the record using it, once saved",
                     "type": "string"
                 },
                 "table_name": {
-                    "type": "string"
+                    "description": "the table it is for",
+                    "type": "string",
+                    "example": "products"
                 },
                 "updated_at": {
-                    "type": "string"
+                    "description": "when it last changed",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "updated_by": {
-                    "type": "string"
+                    "description": "the seller who last changed it",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 }
             }
         },
@@ -14950,61 +15372,101 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "amount": {
-                    "type": "integer"
+                    "description": "points; negative when spent",
+                    "type": "integer",
+                    "example": 25
                 },
                 "buyer_mobile_phone": {
-                    "type": "string"
+                    "description": "the buyer's phone, for sellers",
+                    "type": "string",
+                    "example": "+6281234567890"
                 },
                 "buyer_name": {
-                    "type": "string"
+                    "description": "the buyer's name, for sellers",
+                    "type": "string",
+                    "example": "Rina Wulandari"
                 },
                 "buyer_referral_code": {
-                    "type": "string"
+                    "description": "the buyer's referral code",
+                    "type": "string",
+                    "example": "R0000001"
                 },
                 "buyer_username": {
-                    "type": "string"
+                    "description": "the buyer's username, for sellers",
+                    "type": "string",
+                    "example": "rina"
                 },
                 "created_at": {
-                    "type": "string"
+                    "description": "when it was created",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "created_by": {
-                    "type": "string"
+                    "description": "the seller who created it",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 },
                 "deleted_at": {
+                    "description": "when it was deleted; null while active",
                     "type": "string"
                 },
                 "deleted_by": {
+                    "description": "the seller who deleted it",
                     "type": "string"
                 },
                 "deletion_reason": {
+                    "description": "why it was deleted",
                     "type": "string"
                 },
                 "description": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "Poin belanja LP20261219001ABCD"
                 },
                 "id": {
-                    "type": "string"
+                    "description": "id (uuid v7: sorts by creation time)",
+                    "type": "string",
+                    "example": "01a28efa-0d98-7e84-b68f-9db74be11c82"
                 },
                 "point_type": {
-                    "$ref": "#/definitions/models.PointType"
+                    "description": "0 referral, 1 shopping, 2 spent on an order, 3 given back on cancellation",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.PointType"
+                        }
+                    ]
                 },
                 "record_status": {
-                    "$ref": "#/definitions/models.RecordStatus"
+                    "description": "0 active, 1 deleted (soft deletion: deleted rows leave every list)",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.RecordStatus"
+                        }
+                    ]
                 },
                 "transaction_id": {
-                    "type": "string"
+                    "description": "the order",
+                    "type": "string",
+                    "example": "01a28efa-0d98-7e84-b68f-9db74be11c82"
                 },
                 "transaction_reference_number": {
-                    "type": "string"
+                    "description": "the order's reference number",
+                    "type": "string",
+                    "example": "LP20261219001ABCD"
                 },
                 "updated_at": {
-                    "type": "string"
+                    "description": "when it last changed",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "updated_by": {
-                    "type": "string"
+                    "description": "the seller who last changed it",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 },
                 "user_id": {
-                    "type": "string"
+                    "description": "the buyer",
+                    "type": "string",
+                    "example": "01a28ee8-8cd6-72bc-8d03-c41e10f77564"
                 }
             }
         },
@@ -15012,40 +15474,64 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "created_at": {
-                    "type": "string"
+                    "description": "when it was created",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "created_by": {
-                    "type": "string"
+                    "description": "the seller who created it",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 },
                 "deleted_at": {
+                    "description": "when it was deleted; null while active",
                     "type": "string"
                 },
                 "deleted_by": {
+                    "description": "the seller who deleted it",
                     "type": "string"
                 },
                 "deletion_reason": {
+                    "description": "why it was deleted",
                     "type": "string"
                 },
                 "earned_points": {
-                    "type": "integer"
+                    "description": "points an order in this range earns at most",
+                    "type": "integer",
+                    "example": 50
                 },
                 "id": {
-                    "type": "string"
+                    "description": "id (uuid v7: sorts by creation time)",
+                    "type": "string",
+                    "example": "01a28efa-0d98-7e84-b68f-9db74be11c82"
                 },
                 "maximum_shopping_cost": {
-                    "type": "integer"
+                    "description": "up to this order total, rupiah; 0 no upper limit",
+                    "type": "integer",
+                    "example": 200000
                 },
                 "minimum_shopping_cost": {
-                    "type": "integer"
+                    "description": "the rule applies from this order total, rupiah",
+                    "type": "integer",
+                    "example": 50000
                 },
                 "record_status": {
-                    "$ref": "#/definitions/models.RecordStatus"
+                    "description": "0 active, 1 deleted (soft deletion: deleted rows leave every list)",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.RecordStatus"
+                        }
+                    ]
                 },
                 "updated_at": {
-                    "type": "string"
+                    "description": "when it last changed",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "updated_by": {
-                    "type": "string"
+                    "description": "the seller who last changed it",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 }
             }
         },
@@ -15053,40 +15539,64 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "created_at": {
-                    "type": "string"
+                    "description": "when it was created",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "created_by": {
-                    "type": "string"
+                    "description": "the seller who created it",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 },
                 "deleted_at": {
+                    "description": "when it was deleted; null while active",
                     "type": "string"
                 },
                 "deleted_by": {
+                    "description": "the seller who deleted it",
                     "type": "string"
                 },
                 "deletion_reason": {
+                    "description": "why it was deleted",
                     "type": "string"
                 },
                 "id": {
-                    "type": "string"
+                    "description": "id (uuid v7: sorts by creation time)",
+                    "type": "string",
+                    "example": "01a28efa-0d98-7e84-b68f-9db74be11c82"
                 },
                 "max_spendable_points": {
-                    "type": "integer"
+                    "description": "points an order in this range can spend at most",
+                    "type": "integer",
+                    "example": 100
                 },
                 "maximum_shopping_cost": {
-                    "type": "integer"
+                    "description": "up to this order total, rupiah; 0 no upper limit",
+                    "type": "integer",
+                    "example": 200000
                 },
                 "minimum_shopping_cost": {
-                    "type": "integer"
+                    "description": "the rule applies from this order total, rupiah",
+                    "type": "integer",
+                    "example": 50000
                 },
                 "record_status": {
-                    "$ref": "#/definitions/models.RecordStatus"
+                    "description": "0 active, 1 deleted (soft deletion: deleted rows leave every list)",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.RecordStatus"
+                        }
+                    ]
                 },
                 "updated_at": {
-                    "type": "string"
+                    "description": "when it last changed",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "updated_by": {
-                    "type": "string"
+                    "description": "the seller who last changed it",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 }
             }
         },
@@ -15117,44 +15627,65 @@ const docTemplate = `{
                     }
                 },
                 "category_id": {
-                    "type": "string"
+                    "description": "the category",
+                    "type": "string",
+                    "example": "01a28ee8-8cd6-72bc-8d03-c41e10f77564"
                 },
                 "category_name": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "Daging"
                 },
                 "created_at": {
-                    "type": "string"
+                    "description": "when it was created",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "created_by": {
-                    "type": "string"
+                    "description": "the seller who created it",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 },
                 "deleted_at": {
+                    "description": "when it was deleted; null while active",
                     "type": "string"
                 },
                 "deleted_by": {
+                    "description": "the seller who deleted it",
                     "type": "string"
                 },
                 "deletion_reason": {
+                    "description": "why it was deleted",
                     "type": "string"
                 },
                 "description": {
-                    "type": "string"
+                    "description": "free text shown to buyers",
+                    "type": "string",
+                    "example": "Ayam broiler dipotong 8, dikemas di hari pengiriman."
                 },
                 "hits": {
-                    "type": "integer"
+                    "description": "detail views",
+                    "type": "integer",
+                    "example": 120
                 },
                 "id": {
-                    "type": "string"
+                    "description": "id (uuid v7: sorts by creation time)",
+                    "type": "string",
+                    "example": "01a28efa-0d98-7e84-b68f-9db74be11c82"
                 },
                 "lowest_selling_price": {
-                    "type": "integer"
+                    "description": "the cheapest variant's price (\"Mulai\")",
+                    "type": "integer",
+                    "example": 19000
                 },
                 "name": {
-                    "type": "string"
+                    "description": "name",
+                    "type": "string",
+                    "example": "Ayam Potong Segar"
                 },
                 "orders_30_days": {
                     "description": "popularity: the completed orders of the last 30 days holding the product (refreshed daily, see\nProductService.RefreshPopularity)",
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 18
                 },
                 "other_products": {
                     "description": "buyer product detail only (\"Produk Serupa\"): up to 10 active, ready-stock products most similar to this one\n(product_similarities), then of its category when fewer",
@@ -15164,24 +15695,40 @@ const docTemplate = `{
                     }
                 },
                 "photo": {
-                    "type": "string"
+                    "description": "photo file name; photo_url is its full URL",
+                    "type": "string",
+                    "example": "01a28efa-e856-7a4a-a63f-c09049acf039.webp"
                 },
                 "pinned": {
-                    "type": "boolean"
+                    "description": "shown first in lists",
+                    "type": "boolean",
+                    "example": false
                 },
                 "ready_stock": {
-                    "type": "boolean"
+                    "description": "can be ordered now; out-of-stock products are hidden from buyers",
+                    "type": "boolean",
+                    "example": true
                 },
                 "record_status": {
-                    "$ref": "#/definitions/models.RecordStatus"
+                    "description": "0 active, 1 deleted (soft deletion: deleted rows leave every list)",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.RecordStatus"
+                        }
+                    ]
                 },
                 "updated_at": {
-                    "type": "string"
+                    "description": "when it last changed",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "updated_by": {
-                    "type": "string"
+                    "description": "the seller who last changed it",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 },
                 "variants": {
+                    "description": "the units it is sold in",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/models.ProductVariant"
@@ -15193,40 +15740,64 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "created_at": {
-                    "type": "string"
+                    "description": "when it was created",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "created_by": {
-                    "type": "string"
+                    "description": "the seller who created it",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 },
                 "deleted_at": {
+                    "description": "when it was deleted; null while active",
                     "type": "string"
                 },
                 "deleted_by": {
+                    "description": "the seller who deleted it",
                     "type": "string"
                 },
                 "deletion_reason": {
+                    "description": "why it was deleted",
                     "type": "string"
                 },
                 "description": {
-                    "type": "string"
+                    "description": "free text shown to buyers",
+                    "type": "string",
+                    "example": "Ayam broiler dipotong 8, dikemas di hari pengiriman."
                 },
                 "id": {
-                    "type": "string"
+                    "description": "id (uuid v7: sorts by creation time)",
+                    "type": "string",
+                    "example": "01a28efa-0d98-7e84-b68f-9db74be11c82"
                 },
                 "name": {
-                    "type": "string"
+                    "description": "name",
+                    "type": "string",
+                    "example": "Ayam Potong Segar"
                 },
                 "photo": {
-                    "type": "string"
+                    "description": "photo file name; photo_url is its full URL",
+                    "type": "string",
+                    "example": "01a28efa-e856-7a4a-a63f-c09049acf039.webp"
                 },
                 "record_status": {
-                    "$ref": "#/definitions/models.RecordStatus"
+                    "description": "0 active, 1 deleted (soft deletion: deleted rows leave every list)",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.RecordStatus"
+                        }
+                    ]
                 },
                 "updated_at": {
-                    "type": "string"
+                    "description": "when it last changed",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "updated_by": {
-                    "type": "string"
+                    "description": "the seller who last changed it",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 }
             }
         },
@@ -15234,6 +15805,7 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "rows": {
+                    "description": "the page's rows",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/models.Product"
@@ -15245,23 +15817,34 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "cost_of_goods": {
-                    "type": "integer"
+                    "description": "cost price of what was sold, rupiah",
+                    "type": "integer",
+                    "example": 30000000
                 },
                 "orders": {
                     "description": "Orders: completed orders holding the product",
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 18
                 },
                 "product_id": {
-                    "type": "string"
+                    "description": "the product",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 },
                 "product_name": {
-                    "type": "string"
+                    "description": "the product's name, copied",
+                    "type": "string",
+                    "example": "Ayam Potong Segar"
                 },
                 "quantity": {
-                    "type": "integer"
+                    "description": "units sold",
+                    "type": "integer",
+                    "example": 36
                 },
                 "sales": {
-                    "type": "integer"
+                    "description": "rupiah",
+                    "type": "integer",
+                    "example": 360000
                 }
             }
         },
@@ -15269,82 +15852,137 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "cost_price": {
-                    "type": "integer"
+                    "description": "what the shop pays per unit, rupiah (sellers only: hidden from buyers)",
+                    "type": "integer",
+                    "example": 30000
                 },
                 "created_at": {
-                    "type": "string"
+                    "description": "when it was created",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "created_by": {
-                    "type": "string"
+                    "description": "the seller who created it",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 },
                 "deleted_at": {
+                    "description": "when it was deleted; null while active",
                     "type": "string"
                 },
                 "deleted_by": {
+                    "description": "the seller who deleted it",
                     "type": "string"
                 },
                 "deletion_reason": {
+                    "description": "why it was deleted",
                     "type": "string"
                 },
                 "description": {
-                    "type": "string"
+                    "description": "free text shown to buyers",
+                    "type": "string",
+                    "example": "Ayam broiler dipotong 8, dikemas di hari pengiriman."
                 },
                 "discount_amount": {
-                    "type": "integer"
+                    "description": "rupiah off each unit",
+                    "type": "integer",
+                    "example": 4000
                 },
                 "discount_minimum_quantity": {
-                    "type": "integer"
+                    "description": "the discount applies from this many units",
+                    "type": "integer",
+                    "example": 1
                 },
                 "discount_rate": {
-                    "type": "integer"
+                    "description": "percent off, with discount_type 1",
+                    "type": "integer",
+                    "example": 10
                 },
                 "discount_type": {
-                    "$ref": "#/definitions/models.DiscountType"
+                    "description": "0 fixed amount, 1 percentage",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.DiscountType"
+                        }
+                    ]
                 },
                 "discount_type_name": {
-                    "type": "string"
+                    "description": "discount_type as text",
+                    "type": "string",
+                    "example": "percentage"
                 },
                 "id": {
-                    "type": "string"
+                    "description": "id (uuid v7: sorts by creation time)",
+                    "type": "string",
+                    "example": "01a28efa-0d98-7e84-b68f-9db74be11c82"
                 },
                 "product_category_id": {
-                    "type": "string"
+                    "description": "the product's category",
+                    "type": "string",
+                    "example": "01a28ee8-8cd6-72bc-8d03-c41e10f77564"
                 },
                 "product_category_name": {
-                    "type": "string"
+                    "description": "the category's name, copied",
+                    "type": "string",
+                    "example": "Daging"
                 },
                 "product_id": {
-                    "type": "string"
+                    "description": "the product",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 },
                 "product_name": {
-                    "type": "string"
+                    "description": "the product's name, copied",
+                    "type": "string",
+                    "example": "Ayam Potong Segar"
                 },
                 "product_photo": {
-                    "type": "string"
+                    "description": "the product's photo file name, copied (product_photo_url is its URL)",
+                    "type": "string",
+                    "example": "01a28efa-e856-7a4a-a63f-c09049acf039.webp"
                 },
                 "product_ready_stock": {
-                    "type": "boolean"
+                    "description": "whether the product can be ordered now",
+                    "type": "boolean",
+                    "example": true
                 },
                 "record_status": {
-                    "$ref": "#/definitions/models.RecordStatus"
+                    "description": "0 active, 1 deleted (soft deletion: deleted rows leave every list)",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.RecordStatus"
+                        }
+                    ]
                 },
                 "sale_price": {
-                    "type": "integer"
+                    "description": "price per unit after the variant's discount, rupiah",
+                    "type": "integer",
+                    "example": 36000
                 },
                 "selling_price": {
-                    "type": "integer"
+                    "description": "price per unit before discounts, rupiah",
+                    "type": "integer",
+                    "example": 40000
                 },
                 "stock_unit": {
-                    "type": "string"
+                    "description": "the unit a variant is sold in",
+                    "type": "string",
+                    "example": "1 kg"
                 },
                 "updated_at": {
-                    "type": "string"
+                    "description": "when it last changed",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "updated_by": {
-                    "type": "string"
+                    "description": "the seller who last changed it",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 },
                 "weight_in_grams": {
-                    "type": "integer"
+                    "description": "for delivery",
+                    "type": "integer",
+                    "example": 1000
                 }
             }
         },
@@ -15352,40 +15990,59 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "code": {
+                    "description": "promotion code: what the buyer types; null for a product promotion",
                     "type": "string"
                 },
                 "created_at": {
-                    "type": "string"
+                    "description": "when it was created",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "created_by": {
-                    "type": "string"
+                    "description": "the seller who created it",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 },
                 "deleted_at": {
+                    "description": "when it was deleted; null while active",
                     "type": "string"
                 },
                 "deleted_by": {
+                    "description": "the seller who deleted it",
                     "type": "string"
                 },
                 "deleted_code": {
+                    "description": "the code it had before deletion (the code is freed for reuse)",
                     "type": "string"
                 },
                 "deletion_reason": {
+                    "description": "why it was deleted",
                     "type": "string"
                 },
                 "description": {
-                    "type": "string"
+                    "description": "free text shown to buyers",
+                    "type": "string",
+                    "example": "Ayam broiler dipotong 8, dikemas di hari pengiriman."
                 },
                 "discount": {
-                    "type": "integer"
+                    "description": "promotion code: rupiah off the order",
+                    "type": "integer",
+                    "example": 0
                 },
                 "effective_end_date": {
-                    "type": "string"
+                    "description": "last moment it applies",
+                    "type": "string",
+                    "example": "2026-12-31T16:59:59Z"
                 },
                 "effective_start_date": {
-                    "type": "string"
+                    "description": "first moment it applies",
+                    "type": "string",
+                    "example": "2026-12-01T00:00:00Z"
                 },
                 "id": {
-                    "type": "string"
+                    "description": "id (uuid v7: sorts by creation time)",
+                    "type": "string",
+                    "example": "01a28efa-0d98-7e84-b68f-9db74be11c82"
                 },
                 "items": {
                     "description": "a product promotion's items, filled in by the endpoints that show them; not stored here",
@@ -15395,25 +16052,44 @@ const docTemplate = `{
                     }
                 },
                 "name": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "Promo Ayam Akhir Pekan"
                 },
                 "promotion_type": {
-                    "$ref": "#/definitions/models.PromotionType"
+                    "description": "0 promotion code, 1 product promotion",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.PromotionType"
+                        }
+                    ]
                 },
                 "quota_per_buyer": {
-                    "type": "integer"
+                    "description": "uses per buyer",
+                    "type": "integer",
+                    "example": 1
                 },
                 "record_status": {
-                    "$ref": "#/definitions/models.RecordStatus"
+                    "description": "0 active, 1 deleted (soft deletion: deleted rows leave every list)",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.RecordStatus"
+                        }
+                    ]
                 },
                 "updated_at": {
-                    "type": "string"
+                    "description": "when it last changed",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "updated_by": {
-                    "type": "string"
+                    "description": "the seller who last changed it",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 },
                 "usages": {
-                    "type": "integer"
+                    "description": "how many times the signed-in buyer used it (buyer endpoints)",
+                    "type": "integer",
+                    "example": 0
                 }
             }
         },
@@ -15422,106 +16098,174 @@ const docTemplate = `{
             "properties": {
                 "bought": {
                     "description": "buyer endpoints only: the buyer already bought it in an order, so it is not at the promo price for them again",
-                    "type": "boolean"
+                    "type": "boolean",
+                    "example": false
                 },
                 "created_at": {
-                    "type": "string"
+                    "description": "when it was created",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "created_by": {
-                    "type": "string"
+                    "description": "the seller who created it",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 },
                 "deleted_at": {
+                    "description": "when it was deleted; null while active",
                     "type": "string"
                 },
                 "deleted_by": {
+                    "description": "the seller who deleted it",
                     "type": "string"
                 },
                 "deletion_reason": {
+                    "description": "why it was deleted",
                     "type": "string"
                 },
                 "description": {
-                    "type": "string"
+                    "type": "string",
+                    "example": ""
                 },
                 "discount_amount": {
-                    "type": "integer"
+                    "description": "rupiah off each unit",
+                    "type": "integer",
+                    "example": 4000
                 },
                 "discount_minimum_quantity": {
-                    "type": "integer"
+                    "description": "the discount applies from this many units",
+                    "type": "integer",
+                    "example": 1
                 },
                 "discount_rate": {
-                    "type": "integer"
+                    "description": "percent off, with discount_type 1",
+                    "type": "integer",
+                    "example": 10
                 },
                 "discount_type": {
-                    "$ref": "#/definitions/models.DiscountType"
+                    "description": "0 fixed amount, 1 percentage",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.DiscountType"
+                        }
+                    ]
                 },
                 "effective_end_date": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "2026-12-21T16:59:59Z"
                 },
                 "effective_start_date": {
-                    "type": "string"
+                    "description": "copied from the promotion",
+                    "type": "string",
+                    "example": "2026-12-20T00:00:00Z"
                 },
                 "id": {
-                    "type": "string"
+                    "description": "id (uuid v7: sorts by creation time)",
+                    "type": "string",
+                    "example": "01a28efa-0d98-7e84-b68f-9db74be11c82"
                 },
                 "max_quantity_per_buyer": {
-                    "type": "integer"
+                    "description": "units one buyer can order",
+                    "type": "integer",
+                    "example": 2
                 },
                 "product_category_id": {
-                    "type": "string"
+                    "description": "the product's category",
+                    "type": "string",
+                    "example": "01a28ee8-8cd6-72bc-8d03-c41e10f77564"
                 },
                 "product_category_name": {
-                    "type": "string"
+                    "description": "the category's name, copied",
+                    "type": "string",
+                    "example": "Daging"
                 },
                 "product_id": {
-                    "type": "string"
+                    "description": "the product",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 },
                 "product_name": {
-                    "type": "string"
+                    "description": "the product's name, copied",
+                    "type": "string",
+                    "example": "Ayam Potong Segar"
                 },
                 "product_photo": {
-                    "type": "string"
+                    "description": "the product's photo file name, copied (product_photo_url is its URL)",
+                    "type": "string",
+                    "example": "01a28efa-e856-7a4a-a63f-c09049acf039.webp"
                 },
                 "product_ready_stock": {
-                    "type": "boolean"
+                    "description": "whether the product can be ordered now",
+                    "type": "boolean",
+                    "example": true
                 },
                 "product_variant_id": {
-                    "type": "string"
+                    "description": "the variant",
+                    "type": "string",
+                    "example": "01a28efa-0d98-7e84-b68f-9db74be11c82"
                 },
                 "promo_price": {
-                    "type": "integer"
+                    "description": "sale_price − promotion_discount, rupiah",
+                    "type": "integer",
+                    "example": 32000
                 },
                 "promotion_discount": {
-                    "type": "integer"
+                    "description": "rupiah off each unit",
+                    "type": "integer",
+                    "example": 4000
                 },
                 "promotion_id": {
-                    "type": "string"
+                    "description": "the promotion",
+                    "type": "string",
+                    "example": "01a28ee8-8cd6-72bc-8d03-c41e10f77564"
                 },
                 "record_status": {
-                    "$ref": "#/definitions/models.RecordStatus"
+                    "description": "0 active, 1 deleted (soft deletion: deleted rows leave every list)",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.RecordStatus"
+                        }
+                    ]
                 },
                 "sale_price": {
-                    "type": "integer"
+                    "description": "price per unit after the variant's discount, rupiah",
+                    "type": "integer",
+                    "example": 36000
                 },
                 "selling_price": {
-                    "type": "integer"
+                    "description": "price per unit before discounts, rupiah",
+                    "type": "integer",
+                    "example": 40000
                 },
                 "sold_quantity": {
-                    "type": "integer"
+                    "description": "units sold so far",
+                    "type": "integer",
+                    "example": 12
                 },
                 "stock_unit": {
-                    "type": "string"
+                    "description": "the unit a variant is sold in",
+                    "type": "string",
+                    "example": "1 kg"
                 },
                 "total_quantity": {
-                    "type": "integer"
+                    "description": "units on offer",
+                    "type": "integer",
+                    "example": 100
                 },
                 "updated_at": {
-                    "type": "string"
+                    "description": "when it last changed",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "updated_by": {
-                    "type": "string"
+                    "description": "the seller who last changed it",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 },
                 "weight_in_grams": {
-                    "type": "integer"
+                    "description": "for delivery",
+                    "type": "integer",
+                    "example": 1000
                 }
             }
         },
@@ -15551,61 +16295,89 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "created_at": {
-                    "type": "string"
+                    "description": "when it was created",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "created_by": {
-                    "type": "string"
+                    "description": "the seller who created it",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 },
                 "deleted_at": {
+                    "description": "when it was deleted; null while active",
                     "type": "string"
                 },
                 "deleted_by": {
+                    "description": "the seller who deleted it",
                     "type": "string"
                 },
                 "deleted_name": {
+                    "description": "its name before deletion (the name is freed)",
                     "type": "string"
                 },
                 "deletion_reason": {
+                    "description": "why it was deleted",
                     "type": "string"
                 },
                 "description": {
-                    "type": "string"
+                    "description": "free text shown to buyers",
+                    "type": "string",
+                    "example": "Ayam broiler dipotong 8, dikemas di hari pengiriman."
                 },
                 "facebook_link": {
-                    "type": "string"
+                    "type": "string",
+                    "example": ""
                 },
                 "guides": {
+                    "description": "its steps (detail)",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/models.RecipeGuide"
                     }
                 },
                 "id": {
-                    "type": "string"
+                    "description": "id (uuid v7: sorts by creation time)",
+                    "type": "string",
+                    "example": "01a28efa-0d98-7e84-b68f-9db74be11c82"
                 },
                 "instagram_link": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "https://www.instagram.com/p/xyz"
                 },
                 "items": {
+                    "description": "its ingredients (detail)",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/models.RecipeItem"
                     }
                 },
                 "name": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "Sop Ayam Kampung"
                 },
                 "photo": {
-                    "type": "string"
+                    "description": "photo file name; photo_url is its full URL",
+                    "type": "string",
+                    "example": "01a28efa-e856-7a4a-a63f-c09049acf039.webp"
                 },
                 "record_status": {
-                    "$ref": "#/definitions/models.RecordStatus"
+                    "description": "0 active, 1 deleted (soft deletion: deleted rows leave every list)",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.RecordStatus"
+                        }
+                    ]
                 },
                 "updated_at": {
-                    "type": "string"
+                    "description": "when it last changed",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "updated_by": {
-                    "type": "string"
+                    "description": "the seller who last changed it",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 }
             }
         },
@@ -15613,37 +16385,59 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "created_at": {
-                    "type": "string"
+                    "description": "when it was created",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "created_by": {
-                    "type": "string"
+                    "description": "the seller who created it",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 },
                 "deleted_at": {
+                    "description": "when it was deleted; null while active",
                     "type": "string"
                 },
                 "deleted_by": {
+                    "description": "the seller who deleted it",
                     "type": "string"
                 },
                 "deletion_reason": {
+                    "description": "why it was deleted",
                     "type": "string"
                 },
                 "id": {
-                    "type": "string"
+                    "description": "id (uuid v7: sorts by creation time)",
+                    "type": "string",
+                    "example": "01a28efa-0d98-7e84-b68f-9db74be11c82"
                 },
                 "instruction": {
-                    "type": "string"
+                    "description": "one step",
+                    "type": "string",
+                    "example": "Rebus ayam hingga empuk."
                 },
                 "recipe_id": {
-                    "type": "string"
+                    "description": "the recipe",
+                    "type": "string",
+                    "example": "01a28ee8-8cd6-72bc-8d03-c41e10f77564"
                 },
                 "record_status": {
-                    "$ref": "#/definitions/models.RecordStatus"
+                    "description": "0 active, 1 deleted (soft deletion: deleted rows leave every list)",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.RecordStatus"
+                        }
+                    ]
                 },
                 "updated_at": {
-                    "type": "string"
+                    "description": "when it last changed",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "updated_by": {
-                    "type": "string"
+                    "description": "the seller who last changed it",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 }
             }
         },
@@ -15651,58 +16445,93 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "created_at": {
-                    "type": "string"
+                    "description": "when it was created",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "created_by": {
-                    "type": "string"
+                    "description": "the seller who created it",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 },
                 "deleted_at": {
+                    "description": "when it was deleted; null while active",
                     "type": "string"
                 },
                 "deleted_by": {
+                    "description": "the seller who deleted it",
                     "type": "string"
                 },
                 "deletion_reason": {
+                    "description": "why it was deleted",
                     "type": "string"
                 },
                 "id": {
-                    "type": "string"
+                    "description": "id (uuid v7: sorts by creation time)",
+                    "type": "string",
+                    "example": "01a28efa-0d98-7e84-b68f-9db74be11c82"
                 },
                 "note": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "Potong dadu"
                 },
                 "product_id": {
-                    "type": "string"
+                    "description": "the product",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 },
                 "product_name": {
-                    "type": "string"
+                    "description": "the product's name, copied",
+                    "type": "string",
+                    "example": "Ayam Potong Segar"
                 },
                 "product_photo": {
-                    "type": "string"
+                    "description": "the product's photo file name, copied (product_photo_url is its URL)",
+                    "type": "string",
+                    "example": "01a28efa-e856-7a4a-a63f-c09049acf039.webp"
                 },
                 "product_ready_stock": {
-                    "type": "boolean"
+                    "description": "whether the product can be ordered now",
+                    "type": "boolean",
+                    "example": true
                 },
                 "product_variant_id": {
-                    "type": "string"
+                    "description": "the variant",
+                    "type": "string",
+                    "example": "01a28efa-0d98-7e84-b68f-9db74be11c82"
                 },
                 "product_variant_stock_unit": {
-                    "type": "string"
+                    "description": "the variant's unit",
+                    "type": "string",
+                    "example": "1 kg"
                 },
                 "quantity": {
-                    "type": "integer"
+                    "description": "units",
+                    "type": "integer",
+                    "example": 2
                 },
                 "recipe_id": {
-                    "type": "string"
+                    "description": "the recipe",
+                    "type": "string",
+                    "example": "01a28ee8-8cd6-72bc-8d03-c41e10f77564"
                 },
                 "record_status": {
-                    "$ref": "#/definitions/models.RecordStatus"
+                    "description": "0 active, 1 deleted (soft deletion: deleted rows leave every list)",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.RecordStatus"
+                        }
+                    ]
                 },
                 "updated_at": {
-                    "type": "string"
+                    "description": "when it last changed",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "updated_by": {
-                    "type": "string"
+                    "description": "the seller who last changed it",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 }
             }
         },
@@ -15722,16 +16551,24 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "id": {
-                    "type": "string"
+                    "description": "id (uuid v7: sorts by creation time)",
+                    "type": "string",
+                    "example": "01a28efa-0d98-7e84-b68f-9db74be11c82"
                 },
                 "keyword": {
-                    "type": "string"
+                    "description": "the search, normalized",
+                    "type": "string",
+                    "example": "bayam"
                 },
                 "last_searched_at": {
-                    "type": "string"
+                    "description": "last time",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "searches": {
-                    "type": "integer"
+                    "description": "how many times",
+                    "type": "integer",
+                    "example": 3
                 }
             }
         },
@@ -15739,6 +16576,7 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "rows": {
+                    "description": "the page's rows",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/models.SearchHistory"
@@ -15750,19 +16588,29 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "first_searched_at": {
-                    "type": "string"
+                    "description": "first time",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "id": {
-                    "type": "string"
+                    "description": "id (uuid v7: sorts by creation time)",
+                    "type": "string",
+                    "example": "01a28efa-0d98-7e84-b68f-9db74be11c82"
                 },
                 "keyword": {
-                    "type": "string"
+                    "description": "the search, normalized",
+                    "type": "string",
+                    "example": "bayam"
                 },
                 "last_searched_at": {
-                    "type": "string"
+                    "description": "last time",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "searches": {
-                    "type": "integer"
+                    "description": "how many times",
+                    "type": "integer",
+                    "example": 3
                 }
             }
         },
@@ -15770,25 +16618,40 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "created_at": {
-                    "type": "string"
+                    "description": "when it was created",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "created_by": {
-                    "type": "string"
+                    "description": "the seller who created it",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 },
                 "id": {
-                    "type": "string"
+                    "description": "id (uuid v7: sorts by creation time)",
+                    "type": "string",
+                    "example": "01a28efa-0d98-7e84-b68f-9db74be11c82"
                 },
                 "updated_at": {
-                    "type": "string"
+                    "description": "when it last changed",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "updated_by": {
-                    "type": "string"
+                    "description": "the seller who last changed it",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 },
                 "words": {
+                    "description": "words searched as each other",
                     "type": "array",
                     "items": {
                         "type": "string"
-                    }
+                    },
+                    "example": [
+                        "kol",
+                        "kubis"
+                    ]
                 }
             }
         },
@@ -15831,119 +16694,172 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "bank_account_holder": {
-                    "type": "string"
+                    "description": "the shop's bank account, shown for transfers",
+                    "type": "string",
+                    "example": "Laukpauk"
                 },
                 "bank_account_number": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "1234567890"
                 },
                 "banner_default_photo": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "banner-default.png"
                 },
                 "best_selling_products_count": {
                     "description": "BestSellingProductsCount: how many best-selling products the seller dashboard lists (1 to 50)",
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 10
                 },
                 "buyer_default_photo": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "buyer-default.png"
                 },
                 "deleted_mobile_phone_block_in_days": {
-                    "type": "integer"
+                    "description": "a deleted account's number can't sign up again for this many days",
+                    "type": "integer",
+                    "example": 30
                 },
                 "delivery_cost_per_km": {
-                    "type": "integer"
+                    "description": "delivery cost = distance_km × this, rupiah",
+                    "type": "integer",
+                    "example": 2500
                 },
                 "delivery_max_distance_km": {
-                    "type": "integer"
+                    "description": "addresses farther away are refused",
+                    "type": "integer",
+                    "example": 15
                 },
                 "delivery_origin_latitude": {
-                    "type": "number"
+                    "description": "the shop",
+                    "type": "number",
+                    "example": 3.5897
                 },
                 "delivery_origin_longitude": {
-                    "type": "number"
+                    "description": "the shop",
+                    "type": "number",
+                    "example": 98.6739
                 },
                 "gift_enabled": {
                     "description": "GiftEnabled: a cart reaching a gift's minimum purchase gets the gift, which goes with the order",
-                    "type": "boolean"
+                    "type": "boolean",
+                    "example": true
                 },
                 "maximum_delivery_time": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "24h0m0s"
                 },
                 "messaging_channel": {
                     "description": "MessagingChannel is env MESSAGING_CHANNEL (whatsapp or telegram), answered with the setting, never stored",
-                    "type": "string"
+                    "type": "string",
+                    "example": "whatsapp"
                 },
                 "minimum_payout_amount": {
-                    "type": "integer"
+                    "description": "rupiah",
+                    "type": "integer",
+                    "example": 50000
                 },
                 "otp_required_for_login": {
-                    "type": "boolean"
+                    "description": "sign-in needs a code after the password",
+                    "type": "boolean",
+                    "example": false
                 },
                 "payment_terms": {
-                    "type": "string"
+                    "description": "how long an order waits for payment",
+                    "type": "string",
+                    "example": "1h0m0s"
                 },
                 "points_accumulation_window_in_days": {
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 30
                 },
                 "privacy_policy_url": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "https://laukpauk.id/privasi"
                 },
                 "product_category_default_photo": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "product-category-default.png"
                 },
                 "product_default_photo": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "product-default.png"
                 },
                 "recipe_default_photo": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "recipe-default.png"
                 },
                 "referee_points": {
-                    "type": "integer"
+                    "description": "points a new buyer gets with a referral code, after the first completed order",
+                    "type": "integer",
+                    "example": 20
                 },
                 "referral_points_enabled": {
-                    "type": "boolean"
+                    "description": "referral points are on",
+                    "type": "boolean",
+                    "example": true
                 },
                 "referral_points_minimum_shopping_cost": {
-                    "type": "integer"
+                    "description": "the first order must reach this, rupiah",
+                    "type": "integer",
+                    "example": 50000
                 },
                 "referrer_points_amount": {
-                    "type": "integer"
+                    "description": "points the inviting buyer gets",
+                    "type": "integer",
+                    "example": 20
                 },
                 "referrer_points_slots": {
+                    "description": "how the points split over orders",
                     "type": "array",
                     "items": {
                         "type": "integer"
                     }
                 },
                 "seller_default_photo": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "seller-default.png"
                 },
                 "telegram_phone_number": {
                     "description": "TelegramPhoneNumber: the store's Telegram number for \"Hubungi Kami\" in Telegram mode (E.164, or empty)",
-                    "type": "string"
+                    "type": "string",
+                    "example": ""
                 },
                 "transaction_auto_cancellation_enabled": {
-                    "type": "boolean"
+                    "description": "unpaid orders are cancelled after payment_terms",
+                    "type": "boolean",
+                    "example": true
                 },
                 "transaction_auto_cancellation_window_max": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "0"
                 },
                 "transaction_auto_cancellation_window_min": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "0"
                 },
                 "vacation_end_date": {
+                    "description": "when it opens again",
                     "type": "string"
                 },
                 "vacation_mode": {
-                    "type": "boolean"
+                    "description": "the shop is closed: no orders",
+                    "type": "boolean",
+                    "example": false
                 },
                 "voucher_default_photo": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "voucher-default.png"
                 },
                 "voucher_enabled": {
-                    "type": "boolean"
+                    "description": "vouchers are on",
+                    "type": "boolean",
+                    "example": true
                 },
                 "whatsapp_phone_number": {
-                    "type": "string"
+                    "description": "where users send their codes",
+                    "type": "string",
+                    "example": "+6281100000000"
                 }
             }
         },
@@ -15976,7 +16892,12 @@ const docTemplate = `{
                     "example": "eyJhbGciOiJSUzI1NiIs..."
                 },
                 "user": {
-                    "$ref": "#/definitions/models.User"
+                    "description": "the signed-in user",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.User"
+                        }
+                    ]
                 }
             }
         },
@@ -16014,62 +16935,79 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "cancelled_orders": {
-                    "type": "integer"
+                    "description": "orders cancelled",
+                    "type": "integer",
+                    "example": 22
                 },
                 "completed_orders": {
-                    "type": "integer"
+                    "description": "orders completed",
+                    "type": "integer",
+                    "example": 520
                 },
                 "cost_of_goods": {
                     "description": "CostOfGoods (Modal): the goods' cost prices (Harga modal) times the quantities sold",
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 30000000
                 },
                 "created_orders": {
                     "description": "CreatedOrders: orders placed; CompletedOrders and CancelledOrders: orders completed, cancelled",
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 548
                 },
                 "delivery_costs": {
                     "description": "DeliveryCosts (Biaya kirim): what delivering the orders actually cost (entered when shipping)",
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 5480000
                 },
                 "delivery_fees": {
                     "description": "DeliveryFees (Ongkir): the delivery the buyers were charged",
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 5480000
                 },
                 "discounts": {
                     "description": "Discounts (Diskon): what the store gave off: promotions, vouchers and points (the buyer's wallet is the\nbuyer's own money, not a discount)",
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 1200000
                 },
                 "first_time_buyers": {
                     "description": "FirstTimeBuyers: buyers whose first order ever was placed then",
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 20
                 },
                 "gross_profit": {
                     "description": "GrossProfit (Laba kotor): GrossSales - CostOfGoods, the margin on the goods before discounts and costs",
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 13840000
                 },
                 "gross_sales": {
                     "description": "GrossSales (Penjualan): the completed orders' goods at their selling prices, after the seller's revisions",
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 43840000
                 },
                 "net_profit": {
                     "description": "NetProfit (Laba bersih): Revenue - CostOfGoods - DeliveryCosts - PaymentFees",
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 13500000
                 },
                 "new_buyers": {
                     "description": "NewBuyers: buyer accounts created",
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 55
                 },
                 "ordering_buyers": {
                     "description": "OrderingBuyers: buyers who placed at least one order (each counted once in a period)",
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 400
                 },
                 "payment_fees": {
                     "description": "PaymentFees (Biaya pembayaran): the payment gateway's fees",
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 340000
                 },
                 "revenue": {
                     "description": "Revenue (Pendapatan): GrossSales + DeliveryFees - Discounts, what the buyers paid for the orders",
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 49320000
                 }
             }
         },
@@ -16077,13 +17015,17 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "buyer_note": {
-                    "type": "string"
+                    "description": "for the shop",
+                    "type": "string",
+                    "example": "Tolong telepon dulu"
                 },
                 "cancellation_reason": {
                     "type": "string"
                 },
                 "cancellation_refund": {
-                    "type": "integer"
+                    "description": "rupiah back to the wallet on cancellation",
+                    "type": "integer",
+                    "example": 0
                 },
                 "cancellation_requested_at": {
                     "type": "string"
@@ -16092,58 +17034,86 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "cancelled_by": {
+                    "description": "null when cancelled automatically",
                     "type": "string"
                 },
                 "cart_id": {
-                    "type": "string"
+                    "description": "the cart it came from",
+                    "type": "string",
+                    "example": "01a28ee8-8cd6-72bc-8d03-c41e10f77564"
                 },
                 "complaint": {
+                    "description": "the buyer's complaint on receiving",
                     "type": "string"
                 },
                 "completed_at": {
                     "type": "string"
                 },
                 "completed_by": {
+                    "description": "null when completed automatically",
                     "type": "string"
                 },
                 "created_at": {
-                    "type": "string"
+                    "description": "when it was created",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "delivery_actual_cost": {
-                    "type": "integer"
+                    "description": "what delivery really cost (set when shipped)",
+                    "type": "integer",
+                    "example": 10000
                 },
                 "delivery_address_id": {
-                    "type": "string"
+                    "description": "the address chosen",
+                    "type": "string",
+                    "example": "01a28ee8-8cd6-72bc-8d03-c41e10f77564"
                 },
                 "delivery_datetime": {
-                    "type": "string"
+                    "description": "the chosen delivery window's start",
+                    "type": "string",
+                    "example": "2026-12-20T03:00:00Z"
                 },
                 "delivery_destination_latitude": {
-                    "type": "number"
+                    "description": "copied from the address",
+                    "type": "number",
+                    "example": 3.5952
                 },
                 "delivery_destination_longitude": {
-                    "type": "number"
+                    "type": "number",
+                    "example": 98.6722
                 },
                 "delivery_distance_km": {
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 4
                 },
                 "delivery_estimated_cost": {
-                    "type": "integer"
+                    "description": "distance_km × delivery_cost_per_km, rupiah",
+                    "type": "integer",
+                    "example": 10000
                 },
                 "delivery_instruction": {
-                    "type": "string"
+                    "description": "for the courier",
+                    "type": "string",
+                    "example": ""
                 },
                 "delivery_street_address": {
-                    "type": "string"
+                    "description": "copied: later address edits don't change it",
+                    "type": "string",
+                    "example": "Jl. Gatot Subroto No. 12, Medan"
                 },
                 "delivery_street_address_note": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "Pagar hijau"
                 },
                 "discounted_delivery_estimated_cost": {
-                    "type": "integer"
+                    "description": "after a delivery voucher",
+                    "type": "integer",
+                    "example": 10000
                 },
                 "discounted_shopping_cost": {
-                    "type": "integer"
+                    "description": "shopping_cost after discounts",
+                    "type": "integer",
+                    "example": 80000
                 },
                 "gift_description": {
                     "type": "string"
@@ -16159,40 +17129,55 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "id": {
-                    "type": "string"
+                    "description": "id (uuid v7: sorts by creation time)",
+                    "type": "string",
+                    "example": "01a28efa-0d98-7e84-b68f-9db74be11c82"
                 },
                 "items": {
+                    "description": "its lines",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/models.TransactionItem"
                     }
                 },
                 "paid_at": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "parent_id": {
+                    "description": "the order it was reordered from",
                     "type": "string"
                 },
                 "payment_amount": {
-                    "type": "integer"
+                    "description": "what the buyer pays, rupiah",
+                    "type": "integer",
+                    "example": 90000
                 },
                 "payment_channel_id": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "01a28ee8-8cd6-72bc-8d03-c41e10f77564"
                 },
                 "payment_channel_name": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "BCA Virtual Account"
                 },
                 "payment_code": {
-                    "type": "string"
+                    "description": "the virtual account number, retail code or QRIS string",
+                    "type": "string",
+                    "example": "8808123456789012"
                 },
                 "payment_due_date": {
-                    "type": "string"
+                    "description": "unpaid after this, the order is cancelled",
+                    "type": "string",
+                    "example": "2026-12-19T04:15:00Z"
                 },
                 "payment_failure_reason": {
                     "type": "string"
                 },
                 "payment_fee": {
-                    "type": "integer"
+                    "description": "the gateway's fee, rupiah",
+                    "type": "integer",
+                    "example": 4000
                 },
                 "payment_gateway": {
                     "description": "the payment at its gateway: paid through PaymentGateway with the reference it gave; PaymentType decides\nwhether the buyer copies PaymentCode, scans it as a QR code, or opens PaymentURL",
@@ -16203,32 +17188,56 @@ const docTemplate = `{
                     ]
                 },
                 "payment_instructions": {
-                    "$ref": "#/definitions/models.PaymentInstructions"
+                    "description": "the gateway's steps",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.PaymentInstructions"
+                        }
+                    ]
                 },
                 "payment_notification_id": {
                     "description": "the gateway's notification that marked the order paid",
                     "type": "string"
                 },
                 "payment_reference": {
-                    "type": "string"
+                    "description": "the gateway's id of the payment",
+                    "type": "string",
+                    "example": "txn_4f1a9c0d2e"
                 },
                 "payment_status": {
-                    "$ref": "#/definitions/models.PaymentStatus"
+                    "description": "0 pending, 1 paid, 2 failed, 3 expired, 4 cancelled",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.PaymentStatus"
+                        }
+                    ]
                 },
                 "payment_type": {
-                    "$ref": "#/definitions/models.PaymentType"
+                    "description": "0 a code to pay (virtual account or retail), 1 QRIS, 2 a page to open",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.PaymentType"
+                        }
+                    ]
                 },
                 "payment_url": {
+                    "description": "the page to open (payment_type 2)",
                     "type": "string"
                 },
                 "points_discount": {
-                    "type": "integer"
+                    "description": "points spent (1 point = Rp1)",
+                    "type": "integer",
+                    "example": 0
                 },
                 "points_discounted": {
-                    "type": "boolean"
+                    "description": "points were spent",
+                    "type": "boolean",
+                    "example": false
                 },
                 "points_refund": {
-                    "type": "integer"
+                    "description": "points given back",
+                    "type": "integer",
+                    "example": 0
                 },
                 "processed_at": {
                     "type": "string"
@@ -16240,49 +17249,70 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "promotion_discount": {
-                    "type": "integer"
+                    "description": "rupiah",
+                    "type": "integer",
+                    "example": 0
                 },
                 "promotion_id": {
+                    "description": "the promotion code used",
                     "type": "string"
                 },
                 "received_at": {
+                    "description": "when the buyer confirmed it arrived",
                     "type": "string"
                 },
                 "recipient_mobile_phone": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "+6281234567890"
                 },
                 "recipient_name": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "Rina Wulandari"
                 },
                 "referee_points": {
-                    "type": "integer"
+                    "description": "points this buyer gets for being invited",
+                    "type": "integer",
+                    "example": 0
                 },
                 "reference_number": {
-                    "type": "string"
+                    "description": "what people quote",
+                    "type": "string",
+                    "example": "LP20261219001ABCD"
                 },
                 "referral_code": {
+                    "description": "the referral code used by this (first) order",
                     "type": "string"
                 },
                 "referrer_id": {
                     "type": "string"
                 },
                 "referrer_points": {
-                    "type": "integer"
+                    "description": "points the inviting buyer gets",
+                    "type": "integer",
+                    "example": 0
                 },
                 "reordered": {
-                    "type": "boolean"
+                    "description": "made with \"Pesan Lagi\"",
+                    "type": "boolean",
+                    "example": false
                 },
                 "revised_discounted_shopping_cost": {
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 80000
                 },
                 "revised_payment_amount": {
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 90000
                 },
                 "revised_shopping_cost": {
-                    "type": "integer"
+                    "description": "after the shop revised quantities",
+                    "type": "integer",
+                    "example": 80000
                 },
                 "revision_refund": {
-                    "type": "integer"
+                    "description": "rupiah back to the wallet for revised quantities",
+                    "type": "integer",
+                    "example": 0
                 },
                 "shipped_at": {
                     "type": "string"
@@ -16291,37 +17321,67 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "shopping_cost": {
-                    "type": "integer"
+                    "description": "items at their prices, rupiah",
+                    "type": "integer",
+                    "example": 80000
                 },
                 "status": {
-                    "$ref": "#/definitions/models.TransactionStatus"
+                    "description": "0 pending payment, 1 paid, 3 processed, 4 shipped, 7 completed, 8 cancelled",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.TransactionStatus"
+                        }
+                    ]
                 },
                 "sub_status": {
-                    "$ref": "#/definitions/models.TransactionStatus"
+                    "description": "inside paid/shipped: 2 cancellation requested, 5 received, 6 complained; else equal to status",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.TransactionStatus"
+                        }
+                    ]
                 },
                 "updated_at": {
-                    "type": "string"
+                    "description": "when it last changed",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "user_id": {
-                    "type": "string"
+                    "description": "the buyer",
+                    "type": "string",
+                    "example": "01a28ee8-8cd6-72bc-8d03-c41e10f77564"
                 },
                 "voucher_discount": {
-                    "type": "integer"
+                    "description": "rupiah",
+                    "type": "integer",
+                    "example": 0
                 },
                 "voucher_id": {
+                    "description": "the voucher used",
                     "type": "string"
                 },
                 "voucher_type": {
-                    "$ref": "#/definitions/models.VoucherType"
+                    "description": "0 delivery, 1 shopping",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.VoucherType"
+                        }
+                    ]
                 },
                 "wallet_amount": {
-                    "type": "integer"
+                    "description": "the wallet balance at checkout",
+                    "type": "integer",
+                    "example": 0
                 },
                 "wallet_discount": {
-                    "type": "integer"
+                    "description": "rupiah taken from the wallet",
+                    "type": "integer",
+                    "example": 0
                 },
                 "wallet_discounted": {
-                    "type": "boolean"
+                    "description": "wallet was spent",
+                    "type": "boolean",
+                    "example": false
                 }
             }
         },
@@ -16339,70 +17399,106 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "buyer_note": {
-                    "type": "string"
+                    "type": "string",
+                    "example": ""
                 },
                 "cart_item_id": {
                     "description": "CartItemID is input only: it picks the cart item a new transaction item\ncomes from. It is not stored, so it is empty when read back.",
-                    "type": "string"
+                    "type": "string",
+                    "example": "01a28ee8-8cd6-72bc-8d03-c41e10f77564"
                 },
                 "discount_amount": {
-                    "type": "integer"
+                    "description": "rupiah off each unit",
+                    "type": "integer",
+                    "example": 4000
                 },
                 "discount_minimum_quantity": {
-                    "type": "integer"
+                    "description": "the discount applies from this many units",
+                    "type": "integer",
+                    "example": 1
                 },
                 "excluded_from_voucher": {
                     "description": "the item's product is excluded from the order's voucher: its subtotal counts toward neither the voucher's\nminimum purchase nor its discount (set by checkout only, never from the request)",
-                    "type": "boolean"
+                    "type": "boolean",
+                    "example": false
                 },
                 "id": {
-                    "type": "string"
+                    "description": "id (uuid v7: sorts by creation time)",
+                    "type": "string",
+                    "example": "01a28efa-0d98-7e84-b68f-9db74be11c82"
                 },
                 "out_of_stock": {
-                    "type": "boolean"
+                    "description": "the shop marked it out of stock when processing",
+                    "type": "boolean",
+                    "example": false
                 },
                 "product_id": {
-                    "type": "string"
+                    "description": "the product",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 },
                 "product_name": {
-                    "type": "string"
+                    "description": "the product's name, copied",
+                    "type": "string",
+                    "example": "Ayam Potong Segar"
                 },
                 "product_photo": {
-                    "type": "string"
+                    "description": "the product's photo file name, copied (product_photo_url is its URL)",
+                    "type": "string",
+                    "example": "01a28efa-e856-7a4a-a63f-c09049acf039.webp"
                 },
                 "product_variant_id": {
-                    "type": "string"
+                    "description": "the variant",
+                    "type": "string",
+                    "example": "01a28efa-0d98-7e84-b68f-9db74be11c82"
                 },
                 "promotion_discount": {
-                    "type": "integer"
+                    "description": "rupiah off each unit from the promotion",
+                    "type": "integer",
+                    "example": 0
                 },
                 "promotion_item_id": {
                     "description": "bought at a promotion item's price: promo_price = selling_price - discount_amount - promotion_discount for\nevery unit (set by checkout only, never from the request)",
                     "type": "string"
                 },
                 "quantity": {
-                    "type": "integer"
+                    "description": "units",
+                    "type": "integer",
+                    "example": 2
                 },
                 "revised_quantity": {
-                    "type": "integer"
+                    "description": "units actually sent",
+                    "type": "integer",
+                    "example": 2
                 },
                 "revised_subtotal": {
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 72000
                 },
                 "revision_note": {
-                    "type": "string"
+                    "description": "why the quantity changed",
+                    "type": "string",
+                    "example": ""
                 },
                 "selling_price": {
-                    "type": "integer"
+                    "description": "price per unit before discounts, rupiah",
+                    "type": "integer",
+                    "example": 40000
                 },
                 "stock_unit": {
-                    "type": "string"
+                    "description": "the unit a variant is sold in",
+                    "type": "string",
+                    "example": "1 kg"
                 },
                 "subtotal": {
-                    "type": "integer"
+                    "description": "price × quantity, rupiah",
+                    "type": "integer",
+                    "example": 72000
                 },
                 "transaction_id": {
-                    "type": "string"
+                    "description": "the order",
+                    "type": "string",
+                    "example": "01a28efa-0d98-7e84-b68f-9db74be11c82"
                 }
             }
         },
@@ -16440,6 +17536,7 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "items": {
+                    "description": "the lines whose quantity changed",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/models.TransactionItemRevision"
@@ -16487,74 +17584,109 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "created_at": {
-                    "type": "string"
+                    "description": "when it was created",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "current_sign_in_at": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "current_sign_in_ip": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "203.0.113.7"
                 },
                 "failed_attempts": {
-                    "type": "integer"
+                    "description": "wrong passwords since the last sign-in",
+                    "type": "integer",
+                    "example": 0
                 },
                 "id": {
-                    "type": "string"
+                    "description": "id (uuid v7: sorts by creation time)",
+                    "type": "string",
+                    "example": "01a28efa-0d98-7e84-b68f-9db74be11c82"
                 },
                 "last_sign_in_at": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "last_sign_in_ip": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "203.0.113.7"
                 },
                 "locked_at": {
+                    "description": "set while locked after failed sign-ins",
                     "type": "string"
                 },
                 "mobile_phone": {
-                    "type": "string"
+                    "description": "E.164",
+                    "type": "string",
+                    "example": "+6281234567890"
                 },
                 "mobile_phone_confirmed_at": {
-                    "type": "string"
+                    "description": "null until confirmed with a code",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "name": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "Rina Wulandari"
                 },
                 "password_changed_at": {
                     "type": "string"
                 },
                 "photo": {
-                    "type": "string"
+                    "description": "photo file name; photo_url is its full URL",
+                    "type": "string",
+                    "example": "buyer-default.png"
                 },
                 "points": {
-                    "type": "integer"
+                    "description": "point balance (buyers)",
+                    "type": "integer",
+                    "example": 120
                 },
                 "referral_code": {
-                    "type": "string"
+                    "description": "to share (buyers)",
+                    "type": "string",
+                    "example": "R0000001"
                 },
                 "referrer_id": {
+                    "description": "the buyer who invited them",
                     "type": "string"
                 },
                 "role": {
-                    "type": "string"
+                    "description": "buyer or seller",
+                    "type": "string",
+                    "example": "buyer"
                 },
                 "sign_in_count": {
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 12
                 },
                 "status": {
-                    "type": "string"
+                    "description": "active, deactivated or deleted",
+                    "type": "string",
+                    "example": "active"
                 },
                 "unread_notifications": {
                     "description": "notifications queued to the user and not read yet, kept in step with them (the badge)",
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 3
                 },
                 "user_level": {
-                    "type": "string"
+                    "description": "owner or staff (sellers); buyer",
+                    "type": "string",
+                    "example": "buyer"
                 },
                 "username": {
-                    "type": "string"
+                    "description": "unique, lowercased",
+                    "type": "string",
+                    "example": "rina"
                 },
                 "wallet": {
-                    "type": "integer"
+                    "description": "wallet balance, rupiah (buyers)",
+                    "type": "integer",
+                    "example": 15000
                 }
             }
         },
@@ -16582,51 +17714,74 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "code": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "HEMAT10"
                 },
                 "created_at": {
-                    "type": "string"
+                    "description": "when it was created",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "created_by": {
-                    "type": "string"
+                    "description": "the seller who created it",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 },
                 "deleted_at": {
+                    "description": "when it was deleted; null while active",
                     "type": "string"
                 },
                 "deleted_by": {
+                    "description": "the seller who deleted it",
                     "type": "string"
                 },
                 "deleted_code": {
+                    "description": "the code it had before deletion (the code is freed for reuse)",
                     "type": "string"
                 },
                 "deletion_reason": {
+                    "description": "why it was deleted",
                     "type": "string"
                 },
                 "description": {
-                    "type": "string"
+                    "description": "free text shown to buyers",
+                    "type": "string",
+                    "example": "Ayam broiler dipotong 8, dikemas di hari pengiriman."
                 },
                 "discount": {
-                    "type": "integer"
+                    "description": "rupiah off",
+                    "type": "integer",
+                    "example": 10000
                 },
                 "effective_end_date": {
-                    "type": "string"
+                    "description": "last moment it applies",
+                    "type": "string",
+                    "example": "2026-12-31T16:59:59Z"
                 },
                 "effective_end_time": {
-                    "type": "string"
+                    "description": "daily end (only the time of day counts)",
+                    "type": "string",
+                    "example": "2026-12-01T16:59:59Z"
                 },
                 "effective_start_date": {
-                    "type": "string"
+                    "description": "first moment it applies",
+                    "type": "string",
+                    "example": "2026-12-01T00:00:00Z"
                 },
                 "effective_start_time": {
-                    "type": "string"
+                    "description": "daily start (only the time of day counts)",
+                    "type": "string",
+                    "example": "2026-12-01T00:00:00Z"
                 },
                 "excluded_product_ids": {
+                    "description": "request: products that don't count toward the minimum and get no discount",
                     "type": "array",
                     "items": {
                         "type": "string"
                     }
                 },
                 "excluded_products": {
+                    "description": "those products (detail)",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/models.VoucherExcludedProduct"
@@ -16634,46 +17789,79 @@ const docTemplate = `{
                 },
                 "excluded_products_count": {
                     "description": "the products the voucher doesn't apply to, with all their variants: they count toward neither the minimum\npurchase nor the discount. ExcludedProductIDs is what the seller sends; the details answer both it and\nExcludedProducts, the buyer list ExcludedProductIDs (to check the cart), the seller list neither.",
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 2
                 },
                 "id": {
-                    "type": "string"
+                    "description": "id (uuid v7: sorts by creation time)",
+                    "type": "string",
+                    "example": "01a28efa-0d98-7e84-b68f-9db74be11c82"
                 },
                 "minimum_purchase": {
-                    "type": "integer"
+                    "description": "the order's eligible items must reach this, rupiah",
+                    "type": "integer",
+                    "example": 100000
                 },
                 "name": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "Hemat Rp10.000"
                 },
                 "photo": {
-                    "type": "string"
+                    "description": "photo file name; photo_url is its full URL",
+                    "type": "string",
+                    "example": "01a28efa-e856-7a4a-a63f-c09049acf039.webp"
                 },
                 "quota_per_buyer": {
-                    "type": "integer"
+                    "description": "uses per buyer",
+                    "type": "integer",
+                    "example": 1
                 },
                 "record_status": {
-                    "$ref": "#/definitions/models.RecordStatus"
+                    "description": "0 active, 1 deleted (soft deletion: deleted rows leave every list)",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.RecordStatus"
+                        }
+                    ]
                 },
                 "target_audience": {
-                    "$ref": "#/definitions/models.VoucherTargetAudience"
+                    "description": "0 all buyers, 1 new buyers, 2 loyal buyers, 3 early shoppers",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.VoucherTargetAudience"
+                        }
+                    ]
                 },
                 "target_audience_name": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "all"
                 },
                 "updated_at": {
-                    "type": "string"
+                    "description": "when it last changed",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "updated_by": {
-                    "type": "string"
+                    "description": "the seller who last changed it",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 },
                 "usages": {
-                    "type": "integer"
+                    "description": "how many times the signed-in buyer used it (buyer endpoints)",
+                    "type": "integer",
+                    "example": 0
                 },
                 "voucher_type": {
-                    "$ref": "#/definitions/models.VoucherType"
+                    "description": "0 delivery, 1 shopping",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.VoucherType"
+                        }
+                    ]
                 },
                 "voucher_type_name": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "shopping"
                 }
             }
         },
@@ -16681,16 +17869,27 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "product_id": {
-                    "type": "string"
+                    "description": "the product",
+                    "type": "string",
+                    "example": "01a28efa-e842-722b-b2f9-ddc3edab080d"
                 },
                 "product_name": {
-                    "type": "string"
+                    "description": "the product's name, copied",
+                    "type": "string",
+                    "example": "Ayam Potong Segar"
                 },
                 "product_photo": {
-                    "type": "string"
+                    "description": "the product's photo file name, copied (product_photo_url is its URL)",
+                    "type": "string",
+                    "example": "01a28efa-e856-7a4a-a63f-c09049acf039.webp"
                 },
                 "product_record_status": {
-                    "$ref": "#/definitions/models.RecordStatus"
+                    "description": "0 active, 1 deleted",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.RecordStatus"
+                        }
+                    ]
                 }
             }
         },
@@ -16728,31 +17927,50 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "amount": {
-                    "type": "integer"
+                    "description": "rupiah; negative when it leaves the wallet",
+                    "type": "integer",
+                    "example": -5000
                 },
                 "created_at": {
-                    "type": "string"
+                    "description": "when it was created",
+                    "type": "string",
+                    "example": "2026-12-19T03:15:00Z"
                 },
                 "description": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "Potongan dompet LP20261219001ABCD"
                 },
                 "id": {
-                    "type": "string"
+                    "description": "id (uuid v7: sorts by creation time)",
+                    "type": "string",
+                    "example": "01a28efa-0d98-7e84-b68f-9db74be11c82"
                 },
                 "payout_id": {
+                    "description": "the payout, for types 3 and 4",
                     "type": "string"
                 },
                 "transaction_id": {
-                    "type": "string"
+                    "description": "the order",
+                    "type": "string",
+                    "example": "01a28efa-0d98-7e84-b68f-9db74be11c82"
                 },
                 "transaction_reference_number": {
-                    "type": "string"
+                    "description": "the order's reference number",
+                    "type": "string",
+                    "example": "LP20261219001ABCD"
                 },
                 "user_id": {
-                    "type": "string"
+                    "description": "the buyer",
+                    "type": "string",
+                    "example": "01a28ee8-8cd6-72bc-8d03-c41e10f77564"
                 },
                 "wallet_transfer_type": {
-                    "$ref": "#/definitions/models.WalletTransferType"
+                    "description": "0 payment, 1 cancellation refund, 2 revision refund, 3 payout, 4 payout rejected",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.WalletTransferType"
+                        }
+                    ]
                 }
             }
         },

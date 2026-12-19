@@ -5,11 +5,13 @@ package models
 // ProductRows is the answer of the buyer's personal product lists (recently viewed, buy again, for you, bought
 // together).
 type ProductRows struct {
+	// the page's rows
 	Rows []*Product `json:"rows"`
 }
 
 // SearchHistoryRows is the answer of the buyer's search history.
 type SearchHistoryRows struct {
+	// the page's rows
 	Rows []*SearchHistory `json:"rows"`
 }
 

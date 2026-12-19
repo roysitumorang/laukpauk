@@ -38,32 +38,52 @@ const DeliveryWeekdaySaturday DeliveryWeekday = DeliveryWeekday(time.Saturday)
 type DeliveryWeekday int
 
 type DeliveryPlan struct {
-	RowNo                int64              `json:"-"`
-	ID                   uuid.UUID          `json:"id"`
-	RecordStatus         RecordStatus       `json:"record_status"`
-	Name                 string             `json:"name"`
-	Weekday              DeliveryWeekday    `json:"weekday"`
-	TransactionWindowMin NanoTime           `json:"transaction_window_min"`
-	TransactionWindowMax NanoTime           `json:"transaction_window_max"`
-	DeliveryTimeInterval Duration           `json:"delivery_time_interval"`
-	SameDay              bool               `json:"same_day"`
-	SameDayWindowMin     *NanoTime          `json:"same_day_window_min"`
-	SameDayWindowMax     *NanoTime          `json:"same_day_window_max"`
-	NextDay              bool               `json:"next_day"`
-	NextDayWindowMin     *NanoTime          `json:"next_day_window_min"`
-	NextDayWindowMax     *NanoTime          `json:"next_day_window_max"`
-	NextTwoDay           bool               `json:"next_two_day"`
-	NextTwoDayWindowMin  *NanoTime          `json:"next_two_day_window_min"`
-	NextTwoDayWindowMax  *NanoTime          `json:"next_two_day_window_max"`
-	DeliveryTimes        []NanoTime         `json:"delivery_times"`
-	MapDeliveryTimes     map[int64]struct{} `json:"-"`
-	CreatedBy            uuid.UUID          `json:"created_by"`
-	CreatedAt            NanoTime           `json:"created_at"`
-	UpdatedBy            uuid.UUID          `json:"updated_by"`
-	UpdatedAt            NanoTime           `json:"updated_at"`
-	DeletedBy            *uuid.UUID         `json:"deleted_by"`
-	DeletedAt            *NanoTime          `json:"deleted_at"`
-	DeletionReason       *string            `json:"deletion_reason"`
+	RowNo int64 `json:"-"`
+	// id (uuid v7: sorts by creation time)
+	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
+	// 0 active, 1 deleted (soft deletion: deleted rows leave every list)
+	RecordStatus RecordStatus `json:"record_status"`
+	// the plan's name
+	Name string `json:"name" example:"Jadwal biasa"`
+	// 0 Sunday … 6 Saturday
+	Weekday DeliveryWeekday `json:"weekday" example:"1"`
+	// orders are taken from, minutes after midnight
+	TransactionWindowMin NanoTime `json:"transaction_window_min" example:"0"`
+	// orders are taken until, minutes after midnight
+	TransactionWindowMax NanoTime `json:"transaction_window_max" example:"1380"`
+	// the length of one delivery window
+	DeliveryTimeInterval Duration `json:"delivery_time_interval" example:"2h0m0s"`
+	// orders can be delivered the same day
+	SameDay bool `json:"same_day" example:"true"`
+	// first same-day window start, minutes after midnight
+	SameDayWindowMin *NanoTime `json:"same_day_window_min" example:"600"`
+	// last same-day window start, minutes after midnight
+	SameDayWindowMax *NanoTime `json:"same_day_window_max" example:"1020"`
+	// the next day
+	NextDay          bool      `json:"next_day" example:"true"`
+	NextDayWindowMin *NanoTime `json:"next_day_window_min" example:"480"`
+	NextDayWindowMax *NanoTime `json:"next_day_window_max" example:"1020"`
+	// the day after next
+	NextTwoDay          bool      `json:"next_two_day" example:"false"`
+	NextTwoDayWindowMin *NanoTime `json:"next_two_day_window_min" example:"480"`
+	NextTwoDayWindowMax *NanoTime `json:"next_two_day_window_max" example:"1020"`
+	// the windows an order placed now can be delivered in (buyer endpoint)
+	DeliveryTimes    []NanoTime         `json:"delivery_times"`
+	MapDeliveryTimes map[int64]struct{} `json:"-"`
+	// the seller who created it
+	CreatedBy uuid.UUID `json:"created_by" example:"01a28efa-e842-722b-b2f9-ddc3edab080d"`
+	// when it was created
+	CreatedAt NanoTime `json:"created_at" example:"2026-12-19T03:15:00Z"`
+	// the seller who last changed it
+	UpdatedBy uuid.UUID `json:"updated_by" example:"01a28efa-e842-722b-b2f9-ddc3edab080d"`
+	// when it last changed
+	UpdatedAt NanoTime `json:"updated_at" example:"2026-12-19T03:15:00Z"`
+	// the seller who deleted it
+	DeletedBy *uuid.UUID `json:"deleted_by"`
+	// when it was deleted; null while active
+	DeletedAt *NanoTime `json:"deleted_at"`
+	// why it was deleted
+	DeletionReason *string `json:"deletion_reason"`
 }
 
 type DeliveryPlanFilter struct {

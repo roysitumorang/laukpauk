@@ -114,47 +114,75 @@ var MapVoucherSortings = map[string]struct{}{
 }
 
 type Voucher struct {
-	RowNo              int64                 `json:"-"`
-	ID                 uuid.UUID             `json:"id"`
-	RecordStatus       RecordStatus          `json:"record_status"`
-	VoucherType        VoucherType           `json:"voucher_type"`
-	VoucherTypeName    string                `json:"voucher_type_name"`
+	RowNo int64 `json:"-"`
+	// id (uuid v7: sorts by creation time)
+	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
+	// 0 active, 1 deleted (soft deletion: deleted rows leave every list)
+	RecordStatus RecordStatus `json:"record_status"`
+	// 0 delivery, 1 shopping
+	VoucherType     VoucherType `json:"voucher_type"`
+	VoucherTypeName string      `json:"voucher_type_name" example:"shopping"`
+	// 0 all buyers, 1 new buyers, 2 loyal buyers, 3 early shoppers
 	TargetAudience     VoucherTargetAudience `json:"target_audience"`
-	TargetAudienceName string                `json:"target_audience_name"`
-	Code               *string               `json:"code"`
-	DeletedCode        *string               `json:"deleted_code"`
-	Photo              string                `json:"photo"`
-	Name               string                `json:"name"`
-	Discount           int64                 `json:"discount"`
-	MinimumPurchase    int64                 `json:"minimum_purchase"`
-	QuotaPerBuyer      int64                 `json:"quota_per_buyer"`
-	EffectiveStartTime NanoTime              `json:"effective_start_time"`
-	EffectiveEndTime   NanoTime              `json:"effective_end_time"`
-	EffectiveStartDate NanoTime              `json:"effective_start_date"`
-	EffectiveEndDate   NanoTime              `json:"effective_end_date"`
-	Description        string                `json:"description"`
-	CreatedBy          uuid.UUID             `json:"created_by"`
-	CreatedAt          NanoTime              `json:"created_at"`
-	UpdatedBy          uuid.UUID             `json:"updated_by"`
-	UpdatedAt          NanoTime              `json:"updated_at"`
-	DeletedBy          *uuid.UUID            `json:"deleted_by"`
-	DeletedAt          *NanoTime             `json:"deleted_at"`
-	DeletionReason     *string               `json:"deletion_reason"`
-	Usages             int64                 `json:"usages"`
-	UserIDs            []uuid.UUID           `json:"-"`
+	TargetAudienceName string                `json:"target_audience_name" example:"all"`
+	Code               *string               `json:"code" example:"HEMAT10"`
+	// the code it had before deletion (the code is freed for reuse)
+	DeletedCode *string `json:"deleted_code"`
+	// photo file name; photo_url is its full URL
+	Photo string `json:"photo" example:"01a28efa-e856-7a4a-a63f-c09049acf039.webp"`
+	Name  string `json:"name" example:"Hemat Rp10.000"`
+	// rupiah off
+	Discount int64 `json:"discount" example:"10000"`
+	// the order's eligible items must reach this, rupiah
+	MinimumPurchase int64 `json:"minimum_purchase" example:"100000"`
+	// uses per buyer
+	QuotaPerBuyer int64 `json:"quota_per_buyer" example:"1"`
+	// daily start (only the time of day counts)
+	EffectiveStartTime NanoTime `json:"effective_start_time" example:"2026-12-01T00:00:00Z"`
+	// daily end (only the time of day counts)
+	EffectiveEndTime NanoTime `json:"effective_end_time" example:"2026-12-01T16:59:59Z"`
+	// first moment it applies
+	EffectiveStartDate NanoTime `json:"effective_start_date" example:"2026-12-01T00:00:00Z"`
+	// last moment it applies
+	EffectiveEndDate NanoTime `json:"effective_end_date" example:"2026-12-31T16:59:59Z"`
+	// free text shown to buyers
+	Description string `json:"description" example:"Ayam broiler dipotong 8, dikemas di hari pengiriman."`
+	// the seller who created it
+	CreatedBy uuid.UUID `json:"created_by" example:"01a28efa-e842-722b-b2f9-ddc3edab080d"`
+	// when it was created
+	CreatedAt NanoTime `json:"created_at" example:"2026-12-19T03:15:00Z"`
+	// the seller who last changed it
+	UpdatedBy uuid.UUID `json:"updated_by" example:"01a28efa-e842-722b-b2f9-ddc3edab080d"`
+	// when it last changed
+	UpdatedAt NanoTime `json:"updated_at" example:"2026-12-19T03:15:00Z"`
+	// the seller who deleted it
+	DeletedBy *uuid.UUID `json:"deleted_by"`
+	// when it was deleted; null while active
+	DeletedAt *NanoTime `json:"deleted_at"`
+	// why it was deleted
+	DeletionReason *string `json:"deletion_reason"`
+	// how many times the signed-in buyer used it (buyer endpoints)
+	Usages  int64       `json:"usages" example:"0"`
+	UserIDs []uuid.UUID `json:"-"`
 	// the products the voucher doesn't apply to, with all their variants: they count toward neither the minimum
 	// purchase nor the discount. ExcludedProductIDs is what the seller sends; the details answer both it and
 	// ExcludedProducts, the buyer list ExcludedProductIDs (to check the cart), the seller list neither.
-	ExcludedProductsCount int64                     `json:"excluded_products_count"`
-	ExcludedProductIDs    []uuid.UUID               `json:"excluded_product_ids,omitzero"`
-	ExcludedProducts      []*VoucherExcludedProduct `json:"excluded_products,omitzero"`
+	ExcludedProductsCount int64 `json:"excluded_products_count" example:"2"`
+	// request: products that don't count toward the minimum and get no discount
+	ExcludedProductIDs []uuid.UUID `json:"excluded_product_ids,omitzero"`
+	// those products (detail)
+	ExcludedProducts []*VoucherExcludedProduct `json:"excluded_products,omitzero"`
 }
 
 // VoucherExcludedProduct is a product a voucher doesn't apply to
 type VoucherExcludedProduct struct {
-	ProductID           uuid.UUID    `json:"product_id"`
-	ProductName         string       `json:"product_name"`
-	ProductPhoto        string       `json:"product_photo"`
+	// the product
+	ProductID uuid.UUID `json:"product_id" example:"01a28efa-e842-722b-b2f9-ddc3edab080d"`
+	// the product's name, copied
+	ProductName string `json:"product_name" example:"Ayam Potong Segar"`
+	// the product's photo file name, copied (product_photo_url is its URL)
+	ProductPhoto string `json:"product_photo" example:"01a28efa-e856-7a4a-a63f-c09049acf039.webp"`
+	// 0 active, 1 deleted
 	ProductRecordStatus RecordStatus `json:"product_record_status"`
 }
 

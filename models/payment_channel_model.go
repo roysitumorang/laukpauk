@@ -56,8 +56,9 @@ const (
 
 // PaymentInstructions are the steps a gateway gives to pay (Kasera's instructions), shown as they are.
 type PaymentInstructions struct {
-	Title string   `json:"title"`
-	Steps []string `json:"steps"`
+	Title string `json:"title" example:"Cara bayar dengan BCA Virtual Account"`
+	// in order
+	Steps []string `json:"steps" example:"Buka m-BCA,Pilih m-Transfer > BCA Virtual Account,Masukkan nomor virtual account"`
 }
 
 var (
@@ -75,16 +76,20 @@ const (
 type (
 	// PaymentChannel is a way to pay at one gateway: channel_code is that gateway's code for it.
 	PaymentChannel struct {
-		RowNo          int64          `json:"-"`
-		ID             uuid.UUID      `json:"id"`
+		RowNo int64 `json:"-"`
+		// id (uuid v7: sorts by creation time)
+		ID             uuid.UUID      `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
 		PaymentGateway PaymentGateway `json:"-"`
-		Name           string         `json:"name"`
-		ChannelCode    string         `json:"channel_code"`
-		PaymentType    PaymentType    `json:"payment_type"`
-		MinimumAmount  int64          `json:"-"`
-		MaximumAmount  int64          `json:"-"`
-		Active         bool           `json:"-"`
-		CreatedAt      NanoTime       `json:"-"`
+		// shown to the buyer
+		Name string `json:"name" example:"BCA Virtual Account"`
+		// the gateway's code for it
+		ChannelCode string `json:"channel_code" example:"BCA_VIRTUAL_ACCOUNT"`
+		// 0 a code to pay (virtual account or retail), 1 QRIS, 2 a page to open
+		PaymentType   PaymentType `json:"payment_type"`
+		MinimumAmount int64       `json:"-"`
+		MaximumAmount int64       `json:"-"`
+		Active        bool        `json:"-"`
+		CreatedAt     NanoTime    `json:"-"`
 	}
 
 	PaymentChannelFilter struct {

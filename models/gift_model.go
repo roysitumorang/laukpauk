@@ -28,21 +28,34 @@ var MapGiftSortings = map[string]struct{}{
 // every change of the cart, and the order takes it from the cart. Quota is shown, not enforced (as in the legacy
 // backend).
 type Gift struct {
-	ID              uuid.UUID    `json:"id"`
-	RecordStatus    RecordStatus `json:"record_status"`
-	Name            string       `json:"name"`
-	Photo           *string      `json:"photo"`
-	Description     string       `json:"description"`
-	MinimumPurchase int64        `json:"minimum_purchase"`
-	ValidFrom       NanoTime     `json:"valid_from"`
-	ValidUntil      NanoTime     `json:"valid_until"`
-	Quota           int64        `json:"quota"`
-	CreatedBy       uuid.UUID    `json:"created_by"`
-	CreatedAt       NanoTime     `json:"created_at"`
-	UpdatedBy       uuid.UUID    `json:"updated_by"`
-	UpdatedAt       NanoTime     `json:"updated_at"`
-	DeletedBy       *uuid.UUID   `json:"deleted_by"`
-	DeletedAt       *NanoTime    `json:"deleted_at"`
+	// id (uuid v7: sorts by creation time)
+	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
+	// 0 active, 1 deleted (soft deletion: deleted rows leave every list)
+	RecordStatus RecordStatus `json:"record_status"`
+	// the gift
+	Name string `json:"name" example:"Minyak goreng 1 L"`
+	// photo file name; photo_url is its full URL
+	Photo *string `json:"photo" example:"01a28efa-e856-7a4a-a63f-c09049acf039.webp"`
+	// free text shown to buyers
+	Description string `json:"description" example:"Ayam broiler dipotong 8, dikemas di hari pengiriman."`
+	// the order's eligible items must reach this, rupiah
+	MinimumPurchase int64    `json:"minimum_purchase" example:"100000"`
+	ValidFrom       NanoTime `json:"valid_from" example:"2026-12-01T00:00:00Z"`
+	ValidUntil      NanoTime `json:"valid_until" example:"2026-12-31T16:59:59Z"`
+	// orders that can get it
+	Quota int64 `json:"quota" example:"100"`
+	// the seller who created it
+	CreatedBy uuid.UUID `json:"created_by" example:"01a28efa-e842-722b-b2f9-ddc3edab080d"`
+	// when it was created
+	CreatedAt NanoTime `json:"created_at" example:"2026-12-19T03:15:00Z"`
+	// the seller who last changed it
+	UpdatedBy uuid.UUID `json:"updated_by" example:"01a28efa-e842-722b-b2f9-ddc3edab080d"`
+	// when it last changed
+	UpdatedAt NanoTime `json:"updated_at" example:"2026-12-19T03:15:00Z"`
+	// the seller who deleted it
+	DeletedBy *uuid.UUID `json:"deleted_by"`
+	// when it was deleted; null while active
+	DeletedAt *NanoTime `json:"deleted_at"`
 }
 
 // Validate checks what the seller sends, as the legacy form did: a name, a minimum purchase and a quota of at least

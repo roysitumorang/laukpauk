@@ -99,10 +99,14 @@ func NewPagination(total, pages, limit, page int64, baseURL string, urlValues ur
 }
 
 type InfiniteScroll struct {
-	Current string  `json:"current"`
-	Next    *string `json:"next"`
-	Limit   int64   `json:"limit"`
-	Rows    []any   `json:"rows"`
+	// this page's URL
+	Current string `json:"current" example:"https://api.sadia.id/v1/buyer/products?limit=10"`
+	// the next page's URL; null on the last page
+	Next *string `json:"next" example:"https://api.sadia.id/v1/buyer/products?limit=10&next_row_no=11"`
+	// rows per page
+	Limit int64 `json:"limit" example:"10"`
+	// the page's rows
+	Rows []any `json:"rows"`
 }
 
 func NewInfiniteScroll(limit, nextRowNo int64, baseURL string, urlValues url.Values, rows []any) (*InfiniteScroll, error) {

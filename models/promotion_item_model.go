@@ -30,43 +30,74 @@ var MapPromotionItemSortings = map[string]struct{}{
 // all. The product, category and variant columns are copies, kept in step with the variant (SetProductVariant); the
 // dates are the promotion's, kept in step with it.
 type PromotionItem struct {
-	RowNo                   int64        `json:"-"`
-	ID                      uuid.UUID    `json:"id"`
-	RecordStatus            RecordStatus `json:"record_status"`
-	PromotionID             uuid.UUID    `json:"promotion_id"`
-	ProductCategoryID       uuid.UUID    `json:"product_category_id"`
-	ProductCategoryName     string       `json:"product_category_name"`
-	ProductID               uuid.UUID    `json:"product_id"`
-	ProductName             string       `json:"product_name"`
-	ProductPhoto            string       `json:"product_photo"`
-	ProductReadyStock       bool         `json:"product_ready_stock"`
-	ProductVariantID        uuid.UUID    `json:"product_variant_id"`
-	StockUnit               string       `json:"stock_unit"`
-	WeightInGrams           int64        `json:"weight_in_grams"`
-	CostPrice               int64        `json:"-"`
-	SellingPrice            int64        `json:"selling_price"`
-	DiscountType            DiscountType `json:"discount_type"`
-	DiscountRate            int64        `json:"discount_rate"`
-	DiscountMinimumQuantity int64        `json:"discount_minimum_quantity"`
-	DiscountAmount          int64        `json:"discount_amount"`
-	SalePrice               int64        `json:"sale_price"`
-	PromotionDiscount       int64        `json:"promotion_discount"`
-	PromoPrice              int64        `json:"promo_price"`
-	Description             string       `json:"description"`
-	MaxQuantityPerBuyer     int64        `json:"max_quantity_per_buyer"`
-	TotalQuantity           int64        `json:"total_quantity"`
-	SoldQuantity            int64        `json:"sold_quantity"`
-	EffectiveStartDate      NanoTime     `json:"effective_start_date"`
-	EffectiveEndDate        NanoTime     `json:"effective_end_date"`
-	CreatedBy               uuid.UUID    `json:"created_by"`
-	CreatedAt               NanoTime     `json:"created_at"`
-	UpdatedBy               uuid.UUID    `json:"updated_by"`
-	UpdatedAt               NanoTime     `json:"updated_at"`
-	DeletedBy               *uuid.UUID   `json:"deleted_by"`
-	DeletedAt               *NanoTime    `json:"deleted_at"`
-	DeletionReason          *string      `json:"deletion_reason"`
+	RowNo int64 `json:"-"`
+	// id (uuid v7: sorts by creation time)
+	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
+	// 0 active, 1 deleted (soft deletion: deleted rows leave every list)
+	RecordStatus RecordStatus `json:"record_status"`
+	// the promotion
+	PromotionID uuid.UUID `json:"promotion_id" example:"01a28ee8-8cd6-72bc-8d03-c41e10f77564"`
+	// the product's category
+	ProductCategoryID uuid.UUID `json:"product_category_id" example:"01a28ee8-8cd6-72bc-8d03-c41e10f77564"`
+	// the category's name, copied
+	ProductCategoryName string `json:"product_category_name" example:"Daging"`
+	// the product
+	ProductID uuid.UUID `json:"product_id" example:"01a28efa-e842-722b-b2f9-ddc3edab080d"`
+	// the product's name, copied
+	ProductName string `json:"product_name" example:"Ayam Potong Segar"`
+	// the product's photo file name, copied (product_photo_url is its URL)
+	ProductPhoto string `json:"product_photo" example:"01a28efa-e856-7a4a-a63f-c09049acf039.webp"`
+	// whether the product can be ordered now
+	ProductReadyStock bool `json:"product_ready_stock" example:"true"`
+	// the variant
+	ProductVariantID uuid.UUID `json:"product_variant_id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
+	// the unit a variant is sold in
+	StockUnit string `json:"stock_unit" example:"1 kg"`
+	// for delivery
+	WeightInGrams int64 `json:"weight_in_grams" example:"1000"`
+	CostPrice     int64 `json:"-"`
+	// price per unit before discounts, rupiah
+	SellingPrice int64 `json:"selling_price" example:"40000"`
+	// 0 fixed amount, 1 percentage
+	DiscountType DiscountType `json:"discount_type"`
+	// percent off, with discount_type 1
+	DiscountRate int64 `json:"discount_rate" example:"10"`
+	// the discount applies from this many units
+	DiscountMinimumQuantity int64 `json:"discount_minimum_quantity" example:"1"`
+	// rupiah off each unit
+	DiscountAmount int64 `json:"discount_amount" example:"4000"`
+	// price per unit after the variant's discount, rupiah
+	SalePrice int64 `json:"sale_price" example:"36000"`
+	// rupiah off each unit
+	PromotionDiscount int64 `json:"promotion_discount" example:"4000"`
+	// sale_price − promotion_discount, rupiah
+	PromoPrice  int64  `json:"promo_price" example:"32000"`
+	Description string `json:"description" example:""`
+	// units one buyer can order
+	MaxQuantityPerBuyer int64 `json:"max_quantity_per_buyer" example:"2"`
+	// units on offer
+	TotalQuantity int64 `json:"total_quantity" example:"100"`
+	// units sold so far
+	SoldQuantity int64 `json:"sold_quantity" example:"12"`
+	// copied from the promotion
+	EffectiveStartDate NanoTime `json:"effective_start_date" example:"2026-12-20T00:00:00Z"`
+	EffectiveEndDate   NanoTime `json:"effective_end_date" example:"2026-12-21T16:59:59Z"`
+	// the seller who created it
+	CreatedBy uuid.UUID `json:"created_by" example:"01a28efa-e842-722b-b2f9-ddc3edab080d"`
+	// when it was created
+	CreatedAt NanoTime `json:"created_at" example:"2026-12-19T03:15:00Z"`
+	// the seller who last changed it
+	UpdatedBy uuid.UUID `json:"updated_by" example:"01a28efa-e842-722b-b2f9-ddc3edab080d"`
+	// when it last changed
+	UpdatedAt NanoTime `json:"updated_at" example:"2026-12-19T03:15:00Z"`
+	// the seller who deleted it
+	DeletedBy *uuid.UUID `json:"deleted_by"`
+	// when it was deleted; null while active
+	DeletedAt *NanoTime `json:"deleted_at"`
+	// why it was deleted
+	DeletionReason *string `json:"deletion_reason"`
 	// buyer endpoints only: the buyer already bought it in an order, so it is not at the promo price for them again
-	Bought *bool `json:"bought,omitempty"`
+	Bought *bool `json:"bought,omitempty" example:"false"`
 }
 
 func (q *PromotionItem) New() bool {

@@ -13,20 +13,26 @@ import (
 var ErrCartNotFound = errors.New("cart not found")
 
 type Cart struct {
-	RowNo         int64       `json:"-"`
-	ID            uuid.UUID   `json:"id"`
-	UserID        *uuid.UUID  `json:"user_id"`
-	DeletedUserID *uuid.UUID  `json:"-"`
-	Quantity      int64       `json:"quantity"`
-	CreatedAt     NanoTime    `json:"-"`
-	UpdatedAt     NanoTime    `json:"-"`
-	Items         []*CartItem `json:"items"`
+	RowNo int64 `json:"-"`
+	// the cart
+	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
+	// the buyer
+	UserID        *uuid.UUID `json:"user_id" example:"01a28ee8-8cd6-72bc-8d03-c41e10f77564"`
+	DeletedUserID *uuid.UUID `json:"-"`
+	// units in the cart (the cart badge)
+	Quantity  int64    `json:"quantity" example:"5"`
+	CreatedAt NanoTime `json:"-"`
+	UpdatedAt NanoTime `json:"-"`
+	// the lines
+	Items []*CartItem `json:"items"`
 	// the gift the cart reached (see Gift), checked again on every change of the cart; Gift is answered with the cart
 	GiftID *uuid.UUID `json:"gift_id"`
-	Gift   *Gift      `json:"gift"`
+	// the gift the cart reached, when gifts are on
+	Gift *Gift `json:"gift"`
 	// SkipUnavailable (request only): leave out the items whose variant is gone or out of stock instead of
 	// answering 400; they are listed in SkippedProductVariantIDs.
-	SkipUnavailable          bool        `json:"skip_unavailable,omitempty"`
+	SkipUnavailable bool `json:"skip_unavailable,omitempty" example:"true"`
+	// variants left out because they are gone or out of stock
 	SkippedProductVariantIDs []uuid.UUID `json:"skipped_product_variant_ids,omitempty"`
 }
 
@@ -47,30 +53,49 @@ func (q *Cart) New() bool {
 }
 
 type CartItem struct {
-	RowNo                   int64        `json:"-"`
-	ID                      uuid.UUID    `json:"id"`
-	CartID                  uuid.UUID    `json:"-"`
-	ProductVariantID        uuid.UUID    `json:"product_variant_id"`
-	ProductCategoryID       uuid.UUID    `json:"product_category_id"`
-	ProductCategoryName     string       `json:"product_category_name"`
-	ProductID               uuid.UUID    `json:"product_id"`
-	ProductName             string       `json:"product_name"`
-	ProductPhoto            string       `json:"product_photo"`
-	ProductReadyStock       bool         `json:"product_ready_stock"`
-	StockUnit               string       `json:"stock_unit"`
-	CostPrice               int64        `json:"-"` // never answered: buyers see the cart
-	SellingPrice            int64        `json:"selling_price"`
-	DiscountType            DiscountType `json:"discount_type"`
-	DiscountTypeName        string       `json:"discount_type_name"`
-	DiscountRate            int64        `json:"discount_rate"`
-	DiscountMinimumQuantity int64        `json:"discount_minimum_quantity"`
-	DiscountAmount          int64        `json:"discount_amount"`
-	SalePrice               int64        `json:"sale_price"`
-	Description             string       `json:"description"`
-	Quantity                int64        `json:"quantity"`
-	Note                    string       `json:"note"`
-	CreatedAt               NanoTime     `json:"-"`
-	UpdatedAt               NanoTime     `json:"-"`
+	RowNo int64 `json:"-"`
+	// the cart line: send it as cart_item_id at checkout
+	ID     uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
+	CartID uuid.UUID `json:"-"`
+	// the variant
+	ProductVariantID uuid.UUID `json:"product_variant_id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
+	// the product's category
+	ProductCategoryID uuid.UUID `json:"product_category_id" example:"01a28ee8-8cd6-72bc-8d03-c41e10f77564"`
+	// the category's name, copied
+	ProductCategoryName string `json:"product_category_name" example:"Daging"`
+	// the product
+	ProductID uuid.UUID `json:"product_id" example:"01a28efa-e842-722b-b2f9-ddc3edab080d"`
+	// the product's name, copied
+	ProductName string `json:"product_name" example:"Ayam Potong Segar"`
+	// the product's photo file name, copied (product_photo_url is its URL)
+	ProductPhoto string `json:"product_photo" example:"01a28efa-e856-7a4a-a63f-c09049acf039.webp"`
+	// whether the product can be ordered now
+	ProductReadyStock bool `json:"product_ready_stock" example:"true"`
+	// the unit a variant is sold in
+	StockUnit string `json:"stock_unit" example:"1 kg"`
+	CostPrice int64  `json:"-"` // never answered: buyers see the cart
+	// price per unit before discounts, rupiah
+	SellingPrice int64 `json:"selling_price" example:"40000"`
+	// 0 fixed amount, 1 percentage
+	DiscountType DiscountType `json:"discount_type"`
+	// discount_type as text
+	DiscountTypeName string `json:"discount_type_name" example:"percentage"`
+	// percent off, with discount_type 1
+	DiscountRate int64 `json:"discount_rate" example:"10"`
+	// the discount applies from this many units
+	DiscountMinimumQuantity int64 `json:"discount_minimum_quantity" example:"1"`
+	// rupiah off each unit
+	DiscountAmount int64 `json:"discount_amount" example:"4000"`
+	// price per unit after the variant's discount, rupiah
+	SalePrice int64 `json:"sale_price" example:"36000"`
+	// the variant's description
+	Description string `json:"description" example:""`
+	// units
+	Quantity int64 `json:"quantity" example:"2"`
+	// the buyer's note
+	Note      string   `json:"note" example:"Potong kecil-kecil"`
+	CreatedAt NanoTime `json:"-"`
+	UpdatedAt NanoTime `json:"-"`
 }
 
 // UnitPrice is what one unit costs at the item's quantity, as TransactionItem.UnitPrice without a promotion: the

@@ -62,26 +62,44 @@ var MapRewardPointSortings = map[string]struct{}{
 }
 
 type Point struct {
-	RowNo                      int64        `json:"-"`
-	ID                         uuid.UUID    `json:"id"`
-	RecordStatus               RecordStatus `json:"record_status"`
-	PointType                  PointType    `json:"point_type"`
-	UserID                     uuid.UUID    `json:"user_id"`
-	BuyerName                  string       `json:"buyer_name"`
-	BuyerUsername              string       `json:"buyer_username"`
-	BuyerMobilePhone           string       `json:"buyer_mobile_phone"`
-	BuyerReferralCode          string       `json:"buyer_referral_code"`
-	Amount                     int64        `json:"amount"`
-	TransactionID              *uuid.UUID   `json:"transaction_id"`
-	TransactionReferenceNumber *string      `json:"transaction_reference_number"`
-	Description                string       `json:"description"`
-	CreatedBy                  *uuid.UUID   `json:"created_by"`
-	CreatedAt                  NanoTime     `json:"created_at"`
-	UpdatedBy                  *uuid.UUID   `json:"updated_by"`
-	UpdatedAt                  NanoTime     `json:"updated_at"`
-	DeletedBy                  *uuid.UUID   `json:"deleted_by"`
-	DeletedAt                  *NanoTime    `json:"deleted_at"`
-	DeletionReason             *string      `json:"deletion_reason"`
+	RowNo int64 `json:"-"`
+	// id (uuid v7: sorts by creation time)
+	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
+	// 0 active, 1 deleted (soft deletion: deleted rows leave every list)
+	RecordStatus RecordStatus `json:"record_status"`
+	// 0 referral, 1 shopping, 2 spent on an order, 3 given back on cancellation
+	PointType PointType `json:"point_type"`
+	// the buyer
+	UserID uuid.UUID `json:"user_id" example:"01a28ee8-8cd6-72bc-8d03-c41e10f77564"`
+	// the buyer's name, for sellers
+	BuyerName string `json:"buyer_name" example:"Rina Wulandari"`
+	// the buyer's username, for sellers
+	BuyerUsername string `json:"buyer_username" example:"rina"`
+	// the buyer's phone, for sellers
+	BuyerMobilePhone string `json:"buyer_mobile_phone" example:"+6281234567890"`
+	// the buyer's referral code
+	BuyerReferralCode string `json:"buyer_referral_code" example:"R0000001"`
+	// points; negative when spent
+	Amount int64 `json:"amount" example:"25"`
+	// the order
+	TransactionID *uuid.UUID `json:"transaction_id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
+	// the order's reference number
+	TransactionReferenceNumber *string `json:"transaction_reference_number" example:"LP20261219001ABCD"`
+	Description                string  `json:"description" example:"Poin belanja LP20261219001ABCD"`
+	// the seller who created it
+	CreatedBy *uuid.UUID `json:"created_by" example:"01a28efa-e842-722b-b2f9-ddc3edab080d"`
+	// when it was created
+	CreatedAt NanoTime `json:"created_at" example:"2026-12-19T03:15:00Z"`
+	// the seller who last changed it
+	UpdatedBy *uuid.UUID `json:"updated_by" example:"01a28efa-e842-722b-b2f9-ddc3edab080d"`
+	// when it last changed
+	UpdatedAt NanoTime `json:"updated_at" example:"2026-12-19T03:15:00Z"`
+	// the seller who deleted it
+	DeletedBy *uuid.UUID `json:"deleted_by"`
+	// when it was deleted; null while active
+	DeletedAt *NanoTime `json:"deleted_at"`
+	// why it was deleted
+	DeletionReason *string `json:"deletion_reason"`
 }
 
 func (q *Point) Validate() error {

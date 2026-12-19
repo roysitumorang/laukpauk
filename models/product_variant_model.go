@@ -20,33 +20,59 @@ var ErrReadyStockWithoutVariant = errors.New("ready_stock: add a variant first")
 var ErrLastVariantOfReadyStock = errors.New("product_variant: the last variant of a ready stock product, set the product not ready first")
 
 type ProductVariant struct {
-	RowNo                   int64        `json:"-"`
-	ID                      uuid.UUID    `json:"id"`
-	RecordStatus            RecordStatus `json:"record_status"`
-	ProductCategoryID       uuid.UUID    `json:"product_category_id"`
-	ProductCategoryName     string       `json:"product_category_name"`
-	ProductID               uuid.UUID    `json:"product_id"`
-	ProductName             string       `json:"product_name"`
-	ProductPhoto            string       `json:"product_photo"`
-	ProductReadyStock       bool         `json:"product_ready_stock"`
-	StockUnit               string       `json:"stock_unit"`
-	WeightInGrams           int64        `json:"weight_in_grams"`
-	CostPrice               int64        `json:"cost_price"`
-	SellingPrice            int64        `json:"selling_price"`
-	DiscountType            DiscountType `json:"discount_type"`
-	DiscountTypeName        string       `json:"discount_type_name"`
-	DiscountRate            int64        `json:"discount_rate"`
-	DiscountMinimumQuantity int64        `json:"discount_minimum_quantity"`
-	DiscountAmount          int64        `json:"discount_amount"`
-	SalePrice               int64        `json:"sale_price"`
-	Description             string       `json:"description"`
-	CreatedBy               uuid.UUID    `json:"created_by"`
-	CreatedAt               NanoTime     `json:"created_at"`
-	UpdatedBy               uuid.UUID    `json:"updated_by"`
-	UpdatedAt               NanoTime     `json:"updated_at"`
-	DeletedBy               *uuid.UUID   `json:"deleted_by"`
-	DeletedAt               *NanoTime    `json:"deleted_at"`
-	DeletionReason          *string      `json:"deletion_reason"`
+	RowNo int64 `json:"-"`
+	// id (uuid v7: sorts by creation time)
+	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
+	// 0 active, 1 deleted (soft deletion: deleted rows leave every list)
+	RecordStatus RecordStatus `json:"record_status"`
+	// the product's category
+	ProductCategoryID uuid.UUID `json:"product_category_id" example:"01a28ee8-8cd6-72bc-8d03-c41e10f77564"`
+	// the category's name, copied
+	ProductCategoryName string `json:"product_category_name" example:"Daging"`
+	// the product
+	ProductID uuid.UUID `json:"product_id" example:"01a28efa-e842-722b-b2f9-ddc3edab080d"`
+	// the product's name, copied
+	ProductName string `json:"product_name" example:"Ayam Potong Segar"`
+	// the product's photo file name, copied (product_photo_url is its URL)
+	ProductPhoto string `json:"product_photo" example:"01a28efa-e856-7a4a-a63f-c09049acf039.webp"`
+	// whether the product can be ordered now
+	ProductReadyStock bool `json:"product_ready_stock" example:"true"`
+	// the unit a variant is sold in
+	StockUnit string `json:"stock_unit" example:"1 kg"`
+	// for delivery
+	WeightInGrams int64 `json:"weight_in_grams" example:"1000"`
+	// what the shop pays per unit, rupiah (sellers only: hidden from buyers)
+	CostPrice int64 `json:"cost_price" example:"30000"`
+	// price per unit before discounts, rupiah
+	SellingPrice int64 `json:"selling_price" example:"40000"`
+	// 0 fixed amount, 1 percentage
+	DiscountType DiscountType `json:"discount_type"`
+	// discount_type as text
+	DiscountTypeName string `json:"discount_type_name" example:"percentage"`
+	// percent off, with discount_type 1
+	DiscountRate int64 `json:"discount_rate" example:"10"`
+	// the discount applies from this many units
+	DiscountMinimumQuantity int64 `json:"discount_minimum_quantity" example:"1"`
+	// rupiah off each unit
+	DiscountAmount int64 `json:"discount_amount" example:"4000"`
+	// price per unit after the variant's discount, rupiah
+	SalePrice int64 `json:"sale_price" example:"36000"`
+	// free text shown to buyers
+	Description string `json:"description" example:"Ayam broiler dipotong 8, dikemas di hari pengiriman."`
+	// the seller who created it
+	CreatedBy uuid.UUID `json:"created_by" example:"01a28efa-e842-722b-b2f9-ddc3edab080d"`
+	// when it was created
+	CreatedAt NanoTime `json:"created_at" example:"2026-12-19T03:15:00Z"`
+	// the seller who last changed it
+	UpdatedBy uuid.UUID `json:"updated_by" example:"01a28efa-e842-722b-b2f9-ddc3edab080d"`
+	// when it last changed
+	UpdatedAt NanoTime `json:"updated_at" example:"2026-12-19T03:15:00Z"`
+	// the seller who deleted it
+	DeletedBy *uuid.UUID `json:"deleted_by"`
+	// when it was deleted; null while active
+	DeletedAt *NanoTime `json:"deleted_at"`
+	// why it was deleted
+	DeletionReason *string `json:"deletion_reason"`
 }
 
 func (q *ProductVariant) Validate() error {

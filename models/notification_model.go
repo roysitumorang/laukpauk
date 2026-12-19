@@ -43,31 +43,47 @@ const TopicNotificationEventSend TopicEvent = "send"
 const TopicNotificationEventBadge TopicEvent = "badge"
 
 type Notification struct {
-	RowNo            int64             `json:"-"`
-	ID               uuid.UUID         `json:"id"`
-	UserID           uuid.UUID         `json:"user_id"`
-	NotificationType NotificationType  `json:"notification_type"`
-	Link             *string           `json:"link"`
-	LinkID           *uuid.UUID        `json:"link_id"`
-	Subject          string            `json:"subject"`
-	Body             string            `json:"body"`
-	Photo            *string           `json:"photo"`
-	Params           map[string]string `json:"params"`
-	CreatedBy        uuid.UUID         `json:"created_by"`
-	CreatedAt        NanoTime          `json:"created_at"`
-	QueuedAt         *NanoTime         `json:"queued_at"`
-	SentAt           *NanoTime         `json:"sent_at"`
-	ReadAt           *NanoTime         `json:"read_at"`
+	RowNo int64 `json:"-"`
+	// id (uuid v7: sorts by creation time)
+	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
+	// who it is for
+	UserID uuid.UUID `json:"user_id" example:"01a28ee8-8cd6-72bc-8d03-c41e10f77564"`
+	// transaction, voucher, wallet, feedback or other
+	NotificationType NotificationType `json:"notification_type"`
+	// what the app opens, e.g. /transactions/<id>; null for none
+	Link *string `json:"link" example:"/transactions/01a28efa-0d98-7e84-b68f-9db74be11c82"`
+	// the record the link opens
+	LinkID *uuid.UUID `json:"link_id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
+	// the title
+	Subject string `json:"subject" example:"Pesanan dikirim"`
+	// the text
+	Body string `json:"body" example:"Pesanan LP20261219001ABCD sudah dikirim."`
+	// optional picture file name
+	Photo *string `json:"photo"`
+	// extra data for the app
+	Params map[string]string `json:"params"`
+	// the seller who wrote it; null for automatic ones
+	CreatedBy uuid.UUID `json:"created_by"`
+	// when it was created
+	CreatedAt NanoTime `json:"created_at" example:"2026-12-19T03:15:00Z"`
+	// when it was sent to the queue; null while a draft
+	QueuedAt *NanoTime `json:"queued_at" example:"2026-12-19T03:15:00Z"`
+	// when push sent it
+	SentAt *NanoTime `json:"sent_at" example:"2026-12-19T03:15:00Z"`
+	// when the user opened it; null while unread
+	ReadAt *NanoTime `json:"read_at"`
 	// Recipient is filled in by the seller endpoints, not stored.
 	Recipient *NotificationRecipient `json:"recipient,omitempty"`
 }
 
 // NotificationRecipient is the buyer a seller's notification goes to.
 type NotificationRecipient struct {
-	ID          uuid.UUID `json:"id"`
-	Name        string    `json:"name"`
-	Username    string    `json:"username"`
-	MobilePhone string    `json:"mobile_phone"`
+	ID   uuid.UUID `json:"id" example:"01a28ee8-8cd6-72bc-8d03-c41e10f77564"`
+	Name string    `json:"name" example:"Rina Wulandari"`
+	// unique, lowercased
+	Username string `json:"username" example:"rina"`
+	// E.164
+	MobilePhone string `json:"mobile_phone" example:"+6281234567890"`
 }
 
 func (q *Notification) New() bool {

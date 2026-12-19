@@ -66,48 +66,63 @@ var MapUserLevels = map[string]struct{}{
 }
 
 type User struct {
-	RowNo  int64     `json:"-"`
-	ID     uuid.UUID `json:"id"`
-	Role   string    `json:"role"`
-	Status string    `json:"status"`
-	Name   string    `json:"name"`
+	RowNo int64 `json:"-"`
+	// id (uuid v7: sorts by creation time)
+	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
+	// buyer or seller
+	Role string `json:"role" example:"buyer"`
+	// active, deactivated or deleted
+	Status string `json:"status" example:"active"`
+	Name   string `json:"name" example:"Rina Wulandari"`
 	// the new number of a waiting mobile phone change (otp_purpose mobile_phone_change), not confirmed yet: the code
 	// must come from it, and it becomes mobile_phone once it did
-	UnconfirmedMobilePhone *string   `json:"-"`
-	MobilePhoneConfirmedAt *NanoTime `json:"mobile_phone_confirmed_at"`
-	MobilePhone            string    `json:"mobile_phone"`
-	Username               string    `json:"username"`
-	EncryptedPassword      *string   `json:"-"`
-	PasswordChangedAt      *NanoTime `json:"password_changed_at"`
-	SignInCount            int       `json:"sign_in_count"`
-	CurrentSignInAt        *NanoTime `json:"current_sign_in_at"`
-	LastSignInAt           *NanoTime `json:"last_sign_in_at"`
-	CurrentSignInIP        *string   `json:"current_sign_in_ip"`
-	LastSignInIP           *string   `json:"last_sign_in_ip"`
-	FailedAttempts         int       `json:"failed_attempts"`
-	LockedAt               *NanoTime `json:"locked_at"`
-	OtpSecret              *string   `json:"-"`
-	OtpExpiredAt           *NanoTime `json:"-"`
+	UnconfirmedMobilePhone *string `json:"-"`
+	// null until confirmed with a code
+	MobilePhoneConfirmedAt *NanoTime `json:"mobile_phone_confirmed_at" example:"2026-12-19T03:15:00Z"`
+	// E.164
+	MobilePhone string `json:"mobile_phone" example:"+6281234567890"`
+	// unique, lowercased
+	Username          string    `json:"username" example:"rina"`
+	EncryptedPassword *string   `json:"-"`
+	PasswordChangedAt *NanoTime `json:"password_changed_at"`
+	SignInCount       int       `json:"sign_in_count" example:"12"`
+	CurrentSignInAt   *NanoTime `json:"current_sign_in_at" example:"2026-12-19T03:15:00Z"`
+	LastSignInAt      *NanoTime `json:"last_sign_in_at" example:"2026-12-19T03:15:00Z"`
+	CurrentSignInIP   *string   `json:"current_sign_in_ip" example:"203.0.113.7"`
+	LastSignInIP      *string   `json:"last_sign_in_ip" example:"203.0.113.7"`
+	// wrong passwords since the last sign-in
+	FailedAttempts int `json:"failed_attempts" example:"0"`
+	// set while locked after failed sign-ins
+	LockedAt     *NanoTime `json:"locked_at"`
+	OtpSecret    *string   `json:"-"`
+	OtpExpiredAt *NanoTime `json:"-"`
 	// a code the user sends from the account's WhatsApp: what it is for, the HMAC of the challenge the app polls
 	// with, and when the webhook received it
 	OtpPurpose     *OtpPurpose `json:"-"`
 	OtpChallenge   *string     `json:"-"`
 	OtpConfirmedAt *NanoTime   `json:"-"`
-	Photo          string      `json:"photo"`
-	UserLevel      string      `json:"user_level"`
-	ReferralCode   string      `json:"referral_code"`
-	ReferrerID     *uuid.UUID  `json:"referrer_id"`
-	Points         *int64      `json:"points"`
-	Wallet         *int64      `json:"wallet"`
+	// photo file name; photo_url is its full URL
+	Photo string `json:"photo" example:"buyer-default.png"`
+	// owner or staff (sellers); buyer
+	UserLevel string `json:"user_level" example:"buyer"`
+	// to share (buyers)
+	ReferralCode string `json:"referral_code" example:"R0000001"`
+	// the buyer who invited them
+	ReferrerID *uuid.UUID `json:"referrer_id"`
+	// point balance (buyers)
+	Points *int64 `json:"points" example:"120"`
+	// wallet balance, rupiah (buyers)
+	Wallet *int64 `json:"wallet" example:"15000"`
 	// notifications queued to the user and not read yet, kept in step with them (the badge)
-	UnreadNotifications int64      `json:"unread_notifications"`
+	UnreadNotifications int64      `json:"unread_notifications" example:"3"`
 	CreatedBy           *uuid.UUID `json:"-"`
-	CreatedAt           NanoTime   `json:"created_at"`
-	UpdatedBy           *uuid.UUID `json:"-"`
-	UpdatedAt           NanoTime   `json:"-"`
-	DeactivatedBy       *uuid.UUID `json:"-"`
-	DeactivatedAt       *NanoTime  `json:"-"`
-	DeactivationReason  *string    `json:"-"`
+	// when it was created
+	CreatedAt          NanoTime   `json:"created_at" example:"2026-12-19T03:15:00Z"`
+	UpdatedBy          *uuid.UUID `json:"-"`
+	UpdatedAt          NanoTime   `json:"-"`
+	DeactivatedBy      *uuid.UUID `json:"-"`
+	DeactivatedAt      *NanoTime  `json:"-"`
+	DeactivationReason *string    `json:"-"`
 }
 
 func (q *User) Validate() error {
@@ -456,7 +471,8 @@ type SignInResponse struct {
 	IDToken string `json:"id_token" example:"eyJhbGciOiJSUzI1NiIs..."`
 	// when the token stops working
 	ExpiredAt NanoTime `json:"expired_at" example:"2026-12-21T03:00:00Z"`
-	User      *User    `json:"user"`
+	// the signed-in user
+	User *User `json:"user"`
 }
 
 // UserAccount is the request body a seller sends to create or update an
