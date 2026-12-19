@@ -1,0 +1,46 @@
+name: probe-explain
+on:
+  push:
+    branches: [probe-explain]
+jobs:
+  schema:
+    runs-on: ubuntu-latest
+    env:
+      DB_WRITE_URL: postgres://postgres:postgres@localhost:5432/laukpauk?sslmode=disable
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          docker run -d --name pg -p 5432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=laukpauk pgvector/pgvector:pg18
+          docker run -d --name valkey -p 6379:6379 valkey/valkey:8
+          sudo apt-get update >/dev/null && sudo apt-get install -y libwebp-dev postgresql-client >/dev/null
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: build and migrate
+        shell: bash
+        run: |
+          go build -ldflags "-X github.com/roysitumorang/laukpauk/config.AppName=laukpauk" -o laukpauk . 
+          openssl genrsa -out /tmp/key.pem 2048 2>/dev/null; openssl rsa -in /tmp/key.pem -pubout -out /tmp/pub.pem 2>/dev/null
+          cat > .env <<ENV
+          ENV=development
+          DB_WRITE_URL=$DB_WRITE_URL
+          DB_READ_URL=$DB_WRITE_URL
+          DB_MAX_CONNECTIONS=10
+          REDIS_URL=redis://localhost:6379
+          TZ=Asia/Jakarta
+          RSA_PRIVATE_KEY=$(base64 -w0 /tmp/key.pem)
+          RSA_PUBLIC_KEY=$(base64 -w0 /tmp/pub.pem)
+          JOB_QUEUE_DRIVER=postgres
+          EXTERNAL_API_CALL_TIMEOUT_DURATION=10s
+          PAYMENT_GATEWAY=kasera
+          KASERA_PAY_KEY=kp_test_x
+          KASERA_PAY_WEBHOOK_SECRET=x
+          ENCRYPTION_SECRET_KEY=0123456789abcdef0123456789abcdef
+          DOMAIN=http://localhost:19000
+          SQIDS_MIN_LENGTH=6
+          PHOTO_DIRECTORY=images
+          ENV
+          for i in $(seq 1 30); do pg_isready -h localhost -U postgres && break; sleep 2; done
+          ./laukpauk migration run 2>&1 | tail -5 | sed 's/^/MIG: /'
+          pg_dump -s --no-owner --no-privileges "$DB_WRITE_URL" | grep -v '^--' | grep -v '^$' | grep -v '^SET \|^SELECT pg_catalog' | sed 's/^/SCHEMA: /'
+          psql "$DB_WRITE_URL" -Atc "select relname, n_live_tup from pg_stat_user_tables where n_live_tup > 0 order by 1" | sed 's/^/ROWS: /'
