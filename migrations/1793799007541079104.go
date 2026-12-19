@@ -23,6 +23,9 @@ func init() {
 					, user_id UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, cart_id UUID NOT NULL REFERENCES carts (id) ON UPDATE CASCADE ON DELETE RESTRICT CONSTRAINT transactions_unique_cart_id UNIQUE
 					, reference_number text NOT NULL COLLATE "case_insensitive"
+					-- what the seller app's order search matches (any part of the reference number), lowercased for
+					-- the trigram index
+					, search_reference_number text COLLATE "C" GENERATED ALWAYS AS (lower(reference_number COLLATE "C")) STORED
 					, status smallint NOT NULL
 					, sub_status smallint NOT NULL
 					, recipient_name text NOT NULL
@@ -116,9 +119,10 @@ func init() {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 				return
 			}
+			// a buyer's orders, newest first
 			if _, err = tx.Exec(
 				ctx,
-				`CREATE INDEX transactions_user_id_idx ON transactions (user_id);`,
+				`CREATE INDEX transactions_user_id_id_idx ON transactions (user_id, id);`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 				return
@@ -130,9 +134,18 @@ func init() {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 				return
 			}
+			// the seller app's order search (q): any part of the reference number
 			if _, err = tx.Exec(
 				ctx,
-				`CREATE INDEX transactions_status_idx ON transactions (status);`,
+				`CREATE INDEX transactions_search_reference_number_idx ON transactions USING GIN (search_reference_number gin_trgm_ops);`,
+			); err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+				return
+			}
+			// the seller app's orders of one status, newest first
+			if _, err = tx.Exec(
+				ctx,
+				`CREATE INDEX transactions_status_id_idx ON transactions (status, id);`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 				return

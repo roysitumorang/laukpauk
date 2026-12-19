@@ -64,6 +64,12 @@ func init() {
 					, deleted_mobile_phone_hash text NOT NULL DEFAULT ''
 					-- the number of an account deleted while the seller had deactivated it (banned) never signs up again
 					, deleted_mobile_phone_blocked_permanently bool NOT NULL DEFAULT false
+					-- what the seller app's user search matches: name, username and mobile phone, lowercased (the
+					-- columns' collation is case-insensitive, which a trigram index can't serve); chr(31) keeps a
+					-- keyword from matching across two of them
+					, search_text text COLLATE "C" GENERATED ALWAYS AS (
+						lower((name || chr(31) || username || chr(31) || mobile_phone) COLLATE "C")
+					) STORED
 					, CONSTRAINT users_username_required CHECK (username <> '' OR status = 'deleted')
 				);`,
 			); err != nil {
@@ -102,6 +108,30 @@ func init() {
 			if _, err = tx.Exec(
 				ctx,
 				`CREATE INDEX users_role_created_at_idx ON users (role, created_at);`,
+			); err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+				return
+			}
+			// the seller app's user search (q): any part of the name, username or mobile phone
+			if _, err = tx.Exec(
+				ctx,
+				`CREATE INDEX users_search_text_idx ON users USING GIN (search_text gin_trgm_ops);`,
+			); err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+				return
+			}
+			// a code sent from WhatsApp or Telegram finds its account by the code's HMAC
+			if _, err = tx.Exec(
+				ctx,
+				`CREATE INDEX users_otp_secret_idx ON users (otp_secret) WHERE otp_secret IS NOT NULL;`,
+			); err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+				return
+			}
+			// the seller app's locked accounts filter and count
+			if _, err = tx.Exec(
+				ctx,
+				`CREATE INDEX users_locked_at_idx ON users (locked_at) WHERE locked_at IS NOT NULL;`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 				return
