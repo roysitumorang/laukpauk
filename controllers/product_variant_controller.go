@@ -53,6 +53,20 @@ func (q *productVariantController) Mount(r fiber.Router) {
 		Delete("/:id", q.V1SellerDelete)
 }
 
+// @Summary	Add a variant
+// @Description	A variant belongs to a `product_id` and has a `stock_unit` (unique in its product, e.g. "1 kg"),
+// @Description	`weight_in_grams`, `cost_price` (required, above 0: it feeds the profit numbers), `selling_price` (not below
+// @Description	the cost price) and an optional discount. Carts, promotions and recipes holding it are updated.
+// @Tags	Seller: Products
+// @Accept	json
+// @Produce	json
+// @Security	BearerAuth
+// @Param	body	body	models.ProductVariant	true	"the request"
+// @Success	201	{object}	helper.Response{data=models.ProductVariant}
+// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure	404	{object}	helper.Response	"not found"
+// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router	/v1/seller/product_variants [post]
 func (q *productVariantController) V1SellerCreate(c fiber.Ctx) (err error) {
 	ctxt := "ProductVariantController-V1SellerCreate"
 	ctx := c.Context()
@@ -182,6 +196,17 @@ func (q *productVariantController) V1SellerCreate(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
+// @Summary	Show a variant
+// @Description	One variant.
+// @Tags	Seller: Products
+// @Produce	json
+// @Security	BearerAuth
+// @Param	id	path	string	true	"the record's id (uuid)"
+// @Success	200	{object}	helper.Response{data=models.ProductVariant}
+// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure	404	{object}	helper.Response	"not found"
+// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router	/v1/seller/product_variants/{id} [get]
 func (q *productVariantController) V1SellerShow(c fiber.Ctx) (err error) {
 	ctxt := "ProductVariantController-V1SellerShow"
 	ctx := c.Context()
@@ -214,6 +239,22 @@ func (q *productVariantController) V1SellerShow(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
+// @Summary	Edit a variant
+// @Description	A variant belongs to a `product_id` and has a `stock_unit` (unique in its product, e.g. "1 kg"),
+// @Description	`weight_in_grams`, `cost_price` (required, above 0: it feeds the profit numbers), `selling_price` (not below
+// @Description	the cost price) and an optional discount. Carts, promotions and recipes holding it are updated. The whole
+// @Description	record is sent.
+// @Tags	Seller: Products
+// @Accept	json
+// @Produce	json
+// @Security	BearerAuth
+// @Param	id	path	string	true	"the record's id (uuid)"
+// @Param	body	body	models.ProductVariant	true	"the request"
+// @Success	200	{object}	helper.Response{data=models.ProductVariant}
+// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure	404	{object}	helper.Response	"not found"
+// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router	/v1/seller/product_variants/{id} [put]
 func (q *productVariantController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	ctxt := "ProductVariantController-V1SellerUpdate"
 	ctx := c.Context()
@@ -382,6 +423,17 @@ func (q *productVariantController) V1SellerUpdate(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
+// @Summary	Delete a variant
+// @Description	A ready-stock product keeps at least one variant (422).
+// @Tags	Seller: Products
+// @Produce	json
+// @Security	BearerAuth
+// @Param	id	path	string	true	"the record's id (uuid)"
+// @Success	204	"No Content"
+// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure	404	{object}	helper.Response	"not found"
+// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router	/v1/seller/product_variants/{id} [delete]
 func (q *productVariantController) V1SellerDelete(c fiber.Ctx) (err error) {
 	ctxt := "ProductVariantController-V1SellerDelete"
 	ctx := c.Context()

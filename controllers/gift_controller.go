@@ -57,6 +57,19 @@ func (q *giftController) Mount(r fiber.Router) {
 		Get("/:id", q.V1BuyerShow)
 }
 
+// @Summary	List gifts
+// @Description	Gifts given with orders.
+// @Tags	Seller: Gifts
+// @Produce	json
+// @Security	BearerAuth
+// @Param	limit	query	integer	false	"rows per page, 1–100 (default 10)"
+// @Param	page	query	integer	false	"page number, from 1 (default 1)"
+// @Param	q	query	string	false	"search keyword"
+// @Param	sort_by	query	string	false	"field:direction, e.g. id:desc (repeatable)"
+// @Success	200	{object}	helper.Response{data=models.Pagination{rows=[]models.Gift}}
+// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router	/v1/seller/gifts [get]
 func (q *giftController) V1SellerIndex(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "GiftController-V1SellerIndex"
@@ -107,6 +120,15 @@ func (q *giftController) findActiveGift(c fiber.Ctx, ctxt string, filter *models
 	return gift, nil
 }
 
+// @Summary	Show a gift
+// @Description	One gift.
+// @Tags	Seller: Gifts
+// @Produce	json
+// @Security	BearerAuth
+// @Param	id	path	string	true	"the record's id (uuid)"
+// @Success	200	{object}	helper.Response{data=models.Gift}
+// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Router	/v1/seller/gifts/{id} [get]
 func (q *giftController) V1SellerShow(c fiber.Ctx) (err error) {
 	gift, err := q.findActiveGift(c, "GiftController-V1SellerShow", models.NewGiftFilter())
 	if gift == nil {
@@ -117,10 +139,35 @@ func (q *giftController) V1SellerShow(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
+// @Summary	Add a gift
+// @Description	A gift goes free with an order whose items reach `minimum_purchase`, between `valid_from` and `valid_until`,
+// @Description	up to `quota` orders. Gifts are switched on in the settings.
+// @Tags	Seller: Gifts
+// @Accept	json
+// @Produce	json
+// @Security	BearerAuth
+// @Param	body	body	models.Gift	true	"the request"
+// @Success	201	{object}	helper.Response{data=models.Gift}
+// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router	/v1/seller/gifts [post]
 func (q *giftController) V1SellerCreate(c fiber.Ctx) (err error) {
 	return q.save(c, nil)
 }
 
+// @Summary	Edit a gift
+// @Description	A gift goes free with an order whose items reach `minimum_purchase`, between `valid_from` and `valid_until`,
+// @Description	up to `quota` orders. Gifts are switched on in the settings. The whole record is sent.
+// @Tags	Seller: Gifts
+// @Accept	json
+// @Produce	json
+// @Security	BearerAuth
+// @Param	id	path	string	true	"the record's id (uuid)"
+// @Param	body	body	models.Gift	true	"the request"
+// @Success	200	{object}	helper.Response{data=models.Gift}
+// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router	/v1/seller/gifts/{id} [put]
 func (q *giftController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	gift, err := q.findActiveGift(c, "GiftController-V1SellerUpdate", models.NewGiftFilter())
 	if gift == nil {
@@ -270,6 +317,17 @@ func equalPhotos(a, b *string) bool {
 
 // V1SellerDelete deletes the gift (record_status): carts holding it lose it at their next change, and orders keep
 // their copy.
+//
+//	@Summary	Delete a gift
+//	@Description	Deletes a gift (soft delete: it leaves the lists).
+//	@Tags	Seller: Gifts
+//	@Produce	json
+//	@Security	BearerAuth
+//	@Param	id	path	string	true	"the record's id (uuid)"
+//	@Success	200	{object}	helper.Response{data=models.Gift}
+//	@Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+//	@Router	/v1/seller/gifts/{id} [delete]
 func (q *giftController) V1SellerDelete(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "GiftController-V1SellerDelete"
@@ -333,6 +391,17 @@ func (q *giftController) giftsEnabled(c fiber.Ctx, ctxt string) (bool, error) {
 
 // V1BuyerIndex lists the gifts valid now, the lowest minimum purchase first (legacy Gift/getGift); none while gifts
 // are off
+//
+//	@Summary	Gifts
+//	@Description	The gifts valid now, the lowest minimum purchase first: an order whose items reach a gift's `minimum_purchase`
+//	@Description	gets it free. Empty while gifts are off (setting).
+//	@Tags	Checkout
+//	@Produce	json
+//	@Security	BearerAuth
+//	@Success	200	{object}	helper.Response{data=[]models.Gift}
+//	@Failure	400	{object}	helper.Response	"the request can't be read: a missing or invalid field or parameter (message says which)"
+//	@Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Router	/v1/buyer/gifts [get]
 func (q *giftController) V1BuyerIndex(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "GiftController-V1BuyerIndex"
@@ -368,6 +437,16 @@ func (q *giftController) V1BuyerIndex(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
+// @Summary	Show a gift
+// @Description	One gift valid now.
+// @Tags	Checkout
+// @Produce	json
+// @Security	BearerAuth
+// @Param	id	path	string	true	"the record's id (uuid)"
+// @Success	200	{object}	helper.Response{data=models.Gift}
+// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure	404	{object}	helper.Response	"not found"
+// @Router	/v1/buyer/gifts/{id} [get]
 func (q *giftController) V1BuyerShow(c fiber.Ctx) (err error) {
 	ctxt := "GiftController-V1BuyerShow"
 	enabled, err := q.giftsEnabled(c, ctxt)

@@ -43,6 +43,20 @@ func (q *pointController) Mount(r fiber.Router) {
 
 // V1BuyerIndex lists the signed-in buyer's points history, newest first; point_type filters it (0 referral,
 // 1 shopping, 2 spent on a transaction, 3 given back when that transaction is cancelled).
+//
+//	@Summary	Points history
+//	@Description	The buyer's points, newest first: `point_type` 0 referral, 1 shopping, 2 spent on an order, 3 given back when
+//	@Description	that order is cancelled. The balance is the profile's `points`.
+//	@Tags	Points
+//	@Produce	json
+//	@Security	BearerAuth
+//	@Param	before_id	query	string	false	"cursor: the id of the last row already shown; use data.links.next rather than building it"
+//	@Param	limit	query	integer	false	"rows per page, 1–100 (default 10)"
+//	@Success	200	{object}	helper.Response{data=models.CursorPage{rows=[]models.Point}}
+//	@Failure	400	{object}	helper.Response	"the request can't be read: a missing or invalid field or parameter (message says which)"
+//	@Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+//	@Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+//	@Router	/v1/buyer/points [get]
 func (q *pointController) V1BuyerIndex(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "PointController-V1BuyerIndex"
@@ -71,6 +85,17 @@ func (q *pointController) V1BuyerIndex(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
+// @Summary	List points
+// @Description	Every buyer's points history, newest first (read-only: sellers don't give points by hand).
+// @Tags	Seller: Points
+// @Produce	json
+// @Security	BearerAuth
+// @Param	before_id	query	string	false	"cursor: the id of the last row already shown; use data.links.next rather than building it"
+// @Param	limit	query	integer	false	"rows per page, 1–100 (default 10)"
+// @Success	200	{object}	helper.Response{data=models.CursorPage{rows=[]models.Point}}
+// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router	/v1/seller/points [get]
 func (q *pointController) V1SellerIndex(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "PointController-V1SellerIndex"
@@ -100,6 +125,17 @@ func (q *pointController) V1SellerIndex(c fiber.Ctx) (err error) {
 		JSON(c)
 }
 
+// @Summary	Show a point
+// @Description	One point.
+// @Tags	Seller: Points
+// @Produce	json
+// @Security	BearerAuth
+// @Param	id	path	string	true	"the record's id (uuid)"
+// @Success	200	{object}	helper.Response{data=models.Point}
+// @Failure	401	{object}	helper.Response	"not signed in: no token, an expired or signed-out one, or one of the other role"
+// @Failure	404	{object}	helper.Response	"not found"
+// @Failure	422	{object}	helper.Response	"breaks a rule, or couldn't be done (message says why)"
+// @Router	/v1/seller/points/{id} [get]
 func (q *pointController) V1SellerShow(c fiber.Ctx) (err error) {
 	ctx := c.Context()
 	ctxt := "PointController-V1SellerShow"
