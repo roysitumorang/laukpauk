@@ -721,6 +721,7 @@ func (q *transactionService) CreateTransaction(
 	// the cart's gift goes with the order (legacy claimGiftTransaksiToTransaksi), with a copy of its name, description
 	// and photo; not while gifts are off, nor one deleted since
 	request.GiftID, request.GiftName, request.GiftDescription, request.GiftPhoto = nil, nil, nil, nil
+	var giftMinimumPurchase int64
 	if setting.GiftEnabled && cart.GiftID != nil {
 		gift, err := q.giftRepository.FindGift(
 			ctx,
@@ -733,6 +734,7 @@ func (q *transactionService) CreateTransaction(
 			return nil, nil, err
 		}
 		if gift != nil {
+			giftMinimumPurchase = gift.MinimumPurchase
 			request.GiftID = &gift.ID
 			request.GiftName = &gift.Name
 			request.GiftDescription = &gift.Description
@@ -834,6 +836,10 @@ func (q *transactionService) CreateTransaction(
 		}
 	}
 	request.CalculateShoppingCost()
+	// the cart reached the gift, but the buyer may order only some of its items: the order's own items must reach it
+	if request.GiftID != nil && request.ShoppingCost < giftMinimumPurchase {
+		request.GiftID, request.GiftName, request.GiftDescription, request.GiftPhoto = nil, nil, nil, nil
+	}
 	if setting.ReferralPointsEnabled {
 		if request.ReferralCode != nil {
 			if request.ShoppingCost < setting.ReferralPointsMinimumShoppingCost {
@@ -1193,10 +1199,29 @@ func (q *transactionService) CreateTransaction(
 			return nil, nil, err
 		}
 	}
-	cart.UserID = nil
-	cart.DeletedUserID = &buyer.ID
+	// the items not ordered stay in the cart (the buyer checked out some of them); a cart with none left is closed
+	mapOrderedCartItemIDs := map[uuid.UUID]struct{}{}
+	for _, item := range request.Items {
+		if item.CartItemID != nil {
+			mapOrderedCartItemIDs[*item.CartItemID] = struct{}{}
+		}
+	}
+	var remainingCartItems []*models.CartItem
+	for _, cartItem := range cart.Items {
+		if _, ok := mapOrderedCartItemIDs[cartItem.ID]; !ok {
+			remainingCartItems = append(remainingCartItems, cartItem)
+		}
+	}
 	cart.UpdatedAt = models.NanoTime{Time: now}
-	cart.Items = nil
+	if len(remainingCartItems) == 0 {
+		cart.UserID = nil
+		cart.DeletedUserID = &buyer.ID
+		cart.Items = nil
+	} else {
+		cart.Items = remainingCartItems
+		// the gift is checked again against the remaining items on the cart's next change
+		cart.GiftID = nil
+	}
 	if _, err = q.cartRepository.SaveCart(ctx, tx, cart); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSaveCart")
 		return nil, nil, err
