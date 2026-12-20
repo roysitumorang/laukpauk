@@ -424,7 +424,7 @@ step('deletes a variant', async () => {
   await modal().getByRole('button', { name: 'Hapus' }).click();
   await toast('Varian dihapus.');
   await page.locator('td', { hasText: '10%' }).waitFor({ state: 'detached' });
-});
+}, { setup: true });
 
 step('edits the product without a new photo', async () => {
   await closeToasts();
@@ -437,7 +437,7 @@ step('edits the product without a new photo', async () => {
   await page.locator('h1 .fa-thumbtack').waitFor();
   const src = await page.locator('.card img.thumb-lg').getAttribute('src').catch(() => null);
   console.log(`   product photo after edit: ${src}`);
-});
+}, { setup: true });
 
 step('keeps the last variant of a ready product', async () => {
   const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
@@ -450,7 +450,7 @@ step('keeps the last variant of a ready product', async () => {
   const left = sql(`SELECT count(*) FROM product_variants v JOIN products p ON p.id = v.product_id WHERE p.name = 'Bayam' AND p.record_status = 0 AND v.record_status = 0`);
   console.log(`   active variants left: ${left}`);
   if (left !== '1') throw new Error('the last variant of a ready product was deleted');
-});
+}, { needs: ["photo entity: remaining checks (API)", "deletes a variant"] });
 
 step('ready stock and limit rules (API)', async () => {
   const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
@@ -530,7 +530,7 @@ step('buyer product search ranks by relevance, tolerates typos and sorts (API)',
   if (cheap.some((v, i) => i > 0 && v < cheap[i - 1])) throw new Error('sort_by=lowest_selling_price');
   const none = await names('zzzqqq');
   if (none.length !== 0) throw new Error('unrelated keyword matched');
-});
+}, { needs: ["photo entity: remaining checks (API)", "buyer product detail lists other_products of its category (API)"] });
 
 step('product detail lists similar products, embedded by the self-hosted model (API)', async () => {
   const childProcess = await import('node:child_process');
@@ -574,7 +574,7 @@ step('product detail lists similar products, embedded by the self-hosted model (
   console.log(`   after the edit: ${similar.join(', ')}`);
   if (similar[0] === 'Kol Ungu') throw new Error('edited product still the most similar');
   sql(`UPDATE products SET record_status = 1 WHERE name IN ('Tomat Gondol', 'Kol Ungu', 'Tomat Sayur')`);
-});
+}, { needs: ["photo entity: remaining checks (API)", "buyer product search ranks by relevance, tolerates typos and sorts (API)"] });
 
 step('SIMILAR_PRODUCTS_SOURCE: postgres (words, category, bought together) and category, without a model (API)', async () => {
   const childProcess = await import('node:child_process');
@@ -701,7 +701,7 @@ step('search misses become synonyms in the seller app', async () => {
   await modal().getByRole('button', { name: 'Abaikan' }).click();
   await toast('Pencarian diabaikan.');
   await page.locator('tr', { hasText: 'lombok' }).waitFor({ state: 'detached' });
-});
+}, { needs: ["deletes a variant", "buyer product search ranks by relevance, tolerates typos and sorts (API)"] });
 
 step('search cleanup: misses not repeated for 90 days go, recent ones stay (CLI)', async () => {
   const childProcess = await import('node:child_process');
@@ -733,7 +733,7 @@ step('buyer products filtered by product_category_id (API)', async () => {
   const bad = await apiAs(null, 'GET', '/v1/buyer/products?product_category_id=abc');
   console.log(`   invalid product_category_id: ${bad.status} ${bad.json?.message}`);
   if (bad.status !== 400 || bad.json?.message !== 'product_category_id: is invalid') throw new Error('invalid product_category_id accepted');
-});
+}, { needs: ["photo entity: remaining checks (API)"] });
 
 step('saves settings', async () => {
   await page.locator('#topbar').getByRole('link', { name: 'Pengaturan', exact: true }).click();
@@ -877,7 +877,7 @@ step('processes a transaction with a revision', async () => {
   const refund = await page.locator('dt', { hasText: 'Selisih revisi ke dompet pembeli' }).locator('xpath=following-sibling::dd[1]').innerText();
   console.log(`   revised total ${total}, refund ${refund}`);
   if (!/16\.000/.test(total) || !/5\.000/.test(refund)) throw new Error(`expected revised total Rp16.000 and refund Rp5.000, got ${total} / ${refund}`);
-});
+}, { needs: ["validates a category name", "search misses become synonyms in the seller app", "lists transactions and filters by status"] });
 
 step('ships a transaction', async () => {
   await closeToasts();
@@ -886,7 +886,7 @@ step('ships a transaction', async () => {
   await modal().getByRole('button', { name: 'Kirim' }).click();
   await toast('Pesanan dikirim.');
   await page.locator('.badge', { hasText: 'Dikirim' }).waitFor();
-});
+}, { needs: ["processes a transaction with a revision"] });
 
 step('completes a transaction', async () => {
   await closeToasts();
@@ -895,7 +895,7 @@ step('completes a transaction', async () => {
   await toast('Pesanan selesai.');
   await page.locator('.badge', { hasText: 'Selesai' }).waitFor();
   await shot('08-transaction-completed');
-});
+}, { needs: ["lists transactions and filters by status", "ships a transaction"] });
 
 step('approves a cancellation', async () => {
   await page.goto(APP + '#/transactions');
@@ -975,7 +975,7 @@ step('banners: deletes', async () => {
   await modal().getByRole('button', { name: 'Hapus' }).click();
   await toast('Banner dihapus.');
   await page.locator('tr', { hasText: 'Panen Raya Desember' }).waitFor({ state: 'detached' });
-});
+}, { needs: ["deletes a variant", "banners: needs a photo, adds, hides, edits, replaces the photo"] });
 
 step('vouchers: validates, adds with a photo, rejects a duplicate code, edits, deletes', async () => {
   await promo('Voucher');
@@ -1352,7 +1352,7 @@ step('users: deactivates and reactivates a buyer', async () => {
   await page.locator('tr', { hasText: 'Rina Pembeli' }).locator('.badge', { hasText: 'Aktif' }).waitFor();
   const again = await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login: 'rina', password: Buffer.from('rahasia123').toString('base64') });
   if (again.status >= 300) throw new Error(`reactivated buyer can't sign in: ${again.status}`);
-});
+}, { needs: ["validates a category name", "notifications API: drafts, photo, send"] });
 
 step('users: an owner adds, edits and deactivates a staff seller', async () => {
   await closeToasts();
@@ -1421,7 +1421,7 @@ step('users: an owner adds, edits and deactivates a staff seller', async () => {
   console.log(`   deactivated seller's token: ${me.status}`);
   if (me.status !== 401) throw new Error(`a deactivated seller's token still works: ${me.status}`);
   if (await page.getByRole('button', { name: /^Nonaktifkan Ben/ }).count()) throw new Error('the signed-in owner can deactivate themselves');
-});
+}, { needs: ["photo entity: remaining checks (API)", "validates a category name", "search misses become synonyms in the seller app", "users: deactivates and reactivates a buyer"] });
 
 step('changes the signed-in seller\'s own password and signs in again', async () => {
   await closeToasts();
@@ -1545,7 +1545,7 @@ step('notifications: writes a draft with a photo and sends it', async () => {
   await sent.waitFor();
   console.log(`   sent row: ${(await sent.innerText()).replace(/\s+/g, ' ')}`);
   if (await sent.getByRole('button', { name: /^Ubah / }).count()) throw new Error('a sent notification can still be edited');
-});
+}, { needs: ["validates a category name", "search misses become synonyms in the seller app", "ships a transaction", "notifications API: drafts, photo, send"] });
 
 step('points: the history is read-only', async () => {
   await promo('Riwayat poin');
@@ -1624,7 +1624,7 @@ step('settings: product default moves variants and recipe items', async () => {
   const onNew = q(`SELECT (SELECT count(*) FROM products WHERE photo = '${res.photo}') || '|' || (SELECT count(*) FROM product_variants WHERE product_photo = '${res.photo}') || '|' || (SELECT count(*) FROM recipe_items WHERE product_photo = '${res.photo}')`);
   console.log(`   products|variants|recipe items on old default before: ${before}, after: ${leftOld}; on new: ${onNew}; status ${res.status}`);
   if (res.status !== 200 || leftOld !== '0|0|0' || onNew !== before || before.startsWith('0|')) throw new Error('product default not fully moved');
-});
+}, { needs: ["photo entity: remaining checks (API)", "recipes: adds a recipe with a photo, ingredients and steps"] });
 
 step('photos: a broken JPG gets a 400', async () => {
   const res = await page.evaluate(async () => {
@@ -1946,7 +1946,7 @@ step('codes sent from the account\'s WhatsApp', async () => {
   out.settingOff = said(await api('POST', '/v1/buyer/users/sign_in', { login: 'kuncibeli', password: b64('rahasia123') }));
   out.noCodeMessages = sql(`SELECT count(*) FROM messages WHERE message_type NOT IN ('text', 'account_locked')`);
   for (const [k, v] of Object.entries(out)) console.log(`   ${k}: ${Array.isArray(v) ? '\n      ' + v.join('\n      ') : v}`);
-});
+}, { needs: ["users: an owner adds, edits and deactivates a staff seller", "account locking after too many failed sign-ins"] });
 
 step('MESSAGING_CHANNEL telegram: codes through the bot, contact shared once, set_webhook (API)', async () => {
   const childProcess = await import('node:child_process');
@@ -2123,7 +2123,7 @@ step('MESSAGING_CHANNEL telegram: codes through the bot, contact shared once, se
     sql(`DELETE FROM telegram_chats`);
     sql(`UPDATE users SET failed_attempts = 0, locked_at = NULL WHERE username = 'kuncibeli'`);
   }
-});
+}, { needs: ["photo entity: remaining checks (API)", "SIMILAR_PRODUCTS_SOURCE: postgres (words, category, bought together) and category, without a model (API)", "users: an owner adds, edits and deactivates a staff seller", "account locking after too many failed sign-ins"] });
 
 step('mobile phone change confirmed from the new number', async () => {
   const { execFileSync: run } = await import('node:child_process');
@@ -2181,7 +2181,7 @@ step('mobile phone change confirmed from the new number', async () => {
   await whatsappSays(oldPhone, whatsappText(b1.whatsapp));
   out.buyerBack = said(await api('POST', '/v1/buyer/users/mobile_phone/change/confirm', { challenge: b1.challenge }, buyer));
   for (const [k, v] of Object.entries(out)) console.log(`   ${k}: ${v}`);
-});
+}, { needs: ["photo entity: remaining checks (API)", "SIMILAR_PRODUCTS_SOURCE: postgres (words, category, bought together) and category, without a model (API)", "notifications API: drafts, photo, send", "users: an owner adds, edits and deactivates a staff seller", "account locking after too many failed sign-ins"] });
 
 step('users: shows a locked buyer and unlocks it', async () => {
   for (let i = 1; i <= 5; i++) await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login: 'rina', password: Buffer.from('salah-ui-' + i).toString('base64') });
@@ -2207,7 +2207,7 @@ step('users: shows a locked buyer and unlocks it', async () => {
   if (await page.getByRole('button', { name: 'Buka kunci Rina Pembeli' }).count()) throw new Error('the unlock button is still shown');
   const signIn = await apiAs(null, 'POST', '/v1/buyer/users/sign_in', { login: 'rina', password: Buffer.from('rahasia123').toString('base64') });
   if (signIn.status >= 300) throw new Error(`an unlocked buyer can't sign in: ${signIn.status}`);
-});
+}, { needs: ["validates a category name", "notifications API: drafts, photo, send"] });
 
 step('login: a locked seller unlocks with a code sent from WhatsApp', async () => {
   const { execFileSync: run } = await import('node:child_process');
@@ -2250,7 +2250,7 @@ step('login: a locked seller unlocks with a code sent from WhatsApp', async () =
   } finally {
     await ctx.close();
   }
-});
+}, { needs: ["photo entity: remaining checks (API)", "validates a category name", "search misses become synonyms in the seller app", "users: an owner adds, edits and deactivates a staff seller", "account locking after too many failed sign-ins"] });
 
 step('login: a seller resets a forgotten password with a code sent from WhatsApp', async () => {
   const { execFileSync: run } = await import('node:child_process');
@@ -2292,7 +2292,7 @@ step('login: a seller resets a forgotten password with a code sent from WhatsApp
   } finally {
     await ctx.close();
   }
-});
+}, { needs: ["photo entity: remaining checks (API)", "validates a category name", "search misses become synonyms in the seller app", "users: an owner adds, edits and deactivates a staff seller", "codes sent from the account's WhatsApp", "login: a locked seller unlocks with a code sent from WhatsApp"] });
 
 step('login: a WhatsApp code is asked when the setting is on', async () => {
   const { execFileSync: run } = await import('node:child_process');
@@ -2331,7 +2331,7 @@ step('login: a WhatsApp code is asked when the setting is on', async () => {
     await ctx.close();
     sql(`UPDATE setting SET otp_required_for_login = false`);
   }
-});
+}, { needs: ["photo entity: remaining checks (API)", "validates a category name", "search misses become synonyms in the seller app", "users: an owner adds, edits and deactivates a staff seller", "login: a locked seller unlocks with a code sent from WhatsApp"] });
 
 step('login: a staff member confirms a number the owner changed, then changes it', async () => {
   const { execFileSync: run } = await import('node:child_process');
@@ -2384,7 +2384,7 @@ step('login: a staff member confirms a number the owner changed, then changes it
   } finally {
     await ctx.close();
   }
-});
+}, { needs: ["photo entity: remaining checks (API)", "search misses become synonyms in the seller app", "users: an owner adds, edits and deactivates a staff seller", "login: a locked seller unlocks with a code sent from WhatsApp"] });
 
 step('referral: the referee gets referee_points when the transaction completes (API)', async () => {
   const { execFileSync: run } = await import('node:child_process');
@@ -2464,7 +2464,7 @@ step('referral: the referee gets referee_points when the transaction completes (
   const referrerAfter = Number(sql(`SELECT COALESCE(points, 0) FROM users WHERE username = 'rina'`));
   console.log(`   referrer points: ${referrerBefore} -> ${referrerAfter}`);
   if (referrerAfter - referrerBefore !== setting.referrer_points_slots[0]) throw new Error('the referrer did not gain referrer_points');
-}, { needs: ['notifications API: drafts, photo, send'] });
+}, { needs: ["notifications API: drafts, photo, send", "photo entity: remaining checks (API)", "settings: referral slots must add up"] });
 
 step('points: shopping points accumulate once a period is over (CLI)', async () => {
   const { execFileSync: run } = await import('node:child_process');
@@ -2486,7 +2486,7 @@ step('points: shopping points accumulate once a period is over (CLI)', async () 
   const rewardRows = sql(`SELECT count(*), COALESCE(SUM(amount), 0) FROM points WHERE user_id = '${buyer}' AND point_type = 1 AND description <> 'Poin awal E2E'`);
   console.log(`   shopping cost ${cost} -> ${want} points; point_earnings count|sum|days ${earnings}; points ${before} -> ${after}; reward rows ${rewardRows}`);
   if (want < 1 || !earnings.startsWith(`1|${want}|${days}`) || after - before !== want || rewardRows !== (want > 0 ? `1|${want}` : '0|0')) throw new Error('shopping points were not accumulated once');
-});
+}, { needs: ["photo entity: remaining checks (API)", "referral: the referee gets referee_points when the transaction completes (API)"] });
 
 step('buyer history: Terakhir dilihat and Beli lagi (API)', async () => {
   const { execFileSync: run } = await import('node:child_process');
@@ -2502,7 +2502,7 @@ step('buyer history: Terakhir dilihat and Beli lagi (API)', async () => {
   if (again.json.data.rows.some((p) => 'cost_price' in p && p.cost_price !== undefined && p.cost_price !== 0)) throw new Error('cost prices shown');
   if (sql(`SELECT purchases FROM product_purchases WHERE product_id = '${bought[0]}' AND user_id = (SELECT id FROM users WHERE username = 'tamuref')`) !== '1') throw new Error('purchase not counted once');
   // views: two products, the first viewed twice, then the second; the last viewed comes first
-  const [a, b] = sql(`SELECT id FROM products WHERE record_status = 0 ORDER BY id LIMIT 2`).split('\n');
+  const [a, b] = sql(`SELECT id FROM products WHERE record_status = 0 AND ready_stock ORDER BY id LIMIT 2`).split('\n');
   for (const id of [a, a, b]) {
     const r = await apiAs(token, 'POST', `/v1/buyer/products/${id}/views`);
     if (r.status !== 204) throw new Error(`view: ${r.status} ${r.json?.message}`);
@@ -2520,7 +2520,7 @@ step('buyer history: Terakhir dilihat and Beli lagi (API)', async () => {
   const after = await apiAs(token, 'GET', '/v1/buyer/products/recently_viewed');
   if (cleared.status !== 204 || after.json?.data?.rows?.length !== 0) throw new Error('recently_viewed not cleared');
   await apiAs(token, 'POST', `/v1/buyer/products/${a}/views`); // for the account deletion step
-});
+}, { needs: ["photo entity: remaining checks (API)", "referral: the referee gets referee_points when the transaction completes (API)", "buyer product search ranks by relevance, tolerates typos and sorts (API)"] });
 
 step('signed-in buyers: familiar products first, and a search history (API)', async () => {
   const { execFileSync: run } = await import('node:child_process');
@@ -2562,7 +2562,7 @@ step('signed-in buyers: familiar products first, and a search history (API)', as
   if ((await apiAs(token, 'DELETE', '/v1/buyer/search_histories')).status !== 204) throw new Error('clear');
   if ((await apiAs(token, 'GET', '/v1/buyer/search_histories')).json.data.rows.length !== 0) throw new Error('not cleared');
   if ((await apiAs(null, 'GET', '/v1/buyer/search_histories')).status !== 401) throw new Error('history without a JWT');
-});
+}, { needs: ["photo entity: remaining checks (API)", "buyer product search ranks by relevance, tolerates typos and sorts (API)", "search misses become synonyms in the seller app", "account locking after too many failed sign-ins", "referral: the referee gets referee_points when the transaction completes (API)"] });
 
 step('popularity: orders of the last 30 days, the Terlaris sort and the relevance tie-break (API)', async () => {
   const childProcess = await import('node:child_process');
@@ -2585,7 +2585,7 @@ step('popularity: orders of the last 30 days, the Terlaris sort and the relevanc
   const rows = r.json?.data?.rows ?? [];
   console.log(`   Terlaris: ${rows.slice(0, 3).map((p) => `${p.name}:${p.orders_30_days}`).join(', ')}`);
   if (r.status !== 200 || rows.some((p, i) => i > 0 && p.orders_30_days > rows[i - 1].orders_30_days) || !rows.some((p) => p.id === top && p.orders_30_days > 0)) throw new Error('sort_by=orders_30_days');
-});
+}, { needs: ["photo entity: remaining checks (API)", "completes a transaction"] });
 
 step('Sering dibeli bersamaan: pairs of completed orders on the product detail and for the cart (API)', async () => {
   const childProcess = await import('node:child_process');
@@ -2632,7 +2632,7 @@ step('Sering dibeli bersamaan: pairs of completed orders on the product detail a
   const bad = await apiAs(null, 'GET', '/v1/buyer/products/bought_together?product_ids=nope');
   console.log(`   cart [q]: ${(cart.json?.data?.rows ?? []).map((x) => x.id === p ? 'p' : x.id).join()}; cart [p,q]: ${both.json?.data?.rows?.length}; bad ${bad.status}`);
   if (cart.json?.data?.rows?.[0]?.id !== p || both.json?.data?.rows?.length !== 0 || bad.status !== 400) throw new Error('bought_together for the cart');
-});
+}, { needs: ["photo entity: remaining checks (API)", "buyer product search ranks by relevance, tolerates typos and sorts (API)", "referral: the referee gets referee_points when the transaction completes (API)"] });
 
 step('Untuk Anda: paired and similar to what the buyer bought and viewed, then the most bought (API)', async () => {
   const { execFileSync: run } = await import('node:child_process');
@@ -2650,7 +2650,7 @@ step('Untuk Anda: paired and similar to what the buyer bought and viewed, then t
   if (rows.some((p) => seeds.includes(p.id) || !p.ready_stock)) throw new Error('a seed or an out-of-stock product');
   if (new Set(rows.map((p) => p.id)).size !== rows.length) throw new Error('a product twice');
   if ((await apiAs(null, 'GET', '/v1/buyer/products/for_you')).status !== 401) throw new Error('for_you without a JWT');
-});
+}, { needs: ["photo entity: remaining checks (API)", "referral: the referee gets referee_points when the transaction completes (API)", "Sering dibeli bersamaan: pairs of completed orders on the product detail and for the cart (API)", "buyer history: Terakhir dilihat and Beli lagi (API)"] });
 
 step('receive: a buyer confirms or complains, auto-complete skips the complaint, the seller cancels it', async () => {
   const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
@@ -2687,7 +2687,7 @@ step('receive: a buyer confirms or complains, auto-complete skips the complaint,
   const cancelled = sql(`SELECT status, sub_status, cancelled_by IS NOT NULL, cancellation_reason IS NULL, complaint FROM transactions WHERE id = '${complained}'`);
   console.log(`   cancelled: ${cancelled}`);
   if (cancelled !== '8|8|t|t|Tahu hancur') throw new Error('the complained order was not cancelled');
-}, { needs: ['referral: the referee gets referee_points when the transaction completes (API)'] });
+}, { needs: ["referral: the referee gets referee_points when the transaction completes (API)"] });
 
 step('wallet: spending, refunds and revision refunds are recorded, and balances match their rows (API)', async () => {
   const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
@@ -2769,7 +2769,7 @@ step('wallet: spending, refunds and revision refunds are recorded, and balances 
   console.log(`   order refunds: ${refundsOff} off their rows (${refunded})`);
   if (refundsOff !== '0') throw new Error('an order refund does not match its rows');
   if (mismatches !== '0') throw new Error('a balance does not match its rows');
-}, { needs: ['receive: a buyer confirms or complains, auto-complete skips the complaint, the seller cancels it'] });
+}, { needs: ["receive: a buyer confirms or complains, auto-complete skips the complaint, the seller cancels it", "photo entity: remaining checks (API)", "referral: the referee gets referee_points when the transaction completes (API)", "processes a transaction with a revision"] });
 
 step('payouts: a buyer asks, the seller rejects then transfers, and the wallet follows (API + UI)', async () => {
   const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
@@ -2827,7 +2827,7 @@ step('payouts: a buyer asks, the seller rejects then transfers, and the wallet f
   if (JSON.stringify(list.json?.data?.rows?.map((p) => p.status)) !== '[1,2]') throw new Error('the buyer list is wrong');
   const mismatches = sql(`SELECT count(*) FROM users u WHERE COALESCE(u.wallet, 0) <> (SELECT COALESCE(SUM(amount), 0) FROM wallets w WHERE w.user_id = u.id)`);
   if (mismatches !== '0') throw new Error('a wallet does not match its rows');
-}, { needs: ['wallet: spending, refunds and revision refunds are recorded, and balances match their rows (API)'] });
+}, { needs: ["wallet: spending, refunds and revision refunds are recorded, and balances match their rows (API)"] });
 
 step('notifications: each transaction event notifies the buyer or every seller, linked to the transaction', async () => {
   const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
@@ -2871,7 +2871,7 @@ step('notifications: each transaction event notifies the buyer or every seller, 
   const after = await me();
   console.log(`   seller badge ${before} -> ${after} (read ${first.status}, again ${again.status})`);
   if (typeof before !== 'number' || before < 1 || after !== before - 1 || counterOff() !== '0') throw new Error('reading did not take exactly one off');
-});
+}, { needs: ["photo entity: remaining checks (API)", "search misses become synonyms in the seller app", "receive: a buyer confirms or complains, auto-complete skips the complaint, the seller cancels it", "completes a transaction", "approves a cancellation"] });
 
 step('notifications (buyer): list, filters, read one and read all, in step with the profile counter (API)', async () => {
   const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
@@ -2934,7 +2934,7 @@ step('notifications (buyer): list, filters, read one and read all, in step with 
   await apiAs(sellerToken, 'DELETE', `/v1/seller/notifications/${draftID}`);
   const off = sql(`SELECT count(*) FROM users u WHERE u.unread_notifications <> (SELECT count(*) FROM notifications n WHERE n.user_id = u.id AND n.queued_at IS NOT NULL AND n.read_at IS NULL)`);
   if (off !== '0') throw new Error('an unread_notifications counter is off its notifications');
-});
+}, { needs: ["photo entity: remaining checks (API)", "referral: the referee gets referee_points when the transaction completes (API)"] });
 
 step('notifications (seller app): the bell badge, the inbox, opening one and reading all', async () => {
   const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
@@ -2961,7 +2961,7 @@ step('notifications (seller app): the bell badge, the inbox, opening one and rea
   const afterAll = unread();
   console.log(`   seller badge ${start} -> ${afterOne} -> ${afterAll} (hidden ${await badge.evaluate((b) => b.classList.contains('d-none'))})`);
   if (afterOne !== start - 1 || afterAll !== 0) throw new Error('the seller badge did not follow');
-});
+}, { needs: ["photo entity: remaining checks (API)", "receive: a buyer confirms or complains, auto-complete skips the complaint, the seller cancels it"] });
 
 step('profile: the seller edits their own profile and photo', async () => {
   await closeToasts();
@@ -3013,7 +3013,7 @@ step('profile: a buyer edits their own profile and photo (API)', async () => {
   console.log(`   buyer profile refusals: ${stolen.status} ${stolen.json?.message}; ${taken.status} ${taken.json?.message}; kept photo ${kept.json?.data?.photo}`);
   if (stolen.status !== 422 || stolen.json?.message !== 'photo: not found' || taken.status !== 422 || taken.json?.message !== 'username: already exists'
     || kept.status !== 200 || kept.json?.data?.photo !== second.json.data.filename) throw new Error('buyer profile refusals');
-});
+}, { needs: ["photo entity: remaining checks (API)", "notifications API: drafts, photo, send", "referral: the referee gets referee_points when the transaction completes (API)"] });
 
 step('cart: skip_unavailable leaves out a variant that is gone or out of stock (API)', async () => {
   const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
@@ -3054,7 +3054,7 @@ step('cart: skip_unavailable leaves out a variant that is gone or out of stock (
   }
   const plain = await apiAs(token, 'POST', '/v1/buyer/cart', { id: data.id, items: [] });
   if (plain.status !== 200 || 'skipped_product_variant_ids' in plain.json.data) throw new Error('a plain save lists skipped variants');
-});
+}, { needs: ["photo entity: remaining checks (API)", "referral: the referee gets referee_points when the transaction completes (API)"] });
 
 step('checkout: line prices come from the variant, its discount only from its minimum quantity (API)', async () => {
   const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
@@ -3092,7 +3092,7 @@ step('checkout: line prices come from the variant, its discount only from its mi
   console.log(`   price ${price}: 1 unit with discount_amount 999999 sent -> ${one}; 2 units -> ${two}`);
   if (one !== Number(price)) throw new Error('a discount sent with the request, or one below its minimum quantity, was applied');
   if (two !== (Number(price) - 1000) * 2) throw new Error('the variant discount was not applied from its minimum quantity');
-});
+}, { needs: ["photo entity: remaining checks (API)", "referral: the referee gets referee_points when the transaction completes (API)"] });
 
 step('promotions: a product promotion prices its items once per buyer, one promotion per variant at a time (API)', async () => {
   const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
@@ -3174,7 +3174,7 @@ step('promotions: a product promotion prices its items once per buyer, one promo
   for (const id of [promotionId, overlapping.id, later.id]) await apiAs(sellerToken, 'DELETE', `/v1/seller/promotions/${id}`);
   const left = sql(`SELECT count(*) FROM promotion_items WHERE record_status = 0 AND promotion_id IN ('${promotionId}', '${later.id}')`);
   if (left !== '0') throw new Error('deleting a promotion left its items');
-});
+}, { needs: ["photo entity: remaining checks (API)", "referral: the referee gets referee_points when the transaction completes (API)"] });
 
 step('vouchers: excluded products count toward neither the minimum purchase nor the discount (API)', async () => {
   const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
@@ -3252,7 +3252,7 @@ step('vouchers: excluded products count toward neither the minimum purchase nor 
   if (edited.status !== 200 || JSON.stringify(edited.json?.data?.excluded_product_ids) !== JSON.stringify([productA]) || cleared.status !== 200 || cleared.json?.data?.excluded_products_count !== 0 || JSON.stringify(shown?.excluded_product_ids) !== '[]' || rowsLeft !== '0|0') throw new Error('editing the excluded products failed');
   const deleted = await apiAs(sellerToken, 'DELETE', `/v1/seller/vouchers/${voucher.id}`);
   if (deleted.status !== 200) throw new Error(`deleting the voucher: ${deleted.status} ${deleted.json?.message}`);
-});
+}, { needs: ["photo entity: remaining checks (API)", "referral: the referee gets referee_points when the transaction completes (API)", "buyer product search ranks by relevance, tolerates typos and sorts (API)", "Sering dibeli bersamaan: pairs of completed orders on the product detail and for the cart (API)"] });
 
 step('gifts: a cart gets the oldest gift it reaches, keeps it, and the order takes it (API)', async () => {
   const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
@@ -3331,7 +3331,7 @@ step('gifts: a cart gets the oldest gift it reaches, keeps it, and the order tak
   const left = sql(`SELECT count(*) FROM gifts WHERE record_status = 0 AND id IN ('${big.id}', '${small.id}', '${future.id}')`);
   console.log(`   seller: list ${sellerList.map((g) => g.name).join(', ')}; edit ${edited.status} quota ${edited.json?.data?.quota}; left ${left}`);
   if (sellerList.length !== 3 || sellerList[0].id !== future.id || edited.status !== 200 || edited.json?.data?.quota !== 20 || left !== '0') throw new Error('the seller gifts are wrong');
-});
+}, { needs: ["photo entity: remaining checks (API)", "gifts (seller app): the switch in Pengaturan, adds with a photo, edits, deletes", "referral: the referee gets referee_points when the transaction completes (API)"] });
 
 step('promotions (seller app): a product promotion and its items', async () => {
   const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
@@ -3416,7 +3416,7 @@ step('contents: the seller builds home sections, buyers see visible ones with av
   if (search.some((c) => /E2E/.test(c.title)) || hiddenShow.status !== 404 || moved.status !== 422 || del.status !== 204 || (after?.items?.length ?? 0) !== 0) throw new Error('contents: page, visibility or delete');
   if (second) sql(`UPDATE products SET ready_stock = true WHERE id = '${outOfStock}'`);
   for (const c of [products, banners, hidden]) await apiAs(sellerToken, 'DELETE', `/v1/seller/contents/${c.id}`);
-});
+}, { needs: ["photo entity: remaining checks (API)", "recipes API: upload, then create and replace with the filename", "referral: the referee gets referee_points when the transaction completes (API)"] });
 
 step('contents (seller app): a home section and its products', async () => {
   const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
@@ -3469,7 +3469,7 @@ step('invoices: the buyer and the seller open an order invoice page (API)', asyn
   await view.setContent(buyer.body);
   await view.screenshot({ path: 'shots/invoice.png', fullPage: true });
   await view.close();
-});
+}, { needs: ["photo entity: remaining checks (API)", "referral: the referee gets referee_points when the transaction completes (API)"] });
 
 step('invoices (seller app): the order page opens its invoice in a new tab', async () => {
   const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
@@ -3751,7 +3751,7 @@ step('payments (Kasera active): channels synced, checkout asks Kasera, its signe
   } finally {
     kasera.close();
   }
-});
+}, { needs: ["photo entity: remaining checks (API)", "SIMILAR_PRODUCTS_SOURCE: postgres (words, category, bought together) and category, without a model (API)", "notifications API: drafts, photo, send", "referral: the referee gets referee_points when the transaction completes (API)", "notifications: each transaction event notifies the buyer or every seller, linked to the transaction"] });
 
 step('maps: the buyer app geocodes and searches places through the backend, with the server key (API)', async () => {
   const { createServer } = await import('node:http');
@@ -3784,7 +3784,7 @@ step('maps: the buyer app geocodes and searches places through the backend, with
   } finally {
     google.close();
   }
-});
+}, { needs: ["SIMILAR_PRODUCTS_SOURCE: postgres (words, category, bought together) and category, without a model (API)", "referral: the referee gets referee_points when the transaction completes (API)"] });
 
 step('account deletion: refused while an order is open, a payout pending or the wallet not empty; then anonymized, and its number blocked from signing up (API + seller UI)', async () => {
   const psql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
@@ -3900,7 +3900,7 @@ step('account deletion: refused while an order is open, a payout pending or the 
   if (await shown.locator('button').count() !== 0) throw new Error('a deleted account can be managed');
   const rowText = await shown.first().innerText();
   if (/deleted:/.test(rowText) || !rowText.includes('—') || /Belum dikonfirmasi/.test(rowText)) throw new Error(`a deleted account's placeholder number shows: ${rowText}`);
-});
+}, { needs: ["photo entity: remaining checks (API)", "search cleanup: misses not repeated for 90 days go, recent ones stay (CLI)", "codes sent from the account's WhatsApp", "login: a locked seller unlocks with a code sent from WhatsApp", "notifications: each transaction event notifies the buyer or every seller, linked to the transaction", "payouts: a buyer asks, the seller rejects then transfers, and the wallet follows (API + UI)", "payments (Kasera active): channels synced, checkout asks Kasera, its signed webhook is checked and applied once; Xendit still pays older orders (API + UI)"] });
 
 step('account deletion of a banned buyer: allowed on /hapus-akun, its number blocked for good (API)', async () => {
   const childProcess = await import('node:child_process');
@@ -4192,7 +4192,7 @@ step('delivery addresses: a buyer adds, reads, edits, picks the main one and del
   } finally {
     routes.close();
   }
-});
+}, { needs: ["referral: the referee gets referee_points when the transaction completes (API)"] });
 
 step('a buyer\'s push target and signing out (API)', async () => {
   const token = await buyerToken();
@@ -4206,7 +4206,7 @@ step('a buyer\'s push target and signing out (API)', async () => {
   const out = await apiAs(token, 'DELETE', '/v1/buyer/users/sign_out');
   const refused = await apiAs(token, 'GET', '/v1/buyer/users/me');
   expect(out.status === 204 && refused.status === 401, `sign out: ${out.status}, then ${refused.status}`);
-});
+}, { needs: ["referral: the referee gets referee_points when the transaction completes (API)"] });
 
 step('a buyer changes their password: every session ends, this one too, and only the new password signs in (API)', async () => {
   const b64 = (s) => Buffer.from(s).toString('base64');
@@ -4221,7 +4221,7 @@ step('a buyer changes their password: every session ends, this one too, and only
   const back = await apiAs(newOne, 'PUT', '/v1/buyer/users/password', { current_password: b64('baru-12345'), new_password: b64('rahasia123') });
   console.log(`   wrong ${wrong.status}, changed ${changed.status}, this ${stays.status}, other ${ended.status}, old password ${!!oldOne}, new ${!!newOne}, back ${back.status}`);
   expect(wrong.status === 422 && changed.status === 204 && stays.status === 401 && ended.status === 401 && !oldOne && newOne && back.status === 204, 'password change');
-});
+}, { needs: ["referral: the referee gets referee_points when the transaction completes (API)"] });
 
 step('buyer lists and details: categories, recipes, orders, wallet, payouts and point caps (API)', async () => {
   const sql = (q) => execFileSync('psql', [process.env.DB_WRITE_URL, '-At', '-c', q]).toString().trim();
@@ -4245,7 +4245,8 @@ step('buyer lists and details: categories, recipes, orders, wallet, payouts and 
   const mine = sql(`SELECT count(*) FROM transactions t JOIN users u ON u.id = t.user_id WHERE u.username = 'tamuref'`);
   expect(orders.length === Math.min(Number(mine), 10), `orders: ${orders.length} of ${mine}`);
   const order = await get(`/v1/buyer/transactions/${orders[0].id}`);
-  expect(order.id === orders[0].id && order.items?.length > 0, 'order detail');
+  const lines = Number(sql(`SELECT count(*) FROM transaction_items WHERE transaction_id = '${orders[0].id}'`));
+  expect(order.id === orders[0].id && (order.items?.length ?? 0) === lines, `order detail: ${order.items?.length} of ${lines} lines`);
   const strangers = await apiAs(await buyerToken('rina'), 'GET', `/v1/buyer/transactions/${orders[0].id}`);
   expect(strangers.status === 404, `another buyer's order: ${strangers.status}`);
 
@@ -4267,7 +4268,7 @@ step('buyer lists and details: categories, recipes, orders, wallet, payouts and 
   const active = sql(`SELECT (SELECT count(*) FROM point_earning_caps WHERE record_status = 0) || '|' || (SELECT count(*) FROM point_spending_caps WHERE record_status = 0)`);
   expect(`${earning.length}|${spending.length}` === active, `point caps ${earning.length}|${spending.length}, active ${active}`);
   console.log(`   categories ${categories.length}, recipes ${recipes.length}, orders ${orders.length}, wallet ${wallets.length} rows (balance ${balance}), payouts ${payouts.length}, caps ${active}`);
-});
+}, { needs: ["photo entity: remaining checks (API)", "notifications API: drafts, photo, send", "referral: the referee gets referee_points when the transaction completes (API)", "recipes: adds a recipe with a photo, ingredients and steps", "payouts: a buyer asks, the seller rejects then transfers, and the wallet follows (API + UI)"] });
 
 step('seller details: every list\'s first row opens by its id (API)', async () => {
   const token = await sellerToken();
@@ -4292,7 +4293,7 @@ step('seller details: every list\'s first row opens by its id (API)', async () =
     found.push(resource);
   }
   console.log(`   ${found.join(', ')}`);
-});
+}, { needs: ["payouts: a buyer asks, the seller rejects then transfers, and the wallet follows (API + UI)"] });
 
 step('seller edits: a recipe\'s ingredient and step, a promotion item, a home section item; deletes a recipe and a product (API)', async () => {
   const token = await sellerToken();
@@ -4364,7 +4365,7 @@ step('seller edits: a recipe\'s ingredient and step, a promotion item, a home se
   const buyerOne = await apiAs(null, 'GET', `/v1/buyer/products/${product.json.data.id}`);
   const status = sql(`SELECT record_status FROM products WHERE id = '${product.json.data.id}'`);
   expect(buyerOne.status === 404 && status === '1', `deleted product: seller ${sellerOne.status}, buyer ${buyerOne.status}, record_status ${status}`);
-});
+}, { needs: ["buyer product search ranks by relevance, tolerates typos and sorts (API)"] });
 
 step('WhatsApp webhook subscription check: echoes the challenge only with the verify token (API)', async () => {
   const check = async (token) => {
