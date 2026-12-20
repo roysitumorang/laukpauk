@@ -25,3 +25,10 @@ go.work.sum
 .env
 
 laukpauk
+images
+
+default.pgo
+backup.sh
+laukpauk.sql
+laukpauk.sql.xz
+restore.sh

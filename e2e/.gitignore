@@ -1,0 +1,8 @@
+node_modules/
+package.json
+package-lock.json
+shots/
+photo.png
+problems.txt
+requests.txt
+screens.txt

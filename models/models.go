@@ -2,145 +2,270 @@ package models
 
 import (
 	"errors"
-	"fmt"
-	"net/mail"
-	"regexp"
 	"strings"
+	"time"
+	"uuid"
 
-	"github.com/nyaruka/phonenumbers"
+	"github.com/coregx/coregex"
+	"github.com/goccy/go-json/jsontext"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/roysitumorang/laukpauk/helper"
 )
 
-const (
-	Authenticated  = "authenticated"
-	CurrentAdmin   = "current_admin"
-	CurrentUser    = "current_user"
-	CurrentJwt     = "current_jwt"
-	UserID         = "user_id"
-	CurrentCompany = "current_company"
-	CurrentSession = "current_session"
-)
+type Topic string
 
-const (
-	AccountTypeAdmin uint8 = iota
-	AccountTypeUser
-)
+func (q Topic) String() string {
+	return string(q)
+}
 
-const (
-	StatusUnconfirmed int8 = iota
-	StatusConfirmed
-	StatusDeactivated int8 = -1
-)
+type TopicEvent string
 
-const (
-	TopicAccount         = "account"
-	TopicJwt             = "jwt"
-	TopicCompany         = "company"
-	TopicProductCategory = "product_category"
-	TopicProduct         = "product"
-	TopicStore           = "store"
-	TopicSession         = "session"
-	TopicTransaction     = "transaction"
-)
+type TopicPayload struct {
+	Topic Topic      `json:"topic"`
+	Event TopicEvent `json:"event"`
+	ID    uuid.UUID  `json:"id"`
+	// Kafka only: the failed attempts so far and the last error, on a retry or dead-letter topic
+	Attempts int    `json:"attempts,omitempty"`
+	Error    string `json:"error,omitempty"`
+}
 
-type (
-	Pagination struct {
-		Links struct {
-			First    string `json:"first" example:"http://localhost:19000/v1/cities?limit=1&search=Tangerang"`
-			Previous string `json:"previous" example:"http://localhost:19000/v1/cities?limit=1&search=Tangerang"`
-			Current  string `json:"current" example:"http://localhost:19000/v1/cities?limit=1&page=2&search=Tangerang"`
-			Next     string `json:"next" example:"http://localhost:19000/v1/cities?limit=1&page=3&search=Tangerang"`
-			Last     string `json:"last" example:"http://localhost:19000/v1/cities?limit=1&page=4&search=Tangerang"`
-		} `json:"links"`
-		Info struct {
-			Limit int64 `json:"limit" example:"1"`
-			Page  int64 `json:"page" example:"1"`
-			Pages int64 `json:"pages" example:"3"`
-			Total int64 `json:"total" example:"3"`
-		} `json:"info"`
-	}
+var SliceTopics = []string{
+	TopicMessage.String(),
+	TopicNotification.String(),
+}
+var MapTopics = map[Topic]struct{}{
+	TopicMessage:      {},
+	TopicNotification: {},
+}
 
-	NewAccount struct {
-		AccountType uint8   `json:"account_type"`
-		Name        string  `json:"name"`
-		Username    string  `json:"username"`
-		Email       *string `json:"email"`
-		Phone       *string `json:"phone"`
-		CreatedBy   *string `json:"-"`
-	}
+type Map map[string]any
 
-	Message struct {
-		Action string `json:"action"`
-		ID     string `json:"id"`
-	}
-)
+func NewMap() Map {
+	return Map{}
+}
 
-var (
-	MapLimits        = map[int64]int{10: 1, 25: 1, 50: 1, 100: 1}
-	Limits           = []int64{10, 25, 50, 100}
-	PhoneNumberRegex = regexp.MustCompile(`^\+[1-9]\d{1,14}$`)
-	UsernameRegex    = regexp.MustCompile("[^a-z0-9]+")
-	SliceTopics      = []string{
-		TopicAccount,
-		TopicJwt,
-		TopicCompany,
-		TopicProductCategory,
-		TopicProduct,
-		TopicStore,
-		TopicSession,
-		TopicTransaction,
-	}
-	MapTopics = map[string]int{
-		TopicAccount:         1,
-		TopicJwt:             1,
-		TopicCompany:         1,
-		TopicProductCategory: 1,
-		TopicProduct:         1,
-		TopicStore:           1,
-		TopicSession:         1,
-		TopicTransaction:     1,
-	}
-)
-
-func (q *NewAccount) Validate() error {
-	if q.AccountType != AccountTypeAdmin &&
-		q.AccountType != AccountTypeUser {
-		return fmt.Errorf(
-			"account_type: should be either %d or %d",
-			AccountTypeAdmin,
-			AccountTypeUser,
-		)
-	}
-	if q.Name = strings.TrimSpace(q.Name); q.Name == "" {
-		return errors.New("name: is required")
-	}
-	if q.Username = strings.ToLower(strings.TrimSpace(q.Username)); q.Username == "" {
-		return errors.New("username: is required")
-	}
-	if q.Email != nil {
-		if *q.Email = strings.ToLower(strings.TrimSpace(*q.Email)); *q.Email != "" {
-			if _, err := mail.ParseAddress(*q.Email); err != nil {
-				return errors.New("email: invalid address")
-			}
-		} else {
-			q.Email = nil
+func (q Map) Push(args ...any) Map {
+	n := len(args)
+	for i := 0; i < len(args); i += 2 {
+		if i+1 >= n {
+			break
+		}
+		if key, ok := args[i].(string); ok {
+			q[key] = args[i+1]
 		}
 	}
-	if q.Phone != nil {
-		if *q.Phone = strings.TrimSpace(*q.Phone); *q.Phone != "" {
-			phone, err := phonenumbers.Parse(*q.Phone, "ID")
-			if err != nil {
-				return err
-			}
-			*q.Phone = phonenumbers.Format(phone, phonenumbers.E164)
-			if PhoneNumberRegex.Find([]byte(*q.Phone)) == nil {
-				return errors.New("phone: invalid number")
-			}
-		} else {
-			q.Phone = nil
+	return q
+}
+
+func (q Map) Delete(key string) Map {
+	delete(q, key)
+	return q
+}
+
+func (q Map) Size() int {
+	return len(q)
+}
+
+func (q Map) Contains(key string) bool {
+	_, ok := q[key]
+	return ok
+}
+
+func (q Map) Clear() {
+	clear(q)
+}
+
+type RecordStatus uint8
+
+const (
+	RecordStatusActive RecordStatus = iota
+	RecordStatusDeleted
+)
+
+func (q RecordStatus) String() string {
+	if q == RecordStatusDeleted {
+		return "deleted"
+	}
+	return "active"
+}
+
+type DiscountType uint8
+
+const (
+	DiscountTypeFixedAmount DiscountType = iota
+	DiscountTypePercentage
+)
+
+func (q DiscountType) Int() uint8 {
+	return uint8(q)
+}
+
+func (q DiscountType) String() string {
+	if q == DiscountTypePercentage {
+		return "persentase"
+	}
+	return "cash"
+}
+
+func (q DiscountType) Equal(v DiscountType) bool {
+	return q.Int() == v.Int()
+}
+
+var DiscountTypes = []DiscountType{
+	DiscountTypeFixedAmount,
+	DiscountTypePercentage,
+}
+var MapDiscountTypes = map[DiscountType]struct{}{
+	DiscountTypeFixedAmount: {},
+	DiscountTypePercentage:  {},
+}
+
+type SortingDirection string
+
+const SortingDirectionAsc SortingDirection = "ASC"
+const SortingDirectionDesc SortingDirection = "DESC"
+
+func (q SortingDirection) String() string {
+	return string(q)
+}
+
+func (q SortingDirection) Equal(v string) bool {
+	return strings.EqualFold(q.String(), v)
+}
+
+type Sorting struct {
+	Field     string
+	Direction SortingDirection
+	Label     string
+}
+
+func (q Sorting) String() string {
+	return helper.Sprintf("%s:%s", q.Field, strings.ToLower(q.Direction.String()))
+}
+
+const SortingFieldID = "id"
+const SortingFieldName = "name"
+
+var DefaultSortBy = Sorting{
+	Field:     SortingFieldID,
+	Direction: SortingDirectionDesc,
+}
+var DefaultAscendingSortBy = Sorting{
+	Field:     SortingFieldID,
+	Direction: SortingDirectionAsc,
+}
+
+var ErrAccessDenied = errors.New("access denied")
+
+// ErrMobilePhoneNotConfirmed refuses a seller whose mobile phone isn't confirmed (a new account, or a number the
+// owner changed) anything but confirming it.
+var ErrMobilePhoneNotConfirmed = errors.New("mobile phone not confirmed")
+
+// DefaultLimit is the page size when the limit query parameter is missing; MaxLimit is the largest allowed.
+const (
+	DefaultLimit int64 = 10
+	MaxLimit     int64 = 100
+)
+
+var ErrInvalidLimit = errors.New("limit: must be a whole number from 1 to 100")
+
+// ParseLimit reads the limit query parameter: DefaultLimit when it is missing, otherwise digits only, from 1 to
+// MaxLimit.
+func ParseLimit(value string) (int64, error) {
+	if value == "" {
+		return DefaultLimit, nil
+	}
+	if len(value) > 3 {
+		return 0, ErrInvalidLimit
+	}
+	var limit int64
+	for i := 0; i < len(value); i++ {
+		if value[i] < '0' || value[i] > '9' {
+			return 0, ErrInvalidLimit
 		}
+		limit = limit*10 + int64(value[i]-'0')
 	}
-	if q.Email == nil && q.Phone == nil {
-		return errors.New("email: at least a valid email or phone number required")
+	if limit < 1 || limit > MaxLimit {
+		return 0, ErrInvalidLimit
 	}
+	return limit, nil
+}
+
+var PhoneNumberRegex = coregex.MustCompile(`^\+[1-9]\d{1,14}$`)
+var UsernameRegex = coregex.MustCompile("[^a-z0-9]+")
+var SlugRegex = coregex.MustCompile("^[a-z0-9-]+$")
+
+type Duration time.Duration
+
+func (d Duration) MarshalJSONTo(encoder *jsontext.Encoder) error {
+	return encoder.WriteToken(jsontext.String(time.Duration(d).String()))
+}
+
+func (d *Duration) UnmarshalJSONFrom(decoder *jsontext.Decoder) error {
+	token, err := decoder.ReadToken()
+	if err != nil {
+		return err
+	}
+	parsed, err := time.ParseDuration(token.String())
+	if err != nil {
+		return err
+	}
+	*d = Duration(parsed)
+	return nil
+}
+
+type NanoTime struct {
+	time.Time
+}
+
+func ParseNanoTime(layout, value string) (NanoTime, error) {
+	t, err := time.Parse(layout, value)
+	if err != nil {
+		return NanoTime{}, err
+	}
+	return NanoTime{t}, nil
+}
+
+// ScanInt64 implements pgtype.Int64Scanner, which pgx uses to scan int8 (bigint) columns.
+func (nt *NanoTime) ScanInt64(v pgtype.Int8) error {
+	if !v.Valid {
+		*nt = NanoTime{}
+		return nil
+	}
+	*nt = NanoTime{time.Unix(0, v.Int64)}
+	return nil
+}
+
+// Int64Value implements pgtype.Int64Valuer, which pgx uses to encode int8 (bigint) parameters.
+func (nt NanoTime) Int64Value() (pgtype.Int8, error) {
+	if nt.IsZero() {
+		return pgtype.Int8{Valid: false}, nil
+	}
+	return pgtype.Int8{
+		Int64: nt.UnixNano(),
+		Valid: true,
+	}, nil
+}
+
+// MarshalJSONTo writes an RFC 3339 string, as time.Time does.
+func (nt NanoTime) MarshalJSONTo(encoder *jsontext.Encoder) error {
+	return encoder.WriteToken(jsontext.String(nt.Format(time.RFC3339Nano)))
+}
+
+// UnmarshalJSONFrom reads an RFC 3339 string; null leaves the zero time.
+func (nt *NanoTime) UnmarshalJSONFrom(decoder *jsontext.Decoder) error {
+	token, err := decoder.ReadToken()
+	if err != nil {
+		return err
+	}
+	if token.Kind() == 'n' {
+		*nt = NanoTime{}
+		return nil
+	}
+	parsed, err := time.Parse(time.RFC3339, token.String())
+	if err != nil {
+		return err
+	}
+	*nt = NanoTime{parsed}
 	return nil
 }

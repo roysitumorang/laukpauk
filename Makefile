@@ -1,6 +1,7 @@
 PROJECTNAME=$(shell basename "$(PWD)")
 GOBASE=$(shell pwd)
-PORT_HTTP=`cat .env | grep ^PORT= | sed -e 's/^PORT=//'`
+# PORT of .env (expanded once by make: a backtick value would nest inside the recipes' own backticks)
+PORT_HTTP:=$(shell sed -n 's/^PORT=//p' .env 2>/dev/null | tail -n 1 | tr -d '"\r ')
 
 .PHONY: all build
 
@@ -16,7 +17,7 @@ build:
 
 release:
 	@go mod tidy
-	@CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags "-s -w" -ldflags \
+	@CGO_ENABLED=1 GOOS=linux GOARCH=amd64 go build -ldflags "-s -w" -ldflags \
 		"-X github.com/roysitumorang/laukpauk/config.AppName=$(PROJECTNAME) \
 		-X github.com/roysitumorang/laukpauk/config.Commit=$(shell git rev-list -1 HEAD) \
 		-X github.com/roysitumorang/laukpauk/config.Build=$(shell date +%FT%T%:z)"
@@ -24,8 +25,16 @@ release:
 run: build stop
 	@-nohup $(GOBASE)/$(PROJECTNAME) run > /dev/null 2>&1 & echo " > $(PROJECTNAME) is available at port $(PORT_HTTP) and PID $$!"
 
+# SIGTERM, then wait (at most 30 s, more than SHUTDOWN_TIMEOUT's default 20 s) for the running requests, jobs and
+# tasks to finish and the process to exit, so `make run` can take the port again
 stop:
-	@-lsof -t -i :$(PORT_HTTP) | xargs --no-run-if-empty kill
+	@-if [ -z "$(PORT_HTTP)" ]; then echo " > PORT isn't set in .env"; exit 1; fi; \
+	pids=$$(lsof -t -i :$(PORT_HTTP)); \
+	if [ -n "$$pids" ]; then \
+		kill $$pids; \
+		for i in $$(seq 1 60); do kill -0 $$pids 2>/dev/null || break; sleep 0.5; done; \
+		echo " > stopped PID $$pids"; \
+	fi
 
 doc:
 	@echo Starting swagger generating
@@ -34,3 +43,6 @@ doc:
 upgrade-dependencies:
 	@echo Upgrading dependencies
 	@go get -u ./... && go mod tidy
+
+profile:
+	@rm -f default.go && curl "http://localhost:$(PORT_HTTP)/debug/pprof/profile?seconds=30" > default.pgo

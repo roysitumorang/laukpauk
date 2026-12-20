@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invoice {{.ReferenceNumber}}</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; font: 14px/1.45 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #212529; background: #f5f6f8; }
+  .sheet { max-width: 800px; margin: 0 auto; background: #fff; padding: 32px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; border-bottom: 2px solid #198754; padding-bottom: 16px; margin-bottom: 20px; }
+  .brand { font-size: 24px; font-weight: 700; color: #198754; }
+  .muted { color: #6c757d; }
+  .small { font-size: 12px; }
+  h1 { font-size: 20px; margin: 0 0 4px; text-align: right; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; background: #e9ecef; }
+  .badge.ok { background: #d1e7dd; color: #0f5132; }
+  .badge.bad { background: #f8d7da; color: #842029; }
+  dl { display: grid; grid-template-columns: 180px 1fr; gap: 4px 12px; margin: 0 0 20px; }
+  dt { color: #6c757d; }
+  dd { margin: 0; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+  th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; color: #6c757d; border-bottom: 1px solid #dee2e6; padding: 8px 6px; }
+  td { border-bottom: 1px solid #f1f3f5; padding: 8px 6px; vertical-align: top; }
+  .num { text-align: right; white-space: nowrap; }
+  tr.out td { background: #fff5f5; }
+  s { color: #adb5bd; }
+  .totals { margin-left: auto; width: 100%; max-width: 380px; }
+  .totals td { border: 0; padding: 4px 6px; }
+  .totals tr.grand td { border-top: 1px solid #dee2e6; font-weight: 700; font-size: 16px; padding-top: 8px; }
+  .note { background: #f8f9fa; border-radius: 6px; padding: 10px 12px; margin-bottom: 16px; }
+  .note.bad { background: #fff5f5; }
+  footer { margin-top: 24px; text-align: center; }
+  .print { display: inline-block; margin-top: 8px; padding: 6px 16px; border: 1px solid #198754; border-radius: 6px; color: #198754; background: #fff; font: inherit; cursor: pointer; }
+  @media (max-width: 600px) { body { padding: 0; } .sheet { border-radius: 0; padding: 16px; } dl { grid-template-columns: 1fr; } dt { margin-top: 6px; } header { flex-direction: column; } h1 { text-align: left; } }
+  @media print { body { background: #fff; padding: 0; } .sheet { box-shadow: none; padding: 0; } .print { display: none; } }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <header>
+    <div>
+      <div class="brand">Lauk Pauk</div>
+      <div class="muted small">Belanja lauk pauk, sayur dan bumbu</div>
+    </div>
+    <div>
+      <h1>Invoice</h1>
+      <div class="small"><strong>{{.ReferenceNumber}}</strong></div>
+      <div class="small muted">{{.CreatedAt}}</div>
+      <div><span class="badge {{.StatusClass}}">{{.Status}}</span></div>
+    </div>
+  </header>
+
+  <dl>
+    <dt>Nama penerima</dt><dd>{{.RecipientName}}</dd>
+    <dt>Nomor HP penerima</dt><dd>{{.RecipientMobilePhone}}</dd>
+    <dt>Waktu pengantaran</dt><dd>{{.DeliveryDatetime}}</dd>
+    <dt>Alamat pengantaran</dt><dd>{{.DeliveryStreetAddress}}{{if .DeliveryStreetAddressNote}}<div class="muted small">{{.DeliveryStreetAddressNote}}</div>{{end}}</dd>
+    {{if .DeliveryInstruction}}<dt>Instruksi pengantaran</dt><dd>{{.DeliveryInstruction}}</dd>{{end}}
+    <dt>Metode pembayaran</dt><dd>{{.PaymentMethod}}</dd>
+    <dt>Status pembayaran</dt><dd><span class="badge {{.PaymentStatusClass}}">{{.PaymentStatus}}</span>{{if .PaidAt}} <span class="muted small">{{.PaidAt}}</span>{{end}}</dd>
+    <dt>Catatan pembeli</dt><dd>{{if .BuyerNote}}{{.BuyerNote}}{{else}}<span class="muted">-</span>{{end}}</dd>
+  </dl>
+
+  {{if .CancellationReason}}<div class="note bad"><strong>Alasan pembatalan:</strong> {{.CancellationReason}}</div>{{end}}
+  {{if .Complaint}}<div class="note bad"><strong>Komplain:</strong> {{.Complaint}}</div>{{end}}
+
+  <table>
+    <thead><tr><th>Produk</th><th class="num">Jumlah</th><th class="num">Harga</th><th class="num">Subtotal</th></tr></thead>
+    <tbody>
+    {{range .Items}}
+      <tr{{if .OutOfStock}} class="out"{{end}}>
+        <td>
+          <strong>{{.Name}}</strong>
+          <div class="muted small">{{.StockUnit}}{{if .Promo}} · harga promo{{end}}</div>
+          {{if .BuyerNote}}<div class="small">Catatan: {{.BuyerNote}}</div>{{end}}
+          {{if .OutOfStock}}<div class="small" style="color:#842029">Stok habis{{if .RevisionNote}}: {{.RevisionNote}}{{end}}</div>{{else if .RevisionNote}}<div class="small muted">Pemeriksaan: {{.RevisionNote}}</div>{{end}}
+        </td>
+        <td class="num">{{if .Revised}}<s>{{.Quantity}}</s> {{.RevisedQuantity}}{{else}}{{.Quantity}}{{end}}</td>
+        <td class="num">{{.UnitPrice}}</td>
+        <td class="num">{{if .Revised}}<s>{{.Subtotal}}</s><br>{{.RevisedSubtotal}}{{else}}{{.Subtotal}}{{end}}</td>
+      </tr>
+    {{end}}
+    </tbody>
+  </table>
+
+  <table class="totals">
+    {{range .Totals}}
+      <tr{{if .Grand}} class="grand"{{end}}><td>{{.Label}}{{if .Note}}<div class="muted small">{{.Note}}</div>{{end}}</td><td class="num">{{.Amount}}</td></tr>
+    {{end}}
+  </table>
+
+  {{if .Revision}}
+  <div class="note">
+    <strong>Setelah pemeriksaan</strong>
+    <table class="totals" style="max-width:none;margin:6px 0 0">
+      {{range .Revision}}
+        <tr{{if .Grand}} class="grand"{{end}}><td>{{.Label}}{{if .Note}}<div class="muted small">{{.Note}}</div>{{end}}</td><td class="num">{{.Amount}}</td></tr>
+      {{end}}
+    </table>
+  </div>
+  {{end}}
+
+  {{if .Refunds}}
+  <div class="note">
+    <strong>Pengembalian pembatalan</strong>
+    <table class="totals" style="max-width:none;margin:6px 0 0">
+      {{range .Refunds}}<tr><td>{{.Label}}</td><td class="num">{{.Amount}}</td></tr>{{end}}
+    </table>
+  </div>
+  {{end}}
+
+  <footer class="muted small">
+    Terima kasih telah berbelanja di Lauk Pauk.
+    <div><button class="print" type="button" onclick="window.print()">Cetak / simpan PDF</button></div>
+  </footer>
+</div>
+</body>
+</html>

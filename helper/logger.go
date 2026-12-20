@@ -3,98 +3,94 @@ package helper
 import (
 	"context"
 	"errors"
-	"fmt"
+	"log/slog"
+	"os"
 	"runtime"
 	"sync"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/roysitumorang/laukpauk/config"
-	"go.uber.org/zap"
-	"go.uber.org/zap/zapcore"
 )
 
-var (
-	logger     *zap.Logger
-	InitLogger = sync.OnceFunc(func() {
-		encoderCfg := zap.NewProductionEncoderConfig()
-		encoderCfg.TimeKey = "timestamp"
-		encoderCfg.EncodeTime = zapcore.ISO8601TimeEncoder
-		logger = zap.Must(zap.Config{
-			Level:             zap.NewAtomicLevelAt(zap.InfoLevel),
-			Development:       false,
-			DisableCaller:     true,
-			DisableStacktrace: true,
-			Sampling:          nil,
-			Encoding:          "json",
-			EncoderConfig:     encoderCfg,
-			OutputPaths: []string{
-				"stderr",
-			},
-			ErrorOutputPaths: []string{
-				"stderr",
-			},
-			InitialFields: map[string]any{},
-		}.Build())
-	})
-)
+var logger *slog.Logger
+var initLogger = sync.OnceFunc(func() {
+	logger = slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
+		AddSource: false,
+	}))
+})
 
-func GetLogger() *zap.Logger {
+func NewLogger() *slog.Logger {
+	initLogger()
 	return logger
 }
 
-func logContext(context, scope string) *zap.Logger {
-	defer func() {
-		_ = logger.Sync()
-	}()
-	fields := []zap.Field{
-		zap.String("topic", fmt.Sprintf("%s-service-log", config.AppName)),
-		zap.String("context", context),
-		zap.String("service", config.AppName),
+func logContext(args ...string) []any {
+	n := len(args)
+	fields := make([]any, 2+n/2)
+	var j int
+	fields[j] = slog.String("topic", Sprintf("%s-service-log", config.AppName))
+	j++
+	fields[j] = slog.String("service", config.AppName)
+	j++
+	for i := 0; i < n; i += 2 {
+		if i+1 >= n {
+			break
+		}
+		fields[j] = slog.String(args[i], args[i+1])
+		j++
 	}
-	if scope != "" {
-		fields = append(fields, zap.String("scope", scope))
-	}
-	return logger.With(fields...)
+	return fields
 }
 
-func Log(ctx context.Context, level zapcore.Level, message, context, scope string) {
-	entry := logContext(context, scope)
+func Log(ctx context.Context, level slog.Level, message, context, scope string) {
+	var args []string
+	if context != "" {
+		args = append(args, "context", context)
+	}
+	if scope != "" {
+		args = append(args, "scope", scope)
+	}
+	entries := logContext(args...)
 	switch level {
-	case zap.DebugLevel:
-		entry.Debug(message)
-	case zap.InfoLevel:
-		entry.Info(message)
-	case zap.WarnLevel:
-		entry.Warn(message)
-	case zap.ErrorLevel:
+	case slog.LevelDebug:
+		logger.DebugContext(ctx, message, entries...)
+	case slog.LevelInfo:
+		logger.InfoContext(ctx, message, entries...)
+	case slog.LevelWarn:
+		logger.WarnContext(ctx, message, entries...)
+	case slog.LevelError:
 		var name string
 		pc, file, line, _ := runtime.Caller(1)
 		if fn := runtime.FuncForPC(pc); fn != nil {
 			name = fn.Name()
 		}
-		entry.Error(
-			message,
-			zap.String("func", name),
-			zap.String("file", fmt.Sprintf("%s:%d", file, line)),
-			zap.Int("line", line),
+		entries = append(
+			entries,
+			slog.String("func", name),
+			slog.String("file", Sprintf("%s:%d", file, line)),
+			slog.Int("line", line),
 		)
-	case zap.FatalLevel:
-		entry.Fatal(message)
-	case zap.PanicLevel:
-		entry.Panic(message)
+		logger.ErrorContext(ctx, message, entries...)
 	}
 }
 
-func Capture(ctx context.Context, level zapcore.Level, err error, context, scope string) {
-	entry := logContext(context, scope)
+func Capture(ctx context.Context, level slog.Level, err error, context, scope string) {
+	var args []string
+	if context != "" {
+		args = append(args, "context", context)
+	}
+	if scope != "" {
+		args = append(args, "scope", scope)
+	}
+	entries := logContext(args...)
 	switch level {
-	case zap.DebugLevel:
-		entry.Debug(err.Error())
-	case zap.InfoLevel:
-		entry.Info(err.Error())
-	case zap.WarnLevel:
-		entry.Warn(err.Error())
-	case zap.ErrorLevel:
+	case slog.LevelDebug:
+		logger.DebugContext(ctx, err.Error(), entries...)
+	case slog.LevelInfo:
+		logger.InfoContext(ctx, err.Error(), entries...)
+	case slog.LevelWarn:
+		logger.WarnContext(ctx, err.Error(), entries...)
+	case slog.LevelError:
 		// ignoring pgx.ErrNoRows
 		if errors.Is(err, pgx.ErrNoRows) {
 			return
@@ -104,15 +100,12 @@ func Capture(ctx context.Context, level zapcore.Level, err error, context, scope
 		if fn := runtime.FuncForPC(pc); fn != nil {
 			name = fn.Name()
 		}
-		entry.Error(
-			err.Error(),
-			zap.String("func", name),
-			zap.String("file", fmt.Sprintf("%s:%d", file, line)),
-			zap.Int("line", line),
+		entries = append(
+			entries,
+			slog.String("func", name),
+			slog.String("file", Sprintf("%s:%d", file, line)),
+			slog.Int("line", line),
 		)
-	case zap.FatalLevel:
-		entry.Fatal(err.Error())
-	case zap.PanicLevel:
-		entry.Panic(err.Error())
+		logger.ErrorContext(ctx, err.Error(), entries...)
 	}
 }

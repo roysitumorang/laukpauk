@@ -1,16 +1,18 @@
 package helper
 
 import (
-	"bytes"
-	"context"
+	"crypto/aes"
+	"crypto/cipher"
 	"crypto/rand"
 	"crypto/rsa"
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"maps"
+	"image"
+	"image/color"
+	"io"
 	"math"
-	"net/url"
+	"math/big"
 	"os"
 	"strconv"
 	"strings"
@@ -18,17 +20,15 @@ import (
 	"time"
 	"unicode"
 	"unsafe"
+	"uuid"
 
-	"github.com/bwmarrin/snowflake"
-	"github.com/goccy/go-json"
+	"github.com/goccy/go-json/v2"
+	"github.com/godruoyi/go-snowflake"
 	"github.com/golang-jwt/jwt/v5"
-	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/joho/godotenv"
 	"github.com/roysitumorang/laukpauk/keys"
-	"github.com/roysitumorang/laukpauk/models"
+	"github.com/roysitumorang/laukpauk/pools"
 	"github.com/sqids/sqids-go"
-	"golang.org/x/crypto/bcrypt"
 )
 
 const (
@@ -38,25 +38,29 @@ const (
 )
 
 var (
-	timeZone *time.Location
 	env,
 	jwtIssuer string
 	kafkaBrokers           []string
 	loginMaxFailedAttempts int
 	loginLockoutDuration,
+	whatsappCodeAge,
 	accessTokenAge time.Duration
-	sqIDs         *sqids.Sqids
-	dbWrite       *pgxpool.Pool
-	privateKey    *rsa.PrivateKey
-	snowflakeNode *snowflake.Node
-	InitHelper    = sync.OnceValue(func() (err error) {
-		location, ok := os.LookupEnv("TIME_ZONE")
-		if !ok || location == "" {
-			return errors.New("env TIME_ZONE is required")
+	shortUniqueIDs      *sqids.Sqids
+	privateKey          *rsa.PrivateKey
+	encryptionSecretKey []byte
+	InitHelper          = sync.OnceValue(func() (err error) {
+		if err = godotenv.Load(".env"); err != nil {
+			return err
 		}
-		if timeZone, err = time.LoadLocation(location); err != nil {
+		location, ok := os.LookupEnv("TZ")
+		if !ok || location == "" {
+			return errors.New("env TZ is required")
+		}
+		timezone, err := time.LoadLocation(location)
+		if err != nil {
 			return
 		}
+		time.Local = timezone
 		if env, ok = os.LookupEnv("ENV"); !ok {
 			return errors.New("env ENV is required")
 		}
@@ -66,11 +70,18 @@ var (
 		if jwtIssuer, ok = os.LookupEnv("JWT_ISSUER"); !ok || jwtIssuer == "" {
 			return errors.New("env JWT_ISSUER is required")
 		}
-		envKafkaBrokers, ok := os.LookupEnv("KAFKA_BROKERS")
-		if !ok || envKafkaBrokers == "" {
-			return errors.New("env KAFKA_BROKERS is required")
+		// the job queue: kafka (the default) or postgres
+		switch os.Getenv("JOB_QUEUE_DRIVER") {
+		case "", "kafka":
+			envKafkaBrokers, ok := os.LookupEnv("KAFKA_BROKERS")
+			if !ok || envKafkaBrokers == "" {
+				return errors.New("env KAFKA_BROKERS is required")
+			}
+			kafkaBrokers = strings.Split(envKafkaBrokers, ";")
+		case "postgres":
+		default:
+			return errors.New("env JOB_QUEUE_DRIVER must be kafka or postgres")
 		}
-		kafkaBrokers = strings.Split(envKafkaBrokers, ";")
 		envLoginMaxFailedAttempts, ok := os.LookupEnv("LOGIN_MAX_FAILED_ATTEMPTS")
 		if !ok || envLoginMaxFailedAttempts == "" {
 			return errors.New("env LOGIN_MAX_FAILED_ATTEMPTS is required")
@@ -85,15 +96,22 @@ var (
 		if loginLockoutDuration, err = time.ParseDuration(envLoginLockoutDuration); err != nil {
 			return
 		}
+		envWhatsappCodeAge, ok := os.LookupEnv("WHATSAPP_CODE_AGE")
+		if !ok || envWhatsappCodeAge == "" {
+			return errors.New("env WHATSAPP_CODE_AGE is required")
+		}
+		if whatsappCodeAge, err = time.ParseDuration(envWhatsappCodeAge); err != nil || whatsappCodeAge <= 0 {
+			return errors.New("env WHATSAPP_CODE_AGE requires a positive duration")
+		}
 		envSqidsMinLength, ok := os.LookupEnv("SQIDS_MIN_LENGTH")
 		if !ok || envSqidsMinLength == "" {
 			return errors.New("env SQIDS_MIN_LENGTH is required")
 		}
-		sqidsMinLength, err := strconv.Atoi(envSqidsMinLength)
-		if err != nil || sqidsMinLength < 1 || sqidsMinLength > math.MaxUint8 {
+		sqidsMinLength, err := strconv.ParseUint(envSqidsMinLength, 10, 8)
+		if err != nil || sqidsMinLength < 1 {
 			return fmt.Errorf("env SQIDS_MIN_LENGTH requires a positive integer, min. 1, max %d", math.MaxUint8)
 		}
-		if sqIDs, err = sqids.New(sqids.Options{
+		if shortUniqueIDs, err = sqids.New(sqids.Options{
 			Alphabet:  lowerCasedAlphabets,
 			MinLength: uint8(sqidsMinLength),
 		}); err != nil {
@@ -109,18 +127,17 @@ var (
 		if privateKey, err = keys.InitPrivateKey(); err != nil {
 			return
 		}
-		snowflakeNode, err = snowflake.NewNode(1)
+		envEncryptionSecretKey, ok := os.LookupEnv("ENCRYPTION_SECRET_KEY")
+		if !ok || envEncryptionSecretKey == "" {
+			return errors.New("env ENCRYPTION_SECRET_KEY is required")
+		}
+		if n := len(envEncryptionSecretKey); n != 16 && n != 24 && n != 32 {
+			return errors.New("env ENCRYPTION_SECRET_KEY must be 16, 24 or 32 bytes (an AES key)")
+		}
+		encryptionSecretKey = String2ByteSlice(envEncryptionSecretKey)
 		return
 	})
 )
-
-func InitDbWrite(dbWriteOnly *pgxpool.Pool) {
-	dbWrite = dbWriteOnly
-}
-
-func BeginTx(ctx context.Context) (pgx.Tx, error) {
-	return dbWrite.Begin(ctx)
-}
 
 func String2ByteSlice(str string) []byte {
 	return unsafe.Slice(unsafe.StringData(str), len(str))
@@ -130,136 +147,43 @@ func ByteSlice2String(bs []byte) string {
 	return *(*string)(unsafe.Pointer(&bs))
 }
 
-func GenerateSnowflakeID() int64 {
-	return snowflakeNode.Generate().Int64()
+func GenerateSnowflakeID() uint64 {
+	return snowflake.ID()
 }
 
-func EncodeSqids(numbers ...int64) (string, error) {
+func EncodeShortUniqueIDs(numbers ...uint64) (string, error) {
 	n := len(numbers)
 	if n == 0 {
 		return "", nil
 	}
-	unsignedNumbers := make([]uint64, len(numbers))
-	for i, number := range numbers {
-		unsignedNumbers[i] = uint64(number)
-	}
-	return sqIDs.Encode(unsignedNumbers)
+	return shortUniqueIDs.Encode(numbers)
 }
 
-func DecodeSqids(id string) int64 {
+func DecodeShortUniqueIDs(id string) uint64 {
 	if id == "" {
 		return 0
 	}
-	unsignedNumbers := sqIDs.Decode(id)
+	unsignedNumbers := shortUniqueIDs.Decode(id)
 	if len(unsignedNumbers) == 0 {
 		return 0
 	}
-	return int64(unsignedNumbers[0])
+	return unsignedNumbers[0]
 }
 
-func GenerateUniqueID() (string, error) {
-	uuidV4, err := uuid.NewRandom()
-	if err != nil {
-		return "", err
-	}
-	return uuidV4.String(), nil
-}
-
-func LoadTimeZone() *time.Location {
-	return timeZone
+func GenerateUniqueID() string {
+	return uuid.New().String()
 }
 
 func GetEnv() string {
 	return env
 }
 
-func SetPagination(total, pages, limit, page int64, baseURL string, urlValues url.Values) (*models.Pagination, error) {
-	var (
-		response    models.Pagination
-		err         error
-		builder     strings.Builder
-		u           url.Values
-		queryString string
-	)
-	response.Info.Total = total
-	response.Info.Page = page
-	response.Info.Pages = pages
-	response.Info.Limit = limit
-	response.Links.First = baseURL
-	response.Links.Current = baseURL
-	if len(urlValues) > 0 {
-		u = maps.Clone(urlValues)
-		if queryString, err = url.QueryUnescape(u.Encode()); err != nil {
-			return nil, err
-		}
-		builder.Reset()
-		_, _ = builder.WriteString(baseURL)
-		_, _ = builder.WriteString("?")
-		_, _ = builder.WriteString(queryString)
-		response.Links.Current = builder.String()
-		u.Del("page")
-		if queryString, err = url.QueryUnescape(u.Encode()); err != nil {
-			return nil, err
-		}
-		builder.Reset()
-		_, _ = builder.WriteString(baseURL)
-		_, _ = builder.WriteString("?")
-		_, _ = builder.WriteString(queryString)
-		response.Links.First = builder.String()
-	}
-	if n := pages - 1; page < n {
-		u = maps.Clone(urlValues)
-		u.Set("page", strconv.FormatInt(n, 10))
-		if queryString, err = url.QueryUnescape(u.Encode()); err != nil {
-			return nil, err
-		}
-		builder.Reset()
-		_, _ = builder.WriteString(baseURL)
-		_, _ = builder.WriteString("?")
-		_, _ = builder.WriteString(queryString)
-		response.Links.Last = builder.String()
-		u.Set("page", strconv.FormatInt(page+1, 10))
-		if queryString, err = url.QueryUnescape(u.Encode()); err != nil {
-			return nil, err
-		}
-		builder.Reset()
-		_, _ = builder.WriteString(baseURL)
-		_, _ = builder.WriteString("?")
-		_, _ = builder.WriteString(queryString)
-		response.Links.Next = builder.String()
-	}
-	if page > 0 {
-		u = maps.Clone(urlValues)
-		u.Set("page", strconv.FormatInt(page, 10))
-		if queryString, err = url.QueryUnescape(u.Encode()); err != nil {
-			return nil, err
-		}
-		builder.Reset()
-		_, _ = builder.WriteString(baseURL)
-		_, _ = builder.WriteString("?")
-		_, _ = builder.WriteString(queryString)
-		response.Links.Current = builder.String()
-		if page > 1 {
-			u.Set("page", strconv.FormatInt(page-1, 10))
-			if queryString, err = url.QueryUnescape(u.Encode()); err != nil {
-				return nil, err
-			}
-			builder.Reset()
-			_, _ = builder.WriteString(baseURL)
-			_, _ = builder.WriteString("?")
-			_, _ = builder.WriteString(queryString)
-			response.Links.Previous = builder.String()
-		}
-	}
-	return &response, nil
-}
-
 func Transcode(input, output any) error {
-	buffer := new(bytes.Buffer)
-	if err := json.NewEncoder(buffer).Encode(input); err != nil {
+	buffer, err := json.Marshal(input)
+	if err != nil {
 		return err
 	}
-	return json.NewDecoder(buffer).Decode(output)
+	return json.Unmarshal(buffer, output)
 }
 
 func GetJwtIssuer() string {
@@ -331,20 +255,6 @@ func ValidPassword(password string) bool {
 		length >= 8
 }
 
-func HashPassword(password string) (*string, error) {
-	hashByte, err := bcrypt.GenerateFromPassword(String2ByteSlice(password), bcrypt.DefaultCost)
-	if err != nil {
-		return nil, err
-	}
-	hashString := ByteSlice2String(hashByte)
-	return &hashString, nil
-}
-
-func MatchedHashAndPassword(encryptedPassword, password []byte) bool {
-	err := bcrypt.CompareHashAndPassword(encryptedPassword, password)
-	return !errors.Is(err, bcrypt.ErrMismatchedHashAndPassword)
-}
-
 func Base64Decode(input string) (string, error) {
 	output, err := base64.StdEncoding.DecodeString(input)
 	if err != nil {
@@ -364,6 +274,164 @@ func GetLoginLockoutDuration() time.Duration {
 	return loginLockoutDuration
 }
 
+// GetWhatsappCodeAge is how long a code the user sends from the account's WhatsApp stays valid.
+func GetWhatsappCodeAge() time.Duration {
+	return whatsappCodeAge
+}
+
 func GetAccessTokenAge() time.Duration {
 	return accessTokenAge
+}
+
+func Sprintf(format string, a ...any) string {
+	sb := pools.BuilderPool.Get()
+	defer func() {
+		sb.Reset()
+		pools.BuilderPool.Put(sb)
+	}()
+	_, _ = fmt.Fprintf(sb, format, a...)
+	return sb.String()
+}
+
+func TruncateString(s string, maxLength int) string {
+	if len(s) <= maxLength {
+		return s
+	}
+	if maxLength <= 0 {
+		return ""
+	}
+	return unsafe.String(unsafe.StringData(s), maxLength)
+}
+
+func PhotoDirectory() string {
+	return os.Getenv("PHOTO_DIRECTORY")
+}
+
+func PhotoPath(filename string, baseURLs ...string) string {
+	var baseURL string
+	if len(baseURLs) > 0 {
+		baseURL = baseURLs[0]
+	}
+	return Sprintf("%s/%s/%s", baseURL, PhotoDirectory(), filename)
+}
+
+// PhotoURL is a stored photo's full URL: PHOTO_BASE_URL (else DOMAIN), PHOTO_DIRECTORY, then the filename, e.g.
+// https://api.laukpauk.id/images/01a2f3c4-77aa-7b10-9e21-3c4d5e6f7a8b.webp; "" when there is no photo.
+func PhotoURL(filename string) string {
+	if filename == "" {
+		return ""
+	}
+	baseURL := os.Getenv("PHOTO_BASE_URL")
+	if baseURL == "" {
+		baseURL = os.Getenv("DOMAIN")
+	}
+	return PhotoPath(filename, strings.TrimRight(baseURL, "/"))
+}
+
+func PhotoLocation(filename string) string {
+	return Sprintf(".%s", PhotoPath(filename))
+}
+
+func RandomInteger(bound int64) int64 {
+	max := big.NewInt(bound)
+	var (
+		n   *big.Int
+		err error
+	)
+	for {
+		if n, err = rand.Int(rand.Reader, max); err == nil {
+			break
+		}
+	}
+	return n.Int64()
+}
+
+func ValidLatitude(latitude float64) bool {
+	return latitude >= -90 && latitude <= 90
+}
+
+func ValidLongitude(longitude float64) bool {
+	return longitude >= -180 && longitude <= 180
+}
+
+func Encrypt(plaintext string) (string, error) {
+	block, err := aes.NewCipher(encryptionSecretKey)
+	if err != nil {
+		return "", err
+	}
+	aesGCM, err := cipher.NewGCM(block)
+	if err != nil {
+		return "", err
+	}
+	nonce := make([]byte, aesGCM.NonceSize())
+	if _, err = io.ReadFull(rand.Reader, nonce); err != nil {
+		return "", err
+	}
+	ciphertext := aesGCM.Seal(nonce, nonce, String2ByteSlice(plaintext), nil)
+	return base64.StdEncoding.EncodeToString(ciphertext), nil
+}
+
+func Decrypt(cryptoText string) (string, error) {
+	ciphertext, err := base64.StdEncoding.DecodeString(cryptoText)
+	if err != nil {
+		return "", err
+	}
+	block, err := aes.NewCipher(encryptionSecretKey)
+	if err != nil {
+		return "", err
+	}
+	aesGCM, err := cipher.NewGCM(block)
+	if err != nil {
+		return "", err
+	}
+	nonceSize := aesGCM.NonceSize()
+	if len(ciphertext) < nonceSize {
+		return "", errors.New("ciphertext too short")
+	}
+	nonce, actualCiphertext := ciphertext[:nonceSize], ciphertext[nonceSize:]
+	plaintext, err := aesGCM.Open(nil, nonce, actualCiphertext, nil)
+	if err != nil {
+		return "", err
+	}
+	return ByteSlice2String(plaintext), nil
+}
+
+func GetEncryptionSecretKey() []byte {
+	return encryptionSecretKey
+}
+
+// PhotoThumbnailWidth is the width of a photo's small copy, made at upload for lists and tiles.
+const PhotoThumbnailWidth = 400
+
+// PhotoThumbnailFilename is the file name of a photo's small copy: 0190...ab.webp -> 0190...ab_thumb.webp. A client
+// that can't load it (photos stored before small copies existed) falls back to the photo itself.
+func PhotoThumbnailFilename(filename string) string {
+	return Sprintf("%s_thumb.webp", strings.TrimSuffix(filename, ".webp"))
+}
+
+// Thumbnail scales img down to width pixels wide, keeping its proportions; each new pixel is the average of the
+// pixels it covers. An image no wider than width is returned as it is.
+func Thumbnail(img image.Image, width int) image.Image {
+	bounds := img.Bounds()
+	sourceWidth, sourceHeight := bounds.Dx(), bounds.Dy()
+	if sourceWidth <= width {
+		return img
+	}
+	height := max(1, sourceHeight*width/sourceWidth)
+	response := image.NewRGBA64(image.Rect(0, 0, width, height))
+	for y := range height {
+		y0, y1 := bounds.Min.Y+y*sourceHeight/height, bounds.Min.Y+(y+1)*sourceHeight/height
+		for x := range width {
+			x0, x1 := bounds.Min.X+x*sourceWidth/width, bounds.Min.X+(x+1)*sourceWidth/width
+			var r, g, b, a, n uint64
+			for sy := y0; sy < max(y1, y0+1); sy++ {
+				for sx := x0; sx < max(x1, x0+1); sx++ {
+					cr, cg, cb, ca := img.At(sx, sy).RGBA()
+					r, g, b, a, n = r+uint64(cr), g+uint64(cg), b+uint64(cb), a+uint64(ca), n+1
+				}
+			}
+			response.SetRGBA64(x, y, color.RGBA64{R: uint16(r / n), G: uint16(g / n), B: uint16(b / n), A: uint16(a / n)})
+		}
+	}
+	return response
 }
