@@ -31,7 +31,7 @@ require (
 	github.com/twmb/franz-go/pkg/kmsg v1.15.3
 	github.com/urfave/cli/v3 v3.16.0
 	github.com/valkey-io/valkey-go v1.0.81
-	github.com/valyala/fasthttp v1.83.0
+	github.com/valyala/fasthttp v1.84.0
 	golang.org/x/crypto v0.62.0
 	golang.org/x/sync v0.25.0
 )
@@ -43,7 +43,7 @@ require (
 	github.com/ebitengine/purego v0.11.3 // indirect
 	github.com/go-ole/go-ole v1.3.0 // indirect
 	github.com/go-openapi/core/json v0.0.5 // indirect
-	github.com/go-openapi/go-yaml v0.0.7 // indirect
+	github.com/go-openapi/go-yaml v0.0.8 // indirect
 	github.com/go-openapi/jsonpointer v1.0.4 // indirect
 	github.com/go-openapi/jsonreference v1.0.4 // indirect
 	github.com/go-openapi/spec v1.0.4 // indirect
