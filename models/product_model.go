@@ -53,7 +53,7 @@ var RelevanceSortBy = Sorting{
 }
 
 type Product struct {
-	RowNo int64 `json:"-"`
+	RowNo int64 `db:"-" json:"-"`
 	// id (uuid v7: sorts by creation time)
 	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
 	// 0 active, 1 deleted (soft deletion: deleted rows leave every list)
@@ -93,15 +93,15 @@ type Product struct {
 	// why it was deleted
 	DeletionReason *string `json:"deletion_reason"`
 	// the units it is sold in
-	Variants []*ProductVariant `json:"variants"`
+	Variants []*ProductVariant `db:"-" json:"variants"`
 	// buyer product detail only ("Produk Serupa"): up to 10 active, ready-stock products most similar to this one
 	// (product_similarities), then of its category when fewer
-	OtherProducts []*Product `json:"other_products,omitempty"`
+	OtherProducts []*Product `db:"-" json:"other_products,omitempty"`
 	// buyer product detail only ("Sering dibeli bersamaan"): up to 10 active, ready-stock products most often in the
 	// same completed orders (product_pairs)
-	BoughtTogether []*Product `json:"bought_together,omitempty"`
+	BoughtTogether []*Product `db:"-" json:"bought_together,omitempty"`
 	// the hash of the text to embed (products.embedding_text_hash), for ProductEmbeddingService only
-	EmbeddingTextHash string `json:"-"`
+	EmbeddingTextHash string `db:"-" json:"-"`
 }
 
 func (q *Product) Validate() error {

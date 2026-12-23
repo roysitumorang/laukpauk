@@ -68,10 +68,14 @@ func (q *promotionRepository) FindPromotions(
 	sb.Reset()
 	_, _ = fmt.Fprintf(sb, "SELECT COUNT(1) FROM promotions %s", condition)
 	query := sb.String()
-	var total int64
-	err := q.dbRead.QueryRow(ctx, query, params...).Scan(&total)
+	rows, err := q.dbRead.Query(ctx, query, params...)
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, 0, 0, helper.Unexpected(err)
+	}
+	total, err := pgx.CollectOneRow(rows, pgx.RowTo[int64])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return nil, 0, 0, helper.Unexpected(err)
 	}
 	if total == 0 {
@@ -147,48 +151,19 @@ func (q *promotionRepository) FindPromotions(
 		query,
 		orderBy,
 	)
-	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
-	if errors.Is(err, pgx.ErrNoRows) {
-		err = nil
-	}
+	rows, err = q.dbRead.Query(ctx, sb.String(), params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
 		return nil, 0, 0, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var response []*models.Promotion
-	for rows.Next() {
-		var promotion models.Promotion
-		if err = rows.Scan(
-			&promotion.ID,
-			&promotion.RecordStatus,
-			&promotion.PromotionType,
-			&promotion.Name,
-			&promotion.Code,
-			&promotion.DeletedCode,
-			&promotion.Description,
-			&promotion.Discount,
-			&promotion.QuotaPerBuyer,
-			&promotion.EffectiveStartDate,
-			&promotion.EffectiveEndDate,
-			&promotion.CreatedBy,
-			&promotion.CreatedAt,
-			&promotion.UpdatedBy,
-			&promotion.UpdatedAt,
-			&promotion.DeletedBy,
-			&promotion.DeletedAt,
-			&promotion.DeletionReason,
-		); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, 0, helper.Unexpected(err)
-		}
+	response, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.Promotion])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
+		return nil, 0, 0, helper.Unexpected(err)
+	}
+	for _, promotion := range response {
 		offset++
 		promotion.RowNo = offset
-		response = append(response, &promotion)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, 0, 0, helper.Unexpected(err)
 	}
 	return response, total, pages, nil
 }
@@ -231,31 +206,17 @@ func (q *promotionRepository) FindPromotion(
 		condition,
 	)
 	var response models.Promotion
-	err := q.dbRead.QueryRow(ctx, sb.String(), params...).Scan(
-		&response.ID,
-		&response.RecordStatus,
-		&response.PromotionType,
-		&response.Name,
-		&response.Code,
-		&response.DeletedCode,
-		&response.Description,
-		&response.Discount,
-		&response.QuotaPerBuyer,
-		&response.EffectiveStartDate,
-		&response.EffectiveEndDate,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
-		&response.DeletedBy,
-		&response.DeletedAt,
-		&response.DeletionReason,
-	)
+	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Promotion])
 	if errors.Is(err, pgx.ErrNoRows) {
 		return &response, models.ErrPromotionNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return &response, helper.Unexpected(err)
 	}
 	return &response, nil
@@ -268,7 +229,7 @@ func (q *promotionRepository) CreatePromotion(
 ) (*models.Promotion, error) {
 	ctxt := "PromotionRepository-CreatePromotion"
 	var response models.Promotion
-	if err := tx.QueryRow(
+	rows, err := tx.Query(
 		ctx,
 		`INSERT INTO promotions (
 			record_status
@@ -319,32 +280,19 @@ func (q *promotionRepository) CreatePromotion(
 		request.CreatedAt,
 		request.UpdatedBy,
 		request.UpdatedAt,
-	).Scan(
-		&response.ID,
-		&response.RecordStatus,
-		&response.PromotionType,
-		&response.Name,
-		&response.Code,
-		&response.DeletedCode,
-		&response.Description,
-		&response.Discount,
-		&response.QuotaPerBuyer,
-		&response.EffectiveStartDate,
-		&response.EffectiveEndDate,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
-		&response.DeletedBy,
-		&response.DeletedAt,
-		&response.DeletionReason,
-	); err != nil {
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Promotion])
+	if err != nil {
 		if pgxErr, ok := errors.AsType[*pgconn.PgError](err); ok &&
 			pgxErr.Code == pgerrcode.UniqueViolation &&
 			pgxErr.ConstraintName == "promotions_unique_code" {
 			err = models.ErrUniquePromotionCodeViolation
 		} else {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 			err = helper.Unexpected(err)
 		}
 		return nil, err
@@ -359,7 +307,7 @@ func (q *promotionRepository) UpdatePromotion(
 ) (*models.Promotion, error) {
 	ctxt := "PromotionRepository-UpdatePromotion"
 	var response models.Promotion
-	err := tx.QueryRow(
+	rows, err := tx.Query(
 		ctx,
 		`SELECT
 			id
@@ -384,31 +332,17 @@ func (q *promotionRepository) UpdatePromotion(
 		WHERE id = $1
 		FOR UPDATE`,
 		request.ID,
-	).Scan(
-		&response.ID,
-		&response.RecordStatus,
-		&response.PromotionType,
-		&response.Name,
-		&response.Code,
-		&response.DeletedCode,
-		&response.Description,
-		&response.Discount,
-		&response.QuotaPerBuyer,
-		&response.EffectiveStartDate,
-		&response.EffectiveEndDate,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
-		&response.DeletedBy,
-		&response.DeletedAt,
-		&response.DeletionReason,
 	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Promotion])
 	if errors.Is(err, pgx.ErrNoRows) {
 		return &response, models.ErrPromotionNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return &response, helper.Unexpected(err)
 	}
 	var params []any
@@ -560,32 +494,19 @@ func (q *promotionRepository) UpdatePromotion(
 			, deletion_reason`,
 		len(params),
 	)
-	if err = tx.QueryRow(ctx, sb.String(), params...).Scan(
-		&response.ID,
-		&response.RecordStatus,
-		&response.PromotionType,
-		&response.Name,
-		&response.Code,
-		&response.DeletedCode,
-		&response.Description,
-		&response.Discount,
-		&response.QuotaPerBuyer,
-		&response.EffectiveStartDate,
-		&response.EffectiveEndDate,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
-		&response.DeletedBy,
-		&response.DeletedAt,
-		&response.DeletionReason,
-	); err != nil {
+	rows, err = tx.Query(ctx, sb.String(), params...)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Promotion])
+	if err != nil {
 		if pgxErr, ok := errors.AsType[*pgconn.PgError](err); ok &&
 			pgxErr.Code == pgerrcode.UniqueViolation &&
 			pgxErr.ConstraintName == "promotions_unique_code" {
 			err = models.ErrUniquePromotionCodeViolation
 		} else {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 			err = helper.Unexpected(err)
 		}
 		return &response, err

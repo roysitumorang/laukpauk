@@ -110,45 +110,6 @@ const promotionItemColumns = `id
 	, deleted_at
 	, deletion_reason`
 
-func scanPromotionItem(row pgx.Row, item *models.PromotionItem) error {
-	return row.Scan(
-		&item.ID,
-		&item.RecordStatus,
-		&item.PromotionID,
-		&item.ProductCategoryID,
-		&item.ProductCategoryName,
-		&item.ProductID,
-		&item.ProductName,
-		&item.ProductPhoto,
-		&item.ProductReadyStock,
-		&item.ProductVariantID,
-		&item.StockUnit,
-		&item.WeightInGrams,
-		&item.CostPrice,
-		&item.SellingPrice,
-		&item.DiscountType,
-		&item.DiscountRate,
-		&item.DiscountMinimumQuantity,
-		&item.DiscountAmount,
-		&item.SalePrice,
-		&item.PromotionDiscount,
-		&item.PromoPrice,
-		&item.Description,
-		&item.MaxQuantityPerBuyer,
-		&item.TotalQuantity,
-		&item.SoldQuantity,
-		&item.EffectiveStartDate,
-		&item.EffectiveEndDate,
-		&item.CreatedBy,
-		&item.CreatedAt,
-		&item.UpdatedBy,
-		&item.UpdatedAt,
-		&item.DeletedBy,
-		&item.DeletedAt,
-		&item.DeletionReason,
-	)
-}
-
 // promotionItemError turns the table's constraint violations into the model's errors.
 func promotionItemError(err error) error {
 	if pgxErr, ok := errors.AsType[*pgconn.PgError](err); ok {
@@ -176,9 +137,14 @@ func (q *promotionItemRepository) FindPromotionItems(
 	condition, params := q.buildCondition(request, sb)
 	sb.Reset()
 	_, _ = fmt.Fprintf(sb, "SELECT COUNT(1) FROM promotion_items %s", condition)
-	var total int64
-	if err := q.dbRead.QueryRow(ctx, sb.String(), params...).Scan(&total); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, 0, 0, helper.Unexpected(err)
+	}
+	total, err := pgx.CollectOneRow(rows, pgx.RowTo[int64])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return nil, 0, 0, helper.Unexpected(err)
 	}
 	if total == 0 {
@@ -225,26 +191,19 @@ func (q *promotionItemRepository) FindPromotionItems(
 	query := sb.String()
 	sb.Reset()
 	_, _ = fmt.Fprintf(sb, "SELECT %s FROM promotion_items JOIN (%s) USING (id) %s", promotionItemColumns, query, orderBy)
-	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
+	rows, err = q.dbRead.Query(ctx, sb.String(), params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
 		return nil, 0, 0, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var response []*models.PromotionItem
-	for rows.Next() {
-		var item models.PromotionItem
-		if err = scanPromotionItem(rows, &item); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, 0, helper.Unexpected(err)
-		}
+	response, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.PromotionItem])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
+		return nil, 0, 0, helper.Unexpected(err)
+	}
+	for _, item := range response {
 		offset++
 		item.RowNo = offset
-		response = append(response, &item)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, 0, 0, helper.Unexpected(err)
 	}
 	return response, total, pages, nil
 }
@@ -264,12 +223,17 @@ func (q *promotionItemRepository) FindPromotionItem(
 	sb.Reset()
 	_, _ = fmt.Fprintf(sb, "SELECT %s FROM promotion_items %s LIMIT 1", promotionItemColumns, condition)
 	var response models.PromotionItem
-	err := scanPromotionItem(q.dbRead.QueryRow(ctx, sb.String(), params...), &response)
+	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.PromotionItem])
 	if errors.Is(err, pgx.ErrNoRows) {
 		return &response, models.ErrPromotionItemNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return &response, helper.Unexpected(err)
 	}
 	return &response, nil
@@ -295,18 +259,9 @@ func (q *promotionItemRepository) LockPromotionItems(
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
 		return nil, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var response []*models.PromotionItem
-	for rows.Next() {
-		var item models.PromotionItem
-		if err = scanPromotionItem(rows, &item); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, helper.Unexpected(err)
-		}
-		response = append(response, &item)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
+	response, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.PromotionItem])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
 		return nil, helper.Unexpected(err)
 	}
 	return response, nil
@@ -319,82 +274,84 @@ func (q *promotionItemRepository) CreatePromotionItem(
 ) (*models.PromotionItem, error) {
 	ctxt := "PromotionItemRepository-CreatePromotionItem"
 	var response models.PromotionItem
-	err := scanPromotionItem(
-		tx.QueryRow(
-			ctx,
-			`INSERT INTO promotion_items (
-				record_status
-				, promotion_id
-				, product_category_id
-				, product_category_name
-				, product_id
-				, product_name
-				, product_photo
-				, product_ready_stock
-				, product_variant_id
-				, stock_unit
-				, weight_in_grams
-				, cost_price
-				, selling_price
-				, discount_type
-				, discount_rate
-				, discount_minimum_quantity
-				, discount_amount
-				, sale_price
-				, promotion_discount
-				, promo_price
-				, description
-				, max_quantity_per_buyer
-				, total_quantity
-				, sold_quantity
-				, effective_start_date
-				, effective_end_date
-				, created_by
-				, created_at
-				, updated_by
-				, updated_at
-			) VALUES (
-				$1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
-				$11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
-				$21, $22, $23, 0, $24, $25, $26, $27, $28, $29
-			)
-			RETURNING `+promotionItemColumns,
-			request.RecordStatus,
-			request.PromotionID,
-			request.ProductCategoryID,
-			request.ProductCategoryName,
-			request.ProductID,
-			request.ProductName,
-			request.ProductPhoto,
-			request.ProductReadyStock,
-			request.ProductVariantID,
-			request.StockUnit,
-			request.WeightInGrams,
-			request.CostPrice,
-			request.SellingPrice,
-			request.DiscountType,
-			request.DiscountRate,
-			request.DiscountMinimumQuantity,
-			request.DiscountAmount,
-			request.SalePrice,
-			request.PromotionDiscount,
-			request.PromoPrice,
-			request.Description,
-			request.MaxQuantityPerBuyer,
-			request.TotalQuantity,
-			request.EffectiveStartDate,
-			request.EffectiveEndDate,
-			request.CreatedBy,
-			request.CreatedAt,
-			request.UpdatedBy,
-			request.UpdatedAt,
-		),
-		&response,
+	rows, err := tx.Query(
+		ctx,
+		`INSERT INTO promotion_items (
+			record_status
+			, promotion_id
+			, product_category_id
+			, product_category_name
+			, product_id
+			, product_name
+			, product_photo
+			, product_ready_stock
+			, product_variant_id
+			, stock_unit
+			, weight_in_grams
+			, cost_price
+			, selling_price
+			, discount_type
+			, discount_rate
+			, discount_minimum_quantity
+			, discount_amount
+			, sale_price
+			, promotion_discount
+			, promo_price
+			, description
+			, max_quantity_per_buyer
+			, total_quantity
+			, sold_quantity
+			, effective_start_date
+			, effective_end_date
+			, created_by
+			, created_at
+			, updated_by
+			, updated_at
+		) VALUES (
+			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
+			$11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
+			$21, $22, $23, 0, $24, $25, $26, $27, $28, $29
+		)
+		RETURNING `+promotionItemColumns,
+		request.RecordStatus,
+		request.PromotionID,
+		request.ProductCategoryID,
+		request.ProductCategoryName,
+		request.ProductID,
+		request.ProductName,
+		request.ProductPhoto,
+		request.ProductReadyStock,
+		request.ProductVariantID,
+		request.StockUnit,
+		request.WeightInGrams,
+		request.CostPrice,
+		request.SellingPrice,
+		request.DiscountType,
+		request.DiscountRate,
+		request.DiscountMinimumQuantity,
+		request.DiscountAmount,
+		request.SalePrice,
+		request.PromotionDiscount,
+		request.PromoPrice,
+		request.Description,
+		request.MaxQuantityPerBuyer,
+		request.TotalQuantity,
+		request.EffectiveStartDate,
+		request.EffectiveEndDate,
+		request.CreatedBy,
+		request.CreatedAt,
+		request.UpdatedBy,
+		request.UpdatedAt,
 	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.PromotionItem])
 	if err != nil {
 		if err = promotionItemError(err); !errors.Is(err, models.ErrPromotionItemOverlap) &&
 			!errors.Is(err, models.ErrPromotionItemDiscountTooHigh) {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 			err = helper.Unexpected(err)
 		}
 		return nil, err
@@ -411,79 +368,81 @@ func (q *promotionItemRepository) UpdatePromotionItem(
 ) (*models.PromotionItem, error) {
 	ctxt := "PromotionItemRepository-UpdatePromotionItem"
 	var response models.PromotionItem
-	err := scanPromotionItem(
-		tx.QueryRow(
-			ctx,
-			`UPDATE promotion_items SET
-				record_status = $1
-				, product_category_id = $2
-				, product_category_name = $3
-				, product_id = $4
-				, product_name = $5
-				, product_photo = $6
-				, product_ready_stock = $7
-				, stock_unit = $8
-				, weight_in_grams = $9
-				, cost_price = $10
-				, selling_price = $11
-				, discount_type = $12
-				, discount_rate = $13
-				, discount_minimum_quantity = $14
-				, discount_amount = $15
-				, sale_price = $16
-				, promotion_discount = $17
-				, promo_price = $18
-				, description = $19
-				, max_quantity_per_buyer = $20
-				, total_quantity = $21
-				, effective_start_date = $22
-				, effective_end_date = $23
-				, updated_by = $24
-				, updated_at = $25
-				, deleted_by = $26
-				, deleted_at = $27
-				, deletion_reason = $28
-			WHERE id = $29
-			RETURNING `+promotionItemColumns,
-			request.RecordStatus,
-			request.ProductCategoryID,
-			request.ProductCategoryName,
-			request.ProductID,
-			request.ProductName,
-			request.ProductPhoto,
-			request.ProductReadyStock,
-			request.StockUnit,
-			request.WeightInGrams,
-			request.CostPrice,
-			request.SellingPrice,
-			request.DiscountType,
-			request.DiscountRate,
-			request.DiscountMinimumQuantity,
-			request.DiscountAmount,
-			request.SalePrice,
-			request.PromotionDiscount,
-			request.PromoPrice,
-			request.Description,
-			request.MaxQuantityPerBuyer,
-			request.TotalQuantity,
-			request.EffectiveStartDate,
-			request.EffectiveEndDate,
-			request.UpdatedBy,
-			request.UpdatedAt,
-			request.DeletedBy,
-			request.DeletedAt,
-			request.DeletionReason,
-			request.ID,
-		),
-		&response,
+	rows, err := tx.Query(
+		ctx,
+		`UPDATE promotion_items SET
+			record_status = $1
+			, product_category_id = $2
+			, product_category_name = $3
+			, product_id = $4
+			, product_name = $5
+			, product_photo = $6
+			, product_ready_stock = $7
+			, stock_unit = $8
+			, weight_in_grams = $9
+			, cost_price = $10
+			, selling_price = $11
+			, discount_type = $12
+			, discount_rate = $13
+			, discount_minimum_quantity = $14
+			, discount_amount = $15
+			, sale_price = $16
+			, promotion_discount = $17
+			, promo_price = $18
+			, description = $19
+			, max_quantity_per_buyer = $20
+			, total_quantity = $21
+			, effective_start_date = $22
+			, effective_end_date = $23
+			, updated_by = $24
+			, updated_at = $25
+			, deleted_by = $26
+			, deleted_at = $27
+			, deletion_reason = $28
+		WHERE id = $29
+		RETURNING `+promotionItemColumns,
+		request.RecordStatus,
+		request.ProductCategoryID,
+		request.ProductCategoryName,
+		request.ProductID,
+		request.ProductName,
+		request.ProductPhoto,
+		request.ProductReadyStock,
+		request.StockUnit,
+		request.WeightInGrams,
+		request.CostPrice,
+		request.SellingPrice,
+		request.DiscountType,
+		request.DiscountRate,
+		request.DiscountMinimumQuantity,
+		request.DiscountAmount,
+		request.SalePrice,
+		request.PromotionDiscount,
+		request.PromoPrice,
+		request.Description,
+		request.MaxQuantityPerBuyer,
+		request.TotalQuantity,
+		request.EffectiveStartDate,
+		request.EffectiveEndDate,
+		request.UpdatedBy,
+		request.UpdatedAt,
+		request.DeletedBy,
+		request.DeletedAt,
+		request.DeletionReason,
+		request.ID,
 	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.PromotionItem])
 	if errors.Is(err, pgx.ErrNoRows) {
 		return &response, models.ErrPromotionItemNotFound
 	}
 	if err != nil {
 		if err = promotionItemError(err); !errors.Is(err, models.ErrPromotionItemOverlap) &&
 			!errors.Is(err, models.ErrPromotionItemDiscountTooHigh) {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 			err = helper.Unexpected(err)
 		}
 		return &response, err
@@ -505,7 +464,7 @@ func (q *promotionItemRepository) AddSoldQuantity(
 		ctx,
 		`UPDATE promotion_items SET sold_quantity = sold_quantity + $1
 		WHERE id = $2
-			AND sold_quantity + $1 BETWEEN 0 AND total_quantity`,
+		AND sold_quantity + $1 BETWEEN 0 AND total_quantity`,
 		n,
 		promotionItemID,
 	)

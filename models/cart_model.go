@@ -13,27 +13,27 @@ import (
 var ErrCartNotFound = errors.New("cart not found")
 
 type Cart struct {
-	RowNo int64 `json:"-"`
+	RowNo int64 `db:"-" json:"-"`
 	// the cart
 	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
 	// the buyer
 	UserID        *uuid.UUID `json:"user_id" example:"01a28ee8-8cd6-72bc-8d03-c41e10f77564"`
 	DeletedUserID *uuid.UUID `json:"-"`
 	// units in the cart (the cart badge)
-	Quantity  int64    `json:"quantity" example:"5"`
+	Quantity  int64    `db:"-" json:"quantity" example:"5"`
 	CreatedAt NanoTime `json:"-"`
 	UpdatedAt NanoTime `json:"-"`
 	// the lines
-	Items []*CartItem `json:"items"`
+	Items []*CartItem `db:"-" json:"items"`
 	// the gift the cart reached (see Gift), checked again on every change of the cart; Gift is answered with the cart
 	GiftID *uuid.UUID `json:"gift_id"`
 	// the gift the cart reached, when gifts are on
-	Gift *Gift `json:"gift"`
+	Gift *Gift `db:"-" json:"gift"`
 	// SkipUnavailable (request only): leave out the items whose variant is gone or out of stock instead of
 	// answering 400; they are listed in SkippedProductVariantIDs.
-	SkipUnavailable bool `json:"skip_unavailable,omitempty" example:"true"`
+	SkipUnavailable bool `db:"-" json:"skip_unavailable,omitempty" example:"true"`
 	// variants left out because they are gone or out of stock
-	SkippedProductVariantIDs []uuid.UUID `json:"skipped_product_variant_ids,omitempty"`
+	SkippedProductVariantIDs []uuid.UUID `db:"-" json:"skipped_product_variant_ids,omitempty"`
 }
 
 func (q *Cart) Validate() error {
@@ -53,7 +53,7 @@ func (q *Cart) New() bool {
 }
 
 type CartItem struct {
-	RowNo int64 `json:"-"`
+	RowNo int64 `db:"-" json:"-"`
 	// the cart line: send it as cart_item_id at checkout
 	ID     uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
 	CartID uuid.UUID `json:"-"`
@@ -79,7 +79,7 @@ type CartItem struct {
 	// 0 fixed amount, 1 percentage
 	DiscountType DiscountType `json:"discount_type"`
 	// discount_type as text
-	DiscountTypeName string `json:"discount_type_name" example:"percentage"`
+	DiscountTypeName string `db:"-" json:"discount_type_name" example:"percentage"`
 	// percent off, with discount_type 1
 	DiscountRate int64 `json:"discount_rate" example:"10"`
 	// the discount applies from this many units

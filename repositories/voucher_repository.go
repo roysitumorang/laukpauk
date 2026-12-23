@@ -76,10 +76,14 @@ func (q *voucherRepository) FindVouchers(
 	sb.Reset()
 	_, _ = fmt.Fprintf(sb, "SELECT COUNT(1) FROM vouchers %s", condition)
 	query := sb.String()
-	var total int64
-	err := q.dbRead.QueryRow(ctx, query, params...).Scan(&total)
+	rows, err := q.dbRead.Query(ctx, query, params...)
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, 0, 0, helper.Unexpected(err)
+	}
+	total, err := pgx.CollectOneRow(rows, pgx.RowTo[int64])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return nil, 0, 0, helper.Unexpected(err)
 	}
 	if total == 0 {
@@ -161,97 +165,44 @@ func (q *voucherRepository) FindVouchers(
 		query,
 		orderBy,
 	)
-	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
-	if errors.Is(err, pgx.ErrNoRows) {
-		err = nil
-	}
+	rows, err = q.dbRead.Query(ctx, sb.String(), params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
 		return nil, 0, 0, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var (
-		response   []*models.Voucher
-		voucherIDs []uuid.UUID
-	)
-	mapVoucherIDs := map[uuid.UUID]int{}
-	for rows.Next() {
-		var voucher models.Voucher
-		if err = rows.Scan(
-			&voucher.ID,
-			&voucher.RecordStatus,
-			&voucher.VoucherType,
-			&voucher.TargetAudience,
-			&voucher.Code,
-			&voucher.DeletedCode,
-			&voucher.Photo,
-			&voucher.Name,
-			&voucher.Discount,
-			&voucher.MinimumPurchase,
-			&voucher.QuotaPerBuyer,
-			&voucher.ExcludedProductsCount,
-			&voucher.EffectiveStartTime,
-			&voucher.EffectiveEndTime,
-			&voucher.EffectiveStartDate,
-			&voucher.EffectiveEndDate,
-			&voucher.Description,
-			&voucher.CreatedBy,
-			&voucher.CreatedAt,
-			&voucher.UpdatedBy,
-			&voucher.UpdatedAt,
-			&voucher.DeletedBy,
-			&voucher.DeletedAt,
-			&voucher.DeletionReason,
-		); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, 0, helper.Unexpected(err)
-		}
-		offset++
-		voucher.RowNo = offset
-		response = append(response, (&voucher).Populate())
-		mapVoucherIDs[voucher.ID] = len(response) - 1
-		voucherIDs = append(voucherIDs, voucher.ID)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
+	response, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.Voucher])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
 		return nil, 0, 0, helper.Unexpected(err)
 	}
-	if len(voucherIDs) == 0 {
+	if len(response) == 0 {
 		return response, total, pages, nil
+	}
+	voucherIDs := make([]uuid.UUID, len(response))
+	mapVouchers := make(map[uuid.UUID]*models.Voucher, len(response))
+	for i, voucher := range response {
+		offset++
+		voucher.RowNo = offset
+		voucher.Populate()
+		voucherIDs[i] = voucher.ID
+		mapVouchers[voucher.ID] = voucher
 	}
 	rows, err = q.dbRead.Query(
 		ctx,
 		"SELECT voucher_id, user_id FROM vouchers_users WHERE voucher_id = ANY($1) ORDER BY id",
 		voucherIDs,
 	)
-	if errors.Is(err, pgx.ErrNoRows) {
-		err = nil
-	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
 		return nil, 0, 0, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var (
-		voucherID,
-		buyerID uuid.UUID
-		i int
-	)
-	for rows.Next() {
-		if err = rows.Scan(
-			&voucherID,
-			&buyerID,
-		); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, 0, helper.Unexpected(err)
-		}
-		i = mapVoucherIDs[voucherID]
-		voucher := response[i]
+	var voucherID, buyerID uuid.UUID
+	if _, err = pgx.ForEachRow(rows, []any{&voucherID, &buyerID}, func() error {
+		voucher := mapVouchers[voucherID]
 		voucher.UserIDs = append(voucher.UserIDs, buyerID)
-		response[i] = voucher
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
+		return nil
+	}); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrForEachRow")
 		return nil, 0, 0, helper.Unexpected(err)
 	}
 	return response, total, pages, nil
@@ -302,40 +253,20 @@ func (q *voucherRepository) FindVoucher(
 	)
 	query := sb.String()
 	var response models.Voucher
-	err := q.dbRead.QueryRow(ctx, query, params...).Scan(
-		&response.ID,
-		&response.RecordStatus,
-		&response.VoucherType,
-		&response.TargetAudience,
-		&response.Code,
-		&response.DeletedCode,
-		&response.Photo,
-		&response.Name,
-		&response.Discount,
-		&response.MinimumPurchase,
-		&response.QuotaPerBuyer,
-		&response.ExcludedProductsCount,
-		&response.EffectiveStartTime,
-		&response.EffectiveEndTime,
-		&response.EffectiveStartDate,
-		&response.EffectiveEndDate,
-		&response.Description,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
-		&response.DeletedBy,
-		&response.DeletedAt,
-		&response.DeletionReason,
-	)
+	rows, err := q.dbRead.Query(ctx, query, params...)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Voucher])
 	if errors.Is(err, pgx.ErrNoRows) {
 		return &response, models.ErrVoucherNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return &response, helper.Unexpected(err)
 	}
-	rows, err := q.dbRead.Query(
+	rows, err = q.dbRead.Query(
 		ctx,
 		`SELECT user_id
 		FROM vouchers_users
@@ -343,24 +274,13 @@ func (q *voucherRepository) FindVoucher(
 		ORDER BY id`,
 		response.ID,
 	)
-	if errors.Is(err, pgx.ErrNoRows) {
-		err = nil
-	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
 		return &response, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var buyerID uuid.UUID
-	for rows.Next() {
-		if err = rows.Scan(&buyerID); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return &response, helper.Unexpected(err)
-		}
-		response.UserIDs = append(response.UserIDs, buyerID)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
+	response.UserIDs, err = pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
 		return &response, helper.Unexpected(err)
 	}
 	return (&response).Populate(), nil
@@ -373,7 +293,7 @@ func (q *voucherRepository) CreateVoucher(
 ) (*models.Voucher, error) {
 	ctxt := "VoucherRepository-CreateVoucher"
 	var response models.Voucher
-	if err := tx.QueryRow(
+	rows, err := tx.Query(
 		ctx,
 		`INSERT INTO vouchers (
 			record_status
@@ -442,38 +362,19 @@ func (q *voucherRepository) CreateVoucher(
 		request.CreatedAt,
 		request.UpdatedBy,
 		request.UpdatedAt,
-	).Scan(
-		&response.ID,
-		&response.RecordStatus,
-		&response.VoucherType,
-		&response.TargetAudience,
-		&response.Code,
-		&response.DeletedCode,
-		&response.Photo,
-		&response.Name,
-		&response.Discount,
-		&response.MinimumPurchase,
-		&response.QuotaPerBuyer,
-		&response.ExcludedProductsCount,
-		&response.EffectiveStartTime,
-		&response.EffectiveEndTime,
-		&response.EffectiveStartDate,
-		&response.EffectiveEndDate,
-		&response.Description,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
-		&response.DeletedBy,
-		&response.DeletedAt,
-		&response.DeletionReason,
-	); err != nil {
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Voucher])
+	if err != nil {
 		if pgxErr, ok := errors.AsType[*pgconn.PgError](err); ok &&
 			pgxErr.Code == pgerrcode.UniqueViolation &&
 			pgxErr.ConstraintName == "vouchers_unique_code_idx" {
 			err = models.ErrUniqueVoucherCodeViolation
 		} else {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 			err = helper.Unexpected(err)
 		}
 		return nil, err
@@ -488,7 +389,7 @@ func (q *voucherRepository) UpdateVoucher(
 ) (*models.Voucher, error) {
 	ctxt := "VoucherRepository-UpdateVoucher"
 	var response models.Voucher
-	err := tx.QueryRow(
+	rows, err := tx.Query(
 		ctx,
 		`SELECT
 			id
@@ -519,37 +420,17 @@ func (q *voucherRepository) UpdateVoucher(
 		WHERE id = $1
 		FOR UPDATE`,
 		request.ID,
-	).Scan(
-		&response.ID,
-		&response.RecordStatus,
-		&response.VoucherType,
-		&response.TargetAudience,
-		&response.Code,
-		&response.DeletedCode,
-		&response.Photo,
-		&response.Name,
-		&response.Discount,
-		&response.MinimumPurchase,
-		&response.QuotaPerBuyer,
-		&response.ExcludedProductsCount,
-		&response.EffectiveStartTime,
-		&response.EffectiveEndTime,
-		&response.EffectiveStartDate,
-		&response.EffectiveEndDate,
-		&response.Description,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
-		&response.DeletedBy,
-		&response.DeletedAt,
-		&response.DeletionReason,
 	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Voucher])
 	if errors.Is(err, pgx.ErrNoRows) {
 		return &response, models.ErrVoucherNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return &response, helper.Unexpected(err)
 	}
 	var params []any
@@ -754,44 +635,25 @@ func (q *voucherRepository) UpdateVoucher(
 				, deletion_reason`,
 			len(params),
 		)
-		if err = tx.QueryRow(ctx, sb.String(), params...).Scan(
-			&response.ID,
-			&response.RecordStatus,
-			&response.VoucherType,
-			&response.TargetAudience,
-			&response.Code,
-			&response.DeletedCode,
-			&response.Photo,
-			&response.Name,
-			&response.Discount,
-			&response.MinimumPurchase,
-			&response.QuotaPerBuyer,
-			&response.ExcludedProductsCount,
-			&response.EffectiveStartTime,
-			&response.EffectiveEndTime,
-			&response.EffectiveStartDate,
-			&response.EffectiveEndDate,
-			&response.Description,
-			&response.CreatedBy,
-			&response.CreatedAt,
-			&response.UpdatedBy,
-			&response.UpdatedAt,
-			&response.DeletedBy,
-			&response.DeletedAt,
-			&response.DeletionReason,
-		); err != nil {
+		rows, err = tx.Query(ctx, sb.String(), params...)
+		if err != nil {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+			return &response, helper.Unexpected(err)
+		}
+		response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Voucher])
+		if err != nil {
 			if pgxErr, ok := errors.AsType[*pgconn.PgError](err); ok &&
 				pgxErr.Code == pgerrcode.UniqueViolation &&
 				pgxErr.ConstraintName == "vouchers_unique_code_idx" {
 				err = models.ErrUniqueVoucherCodeViolation
 			} else {
-				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 				err = helper.Unexpected(err)
 			}
 			return &response, err
 		}
 	}
-	rows, err := tx.Query(
+	rows, err = tx.Query(
 		ctx,
 		`SELECT user_id
 		FROM vouchers_users
@@ -799,26 +661,18 @@ func (q *voucherRepository) UpdateVoucher(
 		ORDER BY id`,
 		request.ID,
 	)
-	if errors.Is(err, pgx.ErrNoRows) {
-		err = nil
-	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
 		return &response, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	mapBuyerIDs := map[uuid.UUID]struct{}{}
-	var buyerID uuid.UUID
-	for rows.Next() {
-		if err = rows.Scan(&buyerID); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return &response, helper.Unexpected(err)
-		}
-		mapBuyerIDs[buyerID] = struct{}{}
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
+	buyerIDs, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
 		return &response, helper.Unexpected(err)
+	}
+	mapBuyerIDs := make(map[uuid.UUID]struct{}, len(buyerIDs))
+	for _, buyerID := range buyerIDs {
+		mapBuyerIDs[buyerID] = struct{}{}
 	}
 	params = params[:0]
 	params = append(params, request.ID)

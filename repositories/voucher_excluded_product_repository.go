@@ -73,17 +73,12 @@ func (q *voucherExcludedProductRepository) FindExcludedProductIDs(
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
 		return nil, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var voucherID, productID uuid.UUID
-		if err = rows.Scan(&voucherID, &productID); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, helper.Unexpected(err)
-		}
+	var voucherID, productID uuid.UUID
+	if _, err = pgx.ForEachRow(rows, []any{&voucherID, &productID}, func() error {
 		response[voucherID] = append(response[voucherID], productID)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrRows")
+		return nil
+	}); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrForEachRow")
 		return nil, helper.Unexpected(err)
 	}
 	return response, nil

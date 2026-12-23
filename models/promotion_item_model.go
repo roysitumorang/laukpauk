@@ -30,7 +30,7 @@ var MapPromotionItemSortings = map[string]struct{}{
 // all. The product, category and variant columns are copies, kept in step with the variant (SetProductVariant); the
 // dates are the promotion's, kept in step with it.
 type PromotionItem struct {
-	RowNo int64 `json:"-"`
+	RowNo int64 `db:"-" json:"-"`
 	// id (uuid v7: sorts by creation time)
 	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
 	// 0 active, 1 deleted (soft deletion: deleted rows leave every list)
@@ -97,7 +97,7 @@ type PromotionItem struct {
 	// why it was deleted
 	DeletionReason *string `json:"deletion_reason"`
 	// buyer endpoints only: the buyer already bought it in an order, so it is not at the promo price for them again
-	Bought *bool `json:"bought,omitempty" example:"false"`
+	Bought *bool `db:"-" json:"bought,omitempty" example:"false"`
 }
 
 func (q *PromotionItem) New() bool {

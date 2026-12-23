@@ -76,18 +76,13 @@ func (q *promotionItemBuyerRepository) FindBoughtPromotionItemIDs(
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
 		return nil, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var promotionItemID uuid.UUID
-		if err = rows.Scan(&promotionItemID); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, helper.Unexpected(err)
-		}
-		response[promotionItemID] = struct{}{}
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
+	boughtPromotionItemIDs, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
 		return nil, helper.Unexpected(err)
+	}
+	for _, promotionItemID := range boughtPromotionItemIDs {
+		response[promotionItemID] = struct{}{}
 	}
 	return response, nil
 }
@@ -136,18 +131,9 @@ func (q *promotionItemBuyerRepository) DeletePromotionItemBuyers(
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
 		return nil, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var response []*models.PromotionItemBuyer
-	for rows.Next() {
-		var row models.PromotionItemBuyer
-		if err = rows.Scan(&row.ID, &row.PromotionItemID, &row.UserID, &row.TransactionID, &row.Quantity, &row.CreatedAt); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, helper.Unexpected(err)
-		}
-		response = append(response, &row)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
+	response, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.PromotionItemBuyer])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
 		return nil, helper.Unexpected(err)
 	}
 	return response, nil
