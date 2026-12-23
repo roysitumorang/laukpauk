@@ -142,8 +142,10 @@ Keep Ollama on `127.0.0.1` unless the backend runs on another machine (then set 
 ```sh
 git clone https://github.com/roysitumorang/laukpauk.git
 cd laukpauk
-make release   # builds ./laukpauk
+make build release   # builds ./laukpauk
 ```
+
+The release build needs a CPU with x86-64-v3 (Intel since 2013, AMD since 2015). `make build` alone builds for development, with the race detector and without optimisations. `make run` and `make run release` build the same way, then start the service in place of the one that is running. Builds never change `go.mod`: run `go mod tidy` yourself after changing dependencies.
 
 ## 6. Configure
 
