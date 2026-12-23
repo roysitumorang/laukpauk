@@ -158,7 +158,7 @@ func (q *pointController) V1SellerShow(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if point == nil {
+	if errors.Is(err, models.ErrPointNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrPointNotFound.Error()).
 			JSON(c)

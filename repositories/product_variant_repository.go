@@ -286,11 +286,11 @@ func (q *productVariantRepository) FindProductVariant(
 		&response.DeletionReason,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrProductVariantNotFound
+		return &response, models.ErrProductVariantNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	return (&response).Populate(), nil
 }
@@ -479,11 +479,11 @@ func (q *productVariantRepository) UpdateProductVariant(
 		&response.DeletionReason,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrProductVariantNotFound
+		return &response, models.ErrProductVariantNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	var params []any
 	var n int
@@ -725,7 +725,7 @@ func (q *productVariantRepository) UpdateProductVariant(
 		} else {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
 		}
-		return nil, err
+		return &response, err
 	}
 	return (&response).Populate(), nil
 }

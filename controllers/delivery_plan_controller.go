@@ -122,7 +122,7 @@ func (q *deliveryPlanController) V1SellerCreate(c fiber.Ctx) (err error) {
 			WithTransactionWindow(request.TransactionWindowMin.Time, request.TransactionWindowMax.Time),
 	)
 	if errors.Is(err, models.ErrDeliveryPlanNotFound) {
-		err = nil
+		deliveryPlan, err = nil, nil
 	}
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDeliveryPlan")
@@ -282,7 +282,7 @@ func (q *deliveryPlanController) V1SellerUpdate(c fiber.Ctx) (err error) {
 				WithExcludedDeliveryPlanIDs(deliveryPlan.ID),
 		)
 		if errors.Is(err, models.ErrDeliveryPlanNotFound) {
-			err = nil
+			otherDeliveryPlan, err = nil, nil
 		}
 		if err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDeliveryPlan")

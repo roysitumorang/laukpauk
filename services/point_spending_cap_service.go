@@ -114,7 +114,7 @@ func (q *pointSpendingCapService) UpdatePointSpendingCap(
 	if err != nil && !errors.Is(err, models.ErrPointSpendingCapNotFound) {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePointSpendingCap")
 	}
-	return response, nil
+	return response, err
 }
 
 func (q *pointSpendingCapService) SavePointSpendingCap(

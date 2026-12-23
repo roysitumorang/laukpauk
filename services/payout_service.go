@@ -174,7 +174,7 @@ func (q *payoutService) FindPayout(
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
 		return nil, err
 	}
-	if buyer != nil {
+	if err == nil {
 		payout.BuyerName = buyer.Name
 		payout.BuyerMobilePhone = buyer.MobilePhone
 	}

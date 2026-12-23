@@ -229,11 +229,11 @@ func (q *pointSpendingCapRepository) FindPointSpendingCap(
 		&response.DeletionReason,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrPointSpendingCapNotFound
+		return &response, models.ErrPointSpendingCapNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	return (&response).Populate(), nil
 }
@@ -344,11 +344,11 @@ func (q *pointSpendingCapRepository) UpdatePointSpendingCap(
 		&response.DeletionReason,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrPointSpendingCapNotFound
+		return &response, models.ErrPointSpendingCapNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	var params []any
 	var n int
@@ -467,7 +467,7 @@ func (q *pointSpendingCapRepository) UpdatePointSpendingCap(
 		} else {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
 		}
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }

@@ -711,7 +711,7 @@ func (q *transactionService) CreateTransaction(
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindCart")
 		return nil, nil, err
 	}
-	if cart == nil || request.CartID == nil || request.CartID.Compare(cart.ID) != 0 {
+	if errors.Is(err, models.ErrCartNotFound) || request.CartID == nil || request.CartID.Compare(cart.ID) != 0 {
 		return nil, nil, errors.New("cart_id: not found")
 	}
 	mapCartItems := map[uuid.UUID]*models.CartItem{}
@@ -733,7 +733,7 @@ func (q *transactionService) CreateTransaction(
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindGift")
 			return nil, nil, err
 		}
-		if gift != nil {
+		if err == nil {
 			giftMinimumPurchase = gift.MinimumPurchase
 			request.GiftID = &gift.ID
 			request.GiftName = &gift.Name
@@ -747,7 +747,7 @@ func (q *transactionService) CreateTransaction(
 			WithDeliveryAddressIDs(request.DeliveryAddressID),
 	)
 	if errors.Is(err, models.ErrDeliveryAddressNotFound) {
-		err = nil
+		deliveryAddress, err = nil, nil
 	}
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDeliveryAddress")
@@ -852,7 +852,7 @@ func (q *transactionService) CreateTransaction(
 					WithReferralCodes(*request.ReferralCode),
 			)
 			if errors.Is(err, models.ErrUserNotFound) {
-				err = nil
+				referrer, err = nil, nil
 			}
 			if err != nil {
 				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
@@ -941,7 +941,7 @@ func (q *transactionService) CreateTransaction(
 				WithShoppingCost(request.ShoppingCost, request.ShoppingCost),
 		)
 		if errors.Is(err, models.ErrPointSpendingCapNotFound) {
-			err = nil
+			pointSpendingCap, err = nil, nil
 		}
 		if err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPointSpendingCap")
@@ -961,7 +961,7 @@ func (q *transactionService) CreateTransaction(
 					WithVoucherIDs(*request.VoucherID),
 			)
 			if errors.Is(err, models.ErrVoucherNotFound) {
-				err = nil
+				voucher, err = nil, nil
 			}
 			if err != nil {
 				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindVoucher")
@@ -1872,7 +1872,7 @@ func (q *transactionService) AutoCompleteTransactions(ctx context.Context) error
 	}
 	setting, err := q.settingRepository.FindSetting(ctx)
 	if errors.Is(err, models.ErrSettingNotFound) {
-		err = nil
+		return nil
 	}
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
@@ -2106,7 +2106,7 @@ func (q *transactionService) AccumulatePointEarnings(ctx context.Context) error 
 					helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPointEarningCap")
 					return err
 				}
-				if pointEarningCap != nil {
+				if err == nil {
 					earnedPoints = pointEarningCap.EarnedPoints
 				}
 			}

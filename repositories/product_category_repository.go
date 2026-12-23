@@ -240,11 +240,11 @@ func (q *productCategoryRepository) FindProductCategory(
 		&response.DeletionReason,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrProductCategoryNotFound
+		return &response, models.ErrProductCategoryNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }
@@ -355,11 +355,11 @@ func (q *productCategoryRepository) UpdateProductCategory(
 		&response.DeletionReason,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrProductCategoryNotFound
+		return &response, models.ErrProductCategoryNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	var params []any
 	var n int
@@ -484,7 +484,7 @@ func (q *productCategoryRepository) UpdateProductCategory(
 		} else {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
 		}
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }

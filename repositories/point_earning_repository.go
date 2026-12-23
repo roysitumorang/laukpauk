@@ -209,11 +209,11 @@ func (q *pointEarningRepository) FindPointEarning(
 		&response.UpdatedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrPointEarningNotFound
+		return &response, models.ErrPointEarningNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }
@@ -300,11 +300,11 @@ func (q *pointEarningRepository) UpdatePointEarning(
 		&response.UpdatedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrPointEarningNotFound
+		return &response, models.ErrPointEarningNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	var params []any
 	var n int
@@ -361,7 +361,7 @@ func (q *pointEarningRepository) UpdatePointEarning(
 		} else {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
 		}
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }

@@ -114,7 +114,7 @@ func (q *pointEarningService) UpdatePointEarning(
 	if err != nil && !errors.Is(err, models.ErrPointEarningNotFound) {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePointEarning")
 	}
-	return response, nil
+	return response, err
 }
 
 func (q *pointEarningService) SavePointEarning(

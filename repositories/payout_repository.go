@@ -326,11 +326,11 @@ func (q *payoutRepository) FindPayout(
 		&response.UpdatedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrPayoutNotFound
+		return &response, models.ErrPayoutNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }
@@ -454,15 +454,15 @@ func (q *payoutRepository) UpdatePayout(
 		&response.UpdatedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrPayoutNotFound
+		return &response, models.ErrPayoutNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	// only a pending payout is reviewed, once: a second approval or rejection finds none
 	if response.Status != models.PayoutStatusPending {
-		return nil, models.ErrPayoutNotFound
+		return &response, models.ErrPayoutNotFound
 	}
 	var params []any
 	var n int
@@ -553,7 +553,7 @@ func (q *payoutRepository) UpdatePayout(
 		&response.UpdatedAt,
 	); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }

@@ -131,7 +131,7 @@ func (q *promotionController) V1SellerCreate(c fiber.Ctx) (err error) {
 				WithCodes(*request.Code),
 		)
 		if errors.Is(err, models.ErrPromotionNotFound) {
-			err = nil
+			promotion, err = nil, nil
 		}
 		if err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPromotion")
@@ -295,7 +295,7 @@ func (q *promotionController) V1SellerUpdate(c fiber.Ctx) (err error) {
 				WithExcludedPromotionIDs(promotion.ID),
 		)
 		if errors.Is(err, models.ErrPromotionNotFound) {
-			err = nil
+			otherPromotion, err = nil, nil
 		}
 		if err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPromotion")

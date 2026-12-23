@@ -398,11 +398,11 @@ func (q *userRepository) FindUser(
 		&response.DeactivationReason,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrUserNotFound
+		return &response, models.ErrUserNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }
@@ -680,7 +680,7 @@ func (q *userRepository) UpdateUser(
 	ctxt := "UserRepository-UpdateUser"
 	response, err := q.LockUser(ctx, tx, request.ID)
 	if err != nil {
-		return nil, err
+		return response, err
 	}
 	var params []any
 	var n int
@@ -1039,7 +1039,7 @@ func (q *userRepository) UpdateUser(
 		} else {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
 		}
-		return nil, err
+		return response, err
 	}
 	return response, nil
 }
@@ -1057,7 +1057,7 @@ func (q *userRepository) AddUserBalances(
 	ctxt := "UserRepository-AddUserBalances"
 	response, err := q.LockUser(ctx, tx, userID)
 	if err != nil {
-		return nil, err
+		return response, err
 	}
 	var params []any
 	var n int
@@ -1172,7 +1172,7 @@ func (q *userRepository) AddUserBalances(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return response, err
 	}
 	return response, nil
 }
@@ -1318,11 +1318,11 @@ func (q *userRepository) AddFailedAttempts(
 		&response.DeactivationReason,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrUserNotFound
+		return &response, models.ErrUserNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }
@@ -1427,11 +1427,11 @@ func (q *userRepository) SaveSignIn(
 		&response.DeactivationReason,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrUserNotFound
+		return &response, models.ErrUserNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }
@@ -1524,11 +1524,11 @@ func (q *userRepository) LockUser(
 		&response.DeactivationReason,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrUserNotFound
+		return &response, models.ErrUserNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }

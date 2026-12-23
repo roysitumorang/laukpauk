@@ -241,11 +241,11 @@ func (q *messageRepository) FindMessage(
 		&response.SentAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrMessageNotFound
+		return &response, models.ErrMessageNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }
@@ -348,11 +348,11 @@ func (q *messageRepository) UpdateMessage(
 		&response.SentAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrMessageNotFound
+		return &response, models.ErrMessageNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	var params []any
 	var n int
@@ -444,7 +444,7 @@ func (q *messageRepository) UpdateMessage(
 		&response.SentAt,
 	); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }

@@ -128,7 +128,7 @@ func (q *voucherController) V1SellerCreate(c fiber.Ctx) (err error) {
 			JSON(c)
 	}
 	if request.Code != nil {
-		voucher, err := q.voucherService.FindVoucher(
+		_, err := q.voucherService.FindVoucher(
 			ctx,
 			models.NewVoucherFilter().
 				WithCodes(*request.Code),
@@ -139,7 +139,7 @@ func (q *voucherController) V1SellerCreate(c fiber.Ctx) (err error) {
 				SetMessage(err.Error()).
 				JSON(c)
 		}
-		if voucher != nil {
+		if err == nil {
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
 				SetMessage(models.ErrUniqueVoucherCodeViolation.Error()).
 				JSON(c)
@@ -359,7 +359,7 @@ func (q *voucherController) V1SellerUpdate(c fiber.Ctx) (err error) {
 			JSON(c)
 	}
 	if voucher.Code != nil && request.Code != nil && *voucher.Code != *request.Code {
-		otherVoucher, err := q.voucherService.FindVoucher(
+		_, err := q.voucherService.FindVoucher(
 			ctx,
 			models.NewVoucherFilter().
 				WithCodes(*request.Code).
@@ -371,7 +371,7 @@ func (q *voucherController) V1SellerUpdate(c fiber.Ctx) (err error) {
 				SetMessage(err.Error()).
 				JSON(c)
 		}
-		if otherVoucher != nil {
+		if err == nil {
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
 				SetMessage(models.ErrUniqueVoucherCodeViolation.Error()).
 				JSON(c)
@@ -531,7 +531,7 @@ func (q *voucherController) V1SellerDelete(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if voucher == nil {
+	if errors.Is(err, models.ErrVoucherNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrVoucherNotFound.Error()).
 			JSON(c)
