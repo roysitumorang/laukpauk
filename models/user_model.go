@@ -66,7 +66,7 @@ var MapUserLevels = map[string]struct{}{
 }
 
 type User struct {
-	RowNo int64 `json:"-"`
+	RowNo int64 `db:"-" json:"-"`
 	// id (uuid v7: sorts by creation time)
 	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
 	// buyer or seller

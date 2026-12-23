@@ -142,10 +142,14 @@ func (q *userRepository) FindUsers(
 	sb.Reset()
 	_, _ = fmt.Fprintf(sb, "SELECT COUNT(1) FROM users %s", condition)
 	query := sb.String()
-	var total int64
-	err := q.dbRead.QueryRow(ctx, query, params...).Scan(&total)
+	rows, err := q.dbRead.Query(ctx, query, params...)
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, 0, 0, helper.Unexpected(err)
+	}
+	total, err := pgx.CollectOneRow(rows, pgx.RowTo[int64])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return nil, 0, 0, helper.Unexpected(err)
 	}
 	if total == 0 {
@@ -239,66 +243,19 @@ func (q *userRepository) FindUsers(
 		query,
 		orderBy,
 	)
-	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
-	if errors.Is(err, pgx.ErrNoRows) {
-		err = nil
-	}
+	rows, err = q.dbRead.Query(ctx, sb.String(), params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
 		return nil, 0, 0, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var response []*models.User
-	for rows.Next() {
-		var user models.User
-		if err = rows.Scan(
-			&user.ID,
-			&user.Role,
-			&user.Status,
-			&user.Name,
-			&user.UnconfirmedMobilePhone,
-			&user.MobilePhoneConfirmedAt,
-			&user.MobilePhone,
-			&user.Username,
-			&user.EncryptedPassword,
-			&user.PasswordChangedAt,
-			&user.SignInCount,
-			&user.CurrentSignInAt,
-			&user.LastSignInAt,
-			&user.CurrentSignInIP,
-			&user.LastSignInIP,
-			&user.FailedAttempts,
-			&user.LockedAt,
-			&user.OtpSecret,
-			&user.OtpExpiredAt,
-			&user.OtpPurpose,
-			&user.OtpChallenge,
-			&user.OtpConfirmedAt,
-			&user.Photo,
-			&user.UserLevel,
-			&user.ReferralCode,
-			&user.ReferrerID,
-			&user.Points,
-			&user.Wallet,
-			&user.UnreadNotifications,
-			&user.CreatedBy,
-			&user.CreatedAt,
-			&user.UpdatedBy,
-			&user.UpdatedAt,
-			&user.DeactivatedBy,
-			&user.DeactivatedAt,
-			&user.DeactivationReason,
-		); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, 0, helper.Unexpected(err)
-		}
+	response, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.User])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
+		return nil, 0, 0, helper.Unexpected(err)
+	}
+	for _, user := range response {
 		offset++
 		user.RowNo = offset
-		response = append(response, &user)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, 0, 0, helper.Unexpected(err)
 	}
 	return response, total, pages, nil
 }
@@ -359,49 +316,17 @@ func (q *userRepository) FindUser(
 		condition,
 	)
 	var response models.User
-	err := q.dbRead.QueryRow(ctx, sb.String(), params...).Scan(
-		&response.ID,
-		&response.Role,
-		&response.Status,
-		&response.Name,
-		&response.UnconfirmedMobilePhone,
-		&response.MobilePhoneConfirmedAt,
-		&response.MobilePhone,
-		&response.Username,
-		&response.EncryptedPassword,
-		&response.PasswordChangedAt,
-		&response.SignInCount,
-		&response.CurrentSignInAt,
-		&response.LastSignInAt,
-		&response.CurrentSignInIP,
-		&response.LastSignInIP,
-		&response.FailedAttempts,
-		&response.LockedAt,
-		&response.OtpSecret,
-		&response.OtpExpiredAt,
-		&response.OtpPurpose,
-		&response.OtpChallenge,
-		&response.OtpConfirmedAt,
-		&response.Photo,
-		&response.UserLevel,
-		&response.ReferralCode,
-		&response.ReferrerID,
-		&response.Points,
-		&response.Wallet,
-		&response.UnreadNotifications,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
-		&response.DeactivatedBy,
-		&response.DeactivatedAt,
-		&response.DeactivationReason,
-	)
+	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.User])
 	if errors.Is(err, pgx.ErrNoRows) {
 		return &response, models.ErrUserNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return &response, helper.Unexpected(err)
 	}
 	return &response, nil
@@ -504,7 +429,7 @@ func (q *userRepository) CreateUser(
 ) (*models.User, error) {
 	ctxt := "UserRepository-CreateUser"
 	var response models.User
-	err := tx.QueryRow(
+	rows, err := tx.Query(
 		ctx,
 		`INSERT INTO users (
 			role
@@ -617,44 +542,12 @@ func (q *userRepository) CreateUser(
 		request.DeactivatedBy,
 		request.DeactivatedAt,
 		request.DeactivationReason,
-	).Scan(
-		&response.ID,
-		&response.Role,
-		&response.Status,
-		&response.Name,
-		&response.UnconfirmedMobilePhone,
-		&response.MobilePhoneConfirmedAt,
-		&response.MobilePhone,
-		&response.Username,
-		&response.EncryptedPassword,
-		&response.PasswordChangedAt,
-		&response.SignInCount,
-		&response.CurrentSignInAt,
-		&response.LastSignInAt,
-		&response.CurrentSignInIP,
-		&response.LastSignInIP,
-		&response.FailedAttempts,
-		&response.LockedAt,
-		&response.OtpSecret,
-		&response.OtpExpiredAt,
-		&response.OtpPurpose,
-		&response.OtpChallenge,
-		&response.OtpConfirmedAt,
-		&response.Photo,
-		&response.UserLevel,
-		&response.ReferralCode,
-		&response.ReferrerID,
-		&response.Points,
-		&response.Wallet,
-		&response.UnreadNotifications,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
-		&response.DeactivatedBy,
-		&response.DeactivatedAt,
-		&response.DeactivationReason,
 	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.User])
 	if err != nil {
 		if pgxErr, ok := errors.AsType[*pgconn.PgError](err); ok &&
 			pgxErr.Code == pgerrcode.UniqueViolation {
@@ -665,7 +558,7 @@ func (q *userRepository) CreateUser(
 				err = models.ErrUniqueUserMobilePhoneViolation
 			}
 		} else {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 			err = helper.Unexpected(err)
 		}
 		return nil, err
@@ -990,44 +883,13 @@ func (q *userRepository) UpdateUser(
 			, deactivation_reason`,
 		len(params),
 	)
-	err = tx.QueryRow(ctx, sb.String(), params...).Scan(
-		&response.ID,
-		&response.Role,
-		&response.Status,
-		&response.Name,
-		&response.UnconfirmedMobilePhone,
-		&response.MobilePhoneConfirmedAt,
-		&response.MobilePhone,
-		&response.Username,
-		&response.EncryptedPassword,
-		&response.PasswordChangedAt,
-		&response.SignInCount,
-		&response.CurrentSignInAt,
-		&response.LastSignInAt,
-		&response.CurrentSignInIP,
-		&response.LastSignInIP,
-		&response.FailedAttempts,
-		&response.LockedAt,
-		&response.OtpSecret,
-		&response.OtpExpiredAt,
-		&response.OtpPurpose,
-		&response.OtpChallenge,
-		&response.OtpConfirmedAt,
-		&response.Photo,
-		&response.UserLevel,
-		&response.ReferralCode,
-		&response.ReferrerID,
-		&response.Points,
-		&response.Wallet,
-		&response.UnreadNotifications,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
-		&response.DeactivatedBy,
-		&response.DeactivatedAt,
-		&response.DeactivationReason,
-	)
+	rows, err := tx.Query(ctx, sb.String(), params...)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return response, helper.Unexpected(err)
+	}
+	*response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.User])
+
 	if err != nil {
 		if pgxErr, ok := errors.AsType[*pgconn.PgError](err); ok &&
 			pgxErr.Code == pgerrcode.UniqueViolation {
@@ -1038,7 +900,7 @@ func (q *userRepository) UpdateUser(
 				err = models.ErrUniqueUserMobilePhoneViolation
 			}
 		} else {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 			err = helper.Unexpected(err)
 		}
 		return response, err
@@ -1134,46 +996,15 @@ func (q *userRepository) AddUserBalances(
 			, deactivation_reason`,
 		len(params),
 	)
-	err = tx.QueryRow(ctx, sb.String(), params...).Scan(
-		&response.ID,
-		&response.Role,
-		&response.Status,
-		&response.Name,
-		&response.UnconfirmedMobilePhone,
-		&response.MobilePhoneConfirmedAt,
-		&response.MobilePhone,
-		&response.Username,
-		&response.EncryptedPassword,
-		&response.PasswordChangedAt,
-		&response.SignInCount,
-		&response.CurrentSignInAt,
-		&response.LastSignInAt,
-		&response.CurrentSignInIP,
-		&response.LastSignInIP,
-		&response.FailedAttempts,
-		&response.LockedAt,
-		&response.OtpSecret,
-		&response.OtpExpiredAt,
-		&response.OtpPurpose,
-		&response.OtpChallenge,
-		&response.OtpConfirmedAt,
-		&response.Photo,
-		&response.UserLevel,
-		&response.ReferralCode,
-		&response.ReferrerID,
-		&response.Points,
-		&response.Wallet,
-		&response.UnreadNotifications,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
-		&response.DeactivatedBy,
-		&response.DeactivatedAt,
-		&response.DeactivationReason,
-	)
+	rows, err := tx.Query(ctx, sb.String(), params...)
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return response, helper.Unexpected(err)
+	}
+	*response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.User])
+
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return response, helper.Unexpected(err)
 	}
 	return response, nil
@@ -1238,7 +1069,7 @@ func (q *userRepository) AddFailedAttempts(
 ) (*models.User, error) {
 	ctxt := "UserRepository-AddFailedAttempts"
 	var response models.User
-	err := tx.QueryRow(
+	rows, err := tx.Query(
 		ctx,
 		`UPDATE users SET
 			failed_attempts = CASE WHEN locked_at IS NOT NULL AND locked_at <= $2 THEN 1 ELSE failed_attempts + 1 END
@@ -1282,49 +1113,17 @@ func (q *userRepository) AddFailedAttempts(
 			, deactivation_reason`,
 		userID,
 		lockedAt,
-	).Scan(
-		&response.ID,
-		&response.Role,
-		&response.Status,
-		&response.Name,
-		&response.UnconfirmedMobilePhone,
-		&response.MobilePhoneConfirmedAt,
-		&response.MobilePhone,
-		&response.Username,
-		&response.EncryptedPassword,
-		&response.PasswordChangedAt,
-		&response.SignInCount,
-		&response.CurrentSignInAt,
-		&response.LastSignInAt,
-		&response.CurrentSignInIP,
-		&response.LastSignInIP,
-		&response.FailedAttempts,
-		&response.LockedAt,
-		&response.OtpSecret,
-		&response.OtpExpiredAt,
-		&response.OtpPurpose,
-		&response.OtpChallenge,
-		&response.OtpConfirmedAt,
-		&response.Photo,
-		&response.UserLevel,
-		&response.ReferralCode,
-		&response.ReferrerID,
-		&response.Points,
-		&response.Wallet,
-		&response.UnreadNotifications,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
-		&response.DeactivatedBy,
-		&response.DeactivatedAt,
-		&response.DeactivationReason,
 	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.User])
 	if errors.Is(err, pgx.ErrNoRows) {
 		return &response, models.ErrUserNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return &response, helper.Unexpected(err)
 	}
 	return &response, nil
@@ -1341,7 +1140,7 @@ func (q *userRepository) SaveSignIn(
 ) (*models.User, error) {
 	ctxt := "UserRepository-SaveSignIn"
 	var response models.User
-	err := tx.QueryRow(
+	rows, err := tx.Query(
 		ctx,
 		`UPDATE users SET
 			sign_in_count = sign_in_count + 1
@@ -1391,49 +1190,17 @@ func (q *userRepository) SaveSignIn(
 		userID,
 		signedInAt,
 		ip,
-	).Scan(
-		&response.ID,
-		&response.Role,
-		&response.Status,
-		&response.Name,
-		&response.UnconfirmedMobilePhone,
-		&response.MobilePhoneConfirmedAt,
-		&response.MobilePhone,
-		&response.Username,
-		&response.EncryptedPassword,
-		&response.PasswordChangedAt,
-		&response.SignInCount,
-		&response.CurrentSignInAt,
-		&response.LastSignInAt,
-		&response.CurrentSignInIP,
-		&response.LastSignInIP,
-		&response.FailedAttempts,
-		&response.LockedAt,
-		&response.OtpSecret,
-		&response.OtpExpiredAt,
-		&response.OtpPurpose,
-		&response.OtpChallenge,
-		&response.OtpConfirmedAt,
-		&response.Photo,
-		&response.UserLevel,
-		&response.ReferralCode,
-		&response.ReferrerID,
-		&response.Points,
-		&response.Wallet,
-		&response.UnreadNotifications,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
-		&response.DeactivatedBy,
-		&response.DeactivatedAt,
-		&response.DeactivationReason,
 	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.User])
 	if errors.Is(err, pgx.ErrNoRows) {
 		return &response, models.ErrUserNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return &response, helper.Unexpected(err)
 	}
 	return &response, nil
@@ -1446,7 +1213,7 @@ func (q *userRepository) LockUser(
 ) (*models.User, error) {
 	ctxt := "UserRepository-LockUser"
 	var response models.User
-	err := tx.QueryRow(
+	rows, err := tx.Query(
 		ctx,
 		`SELECT id
 			, role
@@ -1488,49 +1255,17 @@ func (q *userRepository) LockUser(
 		WHERE id = $1
 		FOR NO KEY UPDATE`,
 		userID,
-	).Scan(
-		&response.ID,
-		&response.Role,
-		&response.Status,
-		&response.Name,
-		&response.UnconfirmedMobilePhone,
-		&response.MobilePhoneConfirmedAt,
-		&response.MobilePhone,
-		&response.Username,
-		&response.EncryptedPassword,
-		&response.PasswordChangedAt,
-		&response.SignInCount,
-		&response.CurrentSignInAt,
-		&response.LastSignInAt,
-		&response.CurrentSignInIP,
-		&response.LastSignInIP,
-		&response.FailedAttempts,
-		&response.LockedAt,
-		&response.OtpSecret,
-		&response.OtpExpiredAt,
-		&response.OtpPurpose,
-		&response.OtpChallenge,
-		&response.OtpConfirmedAt,
-		&response.Photo,
-		&response.UserLevel,
-		&response.ReferralCode,
-		&response.ReferrerID,
-		&response.Points,
-		&response.Wallet,
-		&response.UnreadNotifications,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
-		&response.DeactivatedBy,
-		&response.DeactivatedAt,
-		&response.DeactivationReason,
 	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.User])
 	if errors.Is(err, pgx.ErrNoRows) {
 		return &response, models.ErrUserNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return &response, helper.Unexpected(err)
 	}
 	return &response, nil
@@ -1569,18 +1304,9 @@ func (q *userRepository) ConfirmOtp(
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
 		return nil, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var response []string
-	for rows.Next() {
-		var otpChallenge string
-		if err = rows.Scan(&otpChallenge); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, helper.Unexpected(err)
-		}
-		response = append(response, otpChallenge)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
+	response, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
 		return nil, helper.Unexpected(err)
 	}
 	return response, nil
@@ -1646,8 +1372,7 @@ func (q *userRepository) DeletedMobilePhoneExists(
 	since models.NanoTime,
 ) (bool, error) {
 	ctxt := "UserRepository-DeletedMobilePhoneExists"
-	var exists bool
-	if err := q.dbRead.QueryRow(
+	rows, err := q.dbRead.Query(
 		ctx,
 		`SELECT EXISTS (
 			SELECT 1
@@ -1658,8 +1383,14 @@ func (q *userRepository) DeletedMobilePhoneExists(
 		)`,
 		mobilePhoneHash,
 		since,
-	).Scan(&exists); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return false, helper.Unexpected(err)
+	}
+	exists, err := pgx.CollectOneRow(rows, pgx.RowTo[bool])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return false, helper.Unexpected(err)
 	}
 	return exists, nil
@@ -1672,18 +1403,9 @@ func (q *userRepository) FindDeletedUserIDs(ctx context.Context, before models.N
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
 		return nil, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var response []uuid.UUID
-	for rows.Next() {
-		var id uuid.UUID
-		if err = rows.Scan(&id); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, helper.Unexpected(err)
-		}
-		response = append(response, id)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrRows")
+	response, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
 		return nil, helper.Unexpected(err)
 	}
 	return response, nil
@@ -1714,8 +1436,7 @@ func (q *userRepository) CountBuyersCreated(
 	end models.NanoTime,
 ) (int64, error) {
 	ctxt := "UserRepository-CountBuyersCreated"
-	var response int64
-	if err := q.dbRead.QueryRow(
+	rows, err := q.dbRead.Query(
 		ctx,
 		`SELECT COUNT(1)
 		FROM users
@@ -1725,8 +1446,14 @@ func (q *userRepository) CountBuyersCreated(
 		models.RoleBuyer,
 		start,
 		end,
-	).Scan(&response); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return 0, helper.Unexpected(err)
+	}
+	response, err := pgx.CollectOneRow(rows, pgx.RowTo[int64])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return 0, helper.Unexpected(err)
 	}
 	return response, nil
