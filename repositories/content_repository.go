@@ -198,7 +198,7 @@ func (q *contentRepository) FindContent(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }
@@ -281,7 +281,7 @@ func (q *contentRepository) UpdateContent(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }
@@ -446,7 +446,7 @@ func (q *contentItemRepository) FindContentItem(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }
@@ -531,7 +531,7 @@ func (q *contentItemRepository) UpdateContentItem(
 		if err = contentItemError(err); !errors.Is(err, models.ErrContentItemDuplicatedProduct) {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
 		}
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }

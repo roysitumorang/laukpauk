@@ -344,7 +344,7 @@ func (q *notificationRepository) FindNotification(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }
@@ -468,7 +468,7 @@ func (q *notificationRepository) LockNotification(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }
@@ -481,7 +481,7 @@ func (q *notificationRepository) UpdateNotification(
 	ctxt := "NotificationRepository-UpdateNotification"
 	response, err := q.LockNotification(ctx, tx, request.ID)
 	if err != nil {
-		return nil, err
+		return response, err
 	}
 	var params []any
 	var n int
@@ -591,7 +591,7 @@ func (q *notificationRepository) UpdateNotification(
 		&response.ReadAt,
 	); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return response, err
 	}
 	return response, nil
 }

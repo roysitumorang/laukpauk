@@ -244,7 +244,7 @@ func (q *productCategoryRepository) FindProductCategory(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }
@@ -359,7 +359,7 @@ func (q *productCategoryRepository) UpdateProductCategory(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	var params []any
 	var n int
@@ -484,7 +484,7 @@ func (q *productCategoryRepository) UpdateProductCategory(
 		} else {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
 		}
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }

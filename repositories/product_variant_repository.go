@@ -290,7 +290,7 @@ func (q *productVariantRepository) FindProductVariant(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	return (&response).Populate(), nil
 }
@@ -483,7 +483,7 @@ func (q *productVariantRepository) UpdateProductVariant(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	var params []any
 	var n int
@@ -725,7 +725,7 @@ func (q *productVariantRepository) UpdateProductVariant(
 		} else {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
 		}
-		return nil, err
+		return &response, err
 	}
 	return (&response).Populate(), nil
 }

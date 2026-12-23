@@ -669,7 +669,7 @@ func (q *transactionRepository) findTransaction(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	rows, err := db.Query(
 		ctx,
@@ -705,7 +705,7 @@ func (q *transactionRepository) findTransaction(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return &response, err
 	}
 	defer rows.Close()
 	for rows.Next() {
@@ -734,14 +734,14 @@ func (q *transactionRepository) findTransaction(
 			&transactionItem.ExcludedFromVoucher,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
+			return &response, err
 		}
 		transactionItem.RowNo = int64(len(response.Items) + 1)
 		response.Items = append(response.Items, &transactionItem)
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }
@@ -1040,7 +1040,7 @@ func (q *transactionRepository) CreateTransaction(
 		} else {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
 		}
-		return nil, err
+		return &response, err
 	}
 	if len(request.Items) == 0 {
 		return &response, nil
@@ -1139,7 +1139,7 @@ func (q *transactionRepository) CreateTransaction(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return &response, err
 	}
 	defer rows.Close()
 	for rows.Next() {
@@ -1174,13 +1174,13 @@ func (q *transactionRepository) CreateTransaction(
 			} else {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
 			}
-			return nil, err
+			return &response, err
 		}
 		response.Items = append(response.Items, &transactionItem)
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }

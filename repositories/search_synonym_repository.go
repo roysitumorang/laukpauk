@@ -215,7 +215,7 @@ func (q *searchSynonymRepository) FindSearchSynonym(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }
@@ -298,7 +298,7 @@ func (q *searchSynonymRepository) UpdateSearchSynonym(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }

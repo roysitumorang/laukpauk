@@ -1034,7 +1034,7 @@ func (q *productController) V1BuyerShow(c fiber.Ctx) (err error) {
 			models.NewProductFilter().
 				WithRecordStatuses(models.RecordStatusActive).
 				WithProductIDs(productID),
-		); errors.Is(err, models.ErrProductNotFound) || response == nil {
+		); errors.Is(err, models.ErrProductNotFound) {
 			return helper.NewResponse(fiber.StatusNotFound).
 				SetMessage(err.Error()).
 				JSON(c)
@@ -1098,7 +1098,7 @@ func (q *productController) V1BuyerShow(c fiber.Ctx) (err error) {
 				WithRecordStatuses(models.RecordStatusActive).
 				WithProductIDs(productID),
 		)
-		if errors.Is(err, models.ErrProductNotFound) || product == nil {
+		if errors.Is(err, models.ErrProductNotFound) {
 			return helper.NewResponse(fiber.StatusNotFound).
 				SetMessage(err.Error()).
 				JSON(c)
@@ -1126,7 +1126,7 @@ func (q *productController) V1BuyerShow(c fiber.Ctx) (err error) {
 		}(ctx)
 		product.Hits = hits
 		response, err = q.productService.UpdateProduct(ctx, tx, product)
-		if errors.Is(err, models.ErrProductNotFound) || response == nil {
+		if errors.Is(err, models.ErrProductNotFound) {
 			return helper.NewResponse(fiber.StatusNotFound).
 				SetMessage(err.Error()).
 				JSON(c)

@@ -333,7 +333,7 @@ func (q *voucherRepository) FindVoucher(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	rows, err := q.dbRead.Query(
 		ctx,
@@ -348,20 +348,20 @@ func (q *voucherRepository) FindVoucher(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return &response, err
 	}
 	defer rows.Close()
 	var buyerID uuid.UUID
 	for rows.Next() {
 		if err = rows.Scan(&buyerID); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
+			return &response, err
 		}
 		response.UserIDs = append(response.UserIDs, buyerID)
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, err
+		return &response, err
 	}
 	return (&response).Populate(), nil
 }
@@ -549,7 +549,7 @@ func (q *voucherRepository) UpdateVoucher(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	var params []any
 	var n int
@@ -786,7 +786,7 @@ func (q *voucherRepository) UpdateVoucher(
 			} else {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
 			}
-			return nil, err
+			return &response, err
 		}
 	}
 	rows, err := tx.Query(
@@ -802,7 +802,7 @@ func (q *voucherRepository) UpdateVoucher(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return &response, err
 	}
 	defer rows.Close()
 	mapBuyerIDs := map[uuid.UUID]struct{}{}
@@ -810,13 +810,13 @@ func (q *voucherRepository) UpdateVoucher(
 	for rows.Next() {
 		if err = rows.Scan(&buyerID); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
+			return &response, err
 		}
 		mapBuyerIDs[buyerID] = struct{}{}
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, err
+		return &response, err
 	}
 	params = params[:0]
 	params = append(params, request.ID)
@@ -842,12 +842,12 @@ func (q *voucherRepository) UpdateVoucher(
 			request.UpdatedAt,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-			return nil, err
+			return &response, err
 		}
 	}
 	if _, err = tx.Exec(ctx, sb.String(), params...); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return nil, err
+		return &response, err
 	}
 	return (&response).Populate(), nil
 }

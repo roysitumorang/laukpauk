@@ -204,7 +204,7 @@ func (q *jsonWebTokenRepository) FindJsonWebToken(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }

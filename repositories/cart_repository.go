@@ -288,7 +288,7 @@ func (q *cartRepository) FindCart(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	rows, err := q.dbRead.Query(
 		ctx,
@@ -325,7 +325,7 @@ func (q *cartRepository) FindCart(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return &response, err
 	}
 	defer rows.Close()
 	for rows.Next() {
@@ -355,14 +355,14 @@ func (q *cartRepository) FindCart(
 			&cartItem.UpdatedAt,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
+			return &response, err
 		}
 		response.Items = append(response.Items, &cartItem)
 		response.Quantity += cartItem.Quantity
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }
@@ -409,7 +409,7 @@ func (q *cartRepository) SaveCart(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	var row pgx.Row
 	if response.ID.Compare(uuid.Nil()) == 0 {
@@ -466,7 +466,7 @@ func (q *cartRepository) SaveCart(
 		&response.UpdatedAt,
 	); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	// not nil: a nil slice is sent as NULL, and NOT (id = ANY(NULL)) would keep every row
 	cartItemIDs := []uuid.UUID{}
@@ -599,7 +599,7 @@ func (q *cartRepository) SaveCart(
 			&newCartItem.UpdatedAt,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
+			return &response, err
 		}
 		response.Items = append(response.Items, &newCartItem)
 		response.Quantity += newCartItem.Quantity
@@ -612,7 +612,7 @@ func (q *cartRepository) SaveCart(
 		cartItemIDs,
 	); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }

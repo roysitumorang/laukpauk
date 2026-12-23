@@ -233,7 +233,7 @@ func (q *pointSpendingCapRepository) FindPointSpendingCap(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	return (&response).Populate(), nil
 }
@@ -348,7 +348,7 @@ func (q *pointSpendingCapRepository) UpdatePointSpendingCap(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	var params []any
 	var n int
@@ -467,7 +467,7 @@ func (q *pointSpendingCapRepository) UpdatePointSpendingCap(
 		} else {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
 		}
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }

@@ -402,7 +402,7 @@ func (q *userRepository) FindUser(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }
@@ -680,7 +680,7 @@ func (q *userRepository) UpdateUser(
 	ctxt := "UserRepository-UpdateUser"
 	response, err := q.LockUser(ctx, tx, request.ID)
 	if err != nil {
-		return nil, err
+		return response, err
 	}
 	var params []any
 	var n int
@@ -1039,7 +1039,7 @@ func (q *userRepository) UpdateUser(
 		} else {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
 		}
-		return nil, err
+		return response, err
 	}
 	return response, nil
 }
@@ -1057,7 +1057,7 @@ func (q *userRepository) AddUserBalances(
 	ctxt := "UserRepository-AddUserBalances"
 	response, err := q.LockUser(ctx, tx, userID)
 	if err != nil {
-		return nil, err
+		return response, err
 	}
 	var params []any
 	var n int
@@ -1172,7 +1172,7 @@ func (q *userRepository) AddUserBalances(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return response, err
 	}
 	return response, nil
 }
@@ -1322,7 +1322,7 @@ func (q *userRepository) AddFailedAttempts(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }
@@ -1431,7 +1431,7 @@ func (q *userRepository) SaveSignIn(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }
@@ -1528,7 +1528,7 @@ func (q *userRepository) LockUser(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }

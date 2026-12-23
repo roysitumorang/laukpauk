@@ -276,7 +276,7 @@ func (q *deliveryPlanRepository) FindDeliveryPlan(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	return (&response).Populate(), nil
 }

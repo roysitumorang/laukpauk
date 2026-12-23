@@ -270,7 +270,7 @@ func (q *promotionItemRepository) FindPromotionItem(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }
@@ -484,7 +484,7 @@ func (q *promotionItemRepository) UpdatePromotionItem(
 			!errors.Is(err, models.ErrPromotionItemDiscountTooHigh) {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
 		}
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }
