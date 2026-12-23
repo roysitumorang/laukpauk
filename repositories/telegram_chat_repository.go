@@ -43,13 +43,17 @@ func NewTelegramChatRepository(
 
 func (q *telegramChatRepository) FindMobilePhone(ctx context.Context, chatID int64) (string, error) {
 	ctxt := "TelegramChatRepository-FindMobilePhone"
-	var mobilePhone string
-	err := q.dbWrite.QueryRow(ctx, "SELECT mobile_phone FROM telegram_chats WHERE chat_id = $1", chatID).Scan(&mobilePhone)
+	rows, err := q.dbWrite.Query(ctx, "SELECT mobile_phone FROM telegram_chats WHERE chat_id = $1", chatID)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return "", helper.Unexpected(err)
+	}
+	mobilePhone, err := pgx.CollectOneRow(rows, pgx.RowTo[string])
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", ErrTelegramChatNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return "", helper.Unexpected(err)
 	}
 	return mobilePhone, nil
@@ -57,17 +61,21 @@ func (q *telegramChatRepository) FindMobilePhone(ctx context.Context, chatID int
 
 func (q *telegramChatRepository) FindChatID(ctx context.Context, mobilePhone string) (int64, error) {
 	ctxt := "TelegramChatRepository-FindChatID"
-	var chatID int64
-	err := q.dbRead.QueryRow(
+	rows, err := q.dbRead.Query(
 		ctx,
 		"SELECT chat_id FROM telegram_chats WHERE mobile_phone = $1 ORDER BY updated_at DESC LIMIT 1",
 		mobilePhone,
-	).Scan(&chatID)
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return 0, helper.Unexpected(err)
+	}
+	chatID, err := pgx.CollectOneRow(rows, pgx.RowTo[int64])
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, ErrTelegramChatNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return 0, helper.Unexpected(err)
 	}
 	return chatID, nil

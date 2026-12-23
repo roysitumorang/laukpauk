@@ -81,10 +81,14 @@ func (q *messageRepository) FindMessages(
 	sb.Reset()
 	_, _ = fmt.Fprintf(sb, "SELECT COUNT(1) FROM messages %s", condition)
 	query := sb.String()
-	var total int64
-	err := q.dbRead.QueryRow(ctx, query, params...).Scan(&total)
+	rows, err := q.dbRead.Query(ctx, query, params...)
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, 0, 0, helper.Unexpected(err)
+	}
+	total, err := pgx.CollectOneRow(rows, pgx.RowTo[int64])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return nil, 0, 0, helper.Unexpected(err)
 	}
 	if total == 0 {
@@ -154,42 +158,19 @@ func (q *messageRepository) FindMessages(
 		query,
 		orderBy,
 	)
-	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
-	if errors.Is(err, pgx.ErrNoRows) {
-		err = nil
-	}
+	rows, err = q.dbRead.Query(ctx, sb.String(), params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
 		return nil, 0, 0, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var response []*models.Message
-	for rows.Next() {
-		var message models.Message
-		if err = rows.Scan(
-			&message.ID,
-			&message.UserID,
-			&message.MobilePhone,
-			&message.MessageType,
-			&message.Body,
-			&message.DeliveryStatus,
-			&message.ProviderMessageID,
-			&message.Channel,
-			&message.CreatedBy,
-			&message.CreatedAt,
-			&message.UpdatedAt,
-			&message.SentAt,
-		); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, 0, helper.Unexpected(err)
-		}
+	response, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.Message])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
+		return nil, 0, 0, helper.Unexpected(err)
+	}
+	for _, message := range response {
 		offset++
 		message.RowNo = offset
-		response = append(response, &message)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, 0, 0, helper.Unexpected(err)
 	}
 	return response, total, pages, nil
 }
@@ -226,25 +207,17 @@ func (q *messageRepository) FindMessage(
 		condition,
 	)
 	var response models.Message
-	err := q.dbRead.QueryRow(ctx, sb.String(), params...).Scan(
-		&response.ID,
-		&response.UserID,
-		&response.MobilePhone,
-		&response.MessageType,
-		&response.Body,
-		&response.DeliveryStatus,
-		&response.ProviderMessageID,
-		&response.Channel,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedAt,
-		&response.SentAt,
-	)
+	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Message])
 	if errors.Is(err, pgx.ErrNoRows) {
 		return &response, models.ErrMessageNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return &response, helper.Unexpected(err)
 	}
 	return &response, nil
@@ -257,7 +230,7 @@ func (q *messageRepository) CreateMessage(
 ) (*models.Message, error) {
 	ctxt := "MessageRepository-CreateMessage"
 	var response models.Message
-	if err := tx.QueryRow(
+	rows, err := tx.Query(
 		ctx,
 		`INSERT INTO messages (
 			user_id
@@ -287,21 +260,14 @@ func (q *messageRepository) CreateMessage(
 		request.CreatedBy,
 		request.CreatedAt,
 		request.UpdatedAt,
-	).Scan(
-		&response.ID,
-		&response.UserID,
-		&response.MobilePhone,
-		&response.MessageType,
-		&response.Body,
-		&response.DeliveryStatus,
-		&response.ProviderMessageID,
-		&response.Channel,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedAt,
-		&response.SentAt,
-	); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Message])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return nil, helper.Unexpected(err)
 	}
 	return &response, nil
@@ -314,7 +280,7 @@ func (q *messageRepository) UpdateMessage(
 ) (*models.Message, error) {
 	ctxt := "MessageRepository-UpdateMessage"
 	var response models.Message
-	err := tx.QueryRow(
+	rows, err := tx.Query(
 		ctx,
 		`SELECT
 			id
@@ -333,25 +299,17 @@ func (q *messageRepository) UpdateMessage(
 		WHERE id = $1
 		FOR NO KEY UPDATE`,
 		request.ID,
-	).Scan(
-		&response.ID,
-		&response.UserID,
-		&response.MobilePhone,
-		&response.MessageType,
-		&response.Body,
-		&response.DeliveryStatus,
-		&response.ProviderMessageID,
-		&response.Channel,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedAt,
-		&response.SentAt,
 	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Message])
 	if errors.Is(err, pgx.ErrNoRows) {
 		return &response, models.ErrMessageNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return &response, helper.Unexpected(err)
 	}
 	var params []any
@@ -429,21 +387,14 @@ func (q *messageRepository) UpdateMessage(
 			, sent_at`,
 		len(params),
 	)
-	if err = tx.QueryRow(ctx, sb.String(), params...).Scan(
-		&response.ID,
-		&response.UserID,
-		&response.MobilePhone,
-		&response.MessageType,
-		&response.Body,
-		&response.DeliveryStatus,
-		&response.ProviderMessageID,
-		&response.Channel,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedAt,
-		&response.SentAt,
-	); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+	rows, err = tx.Query(ctx, sb.String(), params...)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Message])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return &response, helper.Unexpected(err)
 	}
 	return &response, nil

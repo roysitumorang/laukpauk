@@ -16,7 +16,7 @@ var MapPointEarningSortings = map[string]struct{}{
 }
 
 type PointEarning struct {
-	RowNo     int64     `json:"-"`
+	RowNo     int64     `db:"-" json:"-"`
 	ID        uuid.UUID `json:"-"`
 	UserID    uuid.UUID `json:"-"`
 	StartDate NanoTime  `json:"-"`

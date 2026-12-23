@@ -90,10 +90,14 @@ func (q *deliveryAddressRepository) FindDeliveryAddresses(
 	sb.Reset()
 	_, _ = fmt.Fprintf(sb, "SELECT COUNT(1) FROM delivery_addresses %s", condition)
 	query := sb.String()
-	var total int64
-	err := q.dbRead.QueryRow(ctx, query, params...).Scan(&total)
+	rows, err := q.dbRead.Query(ctx, query, params...)
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, 0, 0, helper.Unexpected(err)
+	}
+	total, err := pgx.CollectOneRow(rows, pgx.RowTo[int64])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return nil, 0, 0, helper.Unexpected(err)
 	}
 	if total == 0 {
@@ -172,47 +176,19 @@ func (q *deliveryAddressRepository) FindDeliveryAddresses(
 		query,
 		orderBy,
 	)
-	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
-	if errors.Is(err, pgx.ErrNoRows) {
-		err = nil
-	}
+	rows, err = q.dbRead.Query(ctx, sb.String(), params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
 		return nil, 0, 0, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var response []*models.DeliveryAddress
-	for rows.Next() {
-		var deliveryAddress models.DeliveryAddress
-		if err = rows.Scan(
-			&deliveryAddress.ID,
-			&deliveryAddress.RecordStatus,
-			&deliveryAddress.UserID,
-			&deliveryAddress.OriginLongitude,
-			&deliveryAddress.OriginLatitude,
-			&deliveryAddress.DestinationLongitude,
-			&deliveryAddress.DestinationLatitude,
-			&deliveryAddress.DistanceMeters,
-			&deliveryAddress.DistanceKM,
-			&deliveryAddress.StreetAddress,
-			&deliveryAddress.StreetAddressNote,
-			&deliveryAddress.Label,
-			&deliveryAddress.Main,
-			&deliveryAddress.CreatedAt,
-			&deliveryAddress.UpdatedAt,
-			&deliveryAddress.DeletedAt,
-			&deliveryAddress.DeletionReason,
-		); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, 0, helper.Unexpected(err)
-		}
+	response, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.DeliveryAddress])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
+		return nil, 0, 0, helper.Unexpected(err)
+	}
+	for _, deliveryAddress := range response {
 		offset++
 		deliveryAddress.RowNo = offset
-		response = append(response, &deliveryAddress)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, 0, 0, helper.Unexpected(err)
 	}
 	return response, total, pages, nil
 }
@@ -254,30 +230,17 @@ func (q *deliveryAddressRepository) FindDeliveryAddress(
 		condition,
 	)
 	var response models.DeliveryAddress
-	err := q.dbRead.QueryRow(ctx, sb.String(), params...).Scan(
-		&response.ID,
-		&response.RecordStatus,
-		&response.UserID,
-		&response.OriginLongitude,
-		&response.OriginLatitude,
-		&response.DestinationLongitude,
-		&response.DestinationLatitude,
-		&response.DistanceMeters,
-		&response.DistanceKM,
-		&response.StreetAddress,
-		&response.StreetAddressNote,
-		&response.Label,
-		&response.Main,
-		&response.CreatedAt,
-		&response.UpdatedAt,
-		&response.DeletedAt,
-		&response.DeletionReason,
-	)
+	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.DeliveryAddress])
 	if errors.Is(err, pgx.ErrNoRows) {
 		return &response, models.ErrDeliveryAddressNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return &response, helper.Unexpected(err)
 	}
 	return &response, nil
@@ -290,7 +253,7 @@ func (q *deliveryAddressRepository) CreateDeliveryAddress(
 ) (*models.DeliveryAddress, error) {
 	ctxt := "DeliveryAddressRepository-CreateDeliveryAddress"
 	var response models.DeliveryAddress
-	if err := tx.QueryRow(
+	rows, err := tx.Query(
 		ctx,
 		`INSERT INTO delivery_addresses (
 			record_status
@@ -339,26 +302,14 @@ func (q *deliveryAddressRepository) CreateDeliveryAddress(
 		request.Main,
 		request.CreatedAt,
 		request.UpdatedAt,
-	).Scan(
-		&response.ID,
-		&response.RecordStatus,
-		&response.UserID,
-		&response.OriginLongitude,
-		&response.OriginLatitude,
-		&response.DestinationLongitude,
-		&response.DestinationLatitude,
-		&response.DistanceMeters,
-		&response.DistanceKM,
-		&response.StreetAddress,
-		&response.StreetAddressNote,
-		&response.Label,
-		&response.Main,
-		&response.CreatedAt,
-		&response.UpdatedAt,
-		&response.DeletedAt,
-		&response.DeletionReason,
-	); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.DeliveryAddress])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return nil, helper.Unexpected(err)
 	}
 	return &response, nil
@@ -371,7 +322,7 @@ func (q *deliveryAddressRepository) UpdateDeliveryAddress(
 ) (*models.DeliveryAddress, error) {
 	ctxt := "DeliveryAddressRepository-UpdateDeliveryAddress"
 	var response models.DeliveryAddress
-	err := tx.QueryRow(
+	rows, err := tx.Query(
 		ctx,
 		`SELECT
 			id
@@ -395,30 +346,17 @@ func (q *deliveryAddressRepository) UpdateDeliveryAddress(
 		WHERE id = $1
 		FOR UPDATE`,
 		request.ID,
-	).Scan(
-		&response.ID,
-		&response.RecordStatus,
-		&response.UserID,
-		&response.OriginLongitude,
-		&response.OriginLatitude,
-		&response.DestinationLongitude,
-		&response.DestinationLatitude,
-		&response.DistanceMeters,
-		&response.DistanceKM,
-		&response.StreetAddress,
-		&response.StreetAddressNote,
-		&response.Label,
-		&response.Main,
-		&response.CreatedAt,
-		&response.UpdatedAt,
-		&response.DeletedAt,
-		&response.DeletionReason,
 	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.DeliveryAddress])
 	if errors.Is(err, pgx.ErrNoRows) {
 		return &response, models.ErrDeliveryAddressNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return &response, helper.Unexpected(err)
 	}
 	var params []any
@@ -539,26 +477,14 @@ func (q *deliveryAddressRepository) UpdateDeliveryAddress(
 			, deletion_reason`,
 		len(params),
 	)
-	if err = tx.QueryRow(ctx, sb.String(), params...).Scan(
-		&response.ID,
-		&response.RecordStatus,
-		&response.UserID,
-		&response.OriginLongitude,
-		&response.OriginLatitude,
-		&response.DestinationLongitude,
-		&response.DestinationLatitude,
-		&response.DistanceMeters,
-		&response.DistanceKM,
-		&response.StreetAddress,
-		&response.StreetAddressNote,
-		&response.Label,
-		&response.Main,
-		&response.CreatedAt,
-		&response.UpdatedAt,
-		&response.DeletedAt,
-		&response.DeletionReason,
-	); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+	rows, err = tx.Query(ctx, sb.String(), params...)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.DeliveryAddress])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return &response, helper.Unexpected(err)
 	}
 	return &response, nil

@@ -42,7 +42,7 @@ const (
 // SearchSynonym is a group of words a buyer may search for the same thing: a product search with one of them also
 // matches the others
 type SearchSynonym struct {
-	RowNo int64 `json:"-"`
+	RowNo int64 `db:"-" json:"-"`
 	// id (uuid v7: sorts by creation time)
 	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
 	// words searched as each other
@@ -86,7 +86,7 @@ func (q *SearchSynonym) New() bool {
 
 // SearchMiss is a buyer product search that found nothing
 type SearchMiss struct {
-	RowNo int64 `json:"-"`
+	RowNo int64 `db:"-" json:"-"`
 	// id (uuid v7: sorts by creation time)
 	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
 	// the search, normalized

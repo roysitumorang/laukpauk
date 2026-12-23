@@ -112,23 +112,9 @@ func (q *searchHistoryRepository) FindSearchHistories(
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
 		return nil, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var response []*models.SearchHistory
-	for rows.Next() {
-		var searchHistory models.SearchHistory
-		if err = rows.Scan(
-			&searchHistory.ID,
-			&searchHistory.Keyword,
-			&searchHistory.Searches,
-			&searchHistory.LastSearchedAt,
-		); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, helper.Unexpected(err)
-		}
-		response = append(response, &searchHistory)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
+	response, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.SearchHistory])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
 		return nil, helper.Unexpected(err)
 	}
 	return response, nil

@@ -39,7 +39,7 @@ func (q MessageType) String() string {
 }
 
 type Message struct {
-	RowNo             int64       `json:"-"`
+	RowNo             int64       `db:"-" json:"-"`
 	ID                uuid.UUID   `json:"-"`
 	UserID            uuid.UUID   `json:"-"`
 	MobilePhone       string      `json:"-"`

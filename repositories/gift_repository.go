@@ -75,30 +75,6 @@ const giftColumns = `id
 	, deleted_by
 	, deleted_at`
 
-func scanGift(row pgx.Row) (*models.Gift, error) {
-	var response models.Gift
-	if err := row.Scan(
-		&response.ID,
-		&response.RecordStatus,
-		&response.Name,
-		&response.Photo,
-		&response.Description,
-		&response.MinimumPurchase,
-		&response.ValidFrom,
-		&response.ValidUntil,
-		&response.Quota,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
-		&response.DeletedBy,
-		&response.DeletedAt,
-	); err != nil {
-		return &response, err
-	}
-	return &response, nil
-}
-
 func (q *giftRepository) FindGifts(
 	ctx context.Context,
 	request *models.GiftFilter,
@@ -110,9 +86,14 @@ func (q *giftRepository) FindGifts(
 		pools.BuilderPool.Put(sb)
 	}()
 	condition, params := q.buildCondition(request)
-	var total int64
-	if err := q.dbRead.QueryRow(ctx, "SELECT COUNT(1) FROM gifts "+condition, params...).Scan(&total); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+	rows, err := q.dbRead.Query(ctx, "SELECT COUNT(1) FROM gifts "+condition, params...)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, 0, 0, helper.Unexpected(err)
+	}
+	total, err := pgx.CollectOneRow(rows, pgx.RowTo[int64])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return nil, 0, 0, helper.Unexpected(err)
 	}
 	if total == 0 {
@@ -154,7 +135,7 @@ func (q *giftRepository) FindGifts(
 		pages, _, _ = pagesDecimal.Ceil(0).Int64(0)
 		limit = fmt.Sprintf(" LIMIT %d OFFSET %d", request.Limit, request.Page*request.Limit)
 	}
-	rows, err := q.dbRead.Query(
+	rows, err = q.dbRead.Query(
 		ctx,
 		fmt.Sprintf("SELECT %s FROM gifts %s %s%s", giftColumns, condition, orderBy, limit),
 		params...,
@@ -163,18 +144,9 @@ func (q *giftRepository) FindGifts(
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
 		return nil, 0, 0, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var response []*models.Gift
-	for rows.Next() {
-		gift, err := scanGift(rows)
-		if err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, 0, helper.Unexpected(err)
-		}
-		response = append(response, gift)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrRows")
+	response, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.Gift])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
 		return nil, 0, 0, helper.Unexpected(err)
 	}
 	return response, total, pages, nil
@@ -186,15 +158,21 @@ func (q *giftRepository) FindGift(
 ) (*models.Gift, error) {
 	ctxt := "GiftRepository-FindGift"
 	condition, params := q.buildCondition(request)
-	response, err := scanGift(q.dbRead.QueryRow(ctx, fmt.Sprintf("SELECT %s FROM gifts %s LIMIT 1", giftColumns, condition), params...))
+	var response models.Gift
+	rows, err := q.dbRead.Query(ctx, fmt.Sprintf("SELECT %s FROM gifts %s LIMIT 1", giftColumns, condition), params...)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Gift])
 	if errors.Is(err, pgx.ErrNoRows) {
-		return response, models.ErrGiftNotFound
+		return &response, models.ErrGiftNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return response, helper.Unexpected(err)
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+		return &response, helper.Unexpected(err)
 	}
-	return response, nil
+	return &response, nil
 }
 
 func (q *giftRepository) FindCartGift(
@@ -203,7 +181,8 @@ func (q *giftRepository) FindCartGift(
 	now models.NanoTime,
 ) (*models.Gift, error) {
 	ctxt := "GiftRepository-FindCartGift"
-	response, err := scanGift(q.dbRead.QueryRow(
+	var response models.Gift
+	rows, err := q.dbRead.Query(
 		ctx,
 		fmt.Sprintf(
 			`SELECT %s
@@ -219,15 +198,20 @@ func (q *giftRepository) FindCartGift(
 		models.RecordStatusActive,
 		now,
 		shoppingCost,
-	))
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Gift])
 	if errors.Is(err, pgx.ErrNoRows) {
-		return response, models.ErrGiftNotFound
+		return &response, models.ErrGiftNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return response, helper.Unexpected(err)
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+		return &response, helper.Unexpected(err)
 	}
-	return response, nil
+	return &response, nil
 }
 
 func (q *giftRepository) CreateGift(
@@ -236,7 +220,8 @@ func (q *giftRepository) CreateGift(
 	request *models.Gift,
 ) (*models.Gift, error) {
 	ctxt := "GiftRepository-CreateGift"
-	response, err := scanGift(tx.QueryRow(
+	var response models.Gift
+	rows, err := tx.Query(
 		ctx,
 		fmt.Sprintf(
 			`INSERT INTO gifts (
@@ -268,12 +253,17 @@ func (q *giftRepository) CreateGift(
 		request.CreatedAt,
 		request.UpdatedBy,
 		request.UpdatedAt,
-	))
+	)
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
 		return nil, helper.Unexpected(err)
 	}
-	return response, nil
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Gift])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+		return nil, helper.Unexpected(err)
+	}
+	return &response, nil
 }
 
 func (q *giftRepository) UpdateGift(
@@ -282,7 +272,8 @@ func (q *giftRepository) UpdateGift(
 	request *models.Gift,
 ) (*models.Gift, error) {
 	ctxt := "GiftRepository-UpdateGift"
-	response, err := scanGift(tx.QueryRow(
+	var response models.Gift
+	rows, err := tx.Query(
 		ctx,
 		fmt.Sprintf(
 			`UPDATE gifts SET
@@ -315,15 +306,20 @@ func (q *giftRepository) UpdateGift(
 		request.DeletedBy,
 		request.DeletedAt,
 		request.ID,
-	))
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Gift])
 	if errors.Is(err, pgx.ErrNoRows) {
-		return response, models.ErrGiftNotFound
+		return &response, models.ErrGiftNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return response, helper.Unexpected(err)
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+		return &response, helper.Unexpected(err)
 	}
-	return response, nil
+	return &response, nil
 }
 
 func (q *giftRepository) buildCondition(request *models.GiftFilter) (string, []any) {

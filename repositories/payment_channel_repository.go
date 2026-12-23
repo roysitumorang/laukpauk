@@ -64,10 +64,14 @@ func (q *paymentChannelRepository) FindPaymentChannels(
 	sb.Reset()
 	_, _ = fmt.Fprintf(sb, "SELECT COUNT(1) FROM payment_channels %s", condition)
 	query := sb.String()
-	var total int64
-	err := q.dbRead.QueryRow(ctx, query, params...).Scan(&total)
+	rows, err := q.dbRead.Query(ctx, query, params...)
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, 0, 0, helper.Unexpected(err)
+	}
+	total, err := pgx.CollectOneRow(rows, pgx.RowTo[int64])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return nil, 0, 0, helper.Unexpected(err)
 	}
 	if total == 0 {
@@ -134,39 +138,19 @@ func (q *paymentChannelRepository) FindPaymentChannels(
 		query,
 		orderBy,
 	)
-	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
-	if errors.Is(err, pgx.ErrNoRows) {
-		err = nil
-	}
+	rows, err = q.dbRead.Query(ctx, sb.String(), params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
 		return nil, 0, 0, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var response []*models.PaymentChannel
-	for rows.Next() {
-		var paymentChannel models.PaymentChannel
-		if err = rows.Scan(
-			&paymentChannel.ID,
-			&paymentChannel.PaymentGateway,
-			&paymentChannel.Name,
-			&paymentChannel.ChannelCode,
-			&paymentChannel.PaymentType,
-			&paymentChannel.MinimumAmount,
-			&paymentChannel.MaximumAmount,
-			&paymentChannel.Active,
-			&paymentChannel.CreatedAt,
-		); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, 0, helper.Unexpected(err)
-		}
+	response, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.PaymentChannel])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
+		return nil, 0, 0, helper.Unexpected(err)
+	}
+	for _, paymentChannel := range response {
 		offset++
 		paymentChannel.RowNo = offset
-		response = append(response, &paymentChannel)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, 0, 0, helper.Unexpected(err)
 	}
 	return response, total, pages, nil
 }
@@ -201,22 +185,17 @@ func (q *paymentChannelRepository) FindPaymentChannel(
 	)
 	query := sb.String()
 	var response models.PaymentChannel
-	err := q.dbRead.QueryRow(ctx, query, params...).Scan(
-		&response.ID,
-		&response.PaymentGateway,
-		&response.Name,
-		&response.ChannelCode,
-		&response.PaymentType,
-		&response.MinimumAmount,
-		&response.MaximumAmount,
-		&response.Active,
-		&response.CreatedAt,
-	)
+	rows, err := q.dbRead.Query(ctx, query, params...)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.PaymentChannel])
 	if errors.Is(err, pgx.ErrNoRows) {
 		return &response, models.ErrPaymentChannelNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return &response, helper.Unexpected(err)
 	}
 	return &response, nil
