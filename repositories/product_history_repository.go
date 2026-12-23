@@ -186,18 +186,9 @@ func (q *productHistoryRepository) findProductIDs(
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
 		return nil, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var response []uuid.UUID
-	for rows.Next() {
-		var productID uuid.UUID
-		if err = rows.Scan(&productID); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, helper.Unexpected(err)
-		}
-		response = append(response, productID)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
+	response, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
 		return nil, helper.Unexpected(err)
 	}
 	return response, nil

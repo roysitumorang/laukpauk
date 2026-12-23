@@ -20,7 +20,7 @@ var ErrReadyStockWithoutVariant = errors.New("ready_stock: add a variant first")
 var ErrLastVariantOfReadyStock = errors.New("product_variant: the last variant of a ready stock product, set the product not ready first")
 
 type ProductVariant struct {
-	RowNo int64 `json:"-"`
+	RowNo int64 `db:"-" json:"-"`
 	// id (uuid v7: sorts by creation time)
 	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
 	// 0 active, 1 deleted (soft deletion: deleted rows leave every list)
@@ -48,7 +48,7 @@ type ProductVariant struct {
 	// 0 fixed amount, 1 percentage
 	DiscountType DiscountType `json:"discount_type"`
 	// discount_type as text
-	DiscountTypeName string `json:"discount_type_name" example:"percentage"`
+	DiscountTypeName string `db:"-" json:"discount_type_name" example:"percentage"`
 	// percent off, with discount_type 1
 	DiscountRate int64 `json:"discount_rate" example:"10"`
 	// the discount applies from this many units

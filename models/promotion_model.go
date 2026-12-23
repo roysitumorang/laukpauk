@@ -34,7 +34,7 @@ var MapPromotionSortings = map[string]struct{}{
 }
 
 type Promotion struct {
-	RowNo int64 `json:"-"`
+	RowNo int64 `db:"-" json:"-"`
 	// id (uuid v7: sorts by creation time)
 	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
 	// 0 active, 1 deleted (soft deletion: deleted rows leave every list)
@@ -71,9 +71,9 @@ type Promotion struct {
 	// why it was deleted
 	DeletionReason *string `json:"deletion_reason"`
 	// how many times the signed-in buyer used it (buyer endpoints)
-	Usages int64 `json:"usages" example:"0"`
+	Usages int64 `db:"-" json:"usages" example:"0"`
 	// a product promotion's items, filled in by the endpoints that show them; not stored here
-	Items []*PromotionItem `json:"items,omitempty"`
+	Items []*PromotionItem `db:"-" json:"items,omitempty"`
 }
 
 func (q *Promotion) Validate() (err error) {

@@ -101,18 +101,9 @@ func (q *productPairRepository) FindProductPairs(
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
 		return nil, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var response []*models.ProductPair
-	for rows.Next() {
-		var pair models.ProductPair
-		if err = rows.Scan(&pair.ProductID, &pair.PairedProductID, &pair.Rank, &pair.Orders, &pair.Score); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, helper.Unexpected(err)
-		}
-		response = append(response, &pair)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
+	response, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.ProductPair])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
 		return nil, helper.Unexpected(err)
 	}
 	return response, nil
