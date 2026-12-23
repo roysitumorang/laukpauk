@@ -4,24 +4,28 @@ GOBASE=$(shell pwd)
 PORT_HTTP:=$(shell sed -n 's/^PORT=//p' .env 2>/dev/null | tail -n 1 | tr -d '"\r ')
 PORT_PPROF:=$(shell sed -n 's/^PORT_PROFILE=//p' .env 2>/dev/null | tail -n 1 | tr -d '"\r ')
 
-.PHONY: all build
+.PHONY: build debug release run stop doc upgrade-dependencies profile
 
-format:
-	@find . -name "*.go" -not -path ".git/*" | xargs gofmt -s -d -w
+# make build|run [debug|release]
+# - debug, the default: race detector, and no optimisations, for a debugger
+# - release: stripped, without local paths, optimised with default.pgo if there
+#   is one. It needs a CPU with x86-64-v3: Intel since 2013, AMD since 2015.
+# Both use CGO, so they need a C compiler to build and glibc to run.
+LDFLAGS=-X github.com/roysitumorang/laukpauk/config.AppName=$(PROJECTNAME) \
+	-X github.com/roysitumorang/laukpauk/config.Commit=$(shell git rev-list -1 HEAD) \
+	-X github.com/roysitumorang/laukpauk/config.Build=$(shell date +%FT%T%:z)
+
+ifneq ($(filter release,$(MAKECMDGOALS)),)
+BUILD=CGO_ENABLED=1 GOOS=linux GOARCH=amd64 GOAMD64=v3 go build -trimpath -buildmode=pie -pgo=auto -ldflags "-s -w $(LDFLAGS)"
+else
+BUILD=CGO_ENABLED=1 GOOS=linux GOARCH=amd64 go build -race -pgo=off -gcflags "all=-N -l" -ldflags "$(LDFLAGS)"
+endif
 
 build:
-	@go mod tidy
-	@CGO_ENABLED=1 GOOS=linux GOARCH=amd64 go build -race -x -ldflags \
-		"-X github.com/roysitumorang/laukpauk/config.AppName=$(PROJECTNAME) \
-		-X github.com/roysitumorang/laukpauk/config.Commit=$(shell git rev-list -1 HEAD) \
-		-X github.com/roysitumorang/laukpauk/config.Build=$(shell date +%FT%T%:z)"
+	@$(BUILD)
 
-release:
-	@go mod tidy
-	@CGO_ENABLED=1 GOOS=linux GOARCH=amd64 go build -ldflags "-s -w" -ldflags \
-		"-X github.com/roysitumorang/laukpauk/config.AppName=$(PROJECTNAME) \
-		-X github.com/roysitumorang/laukpauk/config.Commit=$(shell git rev-list -1 HEAD) \
-		-X github.com/roysitumorang/laukpauk/config.Build=$(shell date +%FT%T%:z)"
+debug release: build
+	@:
 
 run: build stop
 	@-nohup $(GOBASE)/$(PROJECTNAME) run > /dev/null 2>&1 & echo " > $(PROJECTNAME) is available at port $(PORT_HTTP) and PID $$!"
