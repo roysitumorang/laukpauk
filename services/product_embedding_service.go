@@ -53,7 +53,6 @@ func NewProductEmbeddingService(
 }
 
 func (q *productEmbeddingService) EmbedProducts(ctx context.Context) (int, error) {
-	ctxt := "ProductEmbeddingService-EmbedProducts"
 	if q.embeddingClient == nil {
 		return 0, nil
 	}
@@ -61,14 +60,12 @@ func (q *productEmbeddingService) EmbedProducts(ctx context.Context) (int, error
 	for range maxEmbeddingBatches {
 		products, err := q.productRepository.FindProductsToEmbed(ctx, models.ProductEmbeddingBatchSize)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProductsToEmbed")
 			return embedded, err
 		}
 		if len(products) == 0 {
 			break
 		}
 		if err = q.embedBatch(ctx, products); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrEmbedBatch")
 			return embedded, err
 		}
 		embedded += len(products)
@@ -78,7 +75,6 @@ func (q *productEmbeddingService) EmbedProducts(ctx context.Context) (int, error
 	}
 	if embedded > 0 {
 		if err := q.RefreshSimilarities(ctx); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRefreshSimilarities")
 			return embedded, err
 		}
 	}
@@ -104,12 +100,10 @@ func (q *productEmbeddingService) embedBatch(ctx context.Context, products []*mo
 		return q.embedBatch(ctx, products[half:])
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrEmbed")
 		return err
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
 		return err
 	}
 	defer func() {
@@ -120,34 +114,29 @@ func (q *productEmbeddingService) embedBatch(ctx context.Context, products []*mo
 	now := models.NanoTime{Time: time.Now()}
 	for i, product := range products {
 		if err = q.productEmbeddingRepository.SaveProductEmbedding(ctx, tx, product.ID, embeddings[i], q.embeddingClient.Model(), now); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSaveProductEmbedding")
 			return err
 		}
 		if err = q.productRepository.MarkProductEmbedded(ctx, tx, product.ID, product.EmbeddingTextHash); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrMarkProductEmbedded")
 			return err
 		}
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
-		return err
+		return helper.Unexpected(err)
 	}
 	return nil
 }
 
 func (q *productEmbeddingService) RefreshSimilarities(ctx context.Context) error {
-	ctxt := "ProductEmbeddingService-RefreshSimilarities"
 	if q.embeddingClient == nil {
 		return nil
 	}
 	categories, err := q.productRepository.FindActiveProductCategoryIDs(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindActiveProductCategoryIDs")
 		return err
 	}
 	productIDs, err := q.productEmbeddingRepository.FindEmbeddedProductIDs(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindEmbeddedProductIDs")
 		return err
 	}
 	for _, productID := range productIDs {
@@ -156,12 +145,10 @@ func (q *productEmbeddingService) RefreshSimilarities(ctx context.Context) error
 		}
 		neighbours, err := q.productEmbeddingRepository.FindNearestProducts(ctx, productID, models.ProductSimilarityCandidates)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindNearestProducts")
 			return err
 		}
 		similarities := ProductSimilarities(productID, neighbours, categories)
 		if err = q.replaceSimilarities(ctx, productID, similarities); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplaceSimilarities")
 			return err
 		}
 	}
@@ -176,7 +163,6 @@ func (q *productEmbeddingService) replaceSimilarities(
 	ctxt := "ProductEmbeddingService-replaceSimilarities"
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
 		return err
 	}
 	defer func() {
@@ -185,26 +171,20 @@ func (q *productEmbeddingService) replaceSimilarities(
 		}
 	}()
 	if err = q.productEmbeddingRepository.ReplaceProductSimilarities(ctx, tx, productID, similarities); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplaceProductSimilarities")
 		return err
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
-		return err
+		return helper.Unexpected(err)
 	}
 	return nil
 }
 
 func (q *productEmbeddingService) ResetProductEmbeddings(ctx context.Context) (int64, error) {
-	ctxt := "ProductEmbeddingService-ResetProductEmbeddings"
 	if q.embeddingClient == nil {
 		return 0, ErrNoEmbeddingModel
 	}
-	count, err := q.productRepository.ResetProductEmbeddings(ctx)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrResetProductEmbeddings")
-	}
-	return count, err
+	return q.productRepository.ResetProductEmbeddings(ctx)
 }
 
 // ProductSimilarities ranks the neighbours of productID that are active (in categories, product → category): its

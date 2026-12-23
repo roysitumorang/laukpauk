@@ -80,7 +80,7 @@ func (q *voucherRepository) FindVouchers(
 	err := q.dbRead.QueryRow(ctx, query, params...).Scan(&total)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	if total == 0 {
 		return nil, 0, 0, nil
@@ -111,17 +111,17 @@ func (q *voucherRepository) FindVouchers(
 		totalDecimal, err := decimal.New(total, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		perPageDecimal, err := decimal.New(request.Limit, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pagesDecimal, err := totalDecimal.Quo(perPageDecimal)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuo")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pages, _, _ = pagesDecimal.Ceil(0).Int64(0)
 		offset = request.Page * request.Limit
@@ -167,7 +167,7 @@ func (q *voucherRepository) FindVouchers(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	var (
@@ -204,7 +204,7 @@ func (q *voucherRepository) FindVouchers(
 			&voucher.DeletionReason,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		offset++
 		voucher.RowNo = offset
@@ -214,7 +214,7 @@ func (q *voucherRepository) FindVouchers(
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	if len(voucherIDs) == 0 {
 		return response, total, pages, nil
@@ -229,7 +229,7 @@ func (q *voucherRepository) FindVouchers(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	var (
@@ -243,7 +243,7 @@ func (q *voucherRepository) FindVouchers(
 			&buyerID,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		i = mapVoucherIDs[voucherID]
 		voucher := response[i]
@@ -252,7 +252,7 @@ func (q *voucherRepository) FindVouchers(
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	return response, total, pages, nil
 }
@@ -333,7 +333,7 @@ func (q *voucherRepository) FindVoucher(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return &response, err
+		return &response, helper.Unexpected(err)
 	}
 	rows, err := q.dbRead.Query(
 		ctx,
@@ -348,20 +348,20 @@ func (q *voucherRepository) FindVoucher(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return &response, err
+		return &response, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	var buyerID uuid.UUID
 	for rows.Next() {
 		if err = rows.Scan(&buyerID); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return &response, err
+			return &response, helper.Unexpected(err)
 		}
 		response.UserIDs = append(response.UserIDs, buyerID)
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return &response, err
+		return &response, helper.Unexpected(err)
 	}
 	return (&response).Populate(), nil
 }
@@ -474,6 +474,7 @@ func (q *voucherRepository) CreateVoucher(
 			err = models.ErrUniqueVoucherCodeViolation
 		} else {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			err = helper.Unexpected(err)
 		}
 		return nil, err
 	}
@@ -549,7 +550,7 @@ func (q *voucherRepository) UpdateVoucher(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return &response, err
+		return &response, helper.Unexpected(err)
 	}
 	var params []any
 	var n int
@@ -785,6 +786,7 @@ func (q *voucherRepository) UpdateVoucher(
 				err = models.ErrUniqueVoucherCodeViolation
 			} else {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+				err = helper.Unexpected(err)
 			}
 			return &response, err
 		}
@@ -802,7 +804,7 @@ func (q *voucherRepository) UpdateVoucher(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return &response, err
+		return &response, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	mapBuyerIDs := map[uuid.UUID]struct{}{}
@@ -810,13 +812,13 @@ func (q *voucherRepository) UpdateVoucher(
 	for rows.Next() {
 		if err = rows.Scan(&buyerID); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return &response, err
+			return &response, helper.Unexpected(err)
 		}
 		mapBuyerIDs[buyerID] = struct{}{}
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return &response, err
+		return &response, helper.Unexpected(err)
 	}
 	params = params[:0]
 	params = append(params, request.ID)
@@ -842,12 +844,12 @@ func (q *voucherRepository) UpdateVoucher(
 			request.UpdatedAt,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-			return &response, err
+			return &response, helper.Unexpected(err)
 		}
 	}
 	if _, err = tx.Exec(ctx, sb.String(), params...); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return &response, err
+		return &response, helper.Unexpected(err)
 	}
 	return (&response).Populate(), nil
 }
@@ -872,6 +874,7 @@ func (q *voucherRepository) ReplacePhoto(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+		err = helper.Unexpected(err)
 	}
 	return err
 }

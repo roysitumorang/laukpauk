@@ -52,10 +52,8 @@ func (q *deliveryPlanService) FindDeliveryPlans(
 	ctx context.Context,
 	request *models.DeliveryPlanFilter,
 ) ([]*models.DeliveryPlan, *models.Pagination, error) {
-	ctxt := "DeliveryPlanService-FindDeliveryPlans"
 	deliveryPlans, total, pages, err := q.deliveryPlanRepository.FindDeliveryPlans(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDeliveryPlans")
 		return nil, nil, err
 	}
 	n := len(deliveryPlans)
@@ -72,7 +70,6 @@ func (q *deliveryPlanService) FindDeliveryPlans(
 		request.UrlValues,
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewPagination")
 		return nil, nil, err
 	}
 	return rows, pagination, nil
@@ -82,12 +79,7 @@ func (q *deliveryPlanService) FindDeliveryPlan(
 	ctx context.Context,
 	request *models.DeliveryPlanFilter,
 ) (*models.DeliveryPlan, error) {
-	ctxt := "DeliveryPlanService-FindDeliveryPlan"
-	response, err := q.deliveryPlanRepository.FindDeliveryPlan(ctx, request)
-	if err != nil && !errors.Is(err, models.ErrDeliveryPlanNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDeliveryPlan")
-	}
-	return response, err
+	return q.deliveryPlanRepository.FindDeliveryPlan(ctx, request)
 }
 
 func (q *deliveryPlanService) CreateDeliveryPlan(
@@ -95,12 +87,7 @@ func (q *deliveryPlanService) CreateDeliveryPlan(
 	tx pgx.Tx,
 	request *models.DeliveryPlan,
 ) (*models.DeliveryPlan, error) {
-	ctxt := "DeliveryPlanService-CreateDeliveryPlan"
-	response, err := q.deliveryPlanRepository.CreateDeliveryPlan(ctx, tx, request)
-	if err != nil && !errors.Is(err, models.ErrUniqueDeliveryPlanTransactionWindowViolation) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateDeliveryPlan")
-	}
-	return response, err
+	return q.deliveryPlanRepository.CreateDeliveryPlan(ctx, tx, request)
 }
 
 func (q *deliveryPlanService) UpdateDeliveryPlan(
@@ -108,12 +95,7 @@ func (q *deliveryPlanService) UpdateDeliveryPlan(
 	tx pgx.Tx,
 	request *models.DeliveryPlan,
 ) (*models.DeliveryPlan, error) {
-	ctxt := "DeliveryPlanService-UpdateDeliveryPlan"
-	response, err := q.deliveryPlanRepository.UpdateDeliveryPlan(ctx, tx, request)
-	if err != nil && !errors.Is(err, models.ErrUniqueDeliveryPlanTransactionWindowViolation) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateDeliveryPlan")
-	}
-	return response, err
+	return q.deliveryPlanRepository.UpdateDeliveryPlan(ctx, tx, request)
 }
 
 func (q *deliveryPlanService) AutoUpdateDate(ctx context.Context) error {
@@ -131,7 +113,6 @@ func (q *deliveryPlanService) AutoUpdateDate(ctx context.Context) error {
 			WithDeliveryWeekdays(weekday),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDeliveryPlans")
 		return err
 	}
 	var request []*models.DeliveryPlan
@@ -140,7 +121,6 @@ func (q *deliveryPlanService) AutoUpdateDate(ctx context.Context) error {
 			continue
 		}
 		if err = deliveryPlan.Validate(); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
 			return err
 		}
 		deliveryPlan.UpdatedAt = models.NanoTime{Time: now}
@@ -151,7 +131,6 @@ func (q *deliveryPlanService) AutoUpdateDate(ctx context.Context) error {
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
 		return err
 	}
 	defer func(ctx context.Context) {
@@ -164,13 +143,12 @@ func (q *deliveryPlanService) AutoUpdateDate(ctx context.Context) error {
 	}(ctx)
 	for i := range request {
 		if _, err = q.deliveryPlanRepository.UpdateDeliveryPlan(ctx, tx, request[i]); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateDeliveryPlan")
 			return err
 		}
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
-		return err
+		return helper.Unexpected(err)
 	}
 	return nil
 }

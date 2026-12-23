@@ -3,12 +3,10 @@ package services
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/roysitumorang/laukpauk/helper"
 	"github.com/roysitumorang/laukpauk/models"
 	"github.com/roysitumorang/laukpauk/repositories"
 )
@@ -93,22 +91,15 @@ func (q *promotionService) FindBoughtPromotionItemIDs(
 	buyerID uuid.UUID,
 	promotionItemIDs ...uuid.UUID,
 ) (map[uuid.UUID]struct{}, error) {
-	ctxt := "PromotionService-FindBoughtPromotionItemIDs"
-	response, err := q.promotionItemBuyerRepository.FindBoughtPromotionItemIDs(ctx, buyerID, promotionItemIDs...)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindBoughtPromotionItemIDs")
-	}
-	return response, err
+	return q.promotionItemBuyerRepository.FindBoughtPromotionItemIDs(ctx, buyerID, promotionItemIDs...)
 }
 
 func (q *promotionService) FindPromotions(
 	ctx context.Context,
 	request *models.PromotionFilter,
 ) ([]*models.Promotion, *models.Pagination, error) {
-	ctxt := "PromotionService-FindPromotions"
 	promotions, total, pages, err := q.promotionRepository.FindPromotions(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPromotions")
 		return nil, nil, err
 	}
 	n := len(promotions)
@@ -125,7 +116,6 @@ func (q *promotionService) FindPromotions(
 		request.UrlValues,
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewPagination")
 		return nil, nil, err
 	}
 	return rows, pagination, nil
@@ -135,13 +125,9 @@ func (q *promotionService) FindPromotion(
 	ctx context.Context,
 	request *models.PromotionFilter,
 ) (*models.Promotion, error) {
-	ctxt := "PromotionService-FindPromotion"
 	response, err := q.promotionRepository.FindPromotion(ctx, request)
 	if errors.Is(err, models.ErrPromotionNotFound) {
 		return nil, err
-	}
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPromotion")
 	}
 	return response, err
 }
@@ -151,10 +137,8 @@ func (q *promotionService) CreatePromotion(
 	tx pgx.Tx,
 	request *models.Promotion,
 ) (*models.Promotion, error) {
-	ctxt := "PromotionService-CreatePromotion"
 	response, err := q.promotionRepository.CreatePromotion(ctx, tx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreatePromotion")
 		return nil, err
 	}
 	return response, nil
@@ -165,13 +149,11 @@ func (q *promotionService) UpdatePromotion(
 	tx pgx.Tx,
 	request *models.Promotion,
 ) (*models.Promotion, error) {
-	ctxt := "PromotionService-UpdatePromotion"
 	response, err := q.promotionRepository.UpdatePromotion(ctx, tx, request)
 	if errors.Is(err, models.ErrPromotionNotFound) {
 		return nil, err
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePromotion")
 		return nil, err
 	}
 	if response.PromotionType != models.PromotionTypeProduct {
@@ -186,7 +168,6 @@ func (q *promotionService) UpdatePromotion(
 			WithRecordStatuses(models.RecordStatusActive),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockPromotionItems")
 		return nil, err
 	}
 	for _, item := range items {
@@ -200,9 +181,6 @@ func (q *promotionService) UpdatePromotion(
 			item.DeletionReason = response.DeletionReason
 		}
 		if _, err = q.promotionItemRepository.UpdatePromotionItem(ctx, tx, item); err != nil {
-			if !errors.Is(err, models.ErrPromotionItemOverlap) {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePromotionItem")
-			}
 			return nil, err
 		}
 	}
@@ -213,10 +191,8 @@ func (q *promotionService) FindPromotionItems(
 	ctx context.Context,
 	request *models.PromotionItemFilter,
 ) ([]*models.PromotionItem, *models.Pagination, error) {
-	ctxt := "PromotionService-FindPromotionItems"
 	items, total, pages, err := q.promotionItemRepository.FindPromotionItems(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPromotionItems")
 		return nil, nil, err
 	}
 	pagination, err := models.NewPagination(
@@ -228,7 +204,6 @@ func (q *promotionService) FindPromotionItems(
 		request.UrlValues,
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewPagination")
 		return nil, nil, err
 	}
 	return items, pagination, nil
@@ -238,12 +213,7 @@ func (q *promotionService) FindPromotionItem(
 	ctx context.Context,
 	request *models.PromotionItemFilter,
 ) (*models.PromotionItem, error) {
-	ctxt := "PromotionService-FindPromotionItem"
-	response, err := q.promotionItemRepository.FindPromotionItem(ctx, request)
-	if err != nil && !errors.Is(err, models.ErrPromotionItemNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPromotionItem")
-	}
-	return response, err
+	return q.promotionItemRepository.FindPromotionItem(ctx, request)
 }
 
 // SavePromotionItem adds a variant to a product promotion, or changes an item: the variant's columns are copied
@@ -254,7 +224,6 @@ func (q *promotionService) SavePromotionItem(
 	promotion *models.Promotion,
 	request *models.PromotionItem,
 ) (*models.PromotionItem, error) {
-	ctxt := "PromotionService-SavePromotionItem"
 	productVariant, err := q.productVariantRepository.FindProductVariant(
 		ctx,
 		models.NewProductVariantFilter().
@@ -262,9 +231,6 @@ func (q *promotionService) SavePromotionItem(
 			WithProductVariantIDs(request.ProductVariantID),
 	)
 	if err != nil {
-		if !errors.Is(err, models.ErrProductVariantNotFound) {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProductVariant")
-		}
 		return nil, err
 	}
 	request.SetPromotion(promotion)
@@ -277,9 +243,6 @@ func (q *promotionService) SavePromotionItem(
 	} else {
 		response, err = q.promotionItemRepository.UpdatePromotionItem(ctx, tx, request)
 	}
-	if err != nil && !errors.Is(err, models.ErrPromotionItemOverlap) && !errors.Is(err, models.ErrPromotionItemDiscountTooHigh) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSavePromotionItem")
-	}
 	return response, err
 }
 
@@ -291,7 +254,6 @@ func (q *promotionService) DeletePromotionItem(
 	deletedBy uuid.UUID,
 	deletionReason *string,
 ) (*models.PromotionItem, error) {
-	ctxt := "PromotionService-DeletePromotionItem"
 	now := models.NanoTime{Time: time.Now()}
 	request.RecordStatus = models.RecordStatusDeleted
 	request.UpdatedBy = deletedBy
@@ -299,11 +261,7 @@ func (q *promotionService) DeletePromotionItem(
 	request.DeletedBy = &deletedBy
 	request.DeletedAt = &now
 	request.DeletionReason = deletionReason
-	response, err := q.promotionItemRepository.UpdatePromotionItem(ctx, tx, request)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePromotionItem")
-	}
-	return response, err
+	return q.promotionItemRepository.UpdatePromotionItem(ctx, tx, request)
 }
 
 func (q *promotionService) WithItems(
@@ -311,7 +269,6 @@ func (q *promotionService) WithItems(
 	available bool,
 	promotions ...*models.Promotion,
 ) error {
-	ctxt := "PromotionService-WithItems"
 	if len(promotions) == 0 {
 		return nil
 	}
@@ -331,7 +288,6 @@ func (q *promotionService) WithItems(
 			WithSortings(models.Sorting{Field: "product_name", Direction: models.SortingDirectionAsc}),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPromotionItems")
 		return err
 	}
 	for _, item := range items {

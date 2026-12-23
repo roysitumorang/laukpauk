@@ -75,16 +75,16 @@ func (q *giftController) V1SellerIndex(c fiber.Ctx) (err error) {
 	ctxt := "GiftController-V1SellerIndex"
 	request, err := sanitizers.FindGifts(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindGifts")
+		helper.LogError(ctx, err, ctxt, "ErrFindGifts")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	rows, pagination, err := q.giftService.FindGifts(ctx, request.WithRecordStatuses(models.RecordStatusActive))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindGifts")
+		helper.LogError(ctx, err, ctxt, "ErrFindGifts")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	pagination.Rows = make([]any, len(rows))
@@ -108,13 +108,13 @@ func (q *giftController) findActiveGift(c fiber.Ctx, ctxt string, filter *models
 	gift, err := q.giftService.FindGift(ctx, filter.WithRecordStatuses(models.RecordStatusActive).WithGiftIDs(giftID))
 	if errors.Is(err, models.ErrGiftNotFound) {
 		return nil, helper.NewResponse(fiber.StatusNotFound).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindGift")
+		helper.LogError(ctx, err, ctxt, "ErrFindGift")
 		return nil, helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	return gift, nil
@@ -184,9 +184,9 @@ func (q *giftController) save(c fiber.Ctx, current *models.Gift) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	request, statusCode, err := sanitizers.ValidateGift(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateGift")
+		helper.LogError(ctx, err, ctxt, "ErrValidateGift")
 		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	now := models.NanoTime{Time: time.Now()}
@@ -227,9 +227,9 @@ func (q *giftController) save(c fiber.Ctx, current *models.Gift) (err error) {
 			filter.WithTableIDs(current.ID)
 		}
 		if photos, _, err = q.photoService.FindPhotos(ctx, filter); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPhotos")
+			helper.LogError(ctx, err, ctxt, "ErrFindPhotos")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 		if request.Photo != nil {
@@ -248,9 +248,9 @@ func (q *giftController) save(c fiber.Ctx, current *models.Gift) (err error) {
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -268,9 +268,9 @@ func (q *giftController) save(c fiber.Ctx, current *models.Gift) (err error) {
 		saved, err = q.giftService.UpdateGift(ctx, tx, request)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSaveGift")
+		helper.LogError(ctx, err, ctxt, "ErrSaveGift")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	for _, photo := range photos {
@@ -284,16 +284,16 @@ func (q *giftController) save(c fiber.Ctx, current *models.Gift) (err error) {
 			photo.UpdatedAt = now
 		}
 		if _, err = q.photoService.UpdatePhoto(ctx, tx, photo); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePhoto")
+			helper.LogError(ctx, err, ctxt, "ErrUpdatePhoto")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	if current == nil {
@@ -344,9 +344,9 @@ func (q *giftController) V1SellerDelete(c fiber.Ctx) (err error) {
 	gift.DeletedAt = &now
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -359,15 +359,15 @@ func (q *giftController) V1SellerDelete(c fiber.Ctx) (err error) {
 	}(ctx)
 	saved, err := q.giftService.UpdateGift(ctx, tx, gift)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateGift")
+		helper.LogError(ctx, err, ctxt, "ErrUpdateGift")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
@@ -381,9 +381,9 @@ func (q *giftController) giftsEnabled(c fiber.Ctx, ctxt string) (bool, error) {
 	ctx := c.Context()
 	setting, err := q.settingService.FindSetting(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
+		helper.LogError(ctx, err, ctxt, "ErrFindSetting")
 		return false, helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	return setting.GiftEnabled, nil
@@ -426,9 +426,9 @@ func (q *giftController) V1BuyerIndex(c fiber.Ctx) (err error) {
 			),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindGifts")
+		helper.LogError(ctx, err, ctxt, "ErrFindGifts")
 		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	response = append(response, gifts...)

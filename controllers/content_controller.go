@@ -60,7 +60,7 @@ func (q *contentController) Mount(r fiber.Router) {
 
 func contentFail(c fiber.Ctx, statusCode int, err error) error {
 	return helper.NewResponse(statusCode).
-		SetMessage(err.Error()).
+		SetMessage(helper.ErrorMessage(err)).
 		JSON(c)
 }
 
@@ -68,7 +68,7 @@ func contentFail(c fiber.Ctx, statusCode int, err error) error {
 func contentTx(ctx context.Context, ctxt string, fn func(tx pgx.Tx) error) error {
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer func() {
@@ -79,7 +79,11 @@ func contentTx(ctx context.Context, ctxt string, fn func(tx pgx.Tx) error) error
 	if err = fn(tx); err != nil {
 		return err
 	}
-	return tx.Commit(ctx)
+	if err = tx.Commit(ctx); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		return helper.Unexpected(err)
+	}
+	return nil
 }
 
 // contentHideCostPrices hides the items' products' cost prices.

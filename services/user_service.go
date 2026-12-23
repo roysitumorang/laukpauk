@@ -2,8 +2,6 @@ package services
 
 import (
 	"context"
-	"errors"
-	"log/slog"
 	"net/url"
 	"strings"
 	"time"
@@ -116,10 +114,8 @@ func (q *userService) FindUsers(
 	ctx context.Context,
 	request *models.UserFilter,
 ) ([]*models.User, *models.Pagination, error) {
-	ctxt := "UserService-FindUsers"
 	users, total, pages, err := q.userRepository.FindUsers(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUsers")
 		return nil, nil, err
 	}
 	n := len(users)
@@ -136,7 +132,6 @@ func (q *userService) FindUsers(
 		request.UrlValues,
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewPagination")
 		return nil, nil, err
 	}
 	return rows, pagination, nil
@@ -146,12 +141,7 @@ func (q *userService) FindUser(
 	ctx context.Context,
 	request *models.UserFilter,
 ) (*models.User, error) {
-	ctxt := "UserService-FindUser"
-	response, err := q.userRepository.FindUser(ctx, request)
-	if err != nil && !errors.Is(err, models.ErrUserNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
-	}
-	return response, err
+	return q.userRepository.FindUser(ctx, request)
 }
 
 func (q *userService) CreateUser(
@@ -159,12 +149,7 @@ func (q *userService) CreateUser(
 	tx pgx.Tx,
 	request *models.User,
 ) (*models.User, error) {
-	ctxt := "UserService-CreateUser"
-	response, err := q.userRepository.CreateUser(ctx, tx, request)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateUser")
-	}
-	return response, err
+	return q.userRepository.CreateUser(ctx, tx, request)
 }
 
 func (q *userService) UpdateUser(
@@ -172,12 +157,7 @@ func (q *userService) UpdateUser(
 	tx pgx.Tx,
 	request *models.User,
 ) (*models.User, error) {
-	ctxt := "UserService-UpdateUser"
-	response, err := q.userRepository.UpdateUser(ctx, tx, request)
-	if err != nil && !errors.Is(err, models.ErrUserNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
-	}
-	return response, err
+	return q.userRepository.UpdateUser(ctx, tx, request)
 }
 
 func (q *userService) ReplacePhoto(
@@ -187,12 +167,7 @@ func (q *userService) ReplacePhoto(
 	oldPhoto,
 	newPhoto string,
 ) error {
-	ctxt := "UserService-ReplacePhoto"
-	err := q.userRepository.ReplacePhoto(ctx, tx, role, oldPhoto, newPhoto)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplacePhoto")
-	}
-	return err
+	return q.userRepository.ReplacePhoto(ctx, tx, role, oldPhoto, newPhoto)
 }
 
 func (q *userService) AddFailedAttempts(
@@ -201,12 +176,7 @@ func (q *userService) AddFailedAttempts(
 	userID uuid.UUID,
 	lockedAt models.NanoTime,
 ) (*models.User, error) {
-	ctxt := "UserService-AddFailedAttempts"
-	response, err := q.userRepository.AddFailedAttempts(ctx, tx, userID, lockedAt)
-	if err != nil && !errors.Is(err, models.ErrUserNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddFailedAttempts")
-	}
-	return response, err
+	return q.userRepository.AddFailedAttempts(ctx, tx, userID, lockedAt)
 }
 
 func (q *userService) LockUser(
@@ -214,12 +184,7 @@ func (q *userService) LockUser(
 	tx pgx.Tx,
 	userID uuid.UUID,
 ) (*models.User, error) {
-	ctxt := "UserService-LockUser"
-	response, err := q.userRepository.LockUser(ctx, tx, userID)
-	if err != nil && !errors.Is(err, models.ErrUserNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockUser")
-	}
-	return response, err
+	return q.userRepository.LockUser(ctx, tx, userID)
 }
 
 func (q *userService) SaveSignIn(
@@ -229,12 +194,7 @@ func (q *userService) SaveSignIn(
 	signedInAt models.NanoTime,
 	ip string,
 ) (*models.User, error) {
-	ctxt := "UserService-SaveSignIn"
-	response, err := q.userRepository.SaveSignIn(ctx, tx, userID, signedInAt, ip)
-	if err != nil && !errors.Is(err, models.ErrUserNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSaveSignIn")
-	}
-	return response, err
+	return q.userRepository.SaveSignIn(ctx, tx, userID, signedInAt, ip)
 }
 
 // StartOtp gives user a new 6-digit code to send from the account's WhatsApp for purpose, replacing any waiting
@@ -319,18 +279,13 @@ func (q *userService) ConfirmOtp(
 	code string,
 	now time.Time,
 ) ([]string, error) {
-	ctxt := "UserService-ConfirmOtp"
-	response, err := q.userRepository.ConfirmOtp(
+	return q.userRepository.ConfirmOtp(
 		ctx,
 		tx,
 		mobilePhone,
 		helper.ComputeHMAC(code),
 		models.NanoTime{Time: now},
 	)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrConfirmOtp")
-	}
-	return response, err
 }
 
 func (q *userService) PublishCodeConfirmed(
@@ -343,7 +298,7 @@ func (q *userService) PublishCodeConfirmed(
 	}
 	event, err := models.NewEvent(models.EventNameCode, models.CodeEventData{State: models.OtpStateConfirmed.String()})
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewEvent")
+		helper.LogError(ctx, err, ctxt, "ErrNewEvent")
 		return
 	}
 	// a lost event only delays the app until its next check: the code is confirmed already

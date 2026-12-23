@@ -3,7 +3,6 @@ package sanitizers
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"net/url"
 	"strconv"
 	"strings"
@@ -16,11 +15,9 @@ import (
 )
 
 func FindWallets(ctx context.Context, c fiber.Ctx) (*models.WalletFilter, error) {
-	ctxt := "WalletSanitizer-FindWallets"
 	response := models.NewWalletFilter()
 	originalURL, err := url.ParseRequestURI(c.OriginalURL())
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParseRequestURI")
 		return response, err
 	}
 	urlValues := originalURL.Query()
@@ -30,7 +27,6 @@ func FindWallets(ctx context.Context, c fiber.Ctx) (*models.WalletFilter, error)
 		for _, value := range walletTransferTypes {
 			walletTransferType, err := strconv.ParseUint(strings.TrimSpace(value), 10, 8)
 			if _, ok := models.MapWalletTransferTypes[models.WalletTransferType(walletTransferType)]; err != nil || !ok {
-				helper.Log(ctx, slog.LevelError, "wallet_transfer_type: not found", ctxt, "ErrParseUint")
 				return response, errors.New("wallet_transfer_type: not found")
 			}
 			filter = append(filter, models.WalletTransferType(walletTransferType))
@@ -67,7 +63,6 @@ func FindWallets(ctx context.Context, c fiber.Ctx) (*models.WalletFilter, error)
 	if beforeID := strings.TrimSpace(c.Query("before_id")); beforeID != "" {
 		id, err := uuid.Parse(beforeID)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
 			return nil, errors.New("before_id: is invalid")
 		}
 		urlValues.Set("before_id", id.String())
@@ -75,7 +70,6 @@ func FindWallets(ctx context.Context, c fiber.Ctx) (*models.WalletFilter, error)
 	}
 	limit, err := models.ParseLimit(c.Query("limit"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParseLimit")
 		return nil, err
 	}
 	urlValues.Set("limit", strconv.FormatInt(limit, 10))

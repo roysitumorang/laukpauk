@@ -107,7 +107,7 @@ func (q *contentRepository) FindContents(
 	var total int64
 	if err := q.dbRead.QueryRow(ctx, sb.String(), params...).Scan(&total); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	if total == 0 {
 		return nil, 0, 0, nil
@@ -133,17 +133,17 @@ func (q *contentRepository) FindContents(
 		totalDecimal, err := decimal.New(total, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		perPageDecimal, err := decimal.New(request.Limit, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pagesDecimal, err := totalDecimal.Quo(perPageDecimal)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuo")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pages, _, _ = pagesDecimal.Ceil(0).Int64(0)
 		offset = request.Page * request.Limit
@@ -156,7 +156,7 @@ func (q *contentRepository) FindContents(
 	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	var response []*models.Content
@@ -164,7 +164,7 @@ func (q *contentRepository) FindContents(
 		var content models.Content
 		if err = scanContent(rows, &content); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		offset++
 		content.RowNo = offset
@@ -172,7 +172,7 @@ func (q *contentRepository) FindContents(
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	return response, total, pages, nil
 }
@@ -198,7 +198,7 @@ func (q *contentRepository) FindContent(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return &response, err
+		return &response, helper.Unexpected(err)
 	}
 	return &response, nil
 }
@@ -233,7 +233,7 @@ func (q *contentRepository) CreateContent(
 		&response,
 	); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return &response, nil
 }
@@ -281,7 +281,7 @@ func (q *contentRepository) UpdateContent(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return &response, err
+		return &response, helper.Unexpected(err)
 	}
 	return &response, nil
 }
@@ -413,7 +413,7 @@ func (q *contentItemRepository) FindContentItems(
 	rows, err := q.dbRead.Query(ctx, "SELECT "+contentItemColumns+" FROM content_items "+condition+" ORDER BY id DESC", params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	var response []*models.ContentItem
@@ -421,14 +421,14 @@ func (q *contentItemRepository) FindContentItems(
 		var item models.ContentItem
 		if err = scanContentItem(rows, &item); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
+			return nil, helper.Unexpected(err)
 		}
 		item.RowNo = int64(len(response) + 1)
 		response = append(response, &item)
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -446,7 +446,7 @@ func (q *contentItemRepository) FindContentItem(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return &response, err
+		return &response, helper.Unexpected(err)
 	}
 	return &response, nil
 }
@@ -481,6 +481,7 @@ func (q *contentItemRepository) CreateContentItem(
 	); err != nil {
 		if err = contentItemError(err); !errors.Is(err, models.ErrContentItemDuplicatedProduct) {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			err = helper.Unexpected(err)
 		}
 		return nil, err
 	}
@@ -530,6 +531,7 @@ func (q *contentItemRepository) UpdateContentItem(
 	if err != nil {
 		if err = contentItemError(err); !errors.Is(err, models.ErrContentItemDuplicatedProduct) {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			err = helper.Unexpected(err)
 		}
 		return &response, err
 	}

@@ -85,7 +85,7 @@ func (q *messageRepository) FindMessages(
 	err := q.dbRead.QueryRow(ctx, query, params...).Scan(&total)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	if total == 0 {
 		return nil, 0, 0, nil
@@ -116,17 +116,17 @@ func (q *messageRepository) FindMessages(
 		totalDecimal, err := decimal.New(total, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		perPageDecimal, err := decimal.New(request.Limit, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pagesDecimal, err := totalDecimal.Quo(perPageDecimal)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuo")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pages, _, _ = pagesDecimal.Ceil(0).Int64(0)
 		offset = request.Page * request.Limit
@@ -160,7 +160,7 @@ func (q *messageRepository) FindMessages(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	var response []*models.Message
@@ -181,7 +181,7 @@ func (q *messageRepository) FindMessages(
 			&message.SentAt,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		offset++
 		message.RowNo = offset
@@ -189,7 +189,7 @@ func (q *messageRepository) FindMessages(
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	return response, total, pages, nil
 }
@@ -245,7 +245,7 @@ func (q *messageRepository) FindMessage(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return &response, err
+		return &response, helper.Unexpected(err)
 	}
 	return &response, nil
 }
@@ -302,7 +302,7 @@ func (q *messageRepository) CreateMessage(
 		&response.SentAt,
 	); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return &response, nil
 }
@@ -352,7 +352,7 @@ func (q *messageRepository) UpdateMessage(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return &response, err
+		return &response, helper.Unexpected(err)
 	}
 	var params []any
 	var n int
@@ -444,7 +444,7 @@ func (q *messageRepository) UpdateMessage(
 		&response.SentAt,
 	); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return &response, err
+		return &response, helper.Unexpected(err)
 	}
 	return &response, nil
 }
@@ -462,6 +462,7 @@ func (q *messageRepository) DeleteMessage(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+		err = helper.Unexpected(err)
 	}
 	return result.RowsAffected(), nil
 }
@@ -491,7 +492,7 @@ func (q *messageRepository) UpdateDeliveryStatus(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return 0, err
+		return 0, helper.Unexpected(err)
 	}
 	return result.RowsAffected(), nil
 }
@@ -575,7 +576,7 @@ func (q *messageRepository) DeleteUserMessages(ctx context.Context, userIDs ...u
 	result, err := q.dbWrite.Exec(ctx, `DELETE FROM messages WHERE user_id = ANY($1)`, userIDs)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return 0, err
+		return 0, helper.Unexpected(err)
 	}
 	return result.RowsAffected(), nil
 }

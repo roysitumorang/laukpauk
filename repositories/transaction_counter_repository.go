@@ -64,7 +64,7 @@ func (q *transactionCounterRepository) SaveTransactionCounter(
 		&response.UpdatedAt,
 	); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return &response, nil
 }

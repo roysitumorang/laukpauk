@@ -138,7 +138,7 @@ func (q *photoController) createPhoto(c fiber.Ctx, role, ctxt string) (err error
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateTemp")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	tmpFile := tmp.Name()
@@ -164,13 +164,13 @@ func (q *photoController) createPhoto(c fiber.Ctx, role, ctxt string) (err error
 		if err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewLossyEncoderOptions")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.UnexpectedErrorMessage).
 				JSON(c)
 		}
 		if err = webp.Encode(multiWriter, photo, options); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrEncode")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.UnexpectedErrorMessage).
 				JSON(c)
 		}
 	case "image/png":
@@ -186,13 +186,13 @@ func (q *photoController) createPhoto(c fiber.Ctx, role, ctxt string) (err error
 		if err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewLossyEncoderOptions")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.UnexpectedErrorMessage).
 				JSON(c)
 		}
 		if err = webp.Encode(multiWriter, photo, options); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrEncode")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.UnexpectedErrorMessage).
 				JSON(c)
 		}
 	default:
@@ -205,40 +205,40 @@ func (q *photoController) createPhoto(c fiber.Ctx, role, ctxt string) (err error
 		if _, err = multiWriter.Write(body); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrWrite")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.UnexpectedErrorMessage).
 				JSON(c)
 		}
 	}
 	if err = tmp.Sync(); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSync")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	fileInfo, err := tmp.Stat()
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrStat")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	request.Bytesize = fileInfo.Size()
 	if err = tmp.Close(); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrClose")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	if err = os.Chmod(tmpFile, 0644); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrChmod")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	if err = os.Rename(tmpFile, location); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRename")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	// the small copy for lists and tiles; without one, clients show the photo itself
@@ -254,20 +254,20 @@ func (q *photoController) createPhoto(c fiber.Ctx, role, ctxt string) (err error
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewLossyEncoderOptions")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	var thumbnail bytes.Buffer
 	if err = webp.Encode(&thumbnail, helper.Thumbnail(decoded, helper.PhotoThumbnailWidth), thumbnailOptions); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrEncodeThumbnail")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	if err = os.WriteFile(thumbnailLocation, thumbnail.Bytes(), 0644); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrWriteFileThumbnail")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	now := time.Now()
@@ -282,9 +282,9 @@ func (q *photoController) createPhoto(c fiber.Ctx, role, ctxt string) (err error
 	request.UpdatedAt = nowNano
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -297,15 +297,15 @@ func (q *photoController) createPhoto(c fiber.Ctx, role, ctxt string) (err error
 	}(ctx)
 	response, err := q.photoService.CreatePhoto(ctx, tx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreatePhoto")
+		helper.LogError(ctx, err, ctxt, "ErrCreatePhoto")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	committed = true

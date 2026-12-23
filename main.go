@@ -218,22 +218,22 @@ func main() {
 						// burst at every minute (the embedding, which waits for the model, runs on its own below)
 						if job, err = scheduler.NewJob(gocron.CronJob("* * * * *", false), gocron.NewTask(func() {
 							if err := service.TransactionService.AutoCompleteTransactions(ctx); err != nil {
-								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAutoCompleteTransactions")
+								helper.LogError(ctx, err, ctxt, "ErrAutoCompleteTransactions")
 							}
 							if err := service.TransactionService.AutoCancelOverdueTransactions(ctx); err != nil {
-								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAutoCancelOverdueTransactions")
+								helper.LogError(ctx, err, ctxt, "ErrAutoCancelOverdueTransactions")
 							}
 							if err := service.DeliveryPlanService.AutoUpdateDate(ctx); err != nil {
-								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAutoUpdateDate")
+								helper.LogError(ctx, err, ctxt, "ErrAutoUpdateDate")
 							}
 							// the PostgreSQL job queue: jobs whose worker stopped run again
 							if service.JobQueueDriver == models.JobQueueDriverPostgres {
 								if _, err := service.JobQueueService.RecoverStuckJobs(ctx); err != nil {
-									helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRecoverStuckJobs")
+									helper.LogError(ctx, err, ctxt, "ErrRecoverStuckJobs")
 								}
 							}
 							if _, err := service.JsonWebTokenService.AutoDeleteExpiredJsonWebTokens(ctx); err != nil {
-								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAutoDeleteExpiredJsonWebTokens")
+								helper.LogError(ctx, err, ctxt, "ErrAutoDeleteExpiredJsonWebTokens")
 							}
 						})); err != nil {
 							helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNewJob")
@@ -243,7 +243,7 @@ func main() {
 						// shopping points, for every period whose last day is over: daily, just after midnight
 						if job, err = scheduler.NewJob(gocron.CronJob("5 0 * * *", false), gocron.NewTask(func() {
 							if err := service.TransactionService.AccumulatePointEarnings(ctx); err != nil {
-								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAccumulatePointEarnings")
+								helper.LogError(ctx, err, ctxt, "ErrAccumulatePointEarnings")
 							}
 						})); err != nil {
 							helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNewJob")
@@ -253,7 +253,7 @@ func main() {
 						// what deleted accounts keep ends once it may (number hash, then messages, then order details)
 						if job, err = scheduler.NewJob(gocron.CronJob("35 1 * * *", false), gocron.NewTask(func() {
 							if _, err := service.AccountDeletionService.CleanUpDeletedAccounts(ctx); err != nil {
-								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCleanUpDeletedAccounts")
+								helper.LogError(ctx, err, ctxt, "ErrCleanUpDeletedAccounts")
 							}
 						})); err != nil {
 							helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNewJob")
@@ -265,7 +265,7 @@ func main() {
 						if service.SimilarProductsSource == models.SimilarProductsSourceEmbedding {
 							if job, err = scheduler.NewJob(gocron.CronJob("* * * * *", false), gocron.NewTask(func() {
 								if _, err := service.ProductEmbeddingService.EmbedProducts(ctx); err != nil {
-									helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrEmbedProducts")
+									helper.LogError(ctx, err, ctxt, "ErrEmbedProducts")
 								}
 							})); err != nil {
 								helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNewJob")
@@ -276,7 +276,7 @@ func main() {
 						// the seller dashboard's statistics: today's and yesterday's, every few minutes
 						if job, err = scheduler.NewJob(gocron.CronJob(helper.Sprintf("*/%d * * * *", models.StatisticRefreshMinutes), false), gocron.NewTask(func() {
 							if err := service.StatisticService.RefreshStatistics(ctx); err != nil {
-								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRefreshStatistics")
+								helper.LogError(ctx, err, ctxt, "ErrRefreshStatistics")
 							}
 						})); err != nil {
 							helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNewJob")
@@ -286,7 +286,7 @@ func main() {
 						// product popularity: the orders of the last 30 days, after the day's completions
 						if job, err = scheduler.NewJob(gocron.CronJob("20 0 * * *", false), gocron.NewTask(func() {
 							if _, err := service.ProductService.RefreshPopularity(ctx); err != nil {
-								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRefreshPopularity")
+								helper.LogError(ctx, err, ctxt, "ErrRefreshPopularity")
 							}
 						})); err != nil {
 							helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNewJob")
@@ -296,7 +296,7 @@ func main() {
 						// "Sering dibeli bersamaan": the pairs of the last 180 days of orders, after the popularity
 						if job, err = scheduler.NewJob(gocron.CronJob("25 0 * * *", false), gocron.NewTask(func() {
 							if _, err := service.ProductService.RefreshProductPairs(ctx); err != nil {
-								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRefreshProductPairs")
+								helper.LogError(ctx, err, ctxt, "ErrRefreshProductPairs")
 							}
 						})); err != nil {
 							helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNewJob")
@@ -307,14 +307,14 @@ func main() {
 						// models.SearchHistoryRetentionMonths)
 						if job, err = scheduler.NewJob(gocron.CronJob("45 1 * * *", false), gocron.NewTask(func() {
 							if _, err := service.ProductService.CleanUpProductViews(ctx); err != nil {
-								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCleanUpProductViews")
+								helper.LogError(ctx, err, ctxt, "ErrCleanUpProductViews")
 							}
 							if _, err := service.SearchService.CleanUpSearchHistories(ctx); err != nil {
-								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCleanUpSearchHistories")
+								helper.LogError(ctx, err, ctxt, "ErrCleanUpSearchHistories")
 							}
 							// and searches that found nothing, not repeated for 90 days (models.SearchMissRetentionDays)
 							if _, err := service.SearchService.CleanUpSearchMisses(ctx); err != nil {
-								helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCleanUpSearchMisses")
+								helper.LogError(ctx, err, ctxt, "ErrCleanUpSearchMisses")
 							}
 						})); err != nil {
 							helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNewJob")
@@ -326,7 +326,7 @@ func main() {
 						if service.SimilarProductsSource == models.SimilarProductsSourceEmbedding {
 							if job, err = scheduler.NewJob(gocron.CronJob("15 2 * * *", false), gocron.NewTask(func() {
 								if err := service.ProductEmbeddingService.RefreshSimilarities(ctx); err != nil {
-									helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRefreshSimilarities")
+									helper.LogError(ctx, err, ctxt, "ErrRefreshSimilarities")
 								}
 							})); err != nil {
 								helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNewJob")
@@ -338,7 +338,7 @@ func main() {
 						if service.JobQueueDriver == models.JobQueueDriverPostgres {
 							if job, err = scheduler.NewJob(gocron.CronJob("50 1 * * *", false), gocron.NewTask(func() {
 								if _, err := service.JobQueueService.CleanUpFailedJobs(ctx); err != nil {
-									helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCleanUpFailedJobs")
+									helper.LogError(ctx, err, ctxt, "ErrCleanUpFailedJobs")
 								}
 							})); err != nil {
 								helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNewJob")
@@ -439,7 +439,7 @@ func main() {
 						return err
 					}
 					if err = service.DeliveryPlanService.AutoUpdateDate(ctx); err != nil {
-						helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAutoUpdateDate")
+						helper.LogError(ctx, err, ctxt, "ErrAutoUpdateDate")
 						return err
 					}
 					duration := time.Since(now)
@@ -464,7 +464,7 @@ func main() {
 					}
 					cleanup, err := service.AccountDeletionService.CleanUpDeletedAccounts(ctx)
 					if err != nil {
-						helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCleanUpDeletedAccounts")
+						helper.LogError(ctx, err, ctxt, "ErrCleanUpDeletedAccounts")
 						return err
 					}
 					helper.Log(ctx, slog.LevelInfo, helper.Sprintf("deleted accounts: %d number hashes, %d notifications, %d messages, %d orders cleared", cleanup.MobilePhoneHashes, cleanup.Notifications, cleanup.Messages, cleanup.Transactions), ctxt, "")
@@ -491,7 +491,7 @@ func main() {
 					if action == "pairs" {
 						count, err := service.ProductService.RefreshProductPairs(ctx)
 						if err != nil {
-							helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRefreshProductPairs")
+							helper.LogError(ctx, err, ctxt, "ErrRefreshProductPairs")
 							return err
 						}
 						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("pairs of %d products refreshed in %s", count, time.Since(now).String()), ctxt, "")
@@ -500,7 +500,7 @@ func main() {
 					if action == "popularity" {
 						count, err := service.ProductService.RefreshPopularity(ctx)
 						if err != nil {
-							helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRefreshPopularity")
+							helper.LogError(ctx, err, ctxt, "ErrRefreshPopularity")
 							return err
 						}
 						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("popularity of %d products refreshed in %s", count, time.Since(now).String()), ctxt, "")
@@ -508,7 +508,7 @@ func main() {
 					}
 					if action == "similar" {
 						if err = service.ProductEmbeddingService.RefreshSimilarities(ctx); err != nil {
-							helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRefreshSimilarities")
+							helper.LogError(ctx, err, ctxt, "ErrRefreshSimilarities")
 							return err
 						}
 						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("similar products refreshed in %s", time.Since(now).String()), ctxt, "")
@@ -517,7 +517,7 @@ func main() {
 					if action == "reembed" {
 						count, err := service.ProductEmbeddingService.ResetProductEmbeddings(ctx)
 						if err != nil {
-							helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrResetProductEmbeddings")
+							helper.LogError(ctx, err, ctxt, "ErrResetProductEmbeddings")
 							return err
 						}
 						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("%d products to embed again", count), ctxt, "")
@@ -527,7 +527,7 @@ func main() {
 					for {
 						embedded, err := service.ProductEmbeddingService.EmbedProducts(ctx)
 						if err != nil {
-							helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrEmbedProducts")
+							helper.LogError(ctx, err, ctxt, "ErrEmbedProducts")
 							return err
 						}
 						if total += embedded; embedded == 0 {
@@ -556,12 +556,12 @@ func main() {
 					}
 					histories, err := service.SearchService.CleanUpSearchHistories(ctx)
 					if err != nil {
-						helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCleanUpSearchHistories")
+						helper.LogError(ctx, err, ctxt, "ErrCleanUpSearchHistories")
 						return err
 					}
 					misses, err := service.SearchService.CleanUpSearchMisses(ctx)
 					if err != nil {
-						helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCleanUpSearchMisses")
+						helper.LogError(ctx, err, ctxt, "ErrCleanUpSearchMisses")
 						return err
 					}
 					helper.Log(ctx, slog.LevelInfo, helper.Sprintf("search cleanup: %d histories, %d misses deleted in %s", histories, misses, time.Since(now).String()), ctxt, "")
@@ -586,7 +586,7 @@ func main() {
 					}
 					n, err := service.PaymentChannelService.SyncPaymentChannels(ctx)
 					if err != nil {
-						helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSyncPaymentChannels")
+						helper.LogError(ctx, err, ctxt, "ErrSyncPaymentChannels")
 						return err
 					}
 					helper.Log(ctx, slog.LevelInfo, helper.Sprintf("%d payment channels synced in %s", n, time.Since(now).String()), ctxt, "")
@@ -619,7 +619,7 @@ func main() {
 					}
 					days, err := service.StatisticService.RebuildStatistics(ctx, from)
 					if err != nil {
-						helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRebuildStatistics")
+						helper.LogError(ctx, err, ctxt, "ErrRebuildStatistics")
 						return err
 					}
 					helper.Log(ctx, slog.LevelInfo, helper.Sprintf("statistics: %d days recomputed", days), ctxt, "")
@@ -655,7 +655,7 @@ func main() {
 					}
 					webhookURL := domain + "/v1/telegram/webhook"
 					if err = service.TelegramClient.SetWebhook(ctx, webhookURL); err != nil {
-						helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSetWebhook")
+						helper.LogError(ctx, err, ctxt, "ErrSetWebhook")
 						return err
 					}
 					helper.Log(ctx, slog.LevelInfo, helper.Sprintf("telegram webhook set to %s", webhookURL), ctxt, "")
@@ -682,14 +682,14 @@ func main() {
 					}
 					if cmd.Args().First() == "accumulate_points" {
 						if err = service.TransactionService.AccumulatePointEarnings(ctx); err != nil {
-							helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAccumulatePointEarnings")
+							helper.LogError(ctx, err, ctxt, "ErrAccumulatePointEarnings")
 							return err
 						}
 						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("shopping points accumulated successfully in %s", time.Since(now).String()), ctxt, "")
 						return nil
 					}
 					if err = service.TransactionService.AutoCompleteTransactions(ctx); err != nil {
-						helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAutoCompleteTransactions")
+						helper.LogError(ctx, err, ctxt, "ErrAutoCompleteTransactions")
 						return err
 					}
 					duration := time.Since(now)

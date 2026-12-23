@@ -113,7 +113,7 @@ func (q *giftRepository) FindGifts(
 	var total int64
 	if err := q.dbRead.QueryRow(ctx, "SELECT COUNT(1) FROM gifts "+condition, params...).Scan(&total); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	if total == 0 {
 		return nil, 0, 0, nil
@@ -139,17 +139,17 @@ func (q *giftRepository) FindGifts(
 		totalDecimal, err := decimal.New(total, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		perPageDecimal, err := decimal.New(request.Limit, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pagesDecimal, err := totalDecimal.Quo(perPageDecimal)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuo")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pages, _, _ = pagesDecimal.Ceil(0).Int64(0)
 		limit = fmt.Sprintf(" LIMIT %d OFFSET %d", request.Limit, request.Page*request.Limit)
@@ -161,7 +161,7 @@ func (q *giftRepository) FindGifts(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	var response []*models.Gift
@@ -169,13 +169,13 @@ func (q *giftRepository) FindGifts(
 		gift, err := scanGift(rows)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		response = append(response, gift)
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrRows")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	return response, total, pages, nil
 }
@@ -192,7 +192,7 @@ func (q *giftRepository) FindGift(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return response, err
+		return response, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -225,7 +225,7 @@ func (q *giftRepository) FindCartGift(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return response, err
+		return response, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -271,7 +271,7 @@ func (q *giftRepository) CreateGift(
 	))
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -321,7 +321,7 @@ func (q *giftRepository) UpdateGift(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return response, err
+		return response, helper.Unexpected(err)
 	}
 	return response, nil
 }

@@ -52,12 +52,10 @@ func NewJobQueueService(
 }
 
 func (q *jobQueueService) Publish(ctx context.Context, request ...models.TopicPayload) error {
-	ctxt := "JobQueueService-Publish"
 	if len(request) == 0 {
 		return nil
 	}
 	if err := q.jobRepository.InsertJobs(ctx, models.NanoTime{Time: time.Now()}, request...); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrInsertJobs")
 		return err
 	}
 	select {
@@ -81,7 +79,7 @@ func (q *jobQueueService) Consume(
 		for stop.Err() == nil {
 			jobs, err := q.jobRepository.ClaimJobs(ctx, models.JobBatchSize, models.NanoTime{Time: time.Now()})
 			if err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrClaimJobs")
+				helper.LogError(ctx, err, ctxt, "ErrClaimJobs")
 				break
 			}
 			for i, job := range jobs {
@@ -114,7 +112,7 @@ func (q *jobQueueService) release(ctx context.Context, jobs []*models.Job) {
 	}
 	if err := q.jobRepository.ReleaseJobs(ctx, jobIDs...); err != nil {
 		// the lock times out after models.JobLockTimeout: they run then
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReleaseJobs")
+		helper.LogError(ctx, err, ctxt, "ErrReleaseJobs")
 	}
 }
 
@@ -138,19 +136,19 @@ func (q *jobQueueService) run(
 	switch {
 	case err == nil:
 		if err = q.jobRepository.DeleteJob(ctx, job.ID); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteJob")
+			helper.LogError(ctx, err, ctxt, "ErrDeleteJob")
 		}
 		helper.Log(ctx, slog.LevelInfo, helper.Sprintf("consumed job %s on topic %s (%s %s) in %s", job.ID, job.Topic, job.Event, job.RecordID, time.Since(start)), ctxt, "")
 	case job.Attempts >= models.JobMaxAttempts:
 		helper.Log(ctx, slog.LevelError, helper.Sprintf("job %s on topic %s (%s %s) failed for good after %d attempts: %s", job.ID, job.Topic, job.Event, job.RecordID, job.Attempts, err), ctxt, "ErrHandle")
 		if err := q.jobRepository.FailJob(ctx, job.ID, now, err.Error()); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFailJob")
+			helper.LogError(ctx, err, ctxt, "ErrFailJob")
 		}
 	default:
 		helper.Log(ctx, slog.LevelError, helper.Sprintf("job %s on topic %s (%s %s) attempt %d failed: %s", job.ID, job.Topic, job.Event, job.RecordID, job.Attempts, err), ctxt, "ErrHandle")
 		runAt := models.NanoTime{Time: now.Add(models.JobRetryDelay(job.Attempts))}
 		if err := q.jobRepository.RetryJob(ctx, job.ID, runAt, err.Error()); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRetryJob")
+			helper.LogError(ctx, err, ctxt, "ErrRetryJob")
 		}
 	}
 }
@@ -165,7 +163,6 @@ func (q *jobQueueService) RecoverStuckJobs(ctx context.Context) (int64, error) {
 		models.JobMaxAttempts,
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUnlockStuckJobs")
 		return 0, err
 	}
 	if n > 0 {
@@ -175,13 +172,11 @@ func (q *jobQueueService) RecoverStuckJobs(ctx context.Context) (int64, error) {
 }
 
 func (q *jobQueueService) CleanUpFailedJobs(ctx context.Context) (int64, error) {
-	ctxt := "JobQueueService-CleanUpFailedJobs"
 	n, err := q.jobRepository.DeleteFailedJobsBefore(
 		ctx,
 		models.NanoTime{Time: time.Now().AddDate(0, 0, -models.JobFailedRetentionDays)},
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteFailedJobsBefore")
 		return 0, err
 	}
 	return n, nil

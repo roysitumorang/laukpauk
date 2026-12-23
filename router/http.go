@@ -69,11 +69,11 @@ func (q *Service) HTTPServerMain(stop context.Context, logger *slog.Logger, shut
 		MsgPackEncoder: msgpack.Marshal,
 		MsgPackDecoder: msgpack.Unmarshal,
 		ErrorHandler: func(ctx fiber.Ctx, err error) error {
-			statusCode := fiber.StatusInternalServerError
 			if e, ok := errors.AsType[*fiber.Error](err); ok {
-				statusCode = e.Code
+				return helper.NewResponse(e.Code).SetMessage(e.Message).JSON(ctx)
 			}
-			return helper.NewResponse(statusCode).SetMessage(err.Error()).JSON(ctx)
+			helper.LogError(ctx, err, ctxt, "ErrHandler")
+			return helper.NewResponse(fiber.StatusInternalServerError).SetMessage(helper.UnexpectedErrorMessage).JSON(ctx)
 		},
 		TrustProxy: true,
 		TrustProxyConfig: fiber.TrustProxyConfig{

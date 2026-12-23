@@ -51,10 +51,8 @@ func (q *jsonWebTokenService) FindJsonWebTokens(
 	ctx context.Context,
 	request *models.JsonWebTokenFilter,
 ) ([]*models.JsonWebToken, *models.Pagination, error) {
-	ctxt := "JsonWebTokenService-FindJsonWebTokens"
 	jsonWebTokens, total, pages, err := q.jsonWebTokenRepository.FindJsonWebTokens(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindJsonWebTokens")
 		return nil, nil, err
 	}
 	n := len(jsonWebTokens)
@@ -71,7 +69,6 @@ func (q *jsonWebTokenService) FindJsonWebTokens(
 		request.UrlValues,
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewPagination")
 		return nil, nil, err
 	}
 	return rows, pagination, nil
@@ -81,12 +78,7 @@ func (q *jsonWebTokenService) FindJsonWebToken(
 	ctx context.Context,
 	request *models.JsonWebTokenFilter,
 ) (*models.JsonWebToken, error) {
-	ctxt := "JsonWebTokenService-FindJsonWebToken"
-	response, err := q.jsonWebTokenRepository.FindJsonWebToken(ctx, request)
-	if err != nil && !errors.Is(err, models.ErrJsonWebTokenNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindJsonWebToken")
-	}
-	return response, err
+	return q.jsonWebTokenRepository.FindJsonWebToken(ctx, request)
 }
 
 func (q *jsonWebTokenService) CreateJsonWebToken(
@@ -94,12 +86,7 @@ func (q *jsonWebTokenService) CreateJsonWebToken(
 	tx pgx.Tx,
 	request *models.JsonWebToken,
 ) (*models.JsonWebToken, error) {
-	ctxt := "JsonWebTokenService-CreateJsonWebToken"
-	response, err := q.jsonWebTokenRepository.CreateJsonWebToken(ctx, tx, request)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateJsonWebToken")
-	}
-	return response, err
+	return q.jsonWebTokenRepository.CreateJsonWebToken(ctx, tx, request)
 }
 
 func (q *jsonWebTokenService) DeleteJsonWebToken(
@@ -107,12 +94,7 @@ func (q *jsonWebTokenService) DeleteJsonWebToken(
 	tx pgx.Tx,
 	request *models.JsonWebTokenFilter,
 ) (int64, error) {
-	ctxt := "JsonWebTokenService-DeleteJsonWebToken"
-	response, err := q.jsonWebTokenRepository.DeleteJsonWebToken(ctx, tx, request)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteJsonWebToken")
-	}
-	return response, err
+	return q.jsonWebTokenRepository.DeleteJsonWebToken(ctx, tx, request)
 }
 
 func (q *jsonWebTokenService) AutoDeleteExpiredJsonWebTokens(
@@ -121,7 +103,6 @@ func (q *jsonWebTokenService) AutoDeleteExpiredJsonWebTokens(
 	ctxt := "JsonWebTokenService-AutoDeleteExpiredJsonWebTokens"
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
 		return 0, err
 	}
 	defer func(ctx context.Context) {
@@ -139,12 +120,11 @@ func (q *jsonWebTokenService) AutoDeleteExpiredJsonWebTokens(
 			WithExpired(new(true)),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteJsonWebToken")
 		return 0, err
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
-		return 0, err
+		return 0, helper.Unexpected(err)
 	}
 	return response, nil
 }

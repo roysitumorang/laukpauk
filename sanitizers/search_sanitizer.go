@@ -3,7 +3,6 @@ package sanitizers
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"net/url"
 	"strconv"
 	"strings"
@@ -15,11 +14,9 @@ import (
 )
 
 func FindSearchSynonyms(ctx context.Context, c fiber.Ctx) (*models.SearchSynonymFilter, error) {
-	ctxt := "SearchSanitizer-FindSearchSynonyms"
 	response := models.NewSearchSynonymFilter()
 	originalURL, err := url.ParseRequestURI(c.OriginalURL())
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParseRequestURI")
 		return response, err
 	}
 	urlValues := originalURL.Query()
@@ -35,7 +32,6 @@ func FindSearchSynonyms(ctx context.Context, c fiber.Ctx) (*models.SearchSynonym
 	response.WithSortings(sortings...)
 	limit, page, err := searchPage(c, urlValues)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSearchPage")
 		return nil, err
 	}
 	response.WithLimit(limit).
@@ -45,11 +41,9 @@ func FindSearchSynonyms(ctx context.Context, c fiber.Ctx) (*models.SearchSynonym
 }
 
 func FindSearchMisses(ctx context.Context, c fiber.Ctx) (*models.SearchMissFilter, error) {
-	ctxt := "SearchSanitizer-FindSearchMisses"
 	response := models.NewSearchMissFilter()
 	originalURL, err := url.ParseRequestURI(c.OriginalURL())
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParseRequestURI")
 		return response, err
 	}
 	urlValues := originalURL.Query()
@@ -65,7 +59,6 @@ func FindSearchMisses(ctx context.Context, c fiber.Ctx) (*models.SearchMissFilte
 	response.WithSortings(sortings...)
 	limit, page, err := searchPage(c, urlValues)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSearchPage")
 		return nil, err
 	}
 	response.WithLimit(limit).
@@ -75,19 +68,15 @@ func FindSearchMisses(ctx context.Context, c fiber.Ctx) (*models.SearchMissFilte
 }
 
 func ValidateSearchSynonym(ctx context.Context, c fiber.Ctx) (*models.SearchSynonym, int, error) {
-	ctxt := "SearchSanitizer-ValidateSearchSynonym"
 	var response models.SearchSynonym
 	err := c.Bind().Body(&response)
 	if fiberErr, ok := errors.AsType[*fiber.Error](err); ok {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBody")
 		return &response, fiberErr.Code, err
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBody")
 		return &response, fiber.StatusBadRequest, err
 	}
 	if err = (&response).Validate(); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
 		return &response, fiber.StatusBadRequest, err
 	}
 	return &response, fiber.StatusOK, nil

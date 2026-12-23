@@ -173,7 +173,7 @@ func (q *TelegramClient) call(ctx context.Context, method string, request, resul
 	payload, err := json.Marshal(request)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrMarshal")
-		return err
+		return helper.Unexpected(err)
 	}
 	req := fasthttp.AcquireRequest()
 	resp := fasthttp.AcquireResponse()
@@ -188,7 +188,7 @@ func (q *TelegramClient) call(ctx context.Context, method string, request, resul
 	if err = q.client.Do(req, resp); err != nil {
 		// the URL holds the token: not logged
 		helper.Log(ctx, slog.LevelError, "telegram: "+method+": request failed", ctxt, "ErrDo")
-		return fmt.Errorf("telegram: %s: request failed", method)
+		return helper.Unexpected(fmt.Errorf("telegram: %s: request failed", method))
 	}
 	var response telegramResponse
 	if err = json.Unmarshal(resp.Body(), &response); err != nil {

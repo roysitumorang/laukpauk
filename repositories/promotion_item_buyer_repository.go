@@ -74,20 +74,20 @@ func (q *promotionItemBuyerRepository) FindBoughtPromotionItemIDs(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var promotionItemID uuid.UUID
 		if err = rows.Scan(&promotionItemID); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
+			return nil, helper.Unexpected(err)
 		}
 		response[promotionItemID] = struct{}{}
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -114,7 +114,7 @@ func (q *promotionItemBuyerRepository) CreatePromotionItemBuyer(
 			return models.ErrPromotionItemAlreadyBought
 		}
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return err
+		return helper.Unexpected(err)
 	}
 	return nil
 }
@@ -134,7 +134,7 @@ func (q *promotionItemBuyerRepository) DeletePromotionItemBuyers(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	var response []*models.PromotionItemBuyer
@@ -142,13 +142,13 @@ func (q *promotionItemBuyerRepository) DeletePromotionItemBuyers(
 		var row models.PromotionItemBuyer
 		if err = rows.Scan(&row.ID, &row.PromotionItemID, &row.UserID, &row.TransactionID, &row.Quantity, &row.CreatedAt); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
+			return nil, helper.Unexpected(err)
 		}
 		response = append(response, &row)
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }

@@ -179,7 +179,7 @@ func (q *promotionItemRepository) FindPromotionItems(
 	var total int64
 	if err := q.dbRead.QueryRow(ctx, sb.String(), params...).Scan(&total); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	if total == 0 {
 		return nil, 0, 0, nil
@@ -205,17 +205,17 @@ func (q *promotionItemRepository) FindPromotionItems(
 		totalDecimal, err := decimal.New(total, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		perPageDecimal, err := decimal.New(request.Limit, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pagesDecimal, err := totalDecimal.Quo(perPageDecimal)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuo")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pages, _, _ = pagesDecimal.Ceil(0).Int64(0)
 		offset = request.Page * request.Limit
@@ -228,7 +228,7 @@ func (q *promotionItemRepository) FindPromotionItems(
 	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	var response []*models.PromotionItem
@@ -236,7 +236,7 @@ func (q *promotionItemRepository) FindPromotionItems(
 		var item models.PromotionItem
 		if err = scanPromotionItem(rows, &item); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		offset++
 		item.RowNo = offset
@@ -244,7 +244,7 @@ func (q *promotionItemRepository) FindPromotionItems(
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	return response, total, pages, nil
 }
@@ -270,7 +270,7 @@ func (q *promotionItemRepository) FindPromotionItem(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return &response, err
+		return &response, helper.Unexpected(err)
 	}
 	return &response, nil
 }
@@ -293,7 +293,7 @@ func (q *promotionItemRepository) LockPromotionItems(
 	rows, err := tx.Query(ctx, sb.String(), params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	var response []*models.PromotionItem
@@ -301,13 +301,13 @@ func (q *promotionItemRepository) LockPromotionItems(
 		var item models.PromotionItem
 		if err = scanPromotionItem(rows, &item); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
+			return nil, helper.Unexpected(err)
 		}
 		response = append(response, &item)
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -395,6 +395,7 @@ func (q *promotionItemRepository) CreatePromotionItem(
 		if err = promotionItemError(err); !errors.Is(err, models.ErrPromotionItemOverlap) &&
 			!errors.Is(err, models.ErrPromotionItemDiscountTooHigh) {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			err = helper.Unexpected(err)
 		}
 		return nil, err
 	}
@@ -483,6 +484,7 @@ func (q *promotionItemRepository) UpdatePromotionItem(
 		if err = promotionItemError(err); !errors.Is(err, models.ErrPromotionItemOverlap) &&
 			!errors.Is(err, models.ErrPromotionItemDiscountTooHigh) {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			err = helper.Unexpected(err)
 		}
 		return &response, err
 	}
@@ -509,7 +511,7 @@ func (q *promotionItemRepository) AddSoldQuantity(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return err
+		return helper.Unexpected(err)
 	}
 	if tag.RowsAffected() == 0 {
 		return models.ErrPromotionItemSoldOut
@@ -531,7 +533,7 @@ func (q *promotionItemRepository) ReplaceProductPhoto(
 		oldProductPhoto,
 	); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return err
+		return helper.Unexpected(err)
 	}
 	return nil
 }

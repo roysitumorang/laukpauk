@@ -76,7 +76,7 @@ func (q *telegramService) HandleUpdate(ctx context.Context, update *externals.Te
 	if errors.Is(err, repositories.ErrTelegramChatNotFound) {
 		if err = q.storage.SetWithContext(ctx, q.pendingKey(chatID), []byte(code), helper.GetWhatsappCodeAge()); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSet")
-			return err
+			return helper.Unexpected(err)
 		}
 		if err = q.telegramClient.AskContact(ctx, chatID, models.TelegramReplyShareContact, models.TelegramShareContactButton); err != nil {
 			helper.Log(ctx, slog.LevelWarn, err.Error(), ctxt, "ErrAskContact")
@@ -84,7 +84,6 @@ func (q *telegramService) HandleUpdate(ctx context.Context, update *externals.Te
 		return nil
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindMobilePhone")
 		return err
 	}
 	return q.confirm(ctx, chatID, mobilePhone, code)
@@ -100,13 +99,12 @@ func (q *telegramService) handleContact(ctx context.Context, chatID, fromID int6
 		return nil
 	}
 	if err := q.telegramChatRepository.SaveTelegramChat(ctx, chatID, mobilePhone, models.NanoTime{Time: time.Now()}); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSaveTelegramChat")
 		return err
 	}
 	code, err := q.storage.GetWithContext(ctx, q.pendingKey(chatID))
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrGet")
-		return err
+		return helper.Unexpected(err)
 	}
 	if len(code) == 0 {
 		q.reply(ctx, chatID, models.TelegramReplyNumberSaved)
@@ -123,7 +121,6 @@ func (q *telegramService) confirm(ctx context.Context, chatID int64, mobilePhone
 	ctxt := "TelegramService-confirm"
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
 		return err
 	}
 	defer func(ctx context.Context) {
@@ -133,12 +130,11 @@ func (q *telegramService) confirm(ctx context.Context, chatID int64, mobilePhone
 	}(ctx)
 	confirmed, err := q.userService.ConfirmOtp(ctx, tx, mobilePhone, code, time.Now().In(time.Local))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrConfirmOtp")
 		return err
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
-		return err
+		return helper.Unexpected(err)
 	}
 	q.userService.PublishCodeConfirmed(ctx, confirmed)
 	if len(confirmed) > 0 {

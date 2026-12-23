@@ -228,7 +228,7 @@ func (q *WhatsappClient) send(ctx context.Context, message *WhatsappMessage) (*W
 	payload, err := json.Marshal(message)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrMarshal")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	req := fasthttp.AcquireRequest()
 	resp := fasthttp.AcquireResponse()
@@ -243,14 +243,14 @@ func (q *WhatsappClient) send(ctx context.Context, message *WhatsappMessage) (*W
 	req.SetBodyRaw(payload)
 	if err = q.client.Do(req, resp); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDo")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	statusCode := resp.StatusCode()
 	body := resp.Body()
 	var response WhatsappResponse
 	if err = json.Unmarshal(body, &response); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUnmarshal")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	if statusCode < fiber.StatusOK || statusCode >= fiber.StatusMultipleChoices {
 		if response.Error == nil {

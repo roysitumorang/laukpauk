@@ -3,7 +3,6 @@ package sanitizers
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"net/url"
 	"strconv"
 	"strings"
@@ -15,11 +14,9 @@ import (
 )
 
 func FindDeliveryPlans(ctx context.Context, c fiber.Ctx) (*models.DeliveryPlanFilter, error) {
-	ctxt := "DeliveryPlanSanitizer-FindDeliveryPlans"
 	response := models.NewDeliveryPlanFilter()
 	originalURL, err := url.ParseRequestURI(c.OriginalURL())
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParseRequestURI")
 		return response, err
 	}
 	urlValues := originalURL.Query()
@@ -57,7 +54,6 @@ func FindDeliveryPlans(ctx context.Context, c fiber.Ctx) (*models.DeliveryPlanFi
 	}
 	limit, err := models.ParseLimit(c.Query("limit"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParseLimit")
 		return nil, err
 	}
 	urlValues.Set("limit", strconv.FormatInt(limit, 10))
@@ -70,15 +66,12 @@ func FindDeliveryPlans(ctx context.Context, c fiber.Ctx) (*models.DeliveryPlanFi
 }
 
 func ValidateDeliveryPlan(ctx context.Context, c fiber.Ctx) (*models.DeliveryPlan, int, error) {
-	ctxt := "DeliveryPlanSanitizer-ValidateDeliveryPlan"
 	var response models.DeliveryPlan
 	err := c.Bind().Body(&response)
 	if fiberErr, ok := errors.AsType[*fiber.Error](err); ok {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBody")
 		return &response, fiberErr.Code, err
 	}
 	if err = (&response).Validate(); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
 		return &response, fiber.StatusBadRequest, err
 	}
 	return &response, fiber.StatusOK, nil

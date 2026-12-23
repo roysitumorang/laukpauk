@@ -71,20 +71,20 @@ func (q *voucherExcludedProductRepository) FindExcludedProductIDs(
 	rows, err := q.dbRead.Query(ctx, query, params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var voucherID, productID uuid.UUID
 		if err = rows.Scan(&voucherID, &productID); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
+			return nil, helper.Unexpected(err)
 		}
 		response[voucherID] = append(response[voucherID], productID)
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrRows")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -109,7 +109,7 @@ func (q *voucherExcludedProductRepository) ReplaceExcludedProducts(
 		productIDs,
 	); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return err
+		return helper.Unexpected(err)
 	}
 	if len(productIDs) == 0 {
 		return nil
@@ -125,7 +125,7 @@ func (q *voucherExcludedProductRepository) ReplaceExcludedProducts(
 		now,
 	); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return err
+		return helper.Unexpected(err)
 	}
 	return nil
 }

@@ -2,11 +2,8 @@ package services
 
 import (
 	"context"
-	"errors"
-	"log/slog"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/roysitumorang/laukpauk/helper"
 	"github.com/roysitumorang/laukpauk/models"
 	"github.com/roysitumorang/laukpauk/repositories"
 )
@@ -59,10 +56,8 @@ func (q *recipeService) FindRecipes(
 	ctx context.Context,
 	request *models.RecipeFilter,
 ) ([]*models.Recipe, *models.Pagination, error) {
-	ctxt := "RecipeService-FindRecipes"
 	recipes, total, pages, err := q.recipeRepository.FindRecipes(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindRecipes")
 		return nil, nil, err
 	}
 	n := len(recipes)
@@ -79,7 +74,6 @@ func (q *recipeService) FindRecipes(
 		request.UrlValues,
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewPagination")
 		return nil, nil, err
 	}
 	return rows, pagination, nil
@@ -89,12 +83,7 @@ func (q *recipeService) FindRecipe(
 	ctx context.Context,
 	request *models.RecipeFilter,
 ) (*models.Recipe, error) {
-	ctxt := "RecipeService-FindRecipe"
-	response, err := q.recipeRepository.FindRecipe(ctx, request)
-	if err != nil && !errors.Is(err, models.ErrRecipeNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindRecipe")
-	}
-	return response, err
+	return q.recipeRepository.FindRecipe(ctx, request)
 }
 
 func (q *recipeService) CreateRecipe(
@@ -102,12 +91,7 @@ func (q *recipeService) CreateRecipe(
 	tx pgx.Tx,
 	request *models.Recipe,
 ) (*models.Recipe, error) {
-	ctxt := "RecipeService-CreateRecipe"
-	response, err := q.recipeRepository.CreateRecipe(ctx, tx, request)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateRecipe")
-	}
-	return response, err
+	return q.recipeRepository.CreateRecipe(ctx, tx, request)
 }
 
 func (q *recipeService) UpdateRecipe(
@@ -115,12 +99,7 @@ func (q *recipeService) UpdateRecipe(
 	tx pgx.Tx,
 	request *models.Recipe,
 ) (*models.Recipe, error) {
-	ctxt := "RecipeService-UpdateRecipe"
-	response, err := q.recipeRepository.UpdateRecipe(ctx, tx, request)
-	if err != nil && !errors.Is(err, models.ErrRecipeNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateRecipe")
-	}
-	return response, err
+	return q.recipeRepository.UpdateRecipe(ctx, tx, request)
 }
 
 func (q *recipeService) SaveRecipe(
@@ -128,12 +107,7 @@ func (q *recipeService) SaveRecipe(
 	tx pgx.Tx,
 	request *models.Recipe,
 ) (*models.Recipe, error) {
-	ctxt := "RecipeService-SaveRecipe"
-	response, err := q.recipeRepository.SaveRecipe(ctx, tx, request)
-	if err != nil && !errors.Is(err, models.ErrRecipeNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSaveRecipe")
-	}
-	return response, err
+	return q.recipeRepository.SaveRecipe(ctx, tx, request)
 }
 
 func (q *recipeService) ReplacePhoto(
@@ -142,10 +116,5 @@ func (q *recipeService) ReplacePhoto(
 	oldPhoto,
 	newPhoto string,
 ) error {
-	ctxt := "RecipeService-ReplacePhoto"
-	err := q.recipeRepository.ReplacePhoto(ctx, tx, oldPhoto, newPhoto)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplacePhoto")
-	}
-	return err
+	return q.recipeRepository.ReplacePhoto(ctx, tx, oldPhoto, newPhoto)
 }

@@ -67,9 +67,9 @@ func (q *cartController) V1BuyerIndex(c fiber.Ctx) (err error) {
 			WithUserIDs(currentUser.ID),
 	)
 	if err != nil && !errors.Is(err, models.ErrCartNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindCart")
+		helper.LogError(ctx, err, ctxt, "ErrFindCart")
 		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if errors.Is(err, models.ErrCartNotFound) {
@@ -105,9 +105,9 @@ func (q *cartController) V1BuyerSave(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	request, statusCode, err := sanitizers.ValidateCart(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateCart")
+		helper.LogError(ctx, err, ctxt, "ErrValidateCart")
 		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	productVariantIDs := make([]uuid.UUID, len(request.Items))
@@ -121,9 +121,9 @@ func (q *cartController) V1BuyerSave(c fiber.Ctx) (err error) {
 			WithProductVariantIDs(productVariantIDs...),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProductVariants")
+		helper.LogError(ctx, err, ctxt, "ErrFindProductVariants")
 		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	mapProductVariantIDs := make(map[uuid.UUID]*models.ProductVariant, len(productVariants))
@@ -169,9 +169,9 @@ func (q *cartController) V1BuyerSave(c fiber.Ctx) (err error) {
 	request.UpdatedAt = models.NanoTime{Time: now}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -184,15 +184,15 @@ func (q *cartController) V1BuyerSave(c fiber.Ctx) (err error) {
 	}(ctx)
 	response, err := q.cartService.SaveCart(ctx, tx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSaveCart")
+		helper.LogError(ctx, err, ctxt, "ErrSaveCart")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	response.SkippedProductVariantIDs = skippedProductVariantIDs

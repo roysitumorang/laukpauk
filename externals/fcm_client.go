@@ -110,7 +110,7 @@ func (q *FcmClient) Send(ctx context.Context, fid, title, body, image string, da
 	bearerToken, err := q.CreateOauth2Token(ctx)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateOauth2Token")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	sb := pools.BuilderPool.Get()
 	defer func() {
@@ -122,7 +122,7 @@ func (q *FcmClient) Send(ctx context.Context, fid, title, body, image string, da
 	requestBody, err := json.Marshal(newFcmRequest(fid, title, body, image, data))
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrMarshal")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	req := fasthttp.AcquireRequest()
 	resp := fasthttp.AcquireResponse()
@@ -137,12 +137,12 @@ func (q *FcmClient) Send(ctx context.Context, fid, title, body, image string, da
 	req.SetBodyRaw(requestBody)
 	if err = q.client.Do(req, resp); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDo")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	var response FcmResponse
 	if err = json.Unmarshal(resp.Body(), &response); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUnmarshal")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return &response.Name, nil
 }
@@ -152,7 +152,7 @@ func (q *FcmClient) CheckStaleToken(ctx context.Context, token string) (bool, er
 	bearerToken, err := q.CreateOauth2Token(ctx)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateOauth2Token")
-		return false, err
+		return false, helper.Unexpected(err)
 	}
 	sb := pools.BuilderPool.Get()
 	defer func() {
@@ -167,7 +167,7 @@ func (q *FcmClient) CheckStaleToken(ctx context.Context, token string) (bool, er
 	})
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrMarshal")
-		return false, err
+		return false, helper.Unexpected(err)
 	}
 	req := fasthttp.AcquireRequest()
 	resp := fasthttp.AcquireResponse()
@@ -182,7 +182,7 @@ func (q *FcmClient) CheckStaleToken(ctx context.Context, token string) (bool, er
 	req.SetBodyRaw(requestBody)
 	if err = q.client.Do(req, resp); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDo")
-		return false, err
+		return false, helper.Unexpected(err)
 	}
 	return resp.StatusCode() == fasthttp.StatusNotFound, nil
 }
@@ -192,12 +192,12 @@ func (q *FcmClient) CreateOauth2Token(ctx context.Context) (*FcmTokenResponse, e
 	jsonBytes, err := base64.StdEncoding.DecodeString(q.credentials)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDecodeString")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	var sa FcmConsumerAccount
 	if err = json.Unmarshal(jsonBytes, &sa); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUnmarshal")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	block, _ := pem.Decode(helper.String2ByteSlice(sa.PrivateKey))
 	if block == nil {
@@ -207,7 +207,7 @@ func (q *FcmClient) CreateOauth2Token(ctx context.Context) (*FcmTokenResponse, e
 	parsedKey, err := x509.ParsePKCS8PrivateKey(block.Bytes)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParsePKCS8PrivateKey")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	privateKey, ok := parsedKey.(*rsa.PrivateKey)
 	if !ok {
@@ -225,7 +225,7 @@ func (q *FcmClient) CreateOauth2Token(ctx context.Context) (*FcmTokenResponse, e
 	signedJWT, err := token.SignedString(privateKey)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSignedString")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	data := url.Values{}
 	data.Set("grant_type", "urn:ietf:params:oauth:grant-type:jwt-bearer")
@@ -242,7 +242,7 @@ func (q *FcmClient) CreateOauth2Token(ctx context.Context) (*FcmTokenResponse, e
 	req.SetBodyRaw(helper.String2ByteSlice(data.Encode()))
 	if err = q.client.Do(req, resp); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDo")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	respBody := resp.Body()
 	if resp.StatusCode() != fasthttp.StatusOK {
@@ -251,7 +251,7 @@ func (q *FcmClient) CreateOauth2Token(ctx context.Context) (*FcmTokenResponse, e
 	var tokenResp FcmTokenResponse
 	if err = json.Unmarshal(respBody, &tokenResp); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUnmarshal")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return &tokenResp, nil
 }

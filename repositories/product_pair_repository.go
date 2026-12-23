@@ -54,7 +54,7 @@ func (q *productPairRepository) ReplaceProductPairs(
 	ctxt := "ProductPairRepository-ReplaceProductPairs"
 	if _, err := tx.Exec(ctx, "DELETE FROM product_pairs"); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return err
+		return helper.Unexpected(err)
 	}
 	var rows []*models.ProductPair
 	for _, productPairs := range pairs {
@@ -75,7 +75,7 @@ func (q *productPairRepository) ReplaceProductPairs(
 		}
 		if _, err := tx.Exec(ctx, sb.String(), params...); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-			return err
+			return helper.Unexpected(err)
 		}
 	}
 	return nil
@@ -99,7 +99,7 @@ func (q *productPairRepository) FindProductPairs(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	var response []*models.ProductPair
@@ -107,13 +107,13 @@ func (q *productPairRepository) FindProductPairs(
 		var pair models.ProductPair
 		if err = rows.Scan(&pair.ProductID, &pair.PairedProductID, &pair.Rank, &pair.Orders, &pair.Score); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
+			return nil, helper.Unexpected(err)
 		}
 		response = append(response, &pair)
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }

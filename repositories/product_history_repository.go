@@ -99,7 +99,7 @@ func (q *productHistoryRepository) RecordProductView(
 		viewedAt,
 	); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return err
+		return helper.Unexpected(err)
 	}
 	return nil
 }
@@ -141,7 +141,7 @@ func (q *productHistoryRepository) RecordProductPurchases(
 		, last_purchased_at = GREATEST(product_purchases.last_purchased_at, EXCLUDED.last_purchased_at)`)
 	if _, err := tx.Exec(ctx, sb.String(), params...); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return err
+		return helper.Unexpected(err)
 	}
 	return nil
 }
@@ -184,7 +184,7 @@ func (q *productHistoryRepository) findProductIDs(
 	rows, err := q.dbRead.Query(ctx, query, userID, limit)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	var response []uuid.UUID
@@ -192,13 +192,13 @@ func (q *productHistoryRepository) findProductIDs(
 		var productID uuid.UUID
 		if err = rows.Scan(&productID); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
+			return nil, helper.Unexpected(err)
 		}
 		response = append(response, productID)
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -238,7 +238,7 @@ func (q *productHistoryRepository) exec(ctx context.Context, tx pgx.Tx, ctxt, qu
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return 0, err
+		return 0, helper.Unexpected(err)
 	}
 	return rowsAffected, nil
 }

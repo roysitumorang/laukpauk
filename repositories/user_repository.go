@@ -146,7 +146,7 @@ func (q *userRepository) FindUsers(
 	err := q.dbRead.QueryRow(ctx, query, params...).Scan(&total)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	if total == 0 {
 		return nil, 0, 0, nil
@@ -177,17 +177,17 @@ func (q *userRepository) FindUsers(
 		totalDecimal, err := decimal.New(total, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		perPageDecimal, err := decimal.New(request.Limit, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pagesDecimal, err := totalDecimal.Quo(perPageDecimal)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuo")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pages, _, _ = pagesDecimal.Ceil(0).Int64(0)
 		offset = request.Page * request.Limit
@@ -245,7 +245,7 @@ func (q *userRepository) FindUsers(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	var response []*models.User
@@ -290,7 +290,7 @@ func (q *userRepository) FindUsers(
 			&user.DeactivationReason,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		offset++
 		user.RowNo = offset
@@ -298,7 +298,7 @@ func (q *userRepository) FindUsers(
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	return response, total, pages, nil
 }
@@ -402,7 +402,7 @@ func (q *userRepository) FindUser(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return &response, err
+		return &response, helper.Unexpected(err)
 	}
 	return &response, nil
 }
@@ -666,6 +666,7 @@ func (q *userRepository) CreateUser(
 			}
 		} else {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			err = helper.Unexpected(err)
 		}
 		return nil, err
 	}
@@ -1038,6 +1039,7 @@ func (q *userRepository) UpdateUser(
 			}
 		} else {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			err = helper.Unexpected(err)
 		}
 		return response, err
 	}
@@ -1172,7 +1174,7 @@ func (q *userRepository) AddUserBalances(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return response, err
+		return response, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -1192,7 +1194,7 @@ func (q *userRepository) AddUnreadNotifications(
 	tag, err := tx.Exec(ctx, "UPDATE users SET unread_notifications = unread_notifications + $1 WHERE id = $2", n, userID)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return err
+		return helper.Unexpected(err)
 	}
 	if tag.RowsAffected() == 0 {
 		return models.ErrUserNotFound
@@ -1223,6 +1225,7 @@ func (q *userRepository) ReplacePhoto(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+		err = helper.Unexpected(err)
 	}
 	return err
 }
@@ -1322,7 +1325,7 @@ func (q *userRepository) AddFailedAttempts(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return &response, err
+		return &response, helper.Unexpected(err)
 	}
 	return &response, nil
 }
@@ -1431,7 +1434,7 @@ func (q *userRepository) SaveSignIn(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return &response, err
+		return &response, helper.Unexpected(err)
 	}
 	return &response, nil
 }
@@ -1528,7 +1531,7 @@ func (q *userRepository) LockUser(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return &response, err
+		return &response, helper.Unexpected(err)
 	}
 	return &response, nil
 }
@@ -1564,7 +1567,7 @@ func (q *userRepository) ConfirmOtp(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	var response []string
@@ -1572,13 +1575,13 @@ func (q *userRepository) ConfirmOtp(
 		var otpChallenge string
 		if err = rows.Scan(&otpChallenge); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
+			return nil, helper.Unexpected(err)
 		}
 		response = append(response, otpChallenge)
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -1632,7 +1635,7 @@ func (q *userRepository) AnonymizeUser(
 		blockedPermanently,
 	); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return err
+		return helper.Unexpected(err)
 	}
 	return nil
 }
@@ -1657,7 +1660,7 @@ func (q *userRepository) DeletedMobilePhoneExists(
 		since,
 	).Scan(&exists); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return false, err
+		return false, helper.Unexpected(err)
 	}
 	return exists, nil
 }
@@ -1667,7 +1670,7 @@ func (q *userRepository) FindDeletedUserIDs(ctx context.Context, before models.N
 	rows, err := q.dbRead.Query(ctx, `SELECT id FROM users WHERE status = $1 AND deactivated_at < $2`, models.UserStatusDeleted, before)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	var response []uuid.UUID
@@ -1675,13 +1678,13 @@ func (q *userRepository) FindDeletedUserIDs(ctx context.Context, before models.N
 		var id uuid.UUID
 		if err = rows.Scan(&id); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
+			return nil, helper.Unexpected(err)
 		}
 		response = append(response, id)
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrRows")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -1700,7 +1703,7 @@ func (q *userRepository) ClearDeletedMobilePhoneHashes(ctx context.Context, befo
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return 0, err
+		return 0, helper.Unexpected(err)
 	}
 	return result.RowsAffected(), nil
 }
@@ -1724,7 +1727,7 @@ func (q *userRepository) CountBuyersCreated(
 		end,
 	).Scan(&response); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return 0, err
+		return 0, helper.Unexpected(err)
 	}
 	return response, nil
 }

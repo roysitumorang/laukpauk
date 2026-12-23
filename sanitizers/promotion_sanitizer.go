@@ -3,7 +3,6 @@ package sanitizers
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"net/url"
 	"strconv"
 	"strings"
@@ -15,11 +14,9 @@ import (
 )
 
 func FindPromotions(ctx context.Context, c fiber.Ctx) (*models.PromotionFilter, error) {
-	ctxt := "PromotionSanitizer-FindPromotions"
 	response := models.NewPromotionFilter()
 	originalURL, err := url.ParseRequestURI(c.OriginalURL())
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParseRequestURI")
 		return nil, err
 	}
 	urlValues := originalURL.Query()
@@ -65,7 +62,6 @@ func FindPromotions(ctx context.Context, c fiber.Ctx) (*models.PromotionFilter, 
 	}
 	limit, err := models.ParseLimit(c.Query("limit"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParseLimit")
 		return nil, err
 	}
 	urlValues.Set("limit", strconv.FormatInt(limit, 10))
@@ -88,18 +84,15 @@ func ValidatePromotion(
 	int,
 	error,
 ) {
-	ctxt := "PromotionSanitizer-ValidatePromotion"
 	var response models.Promotion
 	err := c.Bind().Body(&response)
 	if fiberErr, ok := errors.AsType[*fiber.Error](err); ok {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBody")
 		return &response, fiberErr.Code, err
 	}
 	if promotionType != nil {
 		response.PromotionType = *promotionType
 	}
 	if err = (&response).Validate(); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
 		return &response, fiber.StatusUnprocessableEntity, err
 	}
 	return &response, fiber.StatusOK, nil
@@ -115,11 +108,9 @@ func ValidatePromotionItem(
 	int,
 	error,
 ) {
-	ctxt := "PromotionSanitizer-ValidatePromotionItem"
 	var body models.PromotionItem
 	err := c.Bind().Body(&body)
 	if fiberErr, ok := errors.AsType[*fiber.Error](err); ok {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBody")
 		return nil, fiberErr.Code, err
 	}
 	response := models.PromotionItem{
@@ -130,7 +121,6 @@ func ValidatePromotionItem(
 		Description:         body.Description,
 	}
 	if err = response.Validate(); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
 		return nil, fiber.StatusUnprocessableEntity, err
 	}
 	return &response, fiber.StatusOK, nil

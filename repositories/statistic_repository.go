@@ -115,12 +115,12 @@ func (q *statisticRepository) SaveDailyStatistic(
 		now,
 	); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return err
+		return helper.Unexpected(err)
 	}
 	for _, table := range []string{"daily_buyers", "daily_product_sales"} {
 		if _, err := tx.Exec(ctx, "DELETE FROM "+table+" WHERE day = $1::date", day); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-			return err
+			return helper.Unexpected(err)
 		}
 	}
 	if len(buyers) > 0 {
@@ -137,7 +137,7 @@ func (q *statisticRepository) SaveDailyStatistic(
 		}
 		if _, err := tx.Exec(ctx, sb.String(), params...); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-			return err
+			return helper.Unexpected(err)
 		}
 	}
 	if len(productSales) > 0 {
@@ -157,7 +157,7 @@ func (q *statisticRepository) SaveDailyStatistic(
 		}
 		if _, err := tx.Exec(ctx, sb.String(), params...); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-			return err
+			return helper.Unexpected(err)
 		}
 	}
 	return nil
@@ -193,7 +193,7 @@ func (q *statisticRepository) FindDailyStatistics(ctx context.Context, start, en
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	var response []*models.DailyStatistic
@@ -219,13 +219,13 @@ func (q *statisticRepository) FindDailyStatistics(ctx context.Context, start, en
 			&statistic.UpdatedAt,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
+			return nil, helper.Unexpected(err)
 		}
 		response = append(response, &statistic)
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -240,7 +240,7 @@ func (q *statisticRepository) CountOrderingBuyers(ctx context.Context, start, en
 		end,
 	).Scan(&response); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return 0, err
+		return 0, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -272,7 +272,7 @@ func (q *statisticRepository) FindBestSellingProducts(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	var response []*models.ProductSales
@@ -287,13 +287,13 @@ func (q *statisticRepository) FindBestSellingProducts(
 			&productSales.CostOfGoods,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
+			return nil, helper.Unexpected(err)
 		}
 		response = append(response, &productSales)
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }

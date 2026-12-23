@@ -2,11 +2,8 @@ package services
 
 import (
 	"context"
-	"errors"
-	"log/slog"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/roysitumorang/laukpauk/helper"
 	"github.com/roysitumorang/laukpauk/models"
 	"github.com/roysitumorang/laukpauk/repositories"
 )
@@ -50,10 +47,8 @@ func (q *giftService) FindGifts(
 	ctx context.Context,
 	request *models.GiftFilter,
 ) ([]*models.Gift, *models.Pagination, error) {
-	ctxt := "GiftService-FindGifts"
 	gifts, total, pages, err := q.giftRepository.FindGifts(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindGifts")
 		return nil, nil, err
 	}
 	pagination, err := models.NewPagination(
@@ -65,7 +60,6 @@ func (q *giftService) FindGifts(
 		request.UrlValues,
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewPagination")
 		return nil, nil, err
 	}
 	return gifts, pagination, nil
@@ -75,12 +69,7 @@ func (q *giftService) FindGift(
 	ctx context.Context,
 	request *models.GiftFilter,
 ) (*models.Gift, error) {
-	ctxt := "GiftService-FindGift"
-	response, err := q.giftRepository.FindGift(ctx, request)
-	if err != nil && !errors.Is(err, models.ErrGiftNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindGift")
-	}
-	return response, err
+	return q.giftRepository.FindGift(ctx, request)
 }
 
 func (q *giftService) CreateGift(
@@ -88,12 +77,7 @@ func (q *giftService) CreateGift(
 	tx pgx.Tx,
 	request *models.Gift,
 ) (*models.Gift, error) {
-	ctxt := "GiftService-CreateGift"
-	response, err := q.giftRepository.CreateGift(ctx, tx, request)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateGift")
-	}
-	return response, err
+	return q.giftRepository.CreateGift(ctx, tx, request)
 }
 
 func (q *giftService) UpdateGift(
@@ -101,10 +85,5 @@ func (q *giftService) UpdateGift(
 	tx pgx.Tx,
 	request *models.Gift,
 ) (*models.Gift, error) {
-	ctxt := "GiftService-UpdateGift"
-	response, err := q.giftRepository.UpdateGift(ctx, tx, request)
-	if err != nil && !errors.Is(err, models.ErrGiftNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateGift")
-	}
-	return response, err
+	return q.giftRepository.UpdateGift(ctx, tx, request)
 }
