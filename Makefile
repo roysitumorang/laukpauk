@@ -2,6 +2,7 @@ PROJECTNAME=$(shell basename "$(PWD)")
 GOBASE=$(shell pwd)
 # PORT of .env (expanded once by make: a backtick value would nest inside the recipes' own backticks)
 PORT_HTTP:=$(shell sed -n 's/^PORT=//p' .env 2>/dev/null | tail -n 1 | tr -d '"\r ')
+PORT_PPROF:=$(shell sed -n 's/^PORT_PROFILE=//p' .env 2>/dev/null | tail -n 1 | tr -d '"\r ')
 
 .PHONY: all build
 
@@ -45,4 +46,5 @@ upgrade-dependencies:
 	@go get -u ./... && go mod tidy
 
 profile:
-	@rm -f default.go && curl "http://localhost:$(PORT_HTTP)/debug/pprof/profile?seconds=30" > default.pgo
+	@if [ -z "$(PORT_PPROF)" ]; then echo " > PORT_PROFILE isn't set in .env"; exit 1; fi
+	@curl -f -o default.pgo "http://127.0.0.1:$(PORT_PPROF)/debug/pprof/profile?seconds=30"

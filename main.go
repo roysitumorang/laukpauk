@@ -166,6 +166,11 @@ func main() {
 						helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrShutdownTimeout")
 						return err
 					}
+					profileAddress, err := router.ProfileAddress()
+					if err != nil {
+						helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrProfileAddress")
+						return err
+					}
 					// graceful stop: SIGTERM (systemd, docker, kill) or Ctrl-C ends stop; the HTTP server, the job
 					// consumers and the scheduled tasks then start nothing new and finish what runs, for up to
 					// shutdownTimeout, before the pools close. A part failing (the port taken) stops the others too.
@@ -177,6 +182,11 @@ func main() {
 					g.Go(func() error {
 						return service.HTTPServerMain(stop, logger, shutdownTimeout)
 					})
+					if profileAddress != "" {
+						g.Go(func() error {
+							return service.ProfileServerMain(stop, profileAddress)
+						})
+					}
 					g.Go(func() error {
 						return service.Consume(stop, work)
 					})
