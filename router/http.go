@@ -5,9 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"math"
-	"net/http"
 	"os"
-	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -19,18 +17,15 @@ import (
 	fibersentry "github.com/gofiber/contrib/v3/sentry"
 	"github.com/gofiber/contrib/v3/swaggo"
 	"github.com/gofiber/fiber/v3"
-	"github.com/gofiber/fiber/v3/middleware/adaptor"
 	"github.com/gofiber/fiber/v3/middleware/compress"
 	"github.com/gofiber/fiber/v3/middleware/cors"
 	"github.com/gofiber/fiber/v3/middleware/etag"
 	"github.com/gofiber/fiber/v3/middleware/helmet"
-	"github.com/gofiber/fiber/v3/middleware/pprof"
 	"github.com/gofiber/fiber/v3/middleware/recover"
 	"github.com/gofiber/fiber/v3/middleware/requestid"
 	"github.com/gofiber/fiber/v3/middleware/rewrite"
 	"github.com/gofiber/fiber/v3/middleware/static"
 	"github.com/gofiber/utils/v2"
-	"github.com/joho/godotenv"
 	"github.com/roysitumorang/laukpauk/config"
 	"github.com/roysitumorang/laukpauk/controllers"
 	_ "github.com/roysitumorang/laukpauk/docs"
@@ -253,7 +248,6 @@ func (q *Service) HTTPServerMain(stop context.Context, logger *slog.Logger, shut
 			},
 		}),
 		cors.New(),
-		pprof.New(),
 		helmet.New(),
 	}
 	if sentryEnabled := os.Getenv("SENTRY_ENABLED") == "1"; sentryEnabled {
@@ -276,7 +270,6 @@ func (q *Service) HTTPServerMain(stop context.Context, logger *slog.Logger, shut
 	}
 	app.Use(middlewares...)
 	if debug {
-		app.Get("/debug/pprof/*", adaptor.HTTPHandler(http.DefaultServeMux))
 		app.Get("/swagger/*", swaggo.HandlerDefault)
 	}
 	app.Get("/ping", func(c fiber.Ctx) error {
@@ -292,15 +285,6 @@ func (q *Service) HTTPServerMain(stop context.Context, logger *slog.Logger, shut
 		Get("/metrics", basicAuth, monitor.New(monitor.Config{
 			APIOnly: true,
 		})).
-		Get("/env", basicAuth, func(c fiber.Ctx) error {
-			envMap, err := godotenv.Read(".env")
-			if err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRead")
-				return helper.NewResponse(fiber.StatusBadRequest).SetMessage(err.Error()).JSON(c)
-			}
-			envMap["GO_VERSION"] = runtime.Version()
-			return helper.NewResponse(fiber.StatusOK).SetData(envMap).JSON(c)
-		}).
 		Get("/assets*", allowCrossOriginEmbedding, static.New("", static.Config{
 			FS: os.DirFS("assets"),
 		})).

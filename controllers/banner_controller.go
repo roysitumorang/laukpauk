@@ -255,7 +255,7 @@ func (q *bannerController) V1SellerShow(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if banner == nil {
+	if errors.Is(err, models.ErrBannerNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrBannerNotFound.Error()).
 			JSON(c)
@@ -301,7 +301,7 @@ func (q *bannerController) V1SellerUpdate(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if banner == nil {
+	if errors.Is(err, models.ErrBannerNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrBannerNotFound.Error()).
 			JSON(c)
@@ -458,7 +458,7 @@ func (q *bannerController) V1SellerSwitchVisibility(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if banner == nil {
+	if errors.Is(err, models.ErrBannerNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrBannerNotFound.Error()).
 			JSON(c)
@@ -534,7 +534,7 @@ func (q *bannerController) V1SellerDelete(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if banner == nil {
+	if errors.Is(err, models.ErrBannerNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrBannerNotFound.Error()).
 			JSON(c)

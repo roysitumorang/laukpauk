@@ -266,11 +266,11 @@ func (q *promotionItemRepository) FindPromotionItem(
 	var response models.PromotionItem
 	err := scanPromotionItem(q.dbRead.QueryRow(ctx, sb.String(), params...), &response)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrPromotionItemNotFound
+		return &response, models.ErrPromotionItemNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }
@@ -477,14 +477,14 @@ func (q *promotionItemRepository) UpdatePromotionItem(
 		&response,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrPromotionItemNotFound
+		return &response, models.ErrPromotionItemNotFound
 	}
 	if err != nil {
 		if err = promotionItemError(err); !errors.Is(err, models.ErrPromotionItemOverlap) &&
 			!errors.Is(err, models.ErrPromotionItemDiscountTooHigh) {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
 		}
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }

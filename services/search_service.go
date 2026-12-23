@@ -212,7 +212,7 @@ func (q *searchService) SaveSearchSynonym(
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSearchSynonym")
 		return nil, err
 	}
-	if other != nil {
+	if err == nil {
 		for _, word := range request.Words {
 			if slices.Contains(other.Words, word) {
 				return nil, fmt.Errorf("words: %q is already in another group", word)

@@ -194,11 +194,11 @@ func (q *contentRepository) FindContent(
 	var response models.Content
 	err := scanContent(q.dbRead.QueryRow(ctx, sb.String(), params...), &response)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrContentNotFound
+		return &response, models.ErrContentNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }
@@ -277,11 +277,11 @@ func (q *contentRepository) UpdateContent(
 		&response,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrContentNotFound
+		return &response, models.ErrContentNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }
@@ -442,11 +442,11 @@ func (q *contentItemRepository) FindContentItem(
 	var response models.ContentItem
 	err := scanContentItem(q.dbRead.QueryRow(ctx, "SELECT "+contentItemColumns+" FROM content_items "+condition+" LIMIT 1", params...), &response)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrContentItemNotFound
+		return &response, models.ErrContentItemNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }
@@ -525,13 +525,13 @@ func (q *contentItemRepository) UpdateContentItem(
 		&response,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrContentItemNotFound
+		return &response, models.ErrContentItemNotFound
 	}
 	if err != nil {
 		if err = contentItemError(err); !errors.Is(err, models.ErrContentItemDuplicatedProduct) {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
 		}
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }

@@ -213,11 +213,11 @@ func (q *paymentChannelRepository) FindPaymentChannel(
 		&response.CreatedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrPaymentChannelNotFound
+		return &response, models.ErrPaymentChannelNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }

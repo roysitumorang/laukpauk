@@ -166,7 +166,7 @@ echo "ENCRYPTION_SECRET_KEY=$(openssl rand -hex 16)"
 # the password of the first seller account (username bigben), base64
 echo "DEFAULT_PASSWORD=$(printf 'a-strong-password' | base64)"
 
-# /metrics and /env: basic auth, the password as {SHA256}<base64 of its SHA-256>
+# /metrics: basic auth, the password as {SHA256}<base64 of its SHA-256>
 echo "BASIC_AUTH_PASSWORD={SHA256}$(printf 'another-password' | openssl dgst -sha256 -binary | base64)"
 ```
 
@@ -208,6 +208,8 @@ Run from the folder holding `.env`:
 ```
 
 `GET /ping` answers when it's up. `run` also runs the scheduled jobs (expired tokens, unpaid orders, account cleanup, embeddings, similar products and others), so run one instance only.
+
+To profile the running service, set `PORT_PROFILE` (e.g. `6060`): pprof then listens on `127.0.0.1` at that port, never on `PORT`. On the server, `make profile` records 30 seconds of CPU into `default.pgo`; from elsewhere, tunnel first with `ssh -L 6060:127.0.0.1:6060 <server>`. Empty means off. Keep the port out of the reverse proxy's configuration.
 
 `run` is one process (Go uses every core), so the scheduled jobs, the job consumers and the database pools exist once. It stops gracefully on SIGTERM or Ctrl-C (`systemctl stop`, `docker stop`, `make stop`):
 - the HTTP server takes no new connections and lets the running requests finish;

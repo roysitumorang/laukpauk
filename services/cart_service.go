@@ -135,7 +135,7 @@ func (q *cartService) checkGift(ctx context.Context, request *models.Cart) error
 		if err != nil && !errors.Is(err, models.ErrCartNotFound) {
 			return err
 		}
-		if cart != nil && cart.GiftID != nil {
+		if err == nil && cart.GiftID != nil {
 			if current, err = q.giftRepository.FindGift(ctx, models.NewGiftFilter().WithGiftIDs(*cart.GiftID)); err != nil {
 				if !errors.Is(err, models.ErrGiftNotFound) {
 					return err

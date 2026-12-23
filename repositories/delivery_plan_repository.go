@@ -272,11 +272,11 @@ func (q *deliveryPlanRepository) FindDeliveryPlan(
 		&response.DeletionReason,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrDeliveryPlanNotFound
+		return &response, models.ErrDeliveryPlanNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return &response, err
 	}
 	return (&response).Populate(), nil
 }

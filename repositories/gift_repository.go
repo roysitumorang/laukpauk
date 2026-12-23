@@ -94,7 +94,7 @@ func scanGift(row pgx.Row) (*models.Gift, error) {
 		&response.DeletedBy,
 		&response.DeletedAt,
 	); err != nil {
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }
@@ -188,11 +188,11 @@ func (q *giftRepository) FindGift(
 	condition, params := q.buildCondition(request)
 	response, err := scanGift(q.dbRead.QueryRow(ctx, fmt.Sprintf("SELECT %s FROM gifts %s LIMIT 1", giftColumns, condition), params...))
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrGiftNotFound
+		return response, models.ErrGiftNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return response, err
 	}
 	return response, nil
 }
@@ -221,11 +221,11 @@ func (q *giftRepository) FindCartGift(
 		shoppingCost,
 	))
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrGiftNotFound
+		return response, models.ErrGiftNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return response, err
 	}
 	return response, nil
 }
@@ -317,11 +317,11 @@ func (q *giftRepository) UpdateGift(
 		request.ID,
 	))
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrGiftNotFound
+		return response, models.ErrGiftNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return response, err
 	}
 	return response, nil
 }

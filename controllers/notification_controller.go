@@ -825,7 +825,7 @@ func (q *notificationController) V1SellerRead(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if notification == nil {
+	if errors.Is(err, models.ErrNotificationNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrNotificationNotFound.Error()).
 			JSON(c)
@@ -947,7 +947,7 @@ func (q *notificationController) V1BuyerShow(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if notification == nil {
+	if errors.Is(err, models.ErrNotificationNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrNotificationNotFound.Error()).
 			JSON(c)

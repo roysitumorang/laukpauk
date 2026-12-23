@@ -931,7 +931,7 @@ func (q *userController) V1BuyerSignUp(c fiber.Ctx) error {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if user != nil {
+	if err == nil {
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(models.ErrUniqueUserMobilePhoneViolation.Error()).
 			JSON(c)
@@ -949,7 +949,7 @@ func (q *userController) V1BuyerSignUp(c fiber.Ctx) error {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if user != nil {
+	if err == nil {
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(models.ErrUniqueUserUsernameViolation.Error()).
 			JSON(c)
@@ -998,7 +998,7 @@ func (q *userController) V1BuyerSignUp(c fiber.Ctx) error {
 				SetMessage(err.Error()).
 				JSON(c)
 		}
-		if referrer != nil {
+		if err == nil {
 			user.ReferrerID = &referrer.ID
 		}
 	}
@@ -1376,7 +1376,7 @@ func (q *userController) requestWhatsappCode(c fiber.Ctx, role string, purpose m
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if user == nil ||
+	if errors.Is(err, models.ErrUserNotFound) ||
 		!slices.Contains(statuses, user.Status) ||
 		(purpose == models.OtpPurposeUnlock &&
 			(user.LockedAt == nil || !user.LockedAt.Add(helper.GetLoginLockoutDuration()).After(now))) {
@@ -2106,7 +2106,7 @@ func (q *userController) changeMobilePhone(c fiber.Ctx, ctxt string) error {
 			SetMessage("mobile_phone: is the current one").
 			JSON(c)
 	}
-	owner, err := q.userService.FindUser(
+	_, err = q.userService.FindUser(
 		ctx,
 		models.NewUserFilter().
 			WithMobilePhone(request.MobilePhone),
@@ -2117,7 +2117,7 @@ func (q *userController) changeMobilePhone(c fiber.Ctx, ctxt string) error {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if owner != nil {
+	if err == nil {
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(models.ErrUniqueUserMobilePhoneViolation.Error()).
 			JSON(c)
