@@ -8,15 +8,14 @@ import (
 	"log/slog"
 	"os"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 	"uuid"
 
 	"github.com/goccy/go-json/v2"
 	"github.com/gofiber/fiber/v3"
-	"github.com/gofiber/storage/valkey"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/roysitumorang/laukpauk/build"
 	"github.com/roysitumorang/laukpauk/config"
 	"github.com/roysitumorang/laukpauk/externals"
 	"github.com/roysitumorang/laukpauk/helper"
@@ -178,7 +177,7 @@ func MakeHandler(ctx context.Context, opts ...HandlerOption) (*Service, error) {
 		return nil, errors.New("db: env DB_MAX_CONNECTIONS requires a positive integer")
 	}
 	maxConns := int32(maxConns64)
-	applicationName := cmp.Or(config.AppName, "laukpauk")
+	applicationName := cmp.Or(build.AppName, "laukpauk")
 	if options.commandLine {
 		maxConns = min(maxConns, CommandLineMaxConnections)
 		applicationName += "-cli"
@@ -215,154 +214,33 @@ func MakeHandler(ctx context.Context, opts ...HandlerOption) (*Service, error) {
 	migrator := migrations.NewMigrator(dbWrite)
 	// env JOB_QUEUE_DRIVER: kafka (the default) or postgres, the jobs table
 	jobQueueDriver := cmp.Or(os.Getenv("JOB_QUEUE_DRIVER"), models.JobQueueDriverKafka)
-	var (
-		kafkaClient       *externals.KafkaClient
-		kafkaRetryClients []*externals.KafkaClient
-		kafkaShareWorkers int
-	)
+	// without the kafka driver there are no clients
+	kafka := &config.Kafka{}
 	if jobQueueDriver == models.JobQueueDriverKafka {
-		// env KAFKA_CONSUMER: group (the default) or share
-		switch kafkaConsumer := cmp.Or(os.Getenv("KAFKA_CONSUMER"), models.KafkaConsumerGroup); kafkaConsumer {
-		case models.KafkaConsumerGroup:
-			kafkaClient, err = externals.NewKafkaClient(ctx, strings.Split(os.Getenv("KAFKA_BROKERS"), ","))
-		case models.KafkaConsumerShare:
-			if kafkaShareWorkers, err = models.ParseKafkaShareWorkers(os.Getenv("KAFKA_SHARE_WORKERS")); err == nil {
-				kafkaClient, err = externals.NewKafkaShareClient(ctx, strings.Split(os.Getenv("KAFKA_BROKERS"), ","))
-			}
-		default:
-			err = fmt.Errorf("KAFKA_CONSUMER: %q isn't %s or %s", kafkaConsumer, models.KafkaConsumerGroup, models.KafkaConsumerShare)
-		}
-		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewKafkaClient")
+		if kafka, err = config.NewKafka(ctx); err != nil {
 			return nil, err
-		}
-		if err = kafkaClient.Ping(ctx); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrPing")
-			return nil, err
-		}
-		messages := make([]models.TopicPayload, len(models.SliceTopics))
-		for i, topic := range models.SliceTopics {
-			messages[i] = models.TopicPayload{
-				Topic: models.Topic(topic),
-			}
-		}
-		if err = kafkaClient.Publish(ctx, messages...); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrPublish")
-			return nil, err
-		}
-		// a failed job waits on a retry topic per attempt; an empty payload creates the topic
-		for attempts := 1; attempts < models.JobMaxAttempts; attempts++ {
-			kafkaRetryClient, err := externals.NewKafkaRetryClient(ctx, strings.Split(os.Getenv("KAFKA_BROKERS"), ","), attempts)
-			if err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewKafkaRetryClient")
-				return nil, err
-			}
-			kafkaRetryClients = append(kafkaRetryClients, kafkaRetryClient)
-			if err = kafkaClient.PublishTo(ctx, models.KafkaRetryTopic(attempts), models.TopicPayload{}); err != nil {
-				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrPublishTo")
-				return nil, err
-			}
 		}
 	}
-	externalApiCallTimeoutDuration, err := time.ParseDuration(os.Getenv("EXTERNAL_API_CALL_TIMEOUT_DURATION"))
+	externalApiCallTimeout, err := config.NewExternalApiCallTimeout()
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParseDuration")
 		return nil, err
 	}
-	fcmClient := externals.NewFcmClient(os.Getenv("FIREBASE_PROJECT_ID"), externalApiCallTimeoutDuration)
-	whatsappClient := externals.NewWhatsappClient(
-		os.Getenv("WHATSAPP_BASE_URL"),
-		os.Getenv("WHATSAPP_API_VERSION"),
-		os.Getenv("WHATSAPP_PHONE_NUMBER_ID"),
-		os.Getenv("WHATSAPP_ACCESS_TOKEN"),
-		os.Getenv("WHATSAPP_APP_SECRET"),
-		os.Getenv("WHATSAPP_WEBHOOK_VERIFY_TOKEN"),
-		externalApiCallTimeoutDuration,
-	)
-	// env MESSAGING_CHANNEL: where users send their codes and get messages (whatsapp, the default; telegram)
-	messagingChannel := cmp.Or(os.Getenv("MESSAGING_CHANNEL"), models.MessagingChannelWhatsapp)
-	if !models.ValidMessagingChannel(messagingChannel) {
-		return nil, errors.New("env MESSAGING_CHANNEL must be whatsapp or telegram")
+	fcmClient := config.NewFcmClient(externalApiCallTimeout)
+	whatsappClient := config.NewWhatsappClient(externalApiCallTimeout)
+	messagingChannel, err := config.NewMessagingChannel()
+	if err != nil {
+		return nil, err
 	}
-	telegramClient := externals.NewTelegramClient(
-		os.Getenv("TELEGRAM_BASE_URL"),
-		os.Getenv("TELEGRAM_BOT_TOKEN"),
-		os.Getenv("TELEGRAM_BOT_USERNAME"),
-		os.Getenv("TELEGRAM_WEBHOOK_SECRET_TOKEN"),
-		externalApiCallTimeoutDuration,
-	)
-	if messagingChannel == models.MessagingChannelTelegram {
-		for _, key := range []string{"TELEGRAM_BOT_TOKEN", "TELEGRAM_BOT_USERNAME", "TELEGRAM_WEBHOOK_SECRET_TOKEN"} {
-			if os.Getenv(key) == "" {
-				return nil, fmt.Errorf("env %s is required with MESSAGING_CHANNEL telegram", key)
-			}
-		}
+	telegramClient := config.NewTelegramClient(externalApiCallTimeout)
+	googleMapsClient := config.NewGoogleMapsClient(externalApiCallTimeout)
+	embeddingClient := config.NewEmbeddingClient()
+	routesApiClient := config.NewRoutesApiClient(externalApiCallTimeout)
+	paymentGateways, paymentGateway, err := config.NewPaymentGateways(externalApiCallTimeout)
+	if err != nil {
+		return nil, err
 	}
-	googleMapsClient := externals.NewGoogleMapsClient(
-		os.Getenv("GOOGLE_GEOCODING_API_ENDPOINT"),
-		os.Getenv("GOOGLE_PLACES_API_ENDPOINT"),
-		os.Getenv("GOOGLE_API_KEY"),
-		externalApiCallTimeoutDuration,
-	)
-	// the self-hosted embedding model for similar products; none without EMBEDDING_API_ENDPOINT
-	var embeddingClient *externals.EmbeddingClient
-	if endpoint := os.Getenv("EMBEDDING_API_ENDPOINT"); endpoint != "" {
-		// a batch on a CPU takes longer than other calls: EMBEDDING_TIMEOUT_DURATION, else a minute
-		embeddingTimeoutDuration, _ := time.ParseDuration(os.Getenv("EMBEDDING_TIMEOUT_DURATION"))
-		embeddingClient = externals.NewEmbeddingClient(
-			endpoint,
-			cmp.Or(os.Getenv("EMBEDDING_MODEL"), "embeddinggemma"),
-			os.Getenv("EMBEDDING_API_KEY"),
-			cmp.Or(embeddingTimeoutDuration, time.Minute),
-		)
-	}
-	routesApiClient := externals.NewRoutesApiClient(
-		os.Getenv("ROUTES_API_ENDPOINT"),
-		os.Getenv("GOOGLE_API_KEY"),
-		externalApiCallTimeoutDuration,
-	)
-	// every payment gateway with credentials; PAYMENT_GATEWAY picks the one new orders are paid through
-	paymentGateways := map[models.PaymentGateway]externals.PaymentGateway{}
-	if os.Getenv("XENDIT_API_KEY") != "" {
-		paymentGateways[models.PaymentGatewayXendit] = externals.NewXenditClient(
-			os.Getenv("XENDIT_BASE_URL"),
-			os.Getenv("XENDIT_API_KEY"),
-			os.Getenv("XENDIT_WEBHOOK_TOKEN"),
-			externalApiCallTimeoutDuration,
-		)
-	}
-	if os.Getenv("KASERA_PAY_KEY") != "" {
-		paymentGateways[models.PaymentGatewayKasera] = externals.NewKaseraClient(
-			os.Getenv("KASERA_PAY_BASE_URL"),
-			os.Getenv("KASERA_PAY_KEY"),
-			os.Getenv("KASERA_PAY_WEBHOOK_SECRET"),
-			externalApiCallTimeoutDuration,
-		)
-	}
-	if os.Getenv("DOKU_CLIENT_ID") != "" {
-		dokuClient, err := externals.NewDokuClient(
-			os.Getenv("DOKU_BASE_URL"),
-			os.Getenv("DOKU_CLIENT_ID"),
-			os.Getenv("DOKU_SECRET_KEY"),
-			os.Getenv("DOKU_PRIVATE_KEY"),
-			os.Getenv("DOKU_PUBLIC_KEY"),
-			externalApiCallTimeoutDuration,
-		)
-		if err != nil {
-			return nil, err
-		}
-		paymentGateways[models.PaymentGatewayDoku] = dokuClient
-	}
-	paymentGateway, ok := models.MapPaymentGateways[strings.ToLower(os.Getenv("PAYMENT_GATEWAY"))]
-	if !ok {
-		return nil, errors.New("env PAYMENT_GATEWAY: xendit, kasera or doku")
-	}
-	if _, ok = paymentGateways[paymentGateway]; !ok {
-		return nil, fmt.Errorf("env PAYMENT_GATEWAY: %s has no credentials", paymentGateway)
-	}
-	storage := valkey.New(valkey.Config{
-		URL: os.Getenv("REDIS_URL"),
-	})
+	storage := config.NewValkeyStorage()
 	repositories.SetDbWrite(dbWrite)
 	userRepository := repositories.NewUserRepository(dbRead, dbWrite)
 	telegramChatRepository := repositories.NewTelegramChatRepository(dbRead, dbWrite)
@@ -407,8 +285,8 @@ func MakeHandler(ctx context.Context, opts ...HandlerOption) (*Service, error) {
 	productPairRepository := repositories.NewProductPairRepository(dbRead, dbWrite)
 	jobQueueService := services.NewJobQueueService(repositories.NewJobRepository(dbWrite))
 	var publisher services.Publisher = jobQueueService
-	if kafkaClient != nil {
-		publisher = kafkaClient
+	if kafka.Client != nil {
+		publisher = kafka.Client
 	}
 	// the event streams (server-sent events) of every server get their events through Valkey pub/sub
 	eventService := services.NewEventService(services.NewValkeyEventBroker(storage.Conn()))
@@ -521,9 +399,9 @@ func MakeHandler(ctx context.Context, opts ...HandlerOption) (*Service, error) {
 		Migrator:                  migrator,
 		JobQueueDriver:            jobQueueDriver,
 		SimilarProductsSource:     similarProductsSource,
-		KafkaClient:               kafkaClient,
-		KafkaRetryClients:         kafkaRetryClients,
-		KafkaShareWorkers:         kafkaShareWorkers,
+		KafkaClient:               kafka.Client,
+		KafkaRetryClients:         kafka.RetryClients,
+		KafkaShareWorkers:         kafka.ShareWorkers,
 		Publisher:                 publisher,
 		JobQueueService:           jobQueueService,
 		FcmClient:                 fcmClient,

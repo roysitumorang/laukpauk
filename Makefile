@@ -11,9 +11,9 @@ PORT_PPROF:=$(shell sed -n 's/^PORT_PROFILE=//p' .env 2>/dev/null | tail -n 1 | 
 # - release: stripped, without local paths, optimised with default.pgo if there
 #   is one. It needs a CPU with x86-64-v3: Intel since 2013, AMD since 2015.
 # Both use CGO, so they need a C compiler to build and glibc to run.
-LDFLAGS=-X github.com/roysitumorang/laukpauk/config.AppName=$(PROJECTNAME) \
-	-X github.com/roysitumorang/laukpauk/config.Commit=$(shell git rev-list -1 HEAD) \
-	-X github.com/roysitumorang/laukpauk/config.Build=$(shell date +%FT%T%:z)
+LDFLAGS=-X github.com/roysitumorang/laukpauk/build.AppName=$(PROJECTNAME) \
+	-X github.com/roysitumorang/laukpauk/build.Commit=$(shell git rev-list -1 HEAD) \
+	-X github.com/roysitumorang/laukpauk/build.Time=$(shell date +%FT%T%:z)
 
 ifneq ($(filter release,$(MAKECMDGOALS)),)
 BUILD=CGO_ENABLED=1 GOOS=linux GOARCH=amd64 GOAMD64=v3 go build -trimpath -buildmode=pie -pgo=auto -ldflags "-s -w $(LDFLAGS)"

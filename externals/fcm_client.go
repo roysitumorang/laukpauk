@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/url"
-	"os"
 	"time"
 
 	"github.com/goccy/go-json/v2"
@@ -22,8 +21,9 @@ import (
 
 type (
 	FcmClient struct {
-		baseURL string
-		client  *fasthttp.Client
+		credentials string // the service account's JSON in base64
+		baseURL     string
+		client      *fasthttp.Client
 	}
 
 	FcmNotification struct {
@@ -66,7 +66,8 @@ type (
 )
 
 func NewFcmClient(
-	projectID string,
+	projectID,
+	credentials string,
 	timeout time.Duration,
 ) *FcmClient {
 	sb := pools.BuilderPool.Get()
@@ -77,7 +78,8 @@ func NewFcmClient(
 	sb.Reset()
 	_, _ = fmt.Fprintf(sb, "https://fcm.googleapis.com/v1/projects/%s/messages:send", projectID)
 	return &FcmClient{
-		baseURL: sb.String(),
+		baseURL:     sb.String(),
+		credentials: credentials,
 		client: &fasthttp.Client{
 			ReadTimeout:  timeout,
 			WriteTimeout: timeout,
@@ -187,7 +189,7 @@ func (q *FcmClient) CheckStaleToken(ctx context.Context, token string) (bool, er
 
 func (q *FcmClient) CreateOauth2Token(ctx context.Context) (*FcmTokenResponse, error) {
 	ctxt := "FcmClient-CreateOauth2Token"
-	jsonBytes, err := base64.StdEncoding.DecodeString(os.Getenv("GOOGLE_APPLICATION_CREDENTIALS"))
+	jsonBytes, err := base64.StdEncoding.DecodeString(q.credentials)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDecodeString")
 		return nil, err

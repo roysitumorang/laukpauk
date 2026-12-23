@@ -6,7 +6,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/utils/v2"
-	"github.com/roysitumorang/laukpauk/config"
+	"github.com/roysitumorang/laukpauk/build"
 	"github.com/roysitumorang/laukpauk/pools"
 )
 
@@ -36,7 +36,7 @@ func NewResponse(statusCode int) *Response {
 		StatusCode: statusCode,
 		Status:     utils.StatusMessage(statusCode),
 		Timestamp:  time.Now(),
-		App:        config.AppName,
+		App:        build.AppName,
 	}
 }
 

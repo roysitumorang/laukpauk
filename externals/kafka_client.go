@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/goccy/go-json/v2"
-	"github.com/roysitumorang/laukpauk/config"
+	"github.com/roysitumorang/laukpauk/build"
 	"github.com/roysitumorang/laukpauk/helper"
 	"github.com/roysitumorang/laukpauk/models"
 	"github.com/roysitumorang/laukpauk/pools"
@@ -32,14 +32,14 @@ type KafkaTopic struct {
 }
 
 func NewKafkaClient(ctx context.Context, brokers []string) (*KafkaClient, error) {
-	return newKafkaClient(ctx, brokers, config.AppName, models.SliceTopics...)
+	return newKafkaClient(ctx, brokers, build.AppName, models.SliceTopics...)
 }
 
 // NewKafkaRetryClient consumes models.KafkaRetryTopic(attempts), in its own consumer group: its records wait their
 // delay, which would hold up the other topics
 func NewKafkaRetryClient(ctx context.Context, brokers []string, attempts int) (*KafkaClient, error) {
 	topic := models.KafkaRetryTopic(attempts)
-	return newKafkaClient(ctx, brokers, config.AppName+"-"+topic, topic)
+	return newKafkaClient(ctx, brokers, build.AppName+"-"+topic, topic)
 }
 
 // NewKafkaShareClient consumes the job topics in share group models.KafkaShareGroupSuffix (KAFKA_CONSUMER=share):
@@ -48,11 +48,11 @@ func NewKafkaRetryClient(ctx context.Context, brokers []string, attempts int) (*
 // were handled (let the queue empty before switching).
 func NewKafkaShareClient(ctx context.Context, brokers []string) (*KafkaClient, error) {
 	ctxt := "KafkaClient-NewKafkaShareClient"
-	group := config.AppName + models.KafkaShareGroupSuffix
+	group := build.AppName + models.KafkaShareGroupSuffix
 	// a broker just started has no group coordinator for a while: asked again for up to a minute
 	deadline := time.Now().Add(time.Minute)
 	for {
-		err := prepareShareGroup(ctx, brokers, group, config.AppName)
+		err := prepareShareGroup(ctx, brokers, group, build.AppName)
 		if err == nil {
 			break
 		}
