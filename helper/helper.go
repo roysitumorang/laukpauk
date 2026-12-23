@@ -11,7 +11,6 @@ import (
 	"image"
 	"image/color"
 	"io"
-	"math"
 	"math/big"
 	"os"
 	"strconv"
@@ -23,18 +22,15 @@ import (
 	"uuid"
 
 	"github.com/goccy/go-json/v2"
-	"github.com/godruoyi/go-snowflake"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/joho/godotenv"
 	"github.com/roysitumorang/laukpauk/keys"
 	"github.com/roysitumorang/laukpauk/pools"
-	"github.com/sqids/sqids-go"
 )
 
 const (
-	numbers             = "0123456789"
-	base58alphabets     = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
-	lowerCasedAlphabets = "123456789abcdefghijkmnopqrstuvwxyz"
+	numbers         = "0123456789"
+	base58alphabets = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
 )
 
 var (
@@ -45,7 +41,6 @@ var (
 	loginLockoutDuration,
 	whatsappCodeAge,
 	accessTokenAge time.Duration
-	shortUniqueIDs      *sqids.Sqids
 	privateKey          *rsa.PrivateKey
 	encryptionSecretKey []byte
 	InitHelper          = sync.OnceValue(func() (err error) {
@@ -103,20 +98,6 @@ var (
 		if whatsappCodeAge, err = time.ParseDuration(envWhatsappCodeAge); err != nil || whatsappCodeAge <= 0 {
 			return errors.New("env WHATSAPP_CODE_AGE requires a positive duration")
 		}
-		envSqidsMinLength, ok := os.LookupEnv("SQIDS_MIN_LENGTH")
-		if !ok || envSqidsMinLength == "" {
-			return errors.New("env SQIDS_MIN_LENGTH is required")
-		}
-		sqidsMinLength, err := strconv.ParseUint(envSqidsMinLength, 10, 8)
-		if err != nil || sqidsMinLength < 1 {
-			return fmt.Errorf("env SQIDS_MIN_LENGTH requires a positive integer, min. 1, max %d", math.MaxUint8)
-		}
-		if shortUniqueIDs, err = sqids.New(sqids.Options{
-			Alphabet:  lowerCasedAlphabets,
-			MinLength: uint8(sqidsMinLength),
-		}); err != nil {
-			return
-		}
 		envAccesTokenAge, ok := os.LookupEnv("ACCESS_TOKEN_AGE")
 		if !ok || envAccesTokenAge == "" {
 			return errors.New("env ACCESS_TOKEN_AGE is required")
@@ -145,29 +126,6 @@ func String2ByteSlice(str string) []byte {
 
 func ByteSlice2String(bs []byte) string {
 	return *(*string)(unsafe.Pointer(&bs))
-}
-
-func GenerateSnowflakeID() uint64 {
-	return snowflake.ID()
-}
-
-func EncodeShortUniqueIDs(numbers ...uint64) (string, error) {
-	n := len(numbers)
-	if n == 0 {
-		return "", nil
-	}
-	return shortUniqueIDs.Encode(numbers)
-}
-
-func DecodeShortUniqueIDs(id string) uint64 {
-	if id == "" {
-		return 0
-	}
-	unsignedNumbers := shortUniqueIDs.Decode(id)
-	if len(unsignedNumbers) == 0 {
-		return 0
-	}
-	return unsignedNumbers[0]
 }
 
 func GenerateUniqueID() string {
