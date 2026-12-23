@@ -52,7 +52,7 @@ type Setting struct {
 	// TelegramPhoneNumber: the store's Telegram number for "Hubungi Kami" in Telegram mode (E.164, or empty)
 	TelegramPhoneNumber string `json:"telegram_phone_number" example:""`
 	// MessagingChannel is env MESSAGING_CHANNEL (whatsapp or telegram), answered with the setting, never stored
-	MessagingChannel  string `json:"messaging_channel" example:"whatsapp"`
+	MessagingChannel  string `db:"-" json:"messaging_channel" example:"whatsapp"`
 	BankAccountNumber string `json:"bank_account_number" example:"1234567890"`
 	// the shop's bank account, shown for transfers
 	BankAccountHolder string `json:"bank_account_holder" example:"Laukpauk"`

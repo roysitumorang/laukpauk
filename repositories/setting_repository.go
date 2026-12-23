@@ -45,7 +45,7 @@ func (q *settingRepository) FindSetting(
 ) (*models.Setting, error) {
 	ctxt := "SettingRepository-FindSetting"
 	var response models.Setting
-	err := q.dbRead.QueryRow(
+	rows, err := q.dbRead.Query(
 		ctx,
 		`SELECT
 			id
@@ -74,8 +74,8 @@ func (q *settingRepository) FindSetting(
 			, payment_terms
 			, maximum_delivery_time
 			, transaction_auto_cancellation_enabled
-			, lower(transaction_auto_cancellation_window)
-			, upper(transaction_auto_cancellation_window) - 1
+			, lower(transaction_auto_cancellation_window) AS transaction_auto_cancellation_window_min
+			, upper(transaction_auto_cancellation_window) - 1 AS transaction_auto_cancellation_window_max
 			, otp_required_for_login
 			, seller_default_photo
 			, buyer_default_photo
@@ -89,53 +89,17 @@ func (q *settingRepository) FindSetting(
 			, updated_by
 			, updated_at
 		FROM setting`,
-	).Scan(
-		&response.ID,
-		&response.VacationMode,
-		&response.VacationEndDate,
-		&response.VoucherEnabled,
-		&response.GiftEnabled,
-		&response.BestSellingProductsCount,
-		&response.ReferralPointsEnabled,
-		&response.ReferralPointsMinimumShoppingCost,
-		&response.ReferrerPointsAmount,
-		&response.ReferrerPointsSlots,
-		&response.RefereePoints,
-		&response.PointsAccumulationWindowInDays,
-		&response.DeletedMobilePhoneBlockInDays,
-		&response.DeliveryOriginLongitude,
-		&response.DeliveryOriginLatitude,
-		&response.DeliveryCostPerKM,
-		&response.DeliveryMaxDistanceKM,
-		&response.WhatsappPhoneNumber,
-		&response.TelegramPhoneNumber,
-		&response.BankAccountNumber,
-		&response.BankAccountHolder,
-		&response.PrivacyPolicyURL,
-		&response.MinimumPayoutAmount,
-		&response.PaymentTerms,
-		&response.MaximumDeliveryTime,
-		&response.TransactionAutoCancellationEnabled,
-		&response.TransactionAutoCancellationWindowMin,
-		&response.TransactionAutoCancellationWindowMax,
-		&response.OtpRequiredForLogin,
-		&response.SellerDefaultPhoto,
-		&response.BuyerDefaultPhoto,
-		&response.BannerDefaultPhoto,
-		&response.ProductCategoryDefaultPhoto,
-		&response.ProductDefaultPhoto,
-		&response.VoucherDefaultPhoto,
-		&response.RecipeDefaultPhoto,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
 	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Setting])
 	if errors.Is(err, pgx.ErrNoRows) {
 		return &response, models.ErrSettingNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return &response, helper.Unexpected(err)
 	}
 	return (&response).Populate(), nil
@@ -148,7 +112,7 @@ func (q *settingRepository) UpdateSetting(
 ) (*models.Setting, error) {
 	ctxt := "SettingRepository-UpdateSetting"
 	var response models.Setting
-	err := tx.QueryRow(
+	rows, err := tx.Query(
 		ctx,
 		`SELECT
 			id
@@ -177,8 +141,8 @@ func (q *settingRepository) UpdateSetting(
 			, payment_terms
 			, maximum_delivery_time
 			, transaction_auto_cancellation_enabled
-			, lower(transaction_auto_cancellation_window)
-			, upper(transaction_auto_cancellation_window) - 1
+			, lower(transaction_auto_cancellation_window) AS transaction_auto_cancellation_window_min
+			, upper(transaction_auto_cancellation_window) - 1 AS transaction_auto_cancellation_window_max
 			, otp_required_for_login
 			, seller_default_photo
 			, buyer_default_photo
@@ -193,50 +157,14 @@ func (q *settingRepository) UpdateSetting(
 			, updated_at
 		FROM setting
 		FOR NO KEY UPDATE`,
-	).Scan(
-		&response.ID,
-		&response.VacationMode,
-		&response.VacationEndDate,
-		&response.VoucherEnabled,
-		&response.GiftEnabled,
-		&response.BestSellingProductsCount,
-		&response.ReferralPointsEnabled,
-		&response.ReferralPointsMinimumShoppingCost,
-		&response.ReferrerPointsAmount,
-		&response.ReferrerPointsSlots,
-		&response.RefereePoints,
-		&response.PointsAccumulationWindowInDays,
-		&response.DeletedMobilePhoneBlockInDays,
-		&response.DeliveryOriginLongitude,
-		&response.DeliveryOriginLatitude,
-		&response.DeliveryCostPerKM,
-		&response.DeliveryMaxDistanceKM,
-		&response.WhatsappPhoneNumber,
-		&response.TelegramPhoneNumber,
-		&response.BankAccountNumber,
-		&response.BankAccountHolder,
-		&response.PrivacyPolicyURL,
-		&response.MinimumPayoutAmount,
-		&response.PaymentTerms,
-		&response.MaximumDeliveryTime,
-		&response.TransactionAutoCancellationEnabled,
-		&response.TransactionAutoCancellationWindowMin,
-		&response.TransactionAutoCancellationWindowMax,
-		&response.OtpRequiredForLogin,
-		&response.SellerDefaultPhoto,
-		&response.BuyerDefaultPhoto,
-		&response.BannerDefaultPhoto,
-		&response.ProductCategoryDefaultPhoto,
-		&response.ProductDefaultPhoto,
-		&response.VoucherDefaultPhoto,
-		&response.RecipeDefaultPhoto,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
 	)
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Setting])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return nil, helper.Unexpected(err)
 	}
 	var params []any
@@ -552,8 +480,8 @@ func (q *settingRepository) UpdateSetting(
 			, payment_terms
 			, maximum_delivery_time
 			, transaction_auto_cancellation_enabled
-			, lower(transaction_auto_cancellation_window)
-			, upper(transaction_auto_cancellation_window) - 1
+			, lower(transaction_auto_cancellation_window) AS transaction_auto_cancellation_window_min
+			, upper(transaction_auto_cancellation_window) - 1 AS transaction_auto_cancellation_window_max
 			, otp_required_for_login
 			, seller_default_photo
 			, buyer_default_photo
@@ -568,49 +496,14 @@ func (q *settingRepository) UpdateSetting(
 			, updated_at`,
 		n-2, n-1, n,
 	)
-	if err = tx.QueryRow(ctx, sb.String(), params...).Scan(
-		&response.ID,
-		&response.VacationMode,
-		&response.VacationEndDate,
-		&response.VoucherEnabled,
-		&response.GiftEnabled,
-		&response.BestSellingProductsCount,
-		&response.ReferralPointsEnabled,
-		&response.ReferralPointsMinimumShoppingCost,
-		&response.ReferrerPointsAmount,
-		&response.ReferrerPointsSlots,
-		&response.RefereePoints,
-		&response.PointsAccumulationWindowInDays,
-		&response.DeletedMobilePhoneBlockInDays,
-		&response.DeliveryOriginLongitude,
-		&response.DeliveryOriginLatitude,
-		&response.DeliveryCostPerKM,
-		&response.DeliveryMaxDistanceKM,
-		&response.WhatsappPhoneNumber,
-		&response.TelegramPhoneNumber,
-		&response.BankAccountNumber,
-		&response.BankAccountHolder,
-		&response.PrivacyPolicyURL,
-		&response.MinimumPayoutAmount,
-		&response.PaymentTerms,
-		&response.MaximumDeliveryTime,
-		&response.TransactionAutoCancellationEnabled,
-		&response.TransactionAutoCancellationWindowMin,
-		&response.TransactionAutoCancellationWindowMax,
-		&response.OtpRequiredForLogin,
-		&response.SellerDefaultPhoto,
-		&response.BuyerDefaultPhoto,
-		&response.BannerDefaultPhoto,
-		&response.ProductCategoryDefaultPhoto,
-		&response.ProductDefaultPhoto,
-		&response.VoucherDefaultPhoto,
-		&response.RecipeDefaultPhoto,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
-	); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+	rows, err = tx.Query(ctx, sb.String(), params...)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Setting])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return nil, helper.Unexpected(err)
 	}
 	return (&response).Populate(), nil
