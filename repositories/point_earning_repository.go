@@ -72,7 +72,7 @@ func (q *pointEarningRepository) FindPointEarnings(
 	err := q.dbRead.QueryRow(ctx, query, params...).Scan(&total)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	if total == 0 {
 		return nil, 0, 0, nil
@@ -103,17 +103,17 @@ func (q *pointEarningRepository) FindPointEarnings(
 		totalDecimal, err := decimal.New(total, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		perPageDecimal, err := decimal.New(request.Limit, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pagesDecimal, err := totalDecimal.Quo(perPageDecimal)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuo")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pages, _, _ = pagesDecimal.Ceil(0).Int64(0)
 		offset = request.Page * request.Limit
@@ -142,7 +142,7 @@ func (q *pointEarningRepository) FindPointEarnings(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	var response []*models.PointEarning
@@ -158,7 +158,7 @@ func (q *pointEarningRepository) FindPointEarnings(
 			&pointEarning.UpdatedAt,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		offset++
 		pointEarning.RowNo = offset
@@ -166,7 +166,7 @@ func (q *pointEarningRepository) FindPointEarnings(
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	return response, total, pages, nil
 }
@@ -213,7 +213,7 @@ func (q *pointEarningRepository) FindPointEarning(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return &response, err
+		return &response, helper.Unexpected(err)
 	}
 	return &response, nil
 }
@@ -264,6 +264,7 @@ func (q *pointEarningRepository) CreatePointEarning(
 			err = models.ErrPointEarningUniqueBuyerIdStartDateEndDate
 		} else {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			err = helper.Unexpected(err)
 		}
 		return nil, err
 	}
@@ -304,7 +305,7 @@ func (q *pointEarningRepository) UpdatePointEarning(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return &response, err
+		return &response, helper.Unexpected(err)
 	}
 	var params []any
 	var n int
@@ -360,6 +361,7 @@ func (q *pointEarningRepository) UpdatePointEarning(
 			err = models.ErrPointEarningUniqueBuyerIdStartDateEndDate
 		} else {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			err = helper.Unexpected(err)
 		}
 		return &response, err
 	}

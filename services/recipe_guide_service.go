@@ -2,11 +2,8 @@ package services
 
 import (
 	"context"
-	"errors"
-	"log/slog"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/roysitumorang/laukpauk/helper"
 	"github.com/roysitumorang/laukpauk/models"
 	"github.com/roysitumorang/laukpauk/repositories"
 )
@@ -48,10 +45,8 @@ func (q *recipeGuideService) FindRecipeGuides(
 	ctx context.Context,
 	request *models.RecipeGuideFilter,
 ) ([]*models.RecipeGuide, *models.Pagination, error) {
-	ctxt := "RecipeGuideService-FindRecipeGuides"
 	recipeGuides, total, pages, err := q.recipeGuideRepository.FindRecipeGuides(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindRecipeGuides")
 		return nil, nil, err
 	}
 	n := len(recipeGuides)
@@ -68,7 +63,6 @@ func (q *recipeGuideService) FindRecipeGuides(
 		request.UrlValues,
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewPagination")
 		return nil, nil, err
 	}
 	return rows, pagination, nil
@@ -78,12 +72,7 @@ func (q *recipeGuideService) FindRecipeGuide(
 	ctx context.Context,
 	request *models.RecipeGuideFilter,
 ) (*models.RecipeGuide, error) {
-	ctxt := "RecipeGuideService-FindRecipeGuide"
-	response, err := q.recipeGuideRepository.FindRecipeGuide(ctx, request)
-	if err != nil && !errors.Is(err, models.ErrRecipeGuideNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindRecipeGuide")
-	}
-	return response, err
+	return q.recipeGuideRepository.FindRecipeGuide(ctx, request)
 }
 
 func (q *recipeGuideService) CreateRecipeGuide(
@@ -91,12 +80,7 @@ func (q *recipeGuideService) CreateRecipeGuide(
 	tx pgx.Tx,
 	request *models.RecipeGuide,
 ) (*models.RecipeGuide, error) {
-	ctxt := "RecipeGuideService-CreateRecipeGuide"
-	response, err := q.recipeGuideRepository.CreateRecipeGuide(ctx, tx, request)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateRecipeGuide")
-	}
-	return response, err
+	return q.recipeGuideRepository.CreateRecipeGuide(ctx, tx, request)
 }
 
 func (q *recipeGuideService) UpdateRecipeGuide(
@@ -104,10 +88,5 @@ func (q *recipeGuideService) UpdateRecipeGuide(
 	tx pgx.Tx,
 	request *models.RecipeGuide,
 ) (*models.RecipeGuide, error) {
-	ctxt := "RecipeGuideService-UpdateRecipeGuide"
-	response, err := q.recipeGuideRepository.UpdateRecipeGuide(ctx, tx, request)
-	if err != nil && !errors.Is(err, models.ErrRecipeGuideNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateRecipeGuide")
-	}
-	return response, err
+	return q.recipeGuideRepository.UpdateRecipeGuide(ctx, tx, request)
 }

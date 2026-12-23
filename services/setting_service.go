@@ -2,11 +2,8 @@ package services
 
 import (
 	"context"
-	"errors"
-	"log/slog"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/roysitumorang/laukpauk/helper"
 	"github.com/roysitumorang/laukpauk/models"
 	"github.com/roysitumorang/laukpauk/repositories"
 )
@@ -41,11 +38,7 @@ func NewSettingService(
 func (q *settingService) FindSetting(
 	ctx context.Context,
 ) (*models.Setting, error) {
-	ctxt := "SettingService-FindSetting"
 	response, err := q.settingRepository.FindSetting(ctx)
-	if err != nil && !errors.Is(err, models.ErrSettingNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
-	}
 	if response != nil {
 		response.MessagingChannel = q.messagingChannel
 	}
@@ -57,11 +50,7 @@ func (q *settingService) UpdateSetting(
 	tx pgx.Tx,
 	request *models.Setting,
 ) (*models.Setting, error) {
-	ctxt := "SettingService-UpdateSetting"
 	response, err := q.settingRepository.UpdateSetting(ctx, tx, request)
-	if err != nil && !errors.Is(err, models.ErrSettingNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateSetting")
-	}
 	if response != nil {
 		response.MessagingChannel = q.messagingChannel
 	}

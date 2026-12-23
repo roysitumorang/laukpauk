@@ -72,9 +72,9 @@ func (q *bannerController) V1SellerIndex(c fiber.Ctx) (err error) {
 	ctxt := "BannerController-V1SellerIndex"
 	request, err := sanitizers.FindBanners(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindBanners")
+		helper.LogError(ctx, err, ctxt, "ErrFindBanners")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	rows, pagination, err := q.bannerService.FindBanners(
@@ -82,9 +82,9 @@ func (q *bannerController) V1SellerIndex(c fiber.Ctx) (err error) {
 		request.WithRecordStatuses(models.RecordStatusActive),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindBanners")
+		helper.LogError(ctx, err, ctxt, "ErrFindBanners")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	pagination.Rows = make([]any, len(rows))
@@ -113,9 +113,9 @@ func (q *bannerController) V1SellerCreate(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	request, statusCode, err := sanitizers.ValidateBanner(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateBanner")
+		helper.LogError(ctx, err, ctxt, "ErrValidateBanner")
 		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	now := time.Now()
@@ -128,13 +128,13 @@ func (q *bannerController) V1SellerCreate(c fiber.Ctx) (err error) {
 	setting, err := q.settingService.FindSetting(ctx)
 	if errors.Is(err, models.ErrSettingNotFound) {
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
+		helper.LogError(ctx, err, ctxt, "ErrFindSetting")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	var filenames []string
@@ -151,9 +151,9 @@ func (q *bannerController) V1SellerCreate(c fiber.Ctx) (err error) {
 				WithTableIDs().
 				WithFilenames(filenames...),
 		); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPhotos")
+			helper.LogError(ctx, err, ctxt, "ErrFindPhotos")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 		if request.Photo != setting.BannerDefaultPhoto {
@@ -172,9 +172,9 @@ func (q *bannerController) V1SellerCreate(c fiber.Ctx) (err error) {
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -187,9 +187,9 @@ func (q *bannerController) V1SellerCreate(c fiber.Ctx) (err error) {
 	}(ctx)
 	saved, err := q.bannerService.CreateBanner(ctx, tx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateBanner")
+		helper.LogError(ctx, err, ctxt, "ErrCreateBanner")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	nowNano := models.NanoTime{Time: time.Now()}
@@ -204,16 +204,16 @@ func (q *bannerController) V1SellerCreate(c fiber.Ctx) (err error) {
 			photo.UpdatedAt = nowNano
 		}
 		if _, err = q.photoService.UpdatePhoto(ctx, tx, photo); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePhoto")
+			helper.LogError(ctx, err, ctxt, "ErrUpdatePhoto")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusCreated).
@@ -238,7 +238,7 @@ func (q *bannerController) V1SellerShow(c fiber.Ctx) (err error) {
 	ctxt := "BannerController-V1SellerShow"
 	bannerID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+		helper.LogError(ctx, err, ctxt, "ErrParse")
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrBannerNotFound.Error()).
 			JSON(c)
@@ -250,9 +250,9 @@ func (q *bannerController) V1SellerShow(c fiber.Ctx) (err error) {
 			WithBannerIDs(bannerID),
 	)
 	if err != nil && !errors.Is(err, models.ErrBannerNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindBanner")
+		helper.LogError(ctx, err, ctxt, "ErrFindBanner")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if errors.Is(err, models.ErrBannerNotFound) {
@@ -284,7 +284,7 @@ func (q *bannerController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	bannerID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+		helper.LogError(ctx, err, ctxt, "ErrParse")
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrBannerNotFound.Error()).
 			JSON(c)
@@ -296,9 +296,9 @@ func (q *bannerController) V1SellerUpdate(c fiber.Ctx) (err error) {
 			WithBannerIDs(bannerID),
 	)
 	if err != nil && !errors.Is(err, models.ErrBannerNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindBanner")
+		helper.LogError(ctx, err, ctxt, "ErrFindBanner")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if errors.Is(err, models.ErrBannerNotFound) {
@@ -308,21 +308,21 @@ func (q *bannerController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	}
 	request, statusCode, err := sanitizers.ValidateBanner(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateBanner")
+		helper.LogError(ctx, err, ctxt, "ErrValidateBanner")
 		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	setting, err := q.settingService.FindSetting(ctx)
 	if errors.Is(err, models.ErrSettingNotFound) {
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
+		helper.LogError(ctx, err, ctxt, "ErrFindSetting")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	var filenames []string
@@ -343,9 +343,9 @@ func (q *bannerController) V1SellerUpdate(c fiber.Ctx) (err error) {
 				WithTableIDs(banner.ID).
 				WithFilenames(filenames...),
 		); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPhotos")
+			helper.LogError(ctx, err, ctxt, "ErrFindPhotos")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 		if request.Photo != setting.BannerDefaultPhoto {
@@ -372,9 +372,9 @@ func (q *bannerController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	request.DeletionReason = nil
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -387,9 +387,9 @@ func (q *bannerController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	}(ctx)
 	saved, err := q.bannerService.UpdateBanner(ctx, tx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateBanner")
+		helper.LogError(ctx, err, ctxt, "ErrUpdateBanner")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if saved.Photo != banner.Photo {
@@ -405,9 +405,9 @@ func (q *bannerController) V1SellerUpdate(c fiber.Ctx) (err error) {
 				photo.UpdatedAt = nowNano
 			}
 			if _, err = q.photoService.UpdatePhoto(ctx, tx, photo); err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePhoto")
+				helper.LogError(ctx, err, ctxt, "ErrUpdatePhoto")
 				return helper.NewResponse(fiber.StatusUnprocessableEntity).
-					SetMessage(err.Error()).
+					SetMessage(helper.ErrorMessage(err)).
 					JSON(c)
 			}
 		}
@@ -415,7 +415,7 @@ func (q *bannerController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
@@ -441,7 +441,7 @@ func (q *bannerController) V1SellerSwitchVisibility(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	bannerID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+		helper.LogError(ctx, err, ctxt, "ErrParse")
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrBannerNotFound.Error()).
 			JSON(c)
@@ -453,9 +453,9 @@ func (q *bannerController) V1SellerSwitchVisibility(c fiber.Ctx) (err error) {
 			WithBannerIDs(bannerID),
 	)
 	if err != nil && !errors.Is(err, models.ErrBannerNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindBanner")
+		helper.LogError(ctx, err, ctxt, "ErrFindBanner")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if errors.Is(err, models.ErrBannerNotFound) {
@@ -468,9 +468,9 @@ func (q *bannerController) V1SellerSwitchVisibility(c fiber.Ctx) (err error) {
 	banner.UpdatedAt = models.NanoTime{Time: time.Now()}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -483,15 +483,15 @@ func (q *bannerController) V1SellerSwitchVisibility(c fiber.Ctx) (err error) {
 	}(ctx)
 	saved, err := q.bannerService.UpdateBanner(ctx, tx, banner)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateBanner")
+		helper.LogError(ctx, err, ctxt, "ErrUpdateBanner")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
@@ -517,7 +517,7 @@ func (q *bannerController) V1SellerDelete(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	bannerID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+		helper.LogError(ctx, err, ctxt, "ErrParse")
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrBannerNotFound.Error()).
 			JSON(c)
@@ -529,9 +529,9 @@ func (q *bannerController) V1SellerDelete(c fiber.Ctx) (err error) {
 			WithBannerIDs(bannerID),
 	)
 	if err != nil && !errors.Is(err, models.ErrBannerNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindBanner")
+		helper.LogError(ctx, err, ctxt, "ErrFindBanner")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if errors.Is(err, models.ErrBannerNotFound) {
@@ -545,9 +545,9 @@ func (q *bannerController) V1SellerDelete(c fiber.Ctx) (err error) {
 	banner.DeletionReason = nil
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -560,15 +560,15 @@ func (q *bannerController) V1SellerDelete(c fiber.Ctx) (err error) {
 	}(ctx)
 	saved, err := q.bannerService.UpdateBanner(ctx, tx, banner)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateBanner")
+		helper.LogError(ctx, err, ctxt, "ErrUpdateBanner")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
@@ -593,9 +593,9 @@ func (q *bannerController) V1BuyerIndex(c fiber.Ctx) (err error) {
 	ctxt := "BannerController-V1BuyerIndex"
 	request, err := sanitizers.FindBanners(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindBanners")
+		helper.LogError(ctx, err, ctxt, "ErrFindBanners")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	rows, _, err := q.bannerService.FindBanners(
@@ -604,9 +604,9 @@ func (q *bannerController) V1BuyerIndex(c fiber.Ctx) (err error) {
 			WithVisible(new(true)),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindBanners")
+		helper.LogError(ctx, err, ctxt, "ErrFindBanners")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).

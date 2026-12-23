@@ -71,7 +71,7 @@ func (q *jsonWebTokenRepository) FindJsonWebTokens(
 	err := q.dbRead.QueryRow(ctx, query, params...).Scan(&total)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	if total == 0 {
 		return nil, 0, 0, nil
@@ -102,17 +102,17 @@ func (q *jsonWebTokenRepository) FindJsonWebTokens(
 		totalDecimal, err := decimal.New(total, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		perPageDecimal, err := decimal.New(request.Limit, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pagesDecimal, err := totalDecimal.Quo(perPageDecimal)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuo")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pages, _, _ = pagesDecimal.Ceil(0).Int64(0)
 		offset = request.Page * request.Limit
@@ -139,7 +139,7 @@ func (q *jsonWebTokenRepository) FindJsonWebTokens(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	var response []*models.JsonWebToken
@@ -153,7 +153,7 @@ func (q *jsonWebTokenRepository) FindJsonWebTokens(
 			&jsonWebToken.ExpiredAt,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		offset++
 		jsonWebToken.RowNo = offset
@@ -161,7 +161,7 @@ func (q *jsonWebTokenRepository) FindJsonWebTokens(
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	return response, total, pages, nil
 }
@@ -204,7 +204,7 @@ func (q *jsonWebTokenRepository) FindJsonWebToken(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return &response, err
+		return &response, helper.Unexpected(err)
 	}
 	return &response, nil
 }
@@ -241,7 +241,7 @@ func (q *jsonWebTokenRepository) CreateJsonWebToken(
 		&response.ExpiredAt,
 	); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return &response, nil
 }
@@ -267,7 +267,7 @@ func (q *jsonWebTokenRepository) DeleteJsonWebToken(
 	result, err := tx.Exec(ctx, sb.String(), params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return 0, err
+		return 0, helper.Unexpected(err)
 	}
 	return result.RowsAffected(), nil
 }

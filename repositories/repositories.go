@@ -20,6 +20,7 @@ func BeginTx(ctx context.Context) (pgx.Tx, error) {
 	tx, err := dbWrite.Begin(ctx)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrBegin")
+		err = helper.Unexpected(err)
 	}
 	return tx, err
 }

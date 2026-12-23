@@ -2,10 +2,8 @@ package services
 
 import (
 	"context"
-	"log/slog"
 	"uuid"
 
-	"github.com/roysitumorang/laukpauk/helper"
 	"github.com/roysitumorang/laukpauk/models"
 	"github.com/roysitumorang/laukpauk/repositories"
 )
@@ -41,15 +39,12 @@ func (q *walletService) FindWallets(
 	ctx context.Context,
 	request *models.WalletFilter,
 ) ([]*models.Wallet, *models.Pagination, error) {
-	ctxt := "WalletService-FindWallets"
 	wallets, total, pages, err := q.walletRepository.FindWallets(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindWallets")
 		return nil, nil, err
 	}
 	rows, err := q.withTransactionReferenceNumbers(ctx, wallets)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrWithTransactionReferenceNumbers")
 		return nil, nil, err
 	}
 	pagination, err := models.NewPagination(
@@ -61,7 +56,6 @@ func (q *walletService) FindWallets(
 		request.UrlValues,
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewPagination")
 		return nil, nil, err
 	}
 	return rows, pagination, nil
@@ -72,20 +66,16 @@ func (q *walletService) FindWalletsBeforeID(
 	ctx context.Context,
 	request *models.WalletFilter,
 ) (*models.CursorPage, error) {
-	ctxt := "WalletService-FindWalletsBeforeID"
 	wallets, nextBeforeID, err := q.walletRepository.FindWalletsBeforeID(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindWalletsBeforeID")
 		return nil, err
 	}
 	rows, err := q.withTransactionReferenceNumbers(ctx, wallets)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrWithTransactionReferenceNumbers")
 		return nil, err
 	}
 	page, err := models.NewCursorPage(request.Limit, nextBeforeID, request.PaginationURL, request.UrlValues, len(rows))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewCursorPage")
 		return nil, err
 	}
 	for i := range rows {
@@ -96,7 +86,6 @@ func (q *walletService) FindWalletsBeforeID(
 
 // withTransactionReferenceNumbers adds each wallet row's transaction reference number.
 func (q *walletService) withTransactionReferenceNumbers(ctx context.Context, wallets []*models.Wallet) ([]*models.Wallet, error) {
-	ctxt := "WalletService-withTransactionReferenceNumbers"
 	var transactionIDs []uuid.UUID
 	mapTransactionIDs := map[uuid.UUID]struct{}{}
 	for _, wallet := range wallets {
@@ -114,7 +103,6 @@ func (q *walletService) withTransactionReferenceNumbers(ctx context.Context, wal
 				WithTransactionIDs(transactionIDs...),
 		)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindTransactions")
 			return nil, err
 		}
 		mapReferenceNumbers := make(map[uuid.UUID]string, len(transactions))

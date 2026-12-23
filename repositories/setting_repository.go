@@ -136,7 +136,7 @@ func (q *settingRepository) FindSetting(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return &response, err
+		return &response, helper.Unexpected(err)
 	}
 	return (&response).Populate(), nil
 }
@@ -237,7 +237,7 @@ func (q *settingRepository) UpdateSetting(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	var params []any
 	var n int
@@ -611,7 +611,7 @@ func (q *settingRepository) UpdateSetting(
 		&response.UpdatedAt,
 	); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return (&response).Populate(), nil
 }

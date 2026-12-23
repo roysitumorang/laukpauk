@@ -183,7 +183,6 @@ func NewTransactionService(
 // applyPromotionItems prices at promo_price the lines whose variant is in a product promotion running at now, with
 // units left and not bought by the buyer before; such a line may hold at most max_quantity_per_buyer units.
 func (q *transactionService) applyPromotionItems(ctx context.Context, buyerID uuid.UUID, now time.Time, items []*models.TransactionItem) error {
-	ctxt := "TransactionService-applyPromotionItems"
 	productVariantIDs := make([]uuid.UUID, len(items))
 	for i, item := range items {
 		productVariantIDs[i] = item.ProductVariantID
@@ -197,7 +196,6 @@ func (q *transactionService) applyPromotionItems(ctx context.Context, buyerID uu
 			WithAvailable(true),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPromotionItems")
 		return err
 	}
 	if len(promotionItems) == 0 {
@@ -212,7 +210,6 @@ func (q *transactionService) applyPromotionItems(ctx context.Context, buyerID uu
 	}
 	bought, err := q.promotionItemBuyerRepository.FindBoughtPromotionItemIDs(ctx, buyerID, promotionItemIDs...)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindBoughtPromotionItemIDs")
 		return err
 	}
 	for i, item := range items {
@@ -238,15 +235,11 @@ func (q *transactionService) applyPromotionItems(ctx context.Context, buyerID uu
 // reservePromotionItems takes a new transaction's promo lines off their items' units (never past total_quantity)
 // and records that the buyer bought them, in the transaction's database transaction.
 func (q *transactionService) reservePromotionItems(ctx context.Context, tx pgx.Tx, transaction *models.Transaction, now time.Time) error {
-	ctxt := "TransactionService-reservePromotionItems"
 	for _, item := range transaction.Items {
 		if item.PromotionItemID == nil {
 			continue
 		}
 		if err := q.promotionItemRepository.AddSoldQuantity(ctx, tx, *item.PromotionItemID, item.Quantity); err != nil {
-			if !errors.Is(err, models.ErrPromotionItemSoldOut) {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddSoldQuantity")
-			}
 			return err
 		}
 		if err := q.promotionItemBuyerRepository.CreatePromotionItemBuyer(ctx, tx, &models.PromotionItemBuyer{
@@ -256,9 +249,6 @@ func (q *transactionService) reservePromotionItems(ctx context.Context, tx pgx.T
 			Quantity:        item.Quantity,
 			CreatedAt:       models.NanoTime{Time: now},
 		}); err != nil {
-			if !errors.Is(err, models.ErrPromotionItemAlreadyBought) {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreatePromotionItemBuyer")
-			}
 			return err
 		}
 	}
@@ -268,15 +258,12 @@ func (q *transactionService) reservePromotionItems(ctx context.Context, tx pgx.T
 // releasePromotionItems gives a cancelled transaction's promo units back to their items, and lets the buyer buy
 // them again.
 func (q *transactionService) releasePromotionItems(ctx context.Context, tx pgx.Tx, transactionID uuid.UUID) error {
-	ctxt := "TransactionService-releasePromotionItems"
 	buyers, err := q.promotionItemBuyerRepository.DeletePromotionItemBuyers(ctx, tx, transactionID)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeletePromotionItemBuyers")
 		return err
 	}
 	for _, buyer := range buyers {
 		if err = q.promotionItemRepository.AddSoldQuantity(ctx, tx, buyer.PromotionItemID, -buyer.Quantity); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddSoldQuantity")
 			return err
 		}
 	}
@@ -294,7 +281,6 @@ func (q *transactionService) NotifyTransaction(
 	event models.TransactionEvent,
 	createdBy uuid.UUID,
 ) ([]uuid.UUID, error) {
-	ctxt := "TransactionService-NotifyTransaction"
 	var subject, body string
 	recipientIDs := []uuid.UUID{transaction.UserID}
 	switch event {
@@ -353,7 +339,6 @@ func (q *transactionService) NotifyTransaction(
 				WithStatuses(models.UserStatusActive),
 		)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUsers")
 			return nil, err
 		}
 		recipientIDs = make([]uuid.UUID, len(sellers))
@@ -385,12 +370,10 @@ func (q *transactionService) NotifyTransaction(
 			},
 		)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateNotification")
 			return nil, err
 		}
 		// queued and unread: one more on the recipient's badge
 		if err = q.userRepository.AddUnreadNotifications(ctx, tx, recipientID, 1); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUnreadNotifications")
 			return nil, err
 		}
 		notificationIDs = append(notificationIDs, notification.ID)
@@ -414,7 +397,7 @@ func (q *transactionService) PublishNotifications(ctx context.Context, notificat
 		}
 	}
 	if err := q.publisher.Publish(ctx, messages...); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrPublish")
+		helper.LogError(ctx, err, ctxt, "ErrPublish")
 	}
 	q.publishTransactionEvents(ctx, notificationIDs)
 }
@@ -436,7 +419,7 @@ func (q *transactionService) publishTransactionEvents(ctx context.Context, notif
 			WithLimit(int64(len(notificationIDs))),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindNotifications")
+		helper.LogError(ctx, err, ctxt, "ErrFindNotifications")
 		return
 	}
 	type recipient struct {
@@ -475,7 +458,7 @@ func (q *transactionService) publishTransactionEvents(ctx context.Context, notif
 			WithLimit(int64(len(transactionIDs))),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindTransactions")
+		helper.LogError(ctx, err, ctxt, "ErrFindTransactions")
 		return
 	}
 	for _, transaction := range transactions {
@@ -501,7 +484,7 @@ func (q *transactionService) publishTransactionEvents(ctx context.Context, notif
 			WithLimit(int64(len(userIDs))),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUsers")
+		helper.LogError(ctx, err, ctxt, "ErrFindUsers")
 		return
 	}
 	unreadNotifications := make(map[uuid.UUID]int64, len(users))
@@ -515,7 +498,7 @@ func (q *transactionService) publishTransactionEvents(ctx context.Context, notif
 			UnreadNotifications: unreadNotifications[recipient.userID],
 		})
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewEvent")
+			helper.LogError(ctx, err, ctxt, "ErrNewEvent")
 			return
 		}
 		_ = q.eventService.Publish(ctx, models.UserEventChannel(recipient.userID), event)
@@ -542,7 +525,6 @@ var ErrPaymentMismatch = errors.New("payment notification: does not match the or
 // SimulatePayment asks the order's gateway, in test mode, to pay its pending payment; the gateway's notification
 // then marks the order paid.
 func (q *transactionService) SimulatePayment(ctx context.Context, transaction *models.Transaction) error {
-	ctxt := "TransactionService-SimulatePayment"
 	if transaction.Status != models.TransactionStatusPending ||
 		transaction.PaymentGateway == nil ||
 		(transaction.PaymentStatus != nil && *transaction.PaymentStatus != models.PaymentStatusPending) {
@@ -553,7 +535,6 @@ func (q *transactionService) SimulatePayment(ctx context.Context, transaction *m
 		return externals.ErrPaymentSimulationUnavailable
 	}
 	if err := simulator.SimulatePayment(ctx, transaction.PaymentDetails); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSimulatePayment")
 		return err
 	}
 	return nil
@@ -583,7 +564,6 @@ func (q *transactionService) ReceivePayment(
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
 		return err
 	}
 	defer func(ctx context.Context) {
@@ -631,19 +611,17 @@ func (q *transactionService) ReceivePayment(
 	transaction.UpdatedAt = models.NanoTime{Time: time.Now()}
 	response, err := q.transactionRepository.UpdateTransaction(ctx, tx, transaction)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateTransaction")
 		return err
 	}
 	// the sellers hear of an order once it is paid
 	if response.Status == models.TransactionStatusPaid {
 		if notificationIDs, err = q.NotifyTransaction(ctx, tx, response, models.TransactionEventPaid, response.UserID); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNotifyTransaction")
 			return err
 		}
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
-		return err
+		return helper.Unexpected(err)
 	}
 	q.PublishNotifications(ctx, notificationIDs...)
 	return nil
@@ -653,10 +631,8 @@ func (q *transactionService) FindTransactions(
 	ctx context.Context,
 	request *models.TransactionFilter,
 ) ([]*models.Transaction, *models.Pagination, error) {
-	ctxt := "TransactionService-FindTransactions"
 	transactions, total, pages, err := q.transactionRepository.FindTransactions(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindTransactions")
 		return nil, nil, err
 	}
 	n := len(transactions)
@@ -673,7 +649,6 @@ func (q *transactionService) FindTransactions(
 		request.UrlValues,
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewPagination")
 		return nil, nil, err
 	}
 	return rows, pagination, nil
@@ -683,12 +658,7 @@ func (q *transactionService) FindTransaction(
 	ctx context.Context,
 	request *models.TransactionFilter,
 ) (*models.Transaction, error) {
-	ctxt := "TransactionService-FindTransaction"
-	response, err := q.transactionRepository.FindTransaction(ctx, request)
-	if err != nil && !errors.Is(err, models.ErrTransactionNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindTransaction")
-	}
-	return response, err
+	return q.transactionRepository.FindTransaction(ctx, request)
 }
 
 func (q *transactionService) CreateTransaction(
@@ -699,7 +669,6 @@ func (q *transactionService) CreateTransaction(
 	ctxt := "TransactionService-CreateTransaction"
 	setting, err := q.settingRepository.FindSetting(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
 		return nil, nil, err
 	}
 	cart, err := q.cartRepository.FindCart(
@@ -708,7 +677,6 @@ func (q *transactionService) CreateTransaction(
 			WithUserIDs(buyer.ID),
 	)
 	if err != nil && !errors.Is(err, models.ErrCartNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindCart")
 		return nil, nil, err
 	}
 	if errors.Is(err, models.ErrCartNotFound) || request.CartID == nil || request.CartID.Compare(cart.ID) != 0 {
@@ -730,7 +698,6 @@ func (q *transactionService) CreateTransaction(
 				WithGiftIDs(*cart.GiftID),
 		)
 		if err != nil && !errors.Is(err, models.ErrGiftNotFound) {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindGift")
 			return nil, nil, err
 		}
 		if err == nil {
@@ -750,7 +717,6 @@ func (q *transactionService) CreateTransaction(
 		deliveryAddress, err = nil, nil
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDeliveryAddress")
 		return nil, nil, err
 	}
 	if deliveryAddress == nil {
@@ -772,7 +738,6 @@ func (q *transactionService) CreateTransaction(
 		return nil, nil, models.ErrDeliveryPlanNotFound
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDeliveryPlan")
 		return nil, nil, err
 	}
 	if _, ok := deliveryPlan.MapDeliveryTimes[request.DeliveryDatetime.UnixNano()]; !ok {
@@ -806,7 +771,6 @@ func (q *transactionService) CreateTransaction(
 				WithProductVariantIDs(productVariantIDs...),
 		)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProductVariants")
 			return nil, nil, err
 		}
 		mapProductVariants := make(map[uuid.UUID]*models.ProductVariant, len(productVariants))
@@ -855,7 +819,6 @@ func (q *transactionService) CreateTransaction(
 				referrer, err = nil, nil
 			}
 			if err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
 				return nil, nil, err
 			}
 			if referrer == nil {
@@ -872,7 +835,6 @@ func (q *transactionService) CreateTransaction(
 					WithReturnCountOnly(true),
 			)
 			if err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindTransactions")
 				return nil, nil, err
 			}
 			if (buyer.ReferrerID != nil &&
@@ -905,7 +867,6 @@ func (q *transactionService) CreateTransaction(
 			return nil, nil, models.ErrPromotionNotFound
 		}
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPromotion")
 			return nil, nil, err
 		}
 		mapPromotionsUsages, err := q.transactionRepository.FindPromotionsUsages(
@@ -914,7 +875,6 @@ func (q *transactionService) CreateTransaction(
 			promotion.ID,
 		)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPromotionsUsages")
 			return nil, nil, err
 		}
 		if mapPromotionsUsages[promotion.ID] >= promotion.QuotaPerBuyer {
@@ -944,7 +904,6 @@ func (q *transactionService) CreateTransaction(
 			pointSpendingCap, err = nil, nil
 		}
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPointSpendingCap")
 			return nil, nil, err
 		}
 		if pointSpendingCap != nil {
@@ -964,7 +923,6 @@ func (q *transactionService) CreateTransaction(
 				voucher, err = nil, nil
 			}
 			if err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindVoucher")
 				return nil, nil, err
 			}
 			if voucher == nil {
@@ -982,7 +940,6 @@ func (q *transactionService) CreateTransaction(
 				productIDs...,
 			)
 			if err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindExcludedProductIDs")
 				return nil, nil, err
 			}
 			excludedProductIDs := make(map[uuid.UUID]struct{}, len(mapExcludedProductIDs[voucher.ID]))
@@ -1007,7 +964,6 @@ func (q *transactionService) CreateTransaction(
 					voucher.ID,
 				)
 				if err != nil {
-					helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindVouchersUsages")
 					return nil, nil, err
 				}
 				if mapVouchersUsages[voucher.ID] >= voucher.QuotaPerBuyer {
@@ -1025,7 +981,6 @@ func (q *transactionService) CreateTransaction(
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
 		return nil, nil, err
 	}
 	defer func(ctx context.Context) {
@@ -1040,7 +995,6 @@ func (q *transactionService) CreateTransaction(
 	// spend them twice; the request's wallet_amount is ignored
 	balances, err := q.userRepository.AddUserBalances(ctx, tx, buyer.ID, 0, 0, now)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
 		return nil, nil, err
 	}
 	request.WalletAmount = 0
@@ -1071,7 +1025,6 @@ func (q *transactionService) CreateTransaction(
 			return nil, nil, errors.New("payment_channel_id: not found")
 		}
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPaymentChannel")
 			return nil, nil, err
 		}
 		// a maximum of 0 means no maximum
@@ -1096,7 +1049,6 @@ func (q *transactionService) CreateTransaction(
 		},
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSaveTransactionCounter")
 		return nil, nil, err
 	}
 	sb.Reset()
@@ -1120,7 +1072,6 @@ func (q *transactionService) CreateTransaction(
 	request.UpdatedAt = models.NanoTime{Time: now}
 	response, err := q.transactionRepository.CreateTransaction(ctx, tx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateTransaction")
 		return nil, nil, err
 	}
 	if err = q.reservePromotionItems(ctx, tx, response, now); err != nil {
@@ -1143,8 +1094,8 @@ func (q *transactionService) CreateTransaction(
 			DeliveryDate:    response.DeliveryDatetime.Time,
 		})
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreatePayment")
-			return nil, nil, err
+			helper.LogError(ctx, err, ctxt, "ErrCreatePayment")
+			return nil, nil, helper.Unexpected(err)
 		}
 		pending := models.PaymentStatusPending
 		response.PaymentDueDate = new(models.NanoTime{Time: payment.ExpiresAt.In(time.Local)})
@@ -1159,7 +1110,6 @@ func (q *transactionService) CreateTransaction(
 		response.PaymentStatus = &pending
 		response.PaymentDetails = payment.Details
 		if response, err = q.transactionRepository.UpdateTransaction(ctx, tx, response); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateTransaction")
 			return nil, nil, err
 		}
 	}
@@ -1167,7 +1117,6 @@ func (q *transactionService) CreateTransaction(
 	// cancelled)
 	if request.PointsDiscount > 0 || request.WalletDiscount > 0 {
 		if _, err = q.userRepository.AddUserBalances(ctx, tx, buyer.ID, -request.PointsDiscount, -request.WalletDiscount, now); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
 			return nil, nil, err
 		}
 	}
@@ -1182,7 +1131,6 @@ func (q *transactionService) CreateTransaction(
 			CreatedAt:     models.NanoTime{Time: now},
 			UpdatedAt:     models.NanoTime{Time: now},
 		}); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreatePoint")
 			return nil, nil, err
 		}
 	}
@@ -1195,7 +1143,6 @@ func (q *transactionService) CreateTransaction(
 			Description:        helper.Sprintf("Potongan dompet transaksi %s", response.ReferenceNumber),
 			CreatedAt:          models.NanoTime{Time: now},
 		}); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateWallet")
 			return nil, nil, err
 		}
 	}
@@ -1223,19 +1170,17 @@ func (q *transactionService) CreateTransaction(
 		cart.GiftID = nil
 	}
 	if _, err = q.cartRepository.SaveCart(ctx, tx, cart); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSaveCart")
 		return nil, nil, err
 	}
 	var notificationIDs []uuid.UUID
 	if response.Status == models.TransactionStatusPaid {
 		if notificationIDs, err = q.NotifyTransaction(ctx, tx, response, models.TransactionEventPaid, buyer.ID); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNotifyTransaction")
 			return nil, nil, err
 		}
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
-		return nil, nil, err
+		return nil, nil, helper.Unexpected(err)
 	}
 	return response, notificationIDs, nil
 }
@@ -1245,10 +1190,8 @@ func (q *transactionService) UpdateTransaction(
 	tx pgx.Tx,
 	request *models.Transaction,
 ) (*models.Transaction, error) {
-	ctxt := "TransactionService-UpdateTransaction"
 	response, err := q.transactionRepository.UpdateTransaction(ctx, tx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateTransaction")
 		return nil, err
 	}
 	return response, nil
@@ -1266,7 +1209,6 @@ func (q *transactionService) AutoCancelOverdueTransactions(ctx context.Context) 
 			WithPaymentDueDate(now),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindTransactions")
 		return err
 	}
 	if len(transactions) == 0 {
@@ -1274,7 +1216,6 @@ func (q *transactionService) AutoCancelOverdueTransactions(ctx context.Context) 
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
 		return err
 	}
 	defer func(ctx context.Context) {
@@ -1295,7 +1236,7 @@ func (q *transactionService) AutoCancelOverdueTransactions(ctx context.Context) 
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
-		return err
+		return helper.Unexpected(err)
 	}
 	q.PublishNotifications(ctx, notificationIDs...)
 	return nil
@@ -1311,7 +1252,6 @@ func (q *transactionService) RequestCancellation(
 		return nil, err
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
 		return nil, err
 	}
 	now := time.Now().In(time.Local)
@@ -1329,7 +1269,6 @@ func (q *transactionService) RequestCancellation(
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
 		return nil, err
 	}
 	defer func(ctx context.Context) {
@@ -1342,25 +1281,22 @@ func (q *transactionService) RequestCancellation(
 	}(ctx)
 	response, err := q.transactionRepository.UpdateTransaction(ctx, tx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateTransaction")
 		return nil, err
 	}
 	event := models.TransactionEventCancellationRequested
 	if response.Status == models.TransactionStatusCancelled {
 		event = models.TransactionEventCancelled
 		if err = q.refundBalances(ctx, tx, response, time.Now()); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRefundBalances")
 			return nil, err
 		}
 	}
 	notificationIDs, err := q.NotifyTransaction(ctx, tx, response, event, response.UserID)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNotifyTransaction")
 		return nil, err
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	q.PublishNotifications(ctx, notificationIDs...)
 	return response, nil
@@ -1388,11 +1324,9 @@ func (q *transactionService) cancelUnpaid(
 		}
 	}
 	if _, err := q.transactionRepository.UpdateTransaction(ctx, tx, transaction); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateTransaction")
 		return nil, err
 	}
 	if err := q.refundBalances(ctx, tx, transaction, now); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRefundBalances")
 		return nil, err
 	}
 	createdBy := transaction.UserID
@@ -1401,7 +1335,6 @@ func (q *transactionService) cancelUnpaid(
 	}
 	notificationIDs, err := q.NotifyTransaction(ctx, tx, transaction, models.TransactionEventCancelled, createdBy)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNotifyTransaction")
 		return nil, err
 	}
 	if transaction.PaymentGateway != nil && transaction.PaymentReference != nil &&
@@ -1409,7 +1342,11 @@ func (q *transactionService) cancelUnpaid(
 		transaction.PaymentDueDate.After(now) {
 		if gateway, ok := q.paymentGateways[*transaction.PaymentGateway]; ok {
 			if err = gateway.Void(ctx, *transaction.PaymentReference, transaction.ID.String()); err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrVoid")
+				// the seller is told that the order is paid already; the gateway's other errors aren't for the apps
+				if !errors.Is(err, externals.ErrPaymentClosedAtGateway) {
+					helper.LogError(ctx, err, ctxt, "ErrVoid")
+					err = helper.Unexpected(err)
+				}
 				return nil, err
 			}
 		}
@@ -1418,21 +1355,16 @@ func (q *transactionService) cancelUnpaid(
 }
 
 func (q *transactionService) FindUnshippedPaidTransactions(ctx context.Context, userID uuid.UUID) ([]*models.Transaction, error) {
-	ctxt := "TransactionService-FindUnshippedPaidTransactions"
 	transactions, _, _, err := q.transactionRepository.FindTransactions(
 		ctx,
 		models.NewTransactionFilter().
 			WithUserIDs(userID).
 			WithTransactionStatuses(models.TransactionStatusPaid, models.TransactionStatusProcessed),
 	)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindTransactions")
-	}
 	return transactions, err
 }
 
 func (q *transactionService) CancelUnpaidTransactions(ctx context.Context, tx pgx.Tx, userID, cancelledBy uuid.UUID) ([]uuid.UUID, error) {
-	ctxt := "TransactionService-CancelUnpaidTransactions"
 	transactions, _, _, err := q.transactionRepository.FindTransactions(
 		ctx,
 		models.NewTransactionFilter().
@@ -1440,7 +1372,6 @@ func (q *transactionService) CancelUnpaidTransactions(ctx context.Context, tx pg
 			WithTransactionStatuses(models.TransactionStatusPending),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindTransactions")
 		return nil, err
 	}
 	now := time.Now().In(time.Local)
@@ -1449,7 +1380,6 @@ func (q *transactionService) CancelUnpaidTransactions(ctx context.Context, tx pg
 		// locked, so a payment arriving meanwhile waits and finds it cancelled (a late payment)
 		locked, err := q.transactionRepository.LockTransaction(ctx, tx, models.NewTransactionFilter().WithTransactionIDs(transaction.ID))
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockTransaction")
 			return nil, err
 		}
 		if locked.Status != models.TransactionStatusPending {
@@ -1481,7 +1411,6 @@ func (q *transactionService) receiveLatePayment(
 	}
 	buyer, err := q.userRepository.LockUser(ctx, tx, transaction.UserID)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockUser")
 		return err
 	}
 	now := time.Now()
@@ -1494,7 +1423,6 @@ func (q *transactionService) receiveLatePayment(
 	if buyer.Status == models.UserStatusActive {
 		event = models.TransactionEventLatePaymentRefunded
 		if _, err = q.userRepository.AddUserBalances(ctx, tx, buyer.ID, 0, transaction.PaymentAmount, now); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
 			return err
 		}
 		if _, err = q.walletRepository.CreateWallet(ctx, tx, &models.Wallet{
@@ -1505,7 +1433,6 @@ func (q *transactionService) receiveLatePayment(
 			Description:        helper.Sprintf("Pengembalian pembayaran transaksi %s yang masuk setelah dibatalkan", transaction.ReferenceNumber),
 			CreatedAt:          models.NanoTime{Time: now},
 		}); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateWallet")
 			return err
 		}
 		// the transaction keeps what its cancellation gave back, as its ledger rows add up to
@@ -1515,17 +1442,15 @@ func (q *transactionService) receiveLatePayment(
 	update.Items = nil // its items are unchanged
 	response, err := q.transactionRepository.UpdateTransaction(ctx, tx, &update)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateTransaction")
 		return err
 	}
 	notificationIDs, err := q.NotifyTransaction(ctx, tx, response, event, response.UserID)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNotifyTransaction")
 		return err
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
-		return err
+		return helper.Unexpected(err)
 	}
 	q.PublishNotifications(ctx, notificationIDs...)
 	return nil
@@ -1539,7 +1464,6 @@ func (q *transactionService) CancelTransaction(
 	// the payment isn't cancelled at the gateway: it was captured, and refundBalances gives it back to the wallet
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
 		return nil, err
 	}
 	defer func(ctx context.Context) {
@@ -1552,13 +1476,11 @@ func (q *transactionService) CancelTransaction(
 	}(ctx)
 	response, err := q.transactionRepository.UpdateTransaction(ctx, tx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateTransaction")
 		return nil, err
 	}
 	var notificationIDs []uuid.UUID
 	if response.Status == models.TransactionStatusCancelled {
 		if err = q.refundBalances(ctx, tx, response, time.Now()); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRefundBalances")
 			return nil, err
 		}
 		createdBy := response.UserID
@@ -1566,13 +1488,12 @@ func (q *transactionService) CancelTransaction(
 			createdBy = *response.CancelledBy
 		}
 		if notificationIDs, err = q.NotifyTransaction(ctx, tx, response, models.TransactionEventCancelled, createdBy); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNotifyTransaction")
 			return nil, err
 		}
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	q.PublishNotifications(ctx, notificationIDs...)
 	return response, nil
@@ -1582,7 +1503,6 @@ func (q *transactionService) CancelTransaction(
 // wallet and points its own rows took (CreateTransaction recorded them), so a seller's revision changing
 // wallet_discount afterwards doesn't matter. The refund is recorded in the buyer's histories, and given only once.
 func (q *transactionService) refundBalances(ctx context.Context, tx pgx.Tx, transaction *models.Transaction, now time.Time) error {
-	ctxt := "TransactionService-refundBalances"
 	// its promo units go back to their items (once: the purchase rows are deleted)
 	if err := q.releasePromotionItems(ctx, tx, transaction.ID); err != nil {
 		return err
@@ -1595,7 +1515,6 @@ func (q *transactionService) refundBalances(ctx context.Context, tx pgx.Tx, tran
 			WithWalletTransferTypes(models.WalletTransferTypeCancellationRefund),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSumWalletAmounts")
 		return err
 	}
 	_, pointRefunds, err := q.pointRepository.SumPointAmounts(
@@ -1606,7 +1525,6 @@ func (q *transactionService) refundBalances(ctx context.Context, tx pgx.Tx, tran
 			WithPointTypes(models.PointTypeRefund),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSumPointAmounts")
 		return err
 	}
 	if walletRefunds > 0 || pointRefunds > 0 {
@@ -1620,7 +1538,6 @@ func (q *transactionService) refundBalances(ctx context.Context, tx pgx.Tx, tran
 			WithWalletTransferTypes(models.WalletTransferTypePayment),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSumWalletAmounts")
 		return err
 	}
 	pointsSpent, _, err := q.pointRepository.SumPointAmounts(
@@ -1631,7 +1548,6 @@ func (q *transactionService) refundBalances(ctx context.Context, tx pgx.Tx, tran
 			WithPointTypes(models.PointTypeDiscount),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSumPointAmounts")
 		return err
 	}
 	wallet, points := -walletSpent, -pointsSpent
@@ -1642,7 +1558,6 @@ func (q *transactionService) refundBalances(ctx context.Context, tx pgx.Tx, tran
 		return nil
 	}
 	if _, err = q.userRepository.AddUserBalances(ctx, tx, transaction.UserID, max(0, points), max(0, wallet), now); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
 		return err
 	}
 	if wallet > 0 {
@@ -1654,7 +1569,6 @@ func (q *transactionService) refundBalances(ctx context.Context, tx pgx.Tx, tran
 			Description:        helper.Sprintf("Pengembalian dana transaksi %s yang dibatalkan", transaction.ReferenceNumber),
 			CreatedAt:          models.NanoTime{Time: now},
 		}); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateWallet")
 			return err
 		}
 	}
@@ -1669,7 +1583,6 @@ func (q *transactionService) refundBalances(ctx context.Context, tx pgx.Tx, tran
 			CreatedAt:     models.NanoTime{Time: now},
 			UpdatedAt:     models.NanoTime{Time: now},
 		}); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreatePoint")
 			return err
 		}
 	}
@@ -1678,7 +1591,6 @@ func (q *transactionService) refundBalances(ctx context.Context, tx pgx.Tx, tran
 	update := *transaction
 	update.Items = nil // its items are unchanged
 	if _, err = q.transactionRepository.UpdateTransaction(ctx, tx, &update); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateTransaction")
 		return err
 	}
 	return nil
@@ -1692,7 +1604,6 @@ func (q *transactionService) recordPurchases(
 	transaction *models.Transaction,
 	completedAt time.Time,
 ) error {
-	ctxt := "TransactionService-recordPurchases"
 	productIDs := make([]uuid.UUID, 0, len(transaction.Items))
 	for _, item := range transaction.Items {
 		if item.OutOfStock || item.RevisedQuantity <= 0 {
@@ -1700,11 +1611,7 @@ func (q *transactionService) recordPurchases(
 		}
 		productIDs = append(productIDs, item.ProductID)
 	}
-	err := q.productHistoryRepository.RecordProductPurchases(ctx, tx, transaction.UserID, productIDs, models.NanoTime{Time: completedAt})
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRecordProductPurchases")
-	}
-	return err
+	return q.productHistoryRepository.RecordProductPurchases(ctx, tx, transaction.UserID, productIDs, models.NanoTime{Time: completedAt})
 }
 
 func (q *transactionService) CompleteTransaction(
@@ -1722,7 +1629,6 @@ func (q *transactionService) CompleteTransaction(
 			WithUserIDs(userIDs...),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUsers")
 		return nil, err
 	}
 	mapBuyers := make(map[uuid.UUID]*models.User, len(buyers))
@@ -1731,7 +1637,6 @@ func (q *transactionService) CompleteTransaction(
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
 		return nil, err
 	}
 	defer func(ctx context.Context) {
@@ -1748,24 +1653,20 @@ func (q *transactionService) CompleteTransaction(
 	request.CompletedAt = new(models.NanoTime{Time: now})
 	response, err := q.transactionRepository.UpdateTransaction(ctx, tx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateTransaction")
 		return nil, err
 	}
 	if err = q.recordPurchases(ctx, tx, request, now); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRecordPurchases")
 		return nil, err
 	}
 	if buyer, ok := mapBuyers[response.UserID]; ok && buyer.ReferrerID == nil && response.ReferrerID != nil {
 		buyer.ReferrerID = response.ReferrerID
 		if _, err = q.userRepository.UpdateUser(ctx, tx, buyer); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
 			return nil, err
 		}
 	}
 	// what the seller's revisions took off goes to the buyer's wallet, whoever completes the transaction
 	if response.RevisionRefund > 0 {
 		if _, err = q.userRepository.AddUserBalances(ctx, tx, response.UserID, 0, response.RevisionRefund, now); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
 			return nil, err
 		}
 		if _, err = q.walletRepository.CreateWallet(ctx, tx, &models.Wallet{
@@ -1776,14 +1677,12 @@ func (q *transactionService) CompleteTransaction(
 			Description:        helper.Sprintf("Pengembalian revisi transaksi %s", response.ReferenceNumber),
 			CreatedAt:          models.NanoTime{Time: now},
 		}); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateWallet")
 			return nil, err
 		}
 	}
 	if response.ReferrerID != nil {
 		if buyer, ok := mapBuyers[*response.ReferrerID]; ok {
 			if _, err = q.userRepository.AddUserBalances(ctx, tx, buyer.ID, response.ReferrerPoints, 0, now); err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
 				return nil, err
 			}
 		}
@@ -1791,7 +1690,6 @@ func (q *transactionService) CompleteTransaction(
 	// the referee's points, set when the transaction was created, go to their points once it completes
 	if response.RefereePoints > 0 {
 		if _, err = q.userRepository.AddUserBalances(ctx, tx, response.UserID, response.RefereePoints, 0, now); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
 			return nil, err
 		}
 	}
@@ -1820,7 +1718,6 @@ func (q *transactionService) CompleteTransaction(
 		point.CreatedAt = models.NanoTime{Time: now}
 		point.UpdatedAt = point.CreatedAt
 		if _, err = q.pointRepository.CreatePoint(ctx, tx, point); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreatePoint")
 			return nil, err
 		}
 	}
@@ -1830,12 +1727,11 @@ func (q *transactionService) CompleteTransaction(
 	}
 	notificationIDs, err := q.NotifyTransaction(ctx, tx, response, models.TransactionEventCompleted, createdBy)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNotifyTransaction")
 		return nil, err
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	q.PublishNotifications(ctx, notificationIDs...)
 	return response, nil
@@ -1849,7 +1745,6 @@ func (q *transactionService) AutoCompleteTransactions(ctx context.Context) error
 			WithTransactionStatuses(models.TransactionStatusShipped),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindTransactions")
 		return err
 	}
 	if len(transactions) == 0 {
@@ -1875,7 +1770,6 @@ func (q *transactionService) AutoCompleteTransactions(ctx context.Context) error
 		return nil
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
 		return err
 	}
 	buyers, _, _, err := q.userRepository.FindUsers(
@@ -1884,7 +1778,6 @@ func (q *transactionService) AutoCompleteTransactions(ctx context.Context) error
 			WithUserIDs(userIDs...),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUsers")
 		return err
 	}
 	mapBuyers := make(map[uuid.UUID]*models.User, len(buyers))
@@ -1893,7 +1786,6 @@ func (q *transactionService) AutoCompleteTransactions(ctx context.Context) error
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
 		return err
 	}
 	defer func(ctx context.Context) {
@@ -1916,17 +1808,14 @@ func (q *transactionService) AutoCompleteTransactions(ctx context.Context) error
 		transaction.CompletedAt = new(models.NanoTime{Time: now})
 		response, err := q.transactionRepository.UpdateTransaction(ctx, tx, transaction)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateTransaction")
 			return err
 		}
 		if err = q.recordPurchases(ctx, tx, transaction, now); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRecordPurchases")
 			return err
 		}
 		for _, event := range []models.TransactionEvent{models.TransactionEventCompleted, models.TransactionEventAutoCompleted} {
 			ids, err := q.NotifyTransaction(ctx, tx, response, event, response.UserID)
 			if err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNotifyTransaction")
 				return err
 			}
 			notificationIDs = append(notificationIDs, ids...)
@@ -1934,14 +1823,12 @@ func (q *transactionService) AutoCompleteTransactions(ctx context.Context) error
 		if buyer, ok := mapBuyers[response.UserID]; ok && buyer.ReferrerID == nil && response.ReferrerID != nil {
 			buyer.ReferrerID = response.ReferrerID
 			if _, err = q.userRepository.UpdateUser(ctx, tx, buyer); err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
 				return err
 			}
 		}
 		// what the seller's revisions took off goes to the buyer's wallet, whoever completes the transaction
 		if response.RevisionRefund > 0 {
 			if _, err = q.userRepository.AddUserBalances(ctx, tx, response.UserID, 0, response.RevisionRefund, now); err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
 				return err
 			}
 			if _, err = q.walletRepository.CreateWallet(ctx, tx, &models.Wallet{
@@ -1952,14 +1839,12 @@ func (q *transactionService) AutoCompleteTransactions(ctx context.Context) error
 				Description:        helper.Sprintf("Pengembalian revisi transaksi %s", response.ReferenceNumber),
 				CreatedAt:          models.NanoTime{Time: now},
 			}); err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateWallet")
 				return err
 			}
 		}
 		if response.ReferrerID != nil {
 			if buyer, ok := mapBuyers[*response.ReferrerID]; ok {
 				if _, err = q.userRepository.AddUserBalances(ctx, tx, buyer.ID, response.ReferrerPoints, 0, now); err != nil {
-					helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
 					return err
 				}
 			}
@@ -1967,7 +1852,6 @@ func (q *transactionService) AutoCompleteTransactions(ctx context.Context) error
 		// the referee's points, set when the transaction was created, go to their points once it completes
 		if response.RefereePoints > 0 {
 			if _, err = q.userRepository.AddUserBalances(ctx, tx, response.UserID, response.RefereePoints, 0, now); err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
 				return err
 			}
 		}
@@ -1996,14 +1880,13 @@ func (q *transactionService) AutoCompleteTransactions(ctx context.Context) error
 			point.CreatedAt = models.NanoTime{Time: now}
 			point.UpdatedAt = point.CreatedAt
 			if _, err = q.pointRepository.CreatePoint(ctx, tx, point); err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreatePoint")
 				return err
 			}
 		}
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
-		return err
+		return helper.Unexpected(err)
 	}
 	q.PublishNotifications(ctx, notificationIDs...)
 	return nil
@@ -2021,7 +1904,6 @@ func (q *transactionService) AccumulatePointEarnings(ctx context.Context) error 
 		return nil
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
 		return err
 	}
 	days := int(setting.PointsAccumulationWindowInDays)
@@ -2034,7 +1916,6 @@ func (q *transactionService) AccumulatePointEarnings(ctx context.Context) error 
 			WithTransactionStatuses(models.TransactionStatusCompleted),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindTransactions")
 		return err
 	}
 	mapTransactions := map[uuid.UUID][]*models.Transaction{}
@@ -2049,7 +1930,6 @@ func (q *transactionService) AccumulatePointEarnings(ctx context.Context) error 
 	now := time.Now().In(time.Local)
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
 		return err
 	}
 	defer func(ctx context.Context) {
@@ -2073,7 +1953,6 @@ func (q *transactionService) AccumulatePointEarnings(ctx context.Context) error 
 				WithUserIDs(userID),
 		)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPointEarnings")
 			return err
 		}
 		mapPeriods := make(map[int64]struct{}, len(pointEarnings))
@@ -2103,7 +1982,6 @@ func (q *transactionService) AccumulatePointEarnings(ctx context.Context) error 
 						WithShoppingCost(shoppingCost, shoppingCost),
 				)
 				if err != nil && !errors.Is(err, models.ErrPointEarningCapNotFound) {
-					helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPointEarningCap")
 					return err
 				}
 				if err == nil {
@@ -2118,14 +1996,12 @@ func (q *transactionService) AccumulatePointEarnings(ctx context.Context) error 
 				CreatedAt: models.NanoTime{Time: now},
 				UpdatedAt: models.NanoTime{Time: now},
 			}); err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreatePointEarning")
 				return err
 			}
 			if earnedPoints < 1 {
 				continue
 			}
 			if _, err = q.userRepository.AddUserBalances(ctx, tx, userID, earnedPoints, 0, now); err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
 				return err
 			}
 			if _, err = q.pointRepository.CreatePoint(ctx, tx, &models.Point{
@@ -2141,14 +2017,13 @@ func (q *transactionService) AccumulatePointEarnings(ctx context.Context) error 
 				CreatedAt: models.NanoTime{Time: now},
 				UpdatedAt: models.NanoTime{Time: now},
 			}); err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreatePoint")
 				return err
 			}
 		}
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
-		return err
+		return helper.Unexpected(err)
 	}
 	return nil
 }
@@ -2158,16 +2033,11 @@ func (q *transactionService) FindVouchersUsages(
 	userID uuid.UUID,
 	voucherIDs ...uuid.UUID,
 ) (map[uuid.UUID]int64, error) {
-	ctxt := "TransactionService-FindVouchersUsages"
-	response, err := q.transactionRepository.FindVouchersUsages(
+	return q.transactionRepository.FindVouchersUsages(
 		ctx,
 		userID,
 		voucherIDs...,
 	)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindVouchersUsages")
-	}
-	return response, err
 }
 
 func (q *transactionService) FindPromotionsUsages(
@@ -2175,14 +2045,9 @@ func (q *transactionService) FindPromotionsUsages(
 	userID uuid.UUID,
 	promotionIDs ...uuid.UUID,
 ) (map[uuid.UUID]int64, error) {
-	ctxt := "TransactionService-FindPromotionsUsages"
-	response, err := q.transactionRepository.FindPromotionsUsages(
+	return q.transactionRepository.FindPromotionsUsages(
 		ctx,
 		userID,
 		promotionIDs...,
 	)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPromotionsUsages")
-	}
-	return response, err
 }

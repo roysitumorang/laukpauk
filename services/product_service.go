@@ -129,18 +129,15 @@ func (q *productService) RefreshProductPairs(ctx context.Context) (int, error) {
 	since := models.NanoTime{Time: time.Now().AddDate(0, 0, -models.ProductPairWindowDays)}
 	counts, err := q.transactionRepository.CountProductPairs(ctx, since, models.MinProductPairOrders)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCountProductPairs")
 		return 0, err
 	}
 	orders, err := q.transactionRepository.CountProductOrders(ctx, since)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCountProductOrders")
 		return 0, err
 	}
 	pairs := models.RankProductPairs(counts, orders)
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
 		return 0, err
 	}
 	defer func() {
@@ -149,12 +146,11 @@ func (q *productService) RefreshProductPairs(ctx context.Context) (int, error) {
 		}
 	}()
 	if err = q.productPairRepository.ReplaceProductPairs(ctx, tx, pairs); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplaceProductPairs")
 		return 0, err
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
-		return 0, err
+		return 0, helper.Unexpected(err)
 	}
 	return len(pairs), nil
 }
@@ -167,15 +163,12 @@ func (q *productService) FindForYou(
 	userID uuid.UUID,
 	limit int64,
 ) ([]*models.Product, error) {
-	ctxt := "ProductService-FindForYou"
 	purchased, err := q.productHistoryRepository.FindPurchasedProductIDs(ctx, userID, models.ForYouSeedLimit)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPurchasedProductIDs")
 		return nil, err
 	}
 	viewed, err := q.productHistoryRepository.FindViewedProductIDs(ctx, userID, models.ForYouSeedLimit)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindViewedProductIDs")
 		return nil, err
 	}
 	seeds := slices.Clone(purchased)
@@ -197,7 +190,6 @@ func (q *productService) FindForYou(
 	}
 	pairs, err := q.productPairRepository.FindProductPairs(ctx, purchased...)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProductPairs")
 		return nil, err
 	}
 	for _, pair := range pairs {
@@ -205,7 +197,6 @@ func (q *productService) FindForYou(
 	}
 	similarities, err := q.productEmbeddingRepository.FindProductSimilarities(ctx, seeds...)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProductSimilarities")
 		return nil, err
 	}
 	for _, similarity := range similarities {
@@ -224,7 +215,6 @@ func (q *productService) FindForYou(
 				WithProductIDs(order...),
 		)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProducts")
 			return nil, err
 		}
 		byID := make(map[uuid.UUID]*models.Product, len(products))
@@ -253,7 +243,6 @@ func (q *productService) FindForYou(
 		}
 		popular, _, _, err := q.productRepository.FindProducts(ctx, filter)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProducts")
 			return nil, err
 		}
 		response = append(response, popular...)
@@ -268,10 +257,8 @@ func (q *productService) FindBoughtTogether(
 	ctx context.Context,
 	productIDs ...uuid.UUID,
 ) ([]*models.Product, error) {
-	ctxt := "ProductService-FindBoughtTogether"
 	pairs, err := q.productPairRepository.FindProductPairs(ctx, productIDs...)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProductPairs")
 		return nil, err
 	}
 	scores := map[uuid.UUID]float64{}
@@ -299,7 +286,6 @@ func (q *productService) FindBoughtTogether(
 			WithProductIDs(order...),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProducts")
 		return nil, err
 	}
 	byID := make(map[uuid.UUID]*models.Product, len(products))
@@ -324,12 +310,10 @@ func (q *productService) RefreshPopularity(ctx context.Context) (int, error) {
 		models.NanoTime{Time: time.Now().AddDate(0, 0, -models.PopularityWindowDays)},
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCountProductOrders")
 		return 0, err
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
 		return 0, err
 	}
 	defer func() {
@@ -338,12 +322,11 @@ func (q *productService) RefreshPopularity(ctx context.Context) (int, error) {
 		}
 	}()
 	if err = q.productRepository.SetProductsPopularity(ctx, tx, orders); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSetProductsPopularity")
 		return 0, err
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
-		return 0, err
+		return 0, helper.Unexpected(err)
 	}
 	return len(orders), nil
 }
@@ -353,12 +336,7 @@ func (q *productService) RecordProductView(
 	userID,
 	productID uuid.UUID,
 ) error {
-	ctxt := "ProductService-RecordProductView"
-	err := q.productHistoryRepository.RecordProductView(ctx, userID, productID, models.NanoTime{Time: time.Now()})
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRecordProductView")
-	}
-	return err
+	return q.productHistoryRepository.RecordProductView(ctx, userID, productID, models.NanoTime{Time: time.Now()})
 }
 
 // FindViewedProducts answers the active products userID viewed, last viewed first ("Terakhir dilihat")
@@ -367,10 +345,8 @@ func (q *productService) FindViewedProducts(
 	userID uuid.UUID,
 	limit int64,
 ) ([]*models.Product, error) {
-	ctxt := "ProductService-FindViewedProducts"
 	productIDs, err := q.productHistoryRepository.FindViewedProductIDs(ctx, userID, limit)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindViewedProductIDs")
 		return nil, err
 	}
 	return q.activeProductsInOrder(ctx, productIDs)
@@ -382,10 +358,8 @@ func (q *productService) FindPurchasedProducts(
 	userID uuid.UUID,
 	limit int64,
 ) ([]*models.Product, error) {
-	ctxt := "ProductService-FindPurchasedProducts"
 	productIDs, err := q.productHistoryRepository.FindPurchasedProductIDs(ctx, userID, limit)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPurchasedProductIDs")
 		return nil, err
 	}
 	return q.activeProductsInOrder(ctx, productIDs)
@@ -398,15 +372,12 @@ func (q *productService) Personalize(
 	request *models.ProductFilter,
 	userID uuid.UUID,
 ) error {
-	ctxt := "ProductService-Personalize"
 	purchased, err := q.productHistoryRepository.FindPurchasedProductIDs(ctx, userID, models.PersonalizationHistoryLimit)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPurchasedProductIDs")
 		return err
 	}
 	viewed, err := q.productHistoryRepository.FindViewedProductIDs(ctx, userID, models.PersonalizationHistoryLimit)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindViewedProductIDs")
 		return err
 	}
 	if len(purchased) == 0 && len(viewed) == 0 {
@@ -419,7 +390,6 @@ func (q *productService) Personalize(
 			WithProductIDs(append(slices.Clone(purchased), viewed...)...),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProducts")
 		return err
 	}
 	var categoryIDs []uuid.UUID
@@ -437,7 +407,6 @@ func (q *productService) activeProductsInOrder(
 	ctx context.Context,
 	productIDs []uuid.UUID,
 ) ([]*models.Product, error) {
-	ctxt := "ProductService-activeProductsInOrder"
 	if len(productIDs) == 0 {
 		return nil, nil
 	}
@@ -448,7 +417,6 @@ func (q *productService) activeProductsInOrder(
 			WithProductIDs(productIDs...),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProducts")
 		return nil, err
 	}
 	byID := make(map[uuid.UUID]*models.Product, len(products))
@@ -468,9 +436,7 @@ func (q *productService) ClearProductViews(
 	ctx context.Context,
 	userID uuid.UUID,
 ) error {
-	ctxt := "ProductService-ClearProductViews"
 	if _, err := q.productHistoryRepository.DeleteUserProductViews(ctx, nil, userID); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteUserProductViews")
 		return err
 	}
 	return nil
@@ -478,15 +444,10 @@ func (q *productService) ClearProductViews(
 
 // CleanUpProductViews deletes the views not repeated for models.ProductViewRetentionMonths (daily)
 func (q *productService) CleanUpProductViews(ctx context.Context) (int64, error) {
-	ctxt := "ProductService-CleanUpProductViews"
-	count, err := q.productHistoryRepository.DeleteProductViewsBefore(
+	return q.productHistoryRepository.DeleteProductViewsBefore(
 		ctx,
 		models.NanoTime{Time: time.Now().AddDate(0, -models.ProductViewRetentionMonths, 0)},
 	)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteProductViewsBefore")
-	}
-	return count, err
 }
 
 // FindSimilarProducts answers up to models.SimilarProductsLimit active, ready-stock products for the detail of
@@ -496,19 +457,16 @@ func (q *productService) FindSimilarProducts(
 	ctx context.Context,
 	product *models.Product,
 ) ([]*models.Product, error) {
-	ctxt := "ProductService-FindSimilarProducts"
 	// by SIMILAR_PRODUCTS_SOURCE; the same category tops up what they find, and is all the category source shows
 	var similarIDs []uuid.UUID
 	switch q.similarProductsSource {
 	case models.SimilarProductsSourcePostgres:
 		byWords, err := q.productRepository.FindProductsSimilarByWords(ctx, product, models.SimilarProductsCandidates)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProductsSimilarByWords")
 			return nil, err
 		}
 		pairs, err := q.productPairRepository.FindProductPairs(ctx, product.ID)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProductPairs")
 			return nil, err
 		}
 		similarIDs = models.RankSimilarProducts(product.ID, byWords, pairs)
@@ -516,7 +474,6 @@ func (q *productService) FindSimilarProducts(
 	default:
 		var err error
 		if similarIDs, err = q.productEmbeddingRepository.FindSimilarProductIDs(ctx, product.ID); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSimilarProductIDs")
 			return nil, err
 		}
 	}
@@ -530,7 +487,6 @@ func (q *productService) FindSimilarProducts(
 				WithProductIDs(similarIDs...),
 		)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProducts")
 			return nil, err
 		}
 		byID := make(map[uuid.UUID]*models.Product, len(similar))
@@ -558,7 +514,6 @@ func (q *productService) FindSimilarProducts(
 				WithLimit(int64(models.SimilarProductsLimit-len(response))),
 		)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProducts")
 			return nil, err
 		}
 		response = append(response, sameCategory...)
@@ -571,7 +526,6 @@ func (q *productService) withKeywordVariants(
 	ctx context.Context,
 	request *models.ProductFilter,
 ) error {
-	ctxt := "ProductService-withKeywordVariants"
 	keyword := models.NormalizeProductKeyword(request.Keyword)
 	if keyword == "" {
 		return nil
@@ -582,7 +536,6 @@ func (q *productService) withKeywordVariants(
 			WithWords(models.ProductKeywordPhrases(keyword)...),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSearchSynonyms")
 		return err
 	}
 	request.WithKeywordVariants(models.ProductKeywordVariants(keyword, groups)...)
@@ -593,14 +546,11 @@ func (q *productService) FindProducts(
 	ctx context.Context,
 	request *models.ProductFilter,
 ) ([]*models.Product, *models.Pagination, error) {
-	ctxt := "ProductService-FindProducts"
 	if err := q.withKeywordVariants(ctx, request); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrWithKeywordVariants")
 		return nil, nil, err
 	}
 	products, total, pages, err := q.productRepository.FindProducts(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProducts")
 		return nil, nil, err
 	}
 	n := len(products)
@@ -617,7 +567,6 @@ func (q *productService) FindProducts(
 		request.UrlValues,
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewPagination")
 		return nil, nil, err
 	}
 	return rows, pagination, nil
@@ -627,14 +576,11 @@ func (q *productService) FindProductsFromRow(
 	ctx context.Context,
 	request *models.ProductFilter,
 ) (*models.InfiniteScroll, error) {
-	ctxt := "ProductService-FindProductsFromRow"
 	if err := q.withKeywordVariants(ctx, request); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrWithKeywordVariants")
 		return nil, err
 	}
 	products, nextRowNo, err := q.productRepository.FindProductsFromRow(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProductsFromRow")
 		return nil, err
 	}
 	rows := make([]any, len(products))
@@ -649,7 +595,6 @@ func (q *productService) FindProductsFromRow(
 		rows,
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewInfiniteScroll")
 		return nil, err
 	}
 	return infiniteScroll, nil
@@ -659,12 +604,7 @@ func (q *productService) FindProduct(
 	ctx context.Context,
 	request *models.ProductFilter,
 ) (*models.Product, error) {
-	ctxt := "ProductService-FindProduct"
-	response, err := q.productRepository.FindProduct(ctx, request)
-	if err != nil && !errors.Is(err, models.ErrProductNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProduct")
-	}
-	return response, err
+	return q.productRepository.FindProduct(ctx, request)
 }
 
 func (q *productService) CreateProduct(
@@ -672,12 +612,7 @@ func (q *productService) CreateProduct(
 	tx pgx.Tx,
 	request *models.Product,
 ) (*models.Product, error) {
-	ctxt := "ProductService-CreateProduct"
-	response, err := q.productRepository.CreateProduct(ctx, tx, request)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateProduct")
-	}
-	return response, err
+	return q.productRepository.CreateProduct(ctx, tx, request)
 }
 
 func (q *productService) UpdateProduct(
@@ -685,12 +620,7 @@ func (q *productService) UpdateProduct(
 	tx pgx.Tx,
 	request *models.Product,
 ) (*models.Product, error) {
-	ctxt := "ProductService-UpdateProduct"
-	response, err := q.productRepository.UpdateProduct(ctx, tx, request)
-	if err != nil && !errors.Is(err, models.ErrProductNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateProduct")
-	}
-	return response, err
+	return q.productRepository.UpdateProduct(ctx, tx, request)
 }
 
 func (q *productService) SaveProduct(
@@ -698,12 +628,7 @@ func (q *productService) SaveProduct(
 	tx pgx.Tx,
 	request *models.Product,
 ) (*models.Product, error) {
-	ctxt := "ProductService-SaveProduct"
-	response, err := q.productRepository.SaveProduct(ctx, tx, request)
-	if err != nil && !errors.Is(err, models.ErrProductNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSaveProduct")
-	}
-	return response, err
+	return q.productRepository.SaveProduct(ctx, tx, request)
 }
 
 func (q *productService) ReplacePhoto(
@@ -712,10 +637,5 @@ func (q *productService) ReplacePhoto(
 	oldPhoto,
 	newPhoto string,
 ) error {
-	ctxt := "ProductService-ReplacePhoto"
-	err := q.productRepository.ReplacePhoto(ctx, tx, oldPhoto, newPhoto)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplacePhoto")
-	}
-	return err
+	return q.productRepository.ReplacePhoto(ctx, tx, oldPhoto, newPhoto)
 }

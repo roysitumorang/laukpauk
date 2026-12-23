@@ -1,8 +1,6 @@
 package controllers
 
 import (
-	"log/slog"
-
 	"github.com/gofiber/fiber/v3"
 	"github.com/roysitumorang/laukpauk/helper"
 	"github.com/roysitumorang/laukpauk/middlewares"
@@ -57,9 +55,9 @@ func (q *walletController) V1BuyerIndex(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	request, err := sanitizers.FindWallets(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindWalletsBeforeID")
+		helper.LogError(ctx, err, ctxt, "ErrFindWalletsBeforeID")
 		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	page, err := q.walletService.FindWalletsBeforeID(
@@ -67,9 +65,9 @@ func (q *walletController) V1BuyerIndex(c fiber.Ctx) (err error) {
 		request.WithUserIDs(currentUser.ID),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindWalletsBeforeID")
+		helper.LogError(ctx, err, ctxt, "ErrFindWalletsBeforeID")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).

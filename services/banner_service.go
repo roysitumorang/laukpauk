@@ -2,11 +2,8 @@ package services
 
 import (
 	"context"
-	"errors"
-	"log/slog"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/roysitumorang/laukpauk/helper"
 	"github.com/roysitumorang/laukpauk/models"
 	"github.com/roysitumorang/laukpauk/repositories"
 )
@@ -54,10 +51,8 @@ func (q *bannerService) FindBanners(
 	ctx context.Context,
 	request *models.BannerFilter,
 ) ([]*models.Banner, *models.Pagination, error) {
-	ctxt := "BannerService-FindBanners"
 	banners, total, pages, err := q.bannerRepository.FindBanners(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindBanners")
 		return nil, nil, err
 	}
 	n := len(banners)
@@ -74,7 +69,6 @@ func (q *bannerService) FindBanners(
 		request.UrlValues,
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewPagination")
 		return nil, nil, err
 	}
 	return rows, pagination, nil
@@ -84,12 +78,7 @@ func (q *bannerService) FindBanner(
 	ctx context.Context,
 	request *models.BannerFilter,
 ) (*models.Banner, error) {
-	ctxt := "BannerService-FindBanner"
-	response, err := q.bannerRepository.FindBanner(ctx, request)
-	if err != nil && !errors.Is(err, models.ErrBannerNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindBanner")
-	}
-	return response, err
+	return q.bannerRepository.FindBanner(ctx, request)
 }
 
 func (q *bannerService) CreateBanner(
@@ -97,12 +86,7 @@ func (q *bannerService) CreateBanner(
 	tx pgx.Tx,
 	request *models.Banner,
 ) (*models.Banner, error) {
-	ctxt := "BannerService-CreateBanner"
-	response, err := q.bannerRepository.CreateBanner(ctx, tx, request)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateBanner")
-	}
-	return response, err
+	return q.bannerRepository.CreateBanner(ctx, tx, request)
 }
 
 func (q *bannerService) UpdateBanner(
@@ -110,12 +94,7 @@ func (q *bannerService) UpdateBanner(
 	tx pgx.Tx,
 	request *models.Banner,
 ) (*models.Banner, error) {
-	ctxt := "BannerService-UpdateBanner"
-	response, err := q.bannerRepository.UpdateBanner(ctx, tx, request)
-	if err != nil && !errors.Is(err, models.ErrBannerNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateBanner")
-	}
-	return response, err
+	return q.bannerRepository.UpdateBanner(ctx, tx, request)
 }
 
 func (q *bannerService) ReplacePhoto(
@@ -124,10 +103,5 @@ func (q *bannerService) ReplacePhoto(
 	oldPhoto,
 	newPhoto string,
 ) error {
-	ctxt := "BannerService-ReplacePhoto"
-	err := q.bannerRepository.ReplacePhoto(ctx, tx, oldPhoto, newPhoto)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplacePhoto")
-	}
-	return err
+	return q.bannerRepository.ReplacePhoto(ctx, tx, oldPhoto, newPhoto)
 }

@@ -128,7 +128,7 @@ func (q *productRepository) FindProducts(
 	err := q.dbRead.QueryRow(ctx, query, params...).Scan(&total)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	if total == 0 {
 		return nil, 0, 0, nil
@@ -150,17 +150,17 @@ func (q *productRepository) FindProducts(
 		totalDecimal, err := decimal.New(total, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		perPageDecimal, err := decimal.New(request.Limit, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pagesDecimal, err := totalDecimal.Quo(perPageDecimal)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuo")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pages, _, _ = pagesDecimal.Ceil(0).Int64(0)
 		offset = request.Page * request.Limit
@@ -201,7 +201,7 @@ func (q *productRepository) FindProducts(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	var response []*models.Product
@@ -229,7 +229,7 @@ func (q *productRepository) FindProducts(
 			&product.DeletionReason,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		offset++
 		product.RowNo = offset
@@ -237,7 +237,7 @@ func (q *productRepository) FindProducts(
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	return response, total, pages, nil
 }
@@ -301,7 +301,7 @@ func (q *productRepository) FindProductsFromRow(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, 0, err
+		return nil, 0, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	var response []*models.Product
@@ -330,13 +330,13 @@ func (q *productRepository) FindProductsFromRow(
 			&product.DeletionReason,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, err
+			return nil, 0, helper.Unexpected(err)
 		}
 		response = append(response, (&product).Populate())
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, 0, err
+		return nil, 0, helper.Unexpected(err)
 	}
 	var nextRowNo int64
 	if int64(len(response)) > request.Limit {
@@ -411,7 +411,7 @@ func (q *productRepository) FindProduct(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return &response, err
+		return &response, helper.Unexpected(err)
 	}
 	return (&response).Populate(), nil
 }
@@ -501,6 +501,7 @@ func (q *productRepository) CreateProduct(
 			err = models.ErrUniqueProductNameViolation
 		} else {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			err = helper.Unexpected(err)
 		}
 		return nil, err
 	}
@@ -566,7 +567,7 @@ func (q *productRepository) UpdateProduct(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return &response, err
+		return &response, helper.Unexpected(err)
 	}
 	var params []any
 	var n int
@@ -746,6 +747,7 @@ func (q *productRepository) UpdateProduct(
 			err = models.ErrUniqueProductNameViolation
 		} else {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			err = helper.Unexpected(err)
 		}
 		return &response, err
 	}
@@ -783,6 +785,7 @@ func (q *productRepository) ReplacePhoto(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+		err = helper.Unexpected(err)
 	}
 	return err
 }
@@ -1007,7 +1010,7 @@ func (q *productRepository) FindProductsToEmbed(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	var response []*models.Product
@@ -1022,13 +1025,13 @@ func (q *productRepository) FindProductsToEmbed(
 			&product.EmbeddingTextHash,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
+			return nil, helper.Unexpected(err)
 		}
 		response = append(response, &product)
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -1047,7 +1050,7 @@ func (q *productRepository) MarkProductEmbedded(
 		productID,
 	); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return err
+		return helper.Unexpected(err)
 	}
 	return nil
 }
@@ -1059,7 +1062,7 @@ func (q *productRepository) ResetProductEmbeddings(
 	tag, err := q.dbWrite.Exec(ctx, "UPDATE products SET embedded_text_hash = '' WHERE embedded_text_hash <> ''")
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return 0, err
+		return 0, helper.Unexpected(err)
 	}
 	return tag.RowsAffected(), nil
 }
@@ -1075,7 +1078,7 @@ func (q *productRepository) FindActiveProductCategoryIDs(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	response := map[uuid.UUID]uuid.UUID{}
@@ -1083,13 +1086,13 @@ func (q *productRepository) FindActiveProductCategoryIDs(
 		var productID, productCategoryID uuid.UUID
 		if err = rows.Scan(&productID, &productCategoryID); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
+			return nil, helper.Unexpected(err)
 		}
 		response[productID] = productCategoryID
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -1102,7 +1105,7 @@ func (q *productRepository) SetProductsPopularity(
 	ctxt := "ProductRepository-SetProductsPopularity"
 	if _, err := tx.Exec(ctx, "UPDATE products SET orders_30_days = 0 WHERE orders_30_days <> 0"); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return err
+		return helper.Unexpected(err)
 	}
 	if len(orders) == 0 {
 		return nil
@@ -1120,7 +1123,7 @@ func (q *productRepository) SetProductsPopularity(
 	_, _ = sb.WriteString(") AS v (id, orders) WHERE products.id = v.id")
 	if _, err := tx.Exec(ctx, sb.String(), params...); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return err
+		return helper.Unexpected(err)
 	}
 	return nil
 }
@@ -1160,7 +1163,7 @@ func (q *productRepository) FindProductsSimilarByWords(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	var response []*models.ScoredProductID
@@ -1168,13 +1171,13 @@ func (q *productRepository) FindProductsSimilarByWords(
 		var candidate models.ScoredProductID
 		if err = rows.Scan(&candidate.ProductID, &candidate.Score); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
+			return nil, helper.Unexpected(err)
 		}
 		response = append(response, &candidate)
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrRows")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }

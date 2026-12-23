@@ -59,11 +59,9 @@ func (q *statisticService) RefreshStatistics(ctx context.Context) error {
 }
 
 func (q *statisticService) RebuildStatistics(ctx context.Context, from *time.Time) (int, error) {
-	ctxt := "StatisticService-RebuildStatistics"
 	if from == nil {
 		first, err := q.transactionRepository.FindFirstTransactionTime(ctx)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindFirstTransactionTime")
 			return 0, err
 		}
 		if first == nil {
@@ -90,12 +88,10 @@ func (q *statisticService) refreshDay(ctx context.Context, day time.Time) error 
 	var figures models.StatisticFigures
 	var err error
 	if figures.NewBuyers, err = q.userRepository.CountBuyersCreated(ctx, start, end); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCountBuyersCreated")
 		return err
 	}
 	orderCounts, err := q.transactionRepository.FindBuyerOrderCounts(ctx, start, end)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindBuyerOrderCounts")
 		return err
 	}
 	userIDs := make([]uuid.UUID, 0, len(orderCounts))
@@ -105,7 +101,6 @@ func (q *statisticService) refreshDay(ctx context.Context, day time.Time) error 
 	}
 	orderedBefore, err := q.transactionRepository.FindBuyersOrderedBefore(ctx, userIDs, start)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindBuyersOrderedBefore")
 		return err
 	}
 	buyers := make([]*models.DailyBuyer, 0, len(userIDs))
@@ -119,12 +114,10 @@ func (q *statisticService) refreshDay(ctx context.Context, day time.Time) error 
 	figures.OrderingBuyers = int64(len(buyers))
 	sums, err := q.transactionRepository.SumCompletedTransactions(ctx, start, end)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSumCompletedTransactions")
 		return err
 	}
 	productSales, err := q.transactionRepository.SumProductSales(ctx, start, end)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSumProductSales")
 		return err
 	}
 	var costOfGoods int64
@@ -133,12 +126,10 @@ func (q *statisticService) refreshDay(ctx context.Context, day time.Time) error 
 	}
 	figures.SetMoney(sums, costOfGoods)
 	if figures.CancelledOrders, err = q.transactionRepository.CountCancelledTransactions(ctx, start, end); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCountCancelledTransactions")
 		return err
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
 		return err
 	}
 	defer func() {
@@ -155,21 +146,18 @@ func (q *statisticService) refreshDay(ctx context.Context, day time.Time) error 
 		productSales,
 		models.NanoTime{Time: time.Now()},
 	); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSaveDailyStatistic")
 		return err
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
-		return err
+		return helper.Unexpected(err)
 	}
 	return nil
 }
 
 func (q *statisticService) FindDashboard(ctx context.Context, period *models.StatisticPeriod) (*models.Dashboard, error) {
-	ctxt := "StatisticService-FindDashboard"
 	setting, err := q.settingRepository.FindSetting(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
 		return nil, err
 	}
 	previous := period.Previous()
@@ -182,7 +170,6 @@ func (q *statisticService) FindDashboard(ctx context.Context, period *models.Sta
 	}
 	days, err := q.statisticRepository.FindDailyStatistics(ctx, response.PeriodStart, response.PeriodEnd)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDailyStatistics")
 		return nil, err
 	}
 	if response.Totals, err = q.periodTotals(ctx, response.PeriodStart, response.PeriodEnd, days); err != nil {
@@ -193,7 +180,6 @@ func (q *statisticService) FindDashboard(ctx context.Context, period *models.Sta
 	}
 	previousDays, err := q.statisticRepository.FindDailyStatistics(ctx, response.PreviousPeriodStart, response.PreviousPeriodEnd)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDailyStatistics")
 		return nil, err
 	}
 	if response.Previous, err = q.periodTotals(ctx, response.PreviousPeriodStart, response.PreviousPeriodEnd, previousDays); err != nil {
@@ -217,7 +203,6 @@ func (q *statisticService) FindDashboard(ctx context.Context, period *models.Sta
 		response.PeriodEnd,
 		limit,
 	); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindBestSellingProducts")
 		return nil, err
 	}
 	if response.BestSellingProducts == nil {
@@ -233,15 +218,12 @@ func (q *statisticService) periodTotals(
 	end string,
 	days []*models.DailyStatistic,
 ) (models.StatisticFigures, error) {
-	ctxt := "StatisticService-periodTotals"
 	var response models.StatisticFigures
 	for _, day := range days {
 		response.Add(&day.StatisticFigures)
 	}
 	var err error
-	if response.OrderingBuyers, err = q.statisticRepository.CountOrderingBuyers(ctx, start, end); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCountOrderingBuyers")
-	}
+	response.OrderingBuyers, err = q.statisticRepository.CountOrderingBuyers(ctx, start, end)
 	return response, err
 }
 
@@ -300,7 +282,6 @@ func (q *statisticService) series(
 			start.Format(models.DateLayout),
 			end.Format(models.DateLayout),
 		); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), "StatisticService-series", "ErrCountOrderingBuyers")
 			return nil, err
 		}
 		response = append(response, statistic)

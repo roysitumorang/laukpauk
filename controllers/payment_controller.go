@@ -107,24 +107,24 @@ func (q *paymentController) V1Notification(c fiber.Ctx) error {
 	case errors.Is(err, externals.ErrPaymentNotificationUnauthenticated):
 		helper.Log(ctx, slog.LevelWarn, err.Error(), ctxt, "ErrUnauthenticated")
 		return helper.NewResponse(fiber.StatusUnauthorized).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	case errors.Is(err, externals.ErrPaymentNotificationInvalid):
 		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	case errors.Is(err, models.ErrTransactionNotFound):
 		return helper.NewResponse(fiber.StatusNotFound).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	case errors.Is(err, services.ErrPaymentMismatch):
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	default:
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReceivePayment")
+		helper.LogError(ctx, err, ctxt, "ErrReceivePayment")
 		return helper.NewResponse(fiber.StatusInternalServerError).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 }

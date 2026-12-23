@@ -132,9 +132,9 @@ func (q *userController) signIn(c fiber.Ctx, role, ctxt string) error {
 	ctx := c.Context()
 	request, statusCode, err := sanitizers.ValidateSignIn(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateSignIn")
+		helper.LogError(ctx, err, ctxt, "ErrValidateSignIn")
 		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	user, err := q.userService.FindUser(
@@ -150,16 +150,16 @@ func (q *userController) signIn(c fiber.Ctx, role, ctxt string) error {
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+		helper.LogError(ctx, err, ctxt, "ErrFindUser")
 		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -176,9 +176,9 @@ func (q *userController) signIn(c fiber.Ctx, role, ctxt string) error {
 				SetMessage(models.ErrLoginFailed.Error()).
 				JSON(c)
 		}
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockUser")
+		helper.LogError(ctx, err, ctxt, "ErrLockUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if user.Status != models.UserStatusActive || user.EncryptedPassword == nil {
@@ -197,7 +197,7 @@ func (q *userController) signIn(c fiber.Ctx, role, ctxt string) error {
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrVerifyPassword")
 		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	// with otp_required_for_login on, a right password answers 202 with a code for the user to send from the
@@ -206,9 +206,9 @@ func (q *userController) signIn(c fiber.Ctx, role, ctxt string) error {
 	if matched {
 		setting, err := q.settingService.FindSetting(ctx)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
+			helper.LogError(ctx, err, ctxt, "ErrFindSetting")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 		if setting.OtpRequiredForLogin {
@@ -224,9 +224,9 @@ func (q *userController) signIn(c fiber.Ctx, role, ctxt string) error {
 			user.ID,
 			models.NanoTime{Time: now.Add(-loginLockoutDuration)},
 		); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddFailedAttempts")
+			helper.LogError(ctx, err, ctxt, "ErrAddFailedAttempts")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 		if user.FailedAttempts >= loginMaxFailedAttempts && user.LockedAt == nil {
@@ -241,15 +241,15 @@ func (q *userController) signIn(c fiber.Ctx, role, ctxt string) error {
 	var response *models.User
 	if matched && otp == nil {
 		if response, err = q.userService.SaveSignIn(ctx, tx, user.ID, models.NanoTime{Time: now}, c.IP()); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSaveSignIn")
+			helper.LogError(ctx, err, ctxt, "ErrSaveSignIn")
 			return helper.NewResponse(fiber.StatusBadRequest).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 	} else if response, err = q.userService.UpdateUser(ctx, tx, user); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
+		helper.LogError(ctx, err, ctxt, "ErrUpdateUser")
 		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if !matched || otp != nil {
@@ -270,16 +270,16 @@ func (q *userController) signIn(c fiber.Ctx, role, ctxt string) error {
 					UpdatedAt:   models.NanoTime{Time: now},
 				},
 			); err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateMessage")
+				helper.LogError(ctx, err, ctxt, "ErrCreateMessage")
 				return helper.NewResponse(fiber.StatusUnprocessableEntity).
-					SetMessage(err.Error()).
+					SetMessage(helper.ErrorMessage(err)).
 					JSON(c)
 			}
 		}
 		if err = tx.Commit(ctx); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.UnexpectedErrorMessage).
 				JSON(c)
 		}
 		if message != nil {
@@ -292,7 +292,7 @@ func (q *userController) signIn(c fiber.Ctx, role, ctxt string) error {
 						ID:    message.ID,
 					},
 				); err != nil {
-					helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrPublish")
+					helper.LogError(ctx, err, ctxt, "ErrPublish")
 				}
 			}()
 		}
@@ -309,7 +309,7 @@ func (q *userController) signIn(c fiber.Ctx, role, ctxt string) error {
 			err = models.ErrUserSignInLastAttempt
 		}
 		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	expiredAt := now.Add(helper.GetAccessTokenAge()).Add(time.Nanosecond)
@@ -321,22 +321,22 @@ func (q *userController) signIn(c fiber.Ctx, role, ctxt string) error {
 	}
 	jsonWebToken, err := q.jsonWebTokenService.CreateJsonWebToken(ctx, tx, jsonWebTokenRequest)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateJsonWebToken")
+		helper.LogError(ctx, err, ctxt, "ErrCreateJsonWebToken")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	tokenString, err := helper.GenerateAccessToken(user.ID.String(), jsonWebToken.ID.String(), user.MobilePhone, jsonWebToken.CreatedAt.Time, jsonWebToken.ExpiredAt.Time)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrGenerateAccessToken")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusCreated).
@@ -388,9 +388,9 @@ func (q *userController) updateMe(c fiber.Ctx, role, ctxt string) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	request, statusCode, err := sanitizers.ValidateUserProfile(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateUserProfile")
+		helper.LogError(ctx, err, ctxt, "ErrValidateUserProfile")
 		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if request.Photo == "" {
@@ -399,13 +399,13 @@ func (q *userController) updateMe(c fiber.Ctx, role, ctxt string) (err error) {
 	setting, err := q.settingService.FindSetting(ctx)
 	if errors.Is(err, models.ErrSettingNotFound) {
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
+		helper.LogError(ctx, err, ctxt, "ErrFindSetting")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defaultPhoto := setting.SellerDefaultPhoto
@@ -430,9 +430,9 @@ func (q *userController) updateMe(c fiber.Ctx, role, ctxt string) (err error) {
 				WithTableIDs(currentUser.ID).
 				WithFilenames(filenames...),
 		); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPhotos")
+			helper.LogError(ctx, err, ctxt, "ErrFindPhotos")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 		if request.Photo != defaultPhoto && request.Photo != currentUser.Photo {
@@ -463,9 +463,9 @@ func (q *userController) updateMe(c fiber.Ctx, role, ctxt string) (err error) {
 			JSON(c)
 	}
 	if !errors.Is(err, models.ErrUserNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+		helper.LogError(ctx, err, ctxt, "ErrFindUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	currentPhoto := currentUser.Photo
@@ -476,16 +476,16 @@ func (q *userController) updateMe(c fiber.Ctx, role, ctxt string) (err error) {
 	currentUser.UpdatedBy = &currentUser.ID
 	currentUser.UpdatedAt = now
 	if err = currentUser.Validate(); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
+		helper.LogError(ctx, err, ctxt, "ErrValidate")
 		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -498,9 +498,9 @@ func (q *userController) updateMe(c fiber.Ctx, role, ctxt string) (err error) {
 	}(ctx)
 	response, err := q.userService.UpdateUser(ctx, tx, currentUser)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
+		helper.LogError(ctx, err, ctxt, "ErrUpdateUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if response.Photo != currentPhoto {
@@ -515,9 +515,9 @@ func (q *userController) updateMe(c fiber.Ctx, role, ctxt string) (err error) {
 				photo.UpdatedAt = now
 			}
 			if _, err = q.photoService.UpdatePhoto(ctx, tx, photo); err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePhoto")
+				helper.LogError(ctx, err, ctxt, "ErrUpdatePhoto")
 				return helper.NewResponse(fiber.StatusUnprocessableEntity).
-					SetMessage(err.Error()).
+					SetMessage(helper.ErrorMessage(err)).
 					JSON(c)
 			}
 		}
@@ -525,7 +525,7 @@ func (q *userController) updateMe(c fiber.Ctx, role, ctxt string) (err error) {
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
@@ -568,9 +568,9 @@ func (q *userController) V1SellerChangePassword(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	request, statusCode, err := sanitizers.ValidatePasswordChange(ctx, c, currentUser.EncryptedPassword != nil)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidatePasswordChange")
+		helper.LogError(ctx, err, ctxt, "ErrValidatePasswordChange")
 		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if currentUser.EncryptedPassword != nil {
@@ -578,7 +578,7 @@ func (q *userController) V1SellerChangePassword(c fiber.Ctx) (err error) {
 		if err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrVerifyPassword")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.UnexpectedErrorMessage).
 				JSON(c)
 		}
 		if !matched {
@@ -589,7 +589,7 @@ func (q *userController) V1SellerChangePassword(c fiber.Ctx) (err error) {
 		if matched, err = helper.VerifyPassword(request.NewPassword, *currentUser.EncryptedPassword); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrVerifyPassword")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.UnexpectedErrorMessage).
 				JSON(c)
 		}
 		if matched {
@@ -602,7 +602,7 @@ func (q *userController) V1SellerChangePassword(c fiber.Ctx) (err error) {
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrHashPassword")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	now := time.Now()
@@ -611,9 +611,9 @@ func (q *userController) V1SellerChangePassword(c fiber.Ctx) (err error) {
 	currentUser.PasswordChangedAt = &nowNano
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -625,9 +625,9 @@ func (q *userController) V1SellerChangePassword(c fiber.Ctx) (err error) {
 		}
 	}(ctx)
 	if _, err = q.userService.UpdateUser(ctx, tx, currentUser); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
+		helper.LogError(ctx, err, ctxt, "ErrUpdateUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if _, err = q.jsonWebTokenService.DeleteJsonWebToken(
@@ -636,15 +636,15 @@ func (q *userController) V1SellerChangePassword(c fiber.Ctx) (err error) {
 		models.NewJsonWebTokenFilter().
 			WithUserIDs(currentUser.ID),
 	); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteJsonWebToken")
+		helper.LogError(ctx, err, ctxt, "ErrDeleteJsonWebToken")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusNoContent).
@@ -667,9 +667,9 @@ func (q *userController) V1SellerSignOut(c fiber.Ctx) error {
 	currentJsonWebToken, _ := c.Locals(models.CurrentJsonWebToken).(*models.JsonWebToken)
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -686,15 +686,15 @@ func (q *userController) V1SellerSignOut(c fiber.Ctx) error {
 		models.NewJsonWebTokenFilter().
 			WithJsonWebTokenIDs(currentJsonWebToken.ID),
 	); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteJsonWebToken")
+		helper.LogError(ctx, err, ctxt, "ErrDeleteJsonWebToken")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusNoContent).
@@ -732,11 +732,11 @@ func (q *userController) AccountDeletionPage(c fiber.Ctx) error {
 			page.MessagingApp = "Telegram"
 		}
 	} else {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
+		helper.LogError(ctx, err, ctxt, "ErrFindSetting")
 	}
 	var buffer bytes.Buffer
 	if err := accountDeletionTemplate.Execute(&buffer, page); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrExecute")
+		helper.LogError(ctx, err, ctxt, "ErrExecute")
 		return c.Status(fiber.StatusInternalServerError).SendString("Halaman tidak dapat dibuka.")
 	}
 	c.Set(fiber.HeaderContentType, fiber.MIMETextHTMLCharsetUTF8)
@@ -785,9 +785,9 @@ func (q *userController) V1BuyerDeleteWithWhatsapp(c fiber.Ctx) error {
 	ctxt := "UserController-V1BuyerDeleteWithWhatsapp"
 	request, statusCode, err := sanitizers.ValidateWhatsappCodePoll(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateWhatsappCodePoll")
+		helper.LogError(ctx, err, ctxt, "ErrValidateWhatsappCodePoll")
 		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	user, err := q.userService.FindUser(
@@ -804,9 +804,9 @@ func (q *userController) V1BuyerDeleteWithWhatsapp(c fiber.Ctx) error {
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+		helper.LogError(ctx, err, ctxt, "ErrFindUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	switch q.userService.CheckOtp(user, models.OtpPurposeAccountDeletion, request.Challenge, time.Now()) {
@@ -821,9 +821,9 @@ func (q *userController) V1BuyerDeleteWithWhatsapp(c fiber.Ctx) error {
 			JSON(c)
 	}
 	if err = q.accountDeletionService.DeleteBuyer(ctx, user.ID); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteBuyer")
+		helper.LogError(ctx, err, ctxt, "ErrDeleteBuyer")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusNoContent).
@@ -835,7 +835,7 @@ func (q *userController) V1BuyerDeleteWithWhatsapp(c fiber.Ctx) error {
 func mobilePhoneBlockedResponse(c fiber.Ctx, err error) error {
 	if err != nil {
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusUnprocessableEntity).
@@ -866,9 +866,9 @@ func (q *userController) V1BuyerDelete(c fiber.Ctx) error {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	request, statusCode, err := sanitizers.ValidateAccountDeletion(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateAccountDeletion")
+		helper.LogError(ctx, err, ctxt, "ErrValidateAccountDeletion")
 		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if currentUser.EncryptedPassword == nil {
@@ -880,7 +880,7 @@ func (q *userController) V1BuyerDelete(c fiber.Ctx) error {
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrVerifyPassword")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	if !matched {
@@ -889,9 +889,9 @@ func (q *userController) V1BuyerDelete(c fiber.Ctx) error {
 			JSON(c)
 	}
 	if err = q.accountDeletionService.DeleteBuyer(ctx, currentUser.ID); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteBuyer")
+		helper.LogError(ctx, err, ctxt, "ErrDeleteBuyer")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusNoContent).
@@ -915,9 +915,9 @@ func (q *userController) V1BuyerSignUp(c fiber.Ctx) error {
 	ctxt := "UserController-V1BuyerSignUp"
 	request, statusCode, err := sanitizers.ValidateSignUp(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateSignUp")
+		helper.LogError(ctx, err, ctxt, "ErrValidateSignUp")
 		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	user, err := q.userService.FindUser(
@@ -926,9 +926,9 @@ func (q *userController) V1BuyerSignUp(c fiber.Ctx) error {
 			WithMobilePhone(request.MobilePhone),
 	)
 	if err != nil && !errors.Is(err, models.ErrUserNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+		helper.LogError(ctx, err, ctxt, "ErrFindUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err == nil {
@@ -944,9 +944,9 @@ func (q *userController) V1BuyerSignUp(c fiber.Ctx) error {
 		models.NewUserFilter().
 			WithUsername(request.Username),
 	); err != nil && !errors.Is(err, models.ErrUserNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+		helper.LogError(ctx, err, ctxt, "ErrFindUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err == nil {
@@ -959,19 +959,19 @@ func (q *userController) V1BuyerSignUp(c fiber.Ctx) error {
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrHashPassword")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	setting, err := q.settingService.FindSetting(ctx)
 	if errors.Is(err, models.ErrSettingNotFound) {
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
+		helper.LogError(ctx, err, ctxt, "ErrFindSetting")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	user = &models.User{
@@ -993,9 +993,9 @@ func (q *userController) V1BuyerSignUp(c fiber.Ctx) error {
 				WithReferralCodes(request.ReferralCode),
 		)
 		if err != nil && !errors.Is(err, models.ErrUserNotFound) {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+			helper.LogError(ctx, err, ctxt, "ErrFindUser")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 		if err == nil {
@@ -1011,23 +1011,23 @@ func (q *userController) V1BuyerSignUp(c fiber.Ctx) error {
 			break
 		}
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+			helper.LogError(ctx, err, ctxt, "ErrFindUser")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 	}
 	if err = user.Validate(); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
+		helper.LogError(ctx, err, ctxt, "ErrValidate")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -1040,15 +1040,15 @@ func (q *userController) V1BuyerSignUp(c fiber.Ctx) error {
 	}(ctx)
 	response, err := q.userService.CreateUser(ctx, tx, user)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateUser")
+		helper.LogError(ctx, err, ctxt, "ErrCreateUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	// the mobile phone is confirmed with a code the buyer sends from it (mobile_phone/confirmation), once signed in
@@ -1118,9 +1118,9 @@ func (q *userController) signInWhatsapp(c fiber.Ctx, role, ctxt string) error {
 	ctx := c.Context()
 	request, statusCode, err := sanitizers.ValidateWhatsappCodePoll(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateWhatsappCodePoll")
+		helper.LogError(ctx, err, ctxt, "ErrValidateWhatsappCodePoll")
 		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	user, err := q.userService.FindUser(
@@ -1136,16 +1136,16 @@ func (q *userController) signInWhatsapp(c fiber.Ctx, role, ctxt string) error {
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+		helper.LogError(ctx, err, ctxt, "ErrFindUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -1162,9 +1162,9 @@ func (q *userController) signInWhatsapp(c fiber.Ctx, role, ctxt string) error {
 				SetMessage(models.ErrLoginOtpFailed.Error()).
 				JSON(c)
 		}
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockUser")
+		helper.LogError(ctx, err, ctxt, "ErrLockUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	now := time.Now().In(time.Local)
@@ -1198,16 +1198,16 @@ func (q *userController) signInWhatsapp(c fiber.Ctx, role, ctxt string) error {
 		user.MobilePhoneConfirmedAt = new(models.NanoTime{Time: now})
 	}
 	if _, err = q.userService.UpdateUser(ctx, tx, user); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
+		helper.LogError(ctx, err, ctxt, "ErrUpdateUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	response, err := q.userService.SaveSignIn(ctx, tx, user.ID, models.NanoTime{Time: now}, c.IP())
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSaveSignIn")
+		helper.LogError(ctx, err, ctxt, "ErrSaveSignIn")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	jsonWebToken, err := q.jsonWebTokenService.CreateJsonWebToken(
@@ -1221,22 +1221,22 @@ func (q *userController) signInWhatsapp(c fiber.Ctx, role, ctxt string) error {
 		},
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateJsonWebToken")
+		helper.LogError(ctx, err, ctxt, "ErrCreateJsonWebToken")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	tokenString, err := helper.GenerateAccessToken(user.ID.String(), jsonWebToken.ID.String(), user.MobilePhone, jsonWebToken.CreatedAt.Time, jsonWebToken.ExpiredAt.Time)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrGenerateAccessToken")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusCreated).
@@ -1318,16 +1318,16 @@ func (q *userController) requestWhatsappCode(c fiber.Ctx, role string, purpose m
 	ctx := c.Context()
 	request, statusCode, err := sanitizers.ValidateWhatsappCodeRequest(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateWhatsappCodeRequest")
+		helper.LogError(ctx, err, ctxt, "ErrValidateWhatsappCodeRequest")
 		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	setting, err := q.settingService.FindSetting(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
+		helper.LogError(ctx, err, ctxt, "ErrFindSetting")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	now := time.Now().In(time.Local)
@@ -1350,16 +1350,16 @@ func (q *userController) requestWhatsappCode(c fiber.Ctx, role string, purpose m
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+		helper.LogError(ctx, err, ctxt, "ErrFindUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -1371,9 +1371,9 @@ func (q *userController) requestWhatsappCode(c fiber.Ctx, role string, purpose m
 		}
 	}(ctx)
 	if user, err = q.userService.LockUser(ctx, tx, user.ID); err != nil && !errors.Is(err, models.ErrUserNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockUser")
+		helper.LogError(ctx, err, ctxt, "ErrLockUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if errors.Is(err, models.ErrUserNotFound) ||
@@ -1387,15 +1387,15 @@ func (q *userController) requestWhatsappCode(c fiber.Ctx, role string, purpose m
 	}
 	otp := q.userService.StartOtp(user, purpose, setting.WhatsappPhoneNumber, now)
 	if _, err = q.userService.UpdateUser(ctx, tx, user); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
+		helper.LogError(ctx, err, ctxt, "ErrUpdateUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
@@ -1443,9 +1443,9 @@ func (q *userController) unlock(c fiber.Ctx, role, ctxt string) error {
 	ctx := c.Context()
 	request, statusCode, err := sanitizers.ValidateWhatsappCodePoll(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateWhatsappCodePoll")
+		helper.LogError(ctx, err, ctxt, "ErrValidateWhatsappCodePoll")
 		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	user, err := q.userService.FindUser(
@@ -1461,16 +1461,16 @@ func (q *userController) unlock(c fiber.Ctx, role, ctxt string) error {
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+		helper.LogError(ctx, err, ctxt, "ErrFindUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -1487,9 +1487,9 @@ func (q *userController) unlock(c fiber.Ctx, role, ctxt string) error {
 				SetMessage(models.MessageOtpWaiting).
 				JSON(c)
 		}
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockUser")
+		helper.LogError(ctx, err, ctxt, "ErrLockUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	now := time.Now().In(time.Local)
@@ -1508,15 +1508,15 @@ func (q *userController) unlock(c fiber.Ctx, role, ctxt string) error {
 	user.LockedAt = nil
 	q.userService.ClearOtp(user)
 	if _, err = q.userService.UpdateUser(ctx, tx, user); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
+		helper.LogError(ctx, err, ctxt, "ErrUpdateUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
@@ -1566,9 +1566,9 @@ func (q *userController) resetPassword(c fiber.Ctx, role, ctxt string) error {
 	ctx := c.Context()
 	request, statusCode, err := sanitizers.ValidatePasswordReset(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidatePasswordReset")
+		helper.LogError(ctx, err, ctxt, "ErrValidatePasswordReset")
 		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	user, err := q.userService.FindUser(
@@ -1584,16 +1584,16 @@ func (q *userController) resetPassword(c fiber.Ctx, role, ctxt string) error {
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+		helper.LogError(ctx, err, ctxt, "ErrFindUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -1610,9 +1610,9 @@ func (q *userController) resetPassword(c fiber.Ctx, role, ctxt string) error {
 				SetMessage(models.MessageOtpWaiting).
 				JSON(c)
 		}
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockUser")
+		helper.LogError(ctx, err, ctxt, "ErrLockUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	now := time.Now().In(time.Local)
@@ -1631,7 +1631,7 @@ func (q *userController) resetPassword(c fiber.Ctx, role, ctxt string) error {
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrHashPassword")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	user.EncryptedPassword = &encryptedPassword
@@ -1640,9 +1640,9 @@ func (q *userController) resetPassword(c fiber.Ctx, role, ctxt string) error {
 	user.LockedAt = nil
 	q.userService.ClearOtp(user)
 	if _, err = q.userService.UpdateUser(ctx, tx, user); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
+		helper.LogError(ctx, err, ctxt, "ErrUpdateUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if _, err = q.jsonWebTokenService.DeleteJsonWebToken(
@@ -1651,15 +1651,15 @@ func (q *userController) resetPassword(c fiber.Ctx, role, ctxt string) error {
 		models.NewJsonWebTokenFilter().
 			WithUserIDs(user.ID),
 	); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteJsonWebToken")
+		helper.LogError(ctx, err, ctxt, "ErrDeleteJsonWebToken")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
@@ -1701,9 +1701,9 @@ func (q *userController) V1BuyerChangePassword(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	request, statusCode, err := sanitizers.ValidatePasswordChange(ctx, c, currentUser.EncryptedPassword != nil)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidatePasswordChange")
+		helper.LogError(ctx, err, ctxt, "ErrValidatePasswordChange")
 		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if currentUser.EncryptedPassword != nil {
@@ -1711,7 +1711,7 @@ func (q *userController) V1BuyerChangePassword(c fiber.Ctx) (err error) {
 		if err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrVerifyPassword")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.UnexpectedErrorMessage).
 				JSON(c)
 		}
 		if !matched {
@@ -1722,7 +1722,7 @@ func (q *userController) V1BuyerChangePassword(c fiber.Ctx) (err error) {
 		if matched, err = helper.VerifyPassword(request.NewPassword, *currentUser.EncryptedPassword); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrVerifyPassword")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.UnexpectedErrorMessage).
 				JSON(c)
 		}
 		if matched {
@@ -1735,7 +1735,7 @@ func (q *userController) V1BuyerChangePassword(c fiber.Ctx) (err error) {
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrHashPassword")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	now := time.Now()
@@ -1744,9 +1744,9 @@ func (q *userController) V1BuyerChangePassword(c fiber.Ctx) (err error) {
 	currentUser.PasswordChangedAt = &nowNano
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -1758,9 +1758,9 @@ func (q *userController) V1BuyerChangePassword(c fiber.Ctx) (err error) {
 		}
 	}(ctx)
 	if _, err = q.userService.UpdateUser(ctx, tx, currentUser); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
+		helper.LogError(ctx, err, ctxt, "ErrUpdateUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if _, err = q.jsonWebTokenService.DeleteJsonWebToken(
@@ -1769,15 +1769,15 @@ func (q *userController) V1BuyerChangePassword(c fiber.Ctx) (err error) {
 		models.NewJsonWebTokenFilter().
 			WithUserIDs(currentUser.ID),
 	); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteJsonWebToken")
+		helper.LogError(ctx, err, ctxt, "ErrDeleteJsonWebToken")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusNoContent).
@@ -1800,9 +1800,9 @@ func (q *userController) V1BuyerSignOut(c fiber.Ctx) error {
 	currentJsonWebToken, _ := c.Locals(models.CurrentJsonWebToken).(*models.JsonWebToken)
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -1819,15 +1819,15 @@ func (q *userController) V1BuyerSignOut(c fiber.Ctx) error {
 		models.NewJsonWebTokenFilter().
 			WithJsonWebTokenIDs(currentJsonWebToken.ID),
 	); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteJsonWebToken")
+		helper.LogError(ctx, err, ctxt, "ErrDeleteJsonWebToken")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusNoContent).
@@ -1876,16 +1876,16 @@ func (q *userController) requestMobilePhoneConfirmation(c fiber.Ctx, ctxt string
 	}
 	setting, err := q.settingService.FindSetting(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
+		helper.LogError(ctx, err, ctxt, "ErrFindSetting")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -1898,22 +1898,22 @@ func (q *userController) requestMobilePhoneConfirmation(c fiber.Ctx, ctxt string
 	}(ctx)
 	user, err := q.userService.LockUser(ctx, tx, currentUser.ID)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockUser")
+		helper.LogError(ctx, err, ctxt, "ErrLockUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	otp := q.userService.StartOtp(user, models.OtpPurposeMobilePhoneConfirmation, setting.WhatsappPhoneNumber, time.Now().In(time.Local))
 	if _, err = q.userService.UpdateUser(ctx, tx, user); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
+		helper.LogError(ctx, err, ctxt, "ErrUpdateUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
@@ -1966,9 +1966,9 @@ func (q *userController) confirmMobilePhone(c fiber.Ctx, ctxt string) error {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	request, statusCode, err := sanitizers.ConfirmMobilePhone(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrConfirmMobilePhone")
+		helper.LogError(ctx, err, ctxt, "ErrConfirmMobilePhone")
 		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if currentUser.MobilePhoneConfirmedAt != nil {
@@ -1978,9 +1978,9 @@ func (q *userController) confirmMobilePhone(c fiber.Ctx, ctxt string) error {
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -1993,9 +1993,9 @@ func (q *userController) confirmMobilePhone(c fiber.Ctx, ctxt string) error {
 	}(ctx)
 	user, err := q.userService.LockUser(ctx, tx, currentUser.ID)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockUser")
+		helper.LogError(ctx, err, ctxt, "ErrLockUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	now := time.Now().In(time.Local)
@@ -2017,15 +2017,15 @@ func (q *userController) confirmMobilePhone(c fiber.Ctx, ctxt string) error {
 	q.userService.ClearOtp(user)
 	response, err := q.userService.UpdateUser(ctx, tx, user)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
+		helper.LogError(ctx, err, ctxt, "ErrUpdateUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
@@ -2079,9 +2079,9 @@ func (q *userController) changeMobilePhone(c fiber.Ctx, ctxt string) error {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	request, statusCode, err := sanitizers.ValidateMobilePhoneChange(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateMobilePhoneChange")
+		helper.LogError(ctx, err, ctxt, "ErrValidateMobilePhoneChange")
 		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if currentUser.EncryptedPassword == nil {
@@ -2093,7 +2093,7 @@ func (q *userController) changeMobilePhone(c fiber.Ctx, ctxt string) error {
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrVerifyPassword")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	if !matched {
@@ -2112,9 +2112,9 @@ func (q *userController) changeMobilePhone(c fiber.Ctx, ctxt string) error {
 			WithMobilePhone(request.MobilePhone),
 	)
 	if err != nil && !errors.Is(err, models.ErrUserNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+		helper.LogError(ctx, err, ctxt, "ErrFindUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err == nil {
@@ -2129,16 +2129,16 @@ func (q *userController) changeMobilePhone(c fiber.Ctx, ctxt string) error {
 	}
 	setting, err := q.settingService.FindSetting(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
+		helper.LogError(ctx, err, ctxt, "ErrFindSetting")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -2151,23 +2151,23 @@ func (q *userController) changeMobilePhone(c fiber.Ctx, ctxt string) error {
 	}(ctx)
 	user, err := q.userService.LockUser(ctx, tx, currentUser.ID)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockUser")
+		helper.LogError(ctx, err, ctxt, "ErrLockUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	otp := q.userService.StartOtp(user, models.OtpPurposeMobilePhoneChange, setting.WhatsappPhoneNumber, time.Now().In(time.Local))
 	user.UnconfirmedMobilePhone = &request.MobilePhone
 	if _, err = q.userService.UpdateUser(ctx, tx, user); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
+		helper.LogError(ctx, err, ctxt, "ErrUpdateUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
@@ -2220,16 +2220,16 @@ func (q *userController) confirmMobilePhoneChange(c fiber.Ctx, ctxt string) erro
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	request, statusCode, err := sanitizers.ConfirmMobilePhone(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrConfirmMobilePhone")
+		helper.LogError(ctx, err, ctxt, "ErrConfirmMobilePhone")
 		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -2242,9 +2242,9 @@ func (q *userController) confirmMobilePhoneChange(c fiber.Ctx, ctxt string) erro
 	}(ctx)
 	user, err := q.userService.LockUser(ctx, tx, currentUser.ID)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockUser")
+		helper.LogError(ctx, err, ctxt, "ErrLockUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	now := time.Now().In(time.Local)
@@ -2274,19 +2274,19 @@ func (q *userController) confirmMobilePhoneChange(c fiber.Ctx, ctxt string) erro
 	response, err := q.userService.UpdateUser(ctx, tx, user)
 	if errors.Is(err, models.ErrUniqueUserMobilePhoneViolation) {
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
+		helper.LogError(ctx, err, ctxt, "ErrUpdateUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
@@ -2317,16 +2317,16 @@ func (q *userController) V1SellerIndex(c fiber.Ctx) (err error) {
 	ctxt := "UserController-V1SellerIndex"
 	request, err := sanitizers.FindUsers(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUsers")
+		helper.LogError(ctx, err, ctxt, "ErrFindUsers")
 		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	users, pagination, err := q.userService.FindUsers(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUsers")
+		helper.LogError(ctx, err, ctxt, "ErrFindUsers")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	pagination.Rows = make([]any, len(users))
@@ -2354,7 +2354,7 @@ func (q *userController) V1SellerShow(c fiber.Ctx) (err error) {
 	ctxt := "UserController-V1SellerShow"
 	userID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+		helper.LogError(ctx, err, ctxt, "ErrParse")
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrUserNotFound.Error()).
 			JSON(c)
@@ -2362,13 +2362,13 @@ func (q *userController) V1SellerShow(c fiber.Ctx) (err error) {
 	response, err := q.userService.FindUser(ctx, models.NewUserFilter().WithUserIDs(userID))
 	if errors.Is(err, models.ErrUserNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+		helper.LogError(ctx, err, ctxt, "ErrFindUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
@@ -2397,21 +2397,21 @@ func (q *userController) V1SellerCreate(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	request, statusCode, err := sanitizers.ValidateSellerAccount(ctx, c, true)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateSellerAccount")
+		helper.LogError(ctx, err, ctxt, "ErrValidateSellerAccount")
 		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	setting, err := q.settingService.FindSetting(ctx)
 	if errors.Is(err, models.ErrSettingNotFound) {
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
+		helper.LogError(ctx, err, ctxt, "ErrFindSetting")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	var filenames []string
@@ -2428,9 +2428,9 @@ func (q *userController) V1SellerCreate(c fiber.Ctx) (err error) {
 				WithTableIDs().
 				WithFilenames(filenames...),
 		); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPhotos")
+			helper.LogError(ctx, err, ctxt, "ErrFindPhotos")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 		if request.Photo != setting.SellerDefaultPhoto {
@@ -2464,9 +2464,9 @@ func (q *userController) V1SellerCreate(c fiber.Ctx) (err error) {
 			err = nil
 		}
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+			helper.LogError(ctx, err, ctxt, "ErrFindUser")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 	}
@@ -2474,7 +2474,7 @@ func (q *userController) V1SellerCreate(c fiber.Ctx) (err error) {
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrHashPassword")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	now := models.NanoTime{Time: time.Now()}
@@ -2494,16 +2494,16 @@ func (q *userController) V1SellerCreate(c fiber.Ctx) (err error) {
 		UpdatedAt:         now,
 	}
 	if err = user.Validate(); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
+		helper.LogError(ctx, err, ctxt, "ErrValidate")
 		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -2516,9 +2516,9 @@ func (q *userController) V1SellerCreate(c fiber.Ctx) (err error) {
 	}(ctx)
 	response, err := q.userService.CreateUser(ctx, tx, user)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateUser")
+		helper.LogError(ctx, err, ctxt, "ErrCreateUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	nowNano := models.NanoTime{Time: time.Now()}
@@ -2533,16 +2533,16 @@ func (q *userController) V1SellerCreate(c fiber.Ctx) (err error) {
 			photo.UpdatedAt = nowNano
 		}
 		if _, err = q.photoService.UpdatePhoto(ctx, tx, photo); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePhoto")
+			helper.LogError(ctx, err, ctxt, "ErrUpdatePhoto")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusCreated).
@@ -2575,7 +2575,7 @@ func (q *userController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	userID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+		helper.LogError(ctx, err, ctxt, "ErrParse")
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrUserNotFound.Error()).
 			JSON(c)
@@ -2583,13 +2583,13 @@ func (q *userController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	user, err := q.userService.FindUser(ctx, models.NewUserFilter().WithUserIDs(userID))
 	if errors.Is(err, models.ErrUserNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+		helper.LogError(ctx, err, ctxt, "ErrFindUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if user.Role != models.RoleSeller {
@@ -2599,9 +2599,9 @@ func (q *userController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	}
 	request, statusCode, err := sanitizers.ValidateSellerAccount(ctx, c, false)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateSellerAccount")
+		helper.LogError(ctx, err, ctxt, "ErrValidateSellerAccount")
 		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if user.ID == currentUser.ID && request.UserLevel != models.UserLevelSellerOwner {
@@ -2612,13 +2612,13 @@ func (q *userController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	setting, err := q.settingService.FindSetting(ctx)
 	if errors.Is(err, models.ErrSettingNotFound) {
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
+		helper.LogError(ctx, err, ctxt, "ErrFindSetting")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	var filenames []string
@@ -2639,9 +2639,9 @@ func (q *userController) V1SellerUpdate(c fiber.Ctx) (err error) {
 				WithTableIDs(user.ID).
 				WithFilenames(filenames...),
 		); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPhotos")
+			helper.LogError(ctx, err, ctxt, "ErrFindPhotos")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 		if request.Photo != setting.SellerDefaultPhoto {
@@ -2675,9 +2675,9 @@ func (q *userController) V1SellerUpdate(c fiber.Ctx) (err error) {
 				JSON(c)
 		}
 		if !errors.Is(err, models.ErrUserNotFound) {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+			helper.LogError(ctx, err, ctxt, "ErrFindUser")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 	}
@@ -2695,7 +2695,7 @@ func (q *userController) V1SellerUpdate(c fiber.Ctx) (err error) {
 		if err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrHashPassword")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.UnexpectedErrorMessage).
 				JSON(c)
 		}
 		user.EncryptedPassword = &encryptedPassword
@@ -2704,16 +2704,16 @@ func (q *userController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	user.UpdatedBy = &currentUser.ID
 	user.UpdatedAt = now
 	if err = user.Validate(); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
+		helper.LogError(ctx, err, ctxt, "ErrValidate")
 		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -2726,9 +2726,9 @@ func (q *userController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	}(ctx)
 	response, err := q.userService.UpdateUser(ctx, tx, user)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
+		helper.LogError(ctx, err, ctxt, "ErrUpdateUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if response.Photo != currentPhoto {
@@ -2744,9 +2744,9 @@ func (q *userController) V1SellerUpdate(c fiber.Ctx) (err error) {
 				photo.UpdatedAt = nowNano
 			}
 			if _, err = q.photoService.UpdatePhoto(ctx, tx, photo); err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePhoto")
+				helper.LogError(ctx, err, ctxt, "ErrUpdatePhoto")
 				return helper.NewResponse(fiber.StatusUnprocessableEntity).
-					SetMessage(err.Error()).
+					SetMessage(helper.ErrorMessage(err)).
 					JSON(c)
 			}
 		}
@@ -2754,7 +2754,7 @@ func (q *userController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
@@ -2785,7 +2785,7 @@ func (q *userController) V1SellerUpdatePassword(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	userID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+		helper.LogError(ctx, err, ctxt, "ErrParse")
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrUserNotFound.Error()).
 			JSON(c)
@@ -2793,13 +2793,13 @@ func (q *userController) V1SellerUpdatePassword(c fiber.Ctx) (err error) {
 	user, err := q.userService.FindUser(ctx, models.NewUserFilter().WithUserIDs(userID))
 	if errors.Is(err, models.ErrUserNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+		helper.LogError(ctx, err, ctxt, "ErrFindUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if user.Role != models.RoleSeller {
@@ -2809,16 +2809,16 @@ func (q *userController) V1SellerUpdatePassword(c fiber.Ctx) (err error) {
 	}
 	request, statusCode, err := sanitizers.ValidatePasswordChange(ctx, c, false)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidatePasswordChange")
+		helper.LogError(ctx, err, ctxt, "ErrValidatePasswordChange")
 		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	encryptedPassword, err := helper.HashPassword(request.NewPassword)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrHashPassword")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	now := models.NanoTime{Time: time.Now()}
@@ -2828,9 +2828,9 @@ func (q *userController) V1SellerUpdatePassword(c fiber.Ctx) (err error) {
 	user.UpdatedAt = now
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -2843,15 +2843,15 @@ func (q *userController) V1SellerUpdatePassword(c fiber.Ctx) (err error) {
 	}(ctx)
 	response, err := q.userService.UpdateUser(ctx, tx, user)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
+		helper.LogError(ctx, err, ctxt, "ErrUpdateUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
@@ -2885,7 +2885,7 @@ func (q *userController) V1SellerDeactivate(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	userID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+		helper.LogError(ctx, err, ctxt, "ErrParse")
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrUserNotFound.Error()).
 			JSON(c)
@@ -2893,13 +2893,13 @@ func (q *userController) V1SellerDeactivate(c fiber.Ctx) (err error) {
 	user, err := q.userService.FindUser(ctx, models.NewUserFilter().WithUserIDs(userID))
 	if errors.Is(err, models.ErrUserNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+		helper.LogError(ctx, err, ctxt, "ErrFindUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if user.Role == models.RoleSeller && !currentUser.SellerOwner() {
@@ -2924,9 +2924,9 @@ func (q *userController) V1SellerDeactivate(c fiber.Ctx) (err error) {
 	}
 	request, statusCode, err := sanitizers.ValidateDeactivation(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateDeactivation")
+		helper.LogError(ctx, err, ctxt, "ErrValidateDeactivation")
 		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	// a buyer's paid orders not shipped yet are the seller's to settle first (cancel with a refund, or ship): a
@@ -2935,7 +2935,7 @@ func (q *userController) V1SellerDeactivate(c fiber.Ctx) (err error) {
 		unshipped, err := q.transactionService.FindUnshippedPaidTransactions(ctx, user.ID)
 		if err != nil {
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 		if len(unshipped) > 0 {
@@ -2958,9 +2958,9 @@ func (q *userController) V1SellerDeactivate(c fiber.Ctx) (err error) {
 	user.UpdatedAt = now
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -2976,30 +2976,30 @@ func (q *userController) V1SellerDeactivate(c fiber.Ctx) (err error) {
 	var notificationIDs []uuid.UUID
 	if user.Role == models.RoleBuyer {
 		if notificationIDs, err = q.transactionService.CancelUnpaidTransactions(ctx, tx, user.ID, currentUser.ID); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCancelUnpaidTransactions")
+			helper.LogError(ctx, err, ctxt, "ErrCancelUnpaidTransactions")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 	}
 	response, err := q.userService.UpdateUser(ctx, tx, user)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
+		helper.LogError(ctx, err, ctxt, "ErrUpdateUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	// its sessions end, and with them its devices' notification targets: reactivating doesn't revive them
 	if _, err = q.jsonWebTokenService.DeleteJsonWebToken(ctx, tx, models.NewJsonWebTokenFilter().WithUserIDs(user.ID)); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteJsonWebToken")
+		helper.LogError(ctx, err, ctxt, "ErrDeleteJsonWebToken")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	q.transactionService.PublishNotifications(ctx, notificationIDs...)
@@ -3030,7 +3030,7 @@ func (q *userController) V1SellerActivate(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	userID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+		helper.LogError(ctx, err, ctxt, "ErrParse")
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrUserNotFound.Error()).
 			JSON(c)
@@ -3038,13 +3038,13 @@ func (q *userController) V1SellerActivate(c fiber.Ctx) (err error) {
 	user, err := q.userService.FindUser(ctx, models.NewUserFilter().WithUserIDs(userID))
 	if errors.Is(err, models.ErrUserNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+		helper.LogError(ctx, err, ctxt, "ErrFindUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if user.Role == models.RoleSeller && !currentUser.SellerOwner() {
@@ -3073,9 +3073,9 @@ func (q *userController) V1SellerActivate(c fiber.Ctx) (err error) {
 	user.UpdatedAt = models.NanoTime{Time: time.Now()}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -3088,15 +3088,15 @@ func (q *userController) V1SellerActivate(c fiber.Ctx) (err error) {
 	}(ctx)
 	response, err := q.userService.UpdateUser(ctx, tx, user)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateUser")
+		helper.LogError(ctx, err, ctxt, "ErrUpdateUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).

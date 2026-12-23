@@ -262,7 +262,7 @@ func (q *DokuClient) send(ctx context.Context, method, path string, headers map[
 	req.SetBodyRaw(requestBody)
 	if err := q.client.Do(req, resp); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDo")
-		return err
+		return helper.Unexpected(err)
 	}
 	if resp.StatusCode() >= fasthttp.StatusBadRequest {
 		var failure struct {

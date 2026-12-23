@@ -104,7 +104,7 @@ func (q *jobRepository) InsertJobs(
 		runAt,
 	); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return err
+		return helper.Unexpected(err)
 	}
 	return nil
 }
@@ -118,7 +118,7 @@ func (q *jobRepository) ClaimJobs(
 	tx, err := q.dbWrite.Begin(ctx)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrBegin")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	defer func(ctx context.Context) {
 		if err := tx.Rollback(ctx); err != nil && !errors.Is(err, pgx.ErrTxClosed) {
@@ -145,7 +145,7 @@ func (q *jobRepository) ClaimJobs(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	var (
@@ -162,7 +162,7 @@ func (q *jobRepository) ClaimJobs(
 			&job.Attempts,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
+			return nil, helper.Unexpected(err)
 		}
 		job.Attempts++
 		jobs = append(jobs, &job)
@@ -172,7 +172,7 @@ func (q *jobRepository) ClaimJobs(
 	rows.Close()
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrRows")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	if len(jobs) == 0 {
 		return nil, nil
@@ -184,11 +184,11 @@ func (q *jobRepository) ClaimJobs(
 		jobIDs,
 	); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCommit")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return jobs, nil
 }
@@ -207,7 +207,7 @@ func (q *jobRepository) ReleaseJobs(
 		jobIDs,
 	); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return err
+		return helper.Unexpected(err)
 	}
 	return nil
 }
@@ -219,7 +219,7 @@ func (q *jobRepository) DeleteJob(
 	ctxt := "JobRepository-DeleteJob"
 	if _, err := q.dbWrite.Exec(ctx, "DELETE FROM jobs WHERE id = $1", jobID); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return err
+		return helper.Unexpected(err)
 	}
 	return nil
 }
@@ -239,7 +239,7 @@ func (q *jobRepository) RetryJob(
 		lastError,
 	); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return err
+		return helper.Unexpected(err)
 	}
 	return nil
 }
@@ -259,7 +259,7 @@ func (q *jobRepository) FailJob(
 		lastError,
 	); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return err
+		return helper.Unexpected(err)
 	}
 	return nil
 }
@@ -285,7 +285,7 @@ func (q *jobRepository) UnlockStuckJobs(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return 0, err
+		return 0, helper.Unexpected(err)
 	}
 	return result.RowsAffected(), nil
 }
@@ -298,7 +298,7 @@ func (q *jobRepository) DeleteFailedJobsBefore(
 	result, err := q.dbWrite.Exec(ctx, "DELETE FROM jobs WHERE failed_at < $1", failedAt)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return 0, err
+		return 0, helper.Unexpected(err)
 	}
 	return result.RowsAffected(), nil
 }

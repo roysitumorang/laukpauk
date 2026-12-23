@@ -71,7 +71,7 @@ func (q *notificationTargetRepository) FindNotificationTargets(
 	err := q.dbRead.QueryRow(ctx, query, params...).Scan(&total)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	if total == 0 {
 		return nil, 0, 0, nil
@@ -102,17 +102,17 @@ func (q *notificationTargetRepository) FindNotificationTargets(
 		totalDecimal, err := decimal.New(total, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		perPageDecimal, err := decimal.New(request.Limit, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pagesDecimal, err := totalDecimal.Quo(perPageDecimal)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuo")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pages, _, _ = pagesDecimal.Ceil(0).Int64(0)
 		offset = request.Page * request.Limit
@@ -140,7 +140,7 @@ func (q *notificationTargetRepository) FindNotificationTargets(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	var response []*models.NotificationTarget
@@ -155,7 +155,7 @@ func (q *notificationTargetRepository) FindNotificationTargets(
 			&notificationTarget.UpdatedAt,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		offset++
 		notificationTarget.RowNo = offset
@@ -163,7 +163,7 @@ func (q *notificationTargetRepository) FindNotificationTargets(
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	return response, total, pages, nil
 }
@@ -208,7 +208,7 @@ func (q *notificationTargetRepository) FindNotificationTarget(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return &response, err
+		return &response, helper.Unexpected(err)
 	}
 	return &response, nil
 }
@@ -246,7 +246,7 @@ func (q *notificationTargetRepository) SaveNotificationTarget(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return &response, err
+		return &response, helper.Unexpected(err)
 	}
 	if response.ID.Compare(uuid.Nil()) == 0 {
 		if err = tx.QueryRow(
@@ -278,7 +278,7 @@ func (q *notificationTargetRepository) SaveNotificationTarget(
 			&response.UpdatedAt,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return &response, err
+			return &response, helper.Unexpected(err)
 		}
 	} else {
 		var params []any
@@ -336,7 +336,7 @@ func (q *notificationTargetRepository) SaveNotificationTarget(
 			&response.UpdatedAt,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return &response, err
+			return &response, helper.Unexpected(err)
 		}
 	}
 	return &response, nil
@@ -363,7 +363,7 @@ func (q *notificationTargetRepository) DeleteNotificationTarget(
 	result, err := tx.Exec(ctx, sb.String(), params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return 0, err
+		return 0, helper.Unexpected(err)
 	}
 	return result.RowsAffected(), nil
 }

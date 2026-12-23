@@ -131,7 +131,7 @@ func (q *transactionRepository) FindTransactions(
 	err := q.dbRead.QueryRow(ctx, query, params...).Scan(&total)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	if total == 0 || request.ReturnCountOnly {
 		return nil, total, 0, nil
@@ -162,17 +162,17 @@ func (q *transactionRepository) FindTransactions(
 		totalDecimal, err := decimal.New(total, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		perPageDecimal, err := decimal.New(request.Limit, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pagesDecimal, err := totalDecimal.Quo(perPageDecimal)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuo")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pages, _, _ = pagesDecimal.Ceil(0).Int64(0)
 		offset = request.Page * request.Limit
@@ -273,7 +273,7 @@ func (q *transactionRepository) FindTransactions(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	var (
@@ -393,7 +393,7 @@ func (q *transactionRepository) FindTransactions(
 			&transaction.CompletedAt,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		offset++
 		transaction.RowNo = offset
@@ -403,7 +403,7 @@ func (q *transactionRepository) FindTransactions(
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	if len(transactionIDs) == 0 {
 		return response, total, pages, nil
@@ -414,7 +414,7 @@ func (q *transactionRepository) FindTransactions(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	var i int
@@ -444,7 +444,7 @@ func (q *transactionRepository) FindTransactions(
 			&transactionItem.ExcludedFromVoucher,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		i = mapTransactionIDs[transactionItem.TransactionID]
 		transactionItem.RowNo = int64(len(response[i].Items) + 1)
@@ -452,7 +452,7 @@ func (q *transactionRepository) FindTransactions(
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	return response, total, pages, nil
 }
@@ -669,7 +669,7 @@ func (q *transactionRepository) findTransaction(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return &response, err
+		return &response, helper.Unexpected(err)
 	}
 	rows, err := db.Query(
 		ctx,
@@ -705,7 +705,7 @@ func (q *transactionRepository) findTransaction(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return &response, err
+		return &response, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	for rows.Next() {
@@ -734,14 +734,14 @@ func (q *transactionRepository) findTransaction(
 			&transactionItem.ExcludedFromVoucher,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return &response, err
+			return &response, helper.Unexpected(err)
 		}
 		transactionItem.RowNo = int64(len(response.Items) + 1)
 		response.Items = append(response.Items, &transactionItem)
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return &response, err
+		return &response, helper.Unexpected(err)
 	}
 	return &response, nil
 }
@@ -1039,6 +1039,7 @@ func (q *transactionRepository) CreateTransaction(
 			}
 		} else {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			err = helper.Unexpected(err)
 		}
 		return &response, err
 	}
@@ -1139,7 +1140,7 @@ func (q *transactionRepository) CreateTransaction(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return &response, err
+		return &response, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	for rows.Next() {
@@ -1173,6 +1174,7 @@ func (q *transactionRepository) CreateTransaction(
 				err = models.ErrUniqueTransactionProductVariantIdViolation
 			} else {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+				err = helper.Unexpected(err)
 			}
 			return &response, err
 		}
@@ -1180,7 +1182,7 @@ func (q *transactionRepository) CreateTransaction(
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return &response, err
+		return &response, helper.Unexpected(err)
 	}
 	return &response, nil
 }
@@ -1363,7 +1365,7 @@ func (q *transactionRepository) UpdateTransaction(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	var params []any
 	var n int
@@ -1796,7 +1798,7 @@ func (q *transactionRepository) UpdateTransaction(
 			&response.CompletedAt,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
+			return nil, helper.Unexpected(err)
 		}
 	}
 	for i, itemRequest := range request.Items {
@@ -1855,7 +1857,7 @@ func (q *transactionRepository) UpdateTransaction(
 			&itemResponse.ExcludedFromVoucher,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
+			return nil, helper.Unexpected(err)
 		}
 		params = params[:0]
 		sb.Reset()
@@ -1943,7 +1945,7 @@ func (q *transactionRepository) UpdateTransaction(
 			&itemResponse.ExcludedFromVoucher,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
+			return nil, helper.Unexpected(err)
 		}
 		response.Items[i] = &itemResponse
 	}
@@ -1992,7 +1994,7 @@ func (q *transactionRepository) FindVouchersUsages(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	for rows.Next() {
@@ -2003,13 +2005,13 @@ func (q *transactionRepository) FindVouchersUsages(
 			&usages,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
+			return nil, helper.Unexpected(err)
 		}
 		response[voucherID] = usages
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -2056,7 +2058,7 @@ func (q *transactionRepository) FindPromotionsUsages(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	for rows.Next() {
@@ -2067,13 +2069,13 @@ func (q *transactionRepository) FindPromotionsUsages(
 			&usages,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
+			return nil, helper.Unexpected(err)
 		}
 		response[promotionID] = usages
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -2202,7 +2204,7 @@ func (q *transactionRepository) FindDeliveryAddressIDs(
 	rows, err := tx.Query(ctx, `SELECT DISTINCT delivery_address_id FROM transactions WHERE user_id = $1`, userID)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	var response []uuid.UUID
@@ -2210,13 +2212,13 @@ func (q *transactionRepository) FindDeliveryAddressIDs(
 		var id uuid.UUID
 		if err = rows.Scan(&id); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
+			return nil, helper.Unexpected(err)
 		}
 		response = append(response, id)
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrRows")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -2248,7 +2250,7 @@ func (q *transactionRepository) AnonymizeUserTransactions(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return 0, err
+		return 0, helper.Unexpected(err)
 	}
 	return result.RowsAffected(), nil
 }
@@ -2273,7 +2275,7 @@ func (q *transactionRepository) CountProductOrders(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	response := map[uuid.UUID]int64{}
@@ -2282,13 +2284,13 @@ func (q *transactionRepository) CountProductOrders(
 		var count int64
 		if err = rows.Scan(&productID, &count); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
+			return nil, helper.Unexpected(err)
 		}
 		response[productID] = count
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -2319,7 +2321,7 @@ func (q *transactionRepository) CountProductPairs(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	var response []*models.ProductPairCount
@@ -2327,13 +2329,13 @@ func (q *transactionRepository) CountProductPairs(
 		var count models.ProductPairCount
 		if err = rows.Scan(&count.ProductID, &count.PairedProductID, &count.Orders); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
+			return nil, helper.Unexpected(err)
 		}
 		response = append(response, &count)
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -2356,7 +2358,7 @@ func (q *transactionRepository) FindBuyerOrderCounts(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	response := map[uuid.UUID]int64{}
@@ -2365,13 +2367,13 @@ func (q *transactionRepository) FindBuyerOrderCounts(
 		var count int64
 		if err = rows.Scan(&userID, &count); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
+			return nil, helper.Unexpected(err)
 		}
 		response[userID] = count
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -2394,20 +2396,20 @@ func (q *transactionRepository) FindBuyersOrderedBefore(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var userID uuid.UUID
 		if err = rows.Scan(&userID); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
+			return nil, helper.Unexpected(err)
 		}
 		response[userID] = struct{}{}
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -2445,7 +2447,7 @@ func (q *transactionRepository) SumCompletedTransactions(
 		&response.PaymentFees,
 	); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return &response, nil
 }
@@ -2469,7 +2471,7 @@ func (q *transactionRepository) CountCancelledTransactions(
 		end,
 	).Scan(&response); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return 0, err
+		return 0, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -2504,7 +2506,7 @@ func (q *transactionRepository) SumProductSales(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	var response []*models.ProductSales
@@ -2519,13 +2521,13 @@ func (q *transactionRepository) SumProductSales(
 			&productSales.CostOfGoods,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
+			return nil, helper.Unexpected(err)
 		}
 		response = append(response, &productSales)
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -2535,7 +2537,7 @@ func (q *transactionRepository) FindFirstTransactionTime(ctx context.Context) (*
 	var response *models.NanoTime
 	if err := q.dbRead.QueryRow(ctx, "SELECT MIN(created_at) FROM transactions").Scan(&response); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }

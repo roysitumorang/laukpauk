@@ -77,7 +77,7 @@ func (q *GoogleMapsClient) ReverseGeocode(ctx context.Context, latitude, longitu
 	req.Header.SetMethod(fasthttp.MethodGet)
 	if err := q.client.Do(req, resp); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDo")
-		return "", err
+		return "", helper.Unexpected(err)
 	}
 	var response struct {
 		Status       string `json:"status"`
@@ -88,7 +88,7 @@ func (q *GoogleMapsClient) ReverseGeocode(ctx context.Context, latitude, longitu
 	}
 	if err := json.Unmarshal(resp.Body(), &response); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUnmarshal")
-		return "", err
+		return "", helper.Unexpected(err)
 	}
 	switch response.Status {
 	case "OK":
@@ -101,7 +101,7 @@ func (q *GoogleMapsClient) ReverseGeocode(ctx context.Context, latitude, longitu
 	default:
 		err := fmt.Errorf("%w: geocoding %s %s", ErrGoogleMaps, response.Status, response.ErrorMessage)
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrStatus")
-		return "", err
+		return "", helper.Unexpected(err)
 	}
 }
 
@@ -131,12 +131,12 @@ func (q *GoogleMapsClient) SearchPlaces(ctx context.Context, textQuery string) (
 	req.SetBodyRaw(body)
 	if err = q.client.Do(req, resp); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDo")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	if resp.StatusCode() != fasthttp.StatusOK {
 		err = fmt.Errorf("%w: places %d", ErrGoogleMaps, resp.StatusCode())
 		helper.Log(ctx, slog.LevelError, err.Error()+" "+string(resp.Body()), ctxt, "ErrStatus")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	var response struct {
 		Places []struct {
@@ -153,7 +153,7 @@ func (q *GoogleMapsClient) SearchPlaces(ctx context.Context, textQuery string) (
 	}
 	if err = json.Unmarshal(resp.Body(), &response); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUnmarshal")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	places := make([]Place, 0, len(response.Places))
 	for _, place := range response.Places {

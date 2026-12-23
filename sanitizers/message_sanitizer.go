@@ -3,7 +3,6 @@ package sanitizers
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"net/url"
 	"strconv"
 	"strings"
@@ -15,11 +14,9 @@ import (
 )
 
 func FindMessages(ctx context.Context, c fiber.Ctx) (*models.MessageFilter, error) {
-	ctxt := "MessageSanitizer-FindMessages"
 	response := models.NewMessageFilter()
 	originalURL, err := url.ParseRequestURI(c.OriginalURL())
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParseRequestURI")
 		return response, err
 	}
 	urlValues := originalURL.Query()
@@ -57,7 +54,6 @@ func FindMessages(ctx context.Context, c fiber.Ctx) (*models.MessageFilter, erro
 	}
 	limit, err := models.ParseLimit(c.Query("limit"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParseLimit")
 		return nil, err
 	}
 	urlValues.Set("limit", strconv.FormatInt(limit, 10))
@@ -74,15 +70,12 @@ func ValidateMessage(ctx context.Context, c fiber.Ctx) (
 	int,
 	error,
 ) {
-	ctxt := "MessageSanitizer-ValidateMessage"
 	var response models.Message
 	err := c.Bind().Body(&response)
 	if fiberErr, ok := errors.AsType[*fiber.Error](err); ok {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBody")
 		return nil, fiberErr.Code, err
 	}
 	if err = (&response).Validate(); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
 		return &response, fiber.StatusBadRequest, err
 	}
 	return &response, fiber.StatusOK, nil

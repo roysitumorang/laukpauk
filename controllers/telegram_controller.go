@@ -1,8 +1,6 @@
 package controllers
 
 import (
-	"log/slog"
-
 	"github.com/goccy/go-json/v2"
 	"github.com/gofiber/fiber/v3"
 	"github.com/roysitumorang/laukpauk/externals"
@@ -55,12 +53,12 @@ func (q *telegramController) V1WebhookReceive(c fiber.Ctx) error {
 	}
 	var update externals.TelegramUpdate
 	if err := json.Unmarshal(c.Body(), &update); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUnmarshal")
+		helper.LogError(ctx, err, ctxt, "ErrUnmarshal")
 		return helper.NewResponse(fiber.StatusBadRequest).
 			SendStatus(c)
 	}
 	if err := q.telegramService.HandleUpdate(ctx, &update); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrHandleUpdate")
+		helper.LogError(ctx, err, ctxt, "ErrHandleUpdate")
 		return helper.NewResponse(fiber.StatusInternalServerError).
 			SendStatus(c)
 	}

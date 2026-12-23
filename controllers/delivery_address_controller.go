@@ -73,9 +73,9 @@ func (q *deliveryAddressController) V1BuyerIndex(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	request, err := sanitizers.FindDeliveryAddresses(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDeliveryAddresses")
+		helper.LogError(ctx, err, ctxt, "ErrFindDeliveryAddresses")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	rows, pagination, err := q.deliveryAddressService.FindDeliveryAddresses(
@@ -87,9 +87,9 @@ func (q *deliveryAddressController) V1BuyerIndex(c fiber.Ctx) (err error) {
 			}),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDeliveryAddresses")
+		helper.LogError(ctx, err, ctxt, "ErrFindDeliveryAddresses")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	pagination.Rows = make([]any, len(rows))
@@ -119,16 +119,16 @@ func (q *deliveryAddressController) V1BuyerCreate(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	request, statusCode, err := sanitizers.ValidateDeliveryAddress(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateDeliveryAddress")
+		helper.LogError(ctx, err, ctxt, "ErrValidateDeliveryAddress")
 		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	setting, err := q.settingService.FindSetting(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
+		helper.LogError(ctx, err, ctxt, "ErrFindSetting")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	deliveryAddress, err := q.deliveryAddressService.FindDeliveryAddress(
@@ -142,9 +142,9 @@ func (q *deliveryAddressController) V1BuyerCreate(c fiber.Ctx) (err error) {
 		deliveryAddress, err = nil, nil
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDeliveryAddress")
+		helper.LogError(ctx, err, ctxt, "ErrFindDeliveryAddress")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	now := time.Now()
@@ -170,23 +170,23 @@ func (q *deliveryAddressController) V1BuyerCreate(c fiber.Ctx) (err error) {
 			request.DestinationLongitude.String(),
 			request.DestinationLatitude.String(),
 		); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrComputeDistanceMeters")
+			helper.LogError(ctx, err, ctxt, "ErrComputeDistanceMeters")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.UnexpectedErrorMessage).
 				JSON(c)
 		}
 		distanceMeters, err := decimal.New(request.DistanceMeters, 0)
 		if err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNew")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.UnexpectedErrorMessage).
 				JSON(c)
 		}
 		distanceKM, err := distanceMeters.Quo(decimal.Thousand)
 		if err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrQuo")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.UnexpectedErrorMessage).
 				JSON(c)
 		}
 		request.RecordStatus = models.RecordStatusActive
@@ -204,9 +204,9 @@ func (q *deliveryAddressController) V1BuyerCreate(c fiber.Ctx) (err error) {
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -219,30 +219,30 @@ func (q *deliveryAddressController) V1BuyerCreate(c fiber.Ctx) (err error) {
 	}(ctx)
 	if request.Main {
 		if err = q.deliveryAddressService.UnsetMain(ctx, tx, currentUser.ID); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUnsetMain")
+			helper.LogError(ctx, err, ctxt, "ErrUnsetMain")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 	}
 	var response *models.DeliveryAddress
 	if deliveryAddress != nil {
 		if response, err = q.deliveryAddressService.UpdateDeliveryAddress(ctx, tx, deliveryAddress); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateDeliveryAddress")
+			helper.LogError(ctx, err, ctxt, "ErrUpdateDeliveryAddress")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 	} else if response, err = q.deliveryAddressService.CreateDeliveryAddress(ctx, tx, request); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateDeliveryAddress")
+		helper.LogError(ctx, err, ctxt, "ErrCreateDeliveryAddress")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusCreated).
@@ -267,7 +267,7 @@ func (q *deliveryAddressController) V1BuyerShow(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	deliveryAddressID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+		helper.LogError(ctx, err, ctxt, "ErrParse")
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrDeliveryAddressNotFound.Error()).
 			JSON(c)
@@ -281,13 +281,13 @@ func (q *deliveryAddressController) V1BuyerShow(c fiber.Ctx) (err error) {
 	)
 	if errors.Is(err, models.ErrDeliveryAddressNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDeliveryAddress")
+		helper.LogError(ctx, err, ctxt, "ErrFindDeliveryAddress")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
@@ -314,7 +314,7 @@ func (q *deliveryAddressController) V1BuyerUpdate(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	deliveryAddressID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+		helper.LogError(ctx, err, ctxt, "ErrParse")
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrDeliveryAddressNotFound.Error()).
 			JSON(c)
@@ -328,27 +328,27 @@ func (q *deliveryAddressController) V1BuyerUpdate(c fiber.Ctx) (err error) {
 	)
 	if errors.Is(err, models.ErrDeliveryAddressNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDeliveryAddress")
+		helper.LogError(ctx, err, ctxt, "ErrFindDeliveryAddress")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	request, statusCode, err := sanitizers.ValidateDeliveryAddress(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateDeliveryAddress")
+		helper.LogError(ctx, err, ctxt, "ErrValidateDeliveryAddress")
 		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	setting, err := q.settingService.FindSetting(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
+		helper.LogError(ctx, err, ctxt, "ErrFindSetting")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	deliveryAddress.StreetAddress = request.StreetAddress
@@ -366,23 +366,23 @@ func (q *deliveryAddressController) V1BuyerUpdate(c fiber.Ctx) (err error) {
 			request.DestinationLongitude.String(),
 			request.DestinationLatitude.String(),
 		); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrComputeDistanceMeters")
+			helper.LogError(ctx, err, ctxt, "ErrComputeDistanceMeters")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.UnexpectedErrorMessage).
 				JSON(c)
 		}
 		distanceMeters, err := decimal.New(deliveryAddress.DistanceMeters, 0)
 		if err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNew")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.UnexpectedErrorMessage).
 				JSON(c)
 		}
 		distanceKM, err := distanceMeters.Quo(decimal.Thousand)
 		if err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrQuo")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.UnexpectedErrorMessage).
 				JSON(c)
 		}
 		deliveryAddress.DestinationLatitude = request.DestinationLatitude
@@ -391,9 +391,9 @@ func (q *deliveryAddressController) V1BuyerUpdate(c fiber.Ctx) (err error) {
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -407,23 +407,23 @@ func (q *deliveryAddressController) V1BuyerUpdate(c fiber.Ctx) (err error) {
 	if request.Main && !deliveryAddress.Main {
 		deliveryAddress.Main = request.Main
 		if err = q.deliveryAddressService.UnsetMain(ctx, tx, currentUser.ID); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUnsetMain")
+			helper.LogError(ctx, err, ctxt, "ErrUnsetMain")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 	}
 	response, err := q.deliveryAddressService.UpdateDeliveryAddress(ctx, tx, deliveryAddress)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateDeliveryAddress")
+		helper.LogError(ctx, err, ctxt, "ErrUpdateDeliveryAddress")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
@@ -449,7 +449,7 @@ func (q *deliveryAddressController) V1BuyerSetAsMain(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	deliveryAddressID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+		helper.LogError(ctx, err, ctxt, "ErrParse")
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrDeliveryAddressNotFound.Error()).
 			JSON(c)
@@ -463,13 +463,13 @@ func (q *deliveryAddressController) V1BuyerSetAsMain(c fiber.Ctx) (err error) {
 	)
 	if errors.Is(err, models.ErrDeliveryAddressNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDeliveryAddress")
+		helper.LogError(ctx, err, ctxt, "ErrFindDeliveryAddress")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if deliveryAddress.Main {
@@ -482,9 +482,9 @@ func (q *deliveryAddressController) V1BuyerSetAsMain(c fiber.Ctx) (err error) {
 	deliveryAddress.UpdatedAt = models.NanoTime{Time: time.Now()}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -496,22 +496,22 @@ func (q *deliveryAddressController) V1BuyerSetAsMain(c fiber.Ctx) (err error) {
 		}
 	}(ctx)
 	if err = q.deliveryAddressService.UnsetMain(ctx, tx, currentUser.ID); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUnsetMain")
+		helper.LogError(ctx, err, ctxt, "ErrUnsetMain")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	response, err := q.deliveryAddressService.UpdateDeliveryAddress(ctx, tx, deliveryAddress)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateDeliveryAddress")
+		helper.LogError(ctx, err, ctxt, "ErrUpdateDeliveryAddress")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
@@ -537,7 +537,7 @@ func (q *deliveryAddressController) V1BuyerDelete(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	deliveryAddressID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+		helper.LogError(ctx, err, ctxt, "ErrParse")
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrDeliveryAddressNotFound.Error()).
 			JSON(c)
@@ -551,13 +551,13 @@ func (q *deliveryAddressController) V1BuyerDelete(c fiber.Ctx) (err error) {
 	)
 	if errors.Is(err, models.ErrDeliveryAddressNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDeliveryAddress")
+		helper.LogError(ctx, err, ctxt, "ErrFindDeliveryAddress")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	deliveryAddress.RecordStatus = models.RecordStatusDeleted
@@ -565,9 +565,9 @@ func (q *deliveryAddressController) V1BuyerDelete(c fiber.Ctx) (err error) {
 	deliveryAddress.DeletionReason = nil
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -582,15 +582,15 @@ func (q *deliveryAddressController) V1BuyerDelete(c fiber.Ctx) (err error) {
 		deliveryAddress.Main = false
 	}
 	if _, err = q.deliveryAddressService.UpdateDeliveryAddress(ctx, tx, deliveryAddress); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateDeliveryAddress")
+		helper.LogError(ctx, err, ctxt, "ErrUpdateDeliveryAddress")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusNoContent).

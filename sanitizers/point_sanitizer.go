@@ -3,7 +3,6 @@ package sanitizers
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"net/url"
 	"strconv"
 	"strings"
@@ -16,11 +15,9 @@ import (
 )
 
 func FindPoints(ctx context.Context, c fiber.Ctx) (*models.PointFilter, error) {
-	ctxt := "PointSanitizer-FindPoints"
 	response := models.NewPointFilter()
 	originalURL, err := url.ParseRequestURI(c.OriginalURL())
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParseRequestURI")
 		return response, err
 	}
 	urlValues := originalURL.Query()
@@ -34,7 +31,6 @@ func FindPoints(ctx context.Context, c fiber.Ctx) (*models.PointFilter, error) {
 		for _, value := range pointTypes {
 			pointType, err := strconv.ParseUint(strings.TrimSpace(value), 10, 8)
 			if _, ok := models.MapPointTypes[models.PointType(pointType)]; err != nil || !ok {
-				helper.Log(ctx, slog.LevelError, "point_type: not found", ctxt, "ErrParseUint")
 				return response, errors.New("point_type: not found")
 			}
 			filter = append(filter, models.PointType(pointType))
@@ -71,7 +67,6 @@ func FindPoints(ctx context.Context, c fiber.Ctx) (*models.PointFilter, error) {
 	if beforeID := strings.TrimSpace(c.Query("before_id")); beforeID != "" {
 		id, err := uuid.Parse(beforeID)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
 			return nil, errors.New("before_id: is invalid")
 		}
 		urlValues.Set("before_id", id.String())
@@ -79,7 +74,6 @@ func FindPoints(ctx context.Context, c fiber.Ctx) (*models.PointFilter, error) {
 	}
 	limit, err := models.ParseLimit(c.Query("limit"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParseLimit")
 		return nil, err
 	}
 	urlValues.Set("limit", strconv.FormatInt(limit, 10))

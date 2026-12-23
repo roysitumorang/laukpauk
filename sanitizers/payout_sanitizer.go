@@ -3,7 +3,6 @@ package sanitizers
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"net/url"
 	"strconv"
 	"strings"
@@ -16,11 +15,9 @@ import (
 )
 
 func FindPayouts(ctx context.Context, c fiber.Ctx) (*models.PayoutFilter, error) {
-	ctxt := "PayoutSanitizer-FindPayouts"
 	response := models.NewPayoutFilter()
 	originalURL, err := url.ParseRequestURI(c.OriginalURL())
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParseRequestURI")
 		return response, err
 	}
 	urlValues := originalURL.Query()
@@ -30,7 +27,6 @@ func FindPayouts(ctx context.Context, c fiber.Ctx) (*models.PayoutFilter, error)
 		for _, value := range statuses {
 			status, err := strconv.ParseUint(strings.TrimSpace(value), 10, 8)
 			if _, ok := models.MapPayoutStatuses[models.PayoutStatus(status)]; err != nil || !ok {
-				helper.Log(ctx, slog.LevelError, "status: not found", ctxt, "ErrParseUint")
 				return response, errors.New("status: not found")
 			}
 			filter = append(filter, models.PayoutStatus(status))
@@ -67,7 +63,6 @@ func FindPayouts(ctx context.Context, c fiber.Ctx) (*models.PayoutFilter, error)
 	if beforeID := strings.TrimSpace(c.Query("before_id")); beforeID != "" {
 		id, err := uuid.Parse(beforeID)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
 			return nil, errors.New("before_id: is invalid")
 		}
 		urlValues.Set("before_id", id.String())
@@ -75,7 +70,6 @@ func FindPayouts(ctx context.Context, c fiber.Ctx) (*models.PayoutFilter, error)
 	}
 	limit, err := models.ParseLimit(c.Query("limit"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParseLimit")
 		return nil, err
 	}
 	urlValues.Set("limit", strconv.FormatInt(limit, 10))
@@ -88,45 +82,36 @@ func FindPayouts(ctx context.Context, c fiber.Ctx) (*models.PayoutFilter, error)
 }
 
 func ValidatePayoutRequest(ctx context.Context, c fiber.Ctx) (*models.PayoutRequest, int, error) {
-	ctxt := "PayoutSanitizer-ValidatePayoutRequest"
 	var response models.PayoutRequest
 	err := c.Bind().Body(&response)
 	if fiberErr, ok := errors.AsType[*fiber.Error](err); ok {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBody")
 		return &response, fiberErr.Code, err
 	}
 	if err = (&response).Validate(); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
 		return &response, fiber.StatusBadRequest, err
 	}
 	return &response, fiber.StatusOK, nil
 }
 
 func ValidatePayoutApproval(ctx context.Context, c fiber.Ctx) (*models.PayoutApproval, int, error) {
-	ctxt := "PayoutSanitizer-ValidatePayoutApproval"
 	var response models.PayoutApproval
 	err := c.Bind().Body(&response)
 	if fiberErr, ok := errors.AsType[*fiber.Error](err); ok {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBody")
 		return &response, fiberErr.Code, err
 	}
 	if err = (&response).Validate(); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
 		return &response, fiber.StatusBadRequest, err
 	}
 	return &response, fiber.StatusOK, nil
 }
 
 func ValidatePayoutRejection(ctx context.Context, c fiber.Ctx) (*models.PayoutRejection, int, error) {
-	ctxt := "PayoutSanitizer-ValidatePayoutRejection"
 	var response models.PayoutRejection
 	err := c.Bind().Body(&response)
 	if fiberErr, ok := errors.AsType[*fiber.Error](err); ok {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBody")
 		return &response, fiberErr.Code, err
 	}
 	if err = (&response).Validate(); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
 		return &response, fiber.StatusBadRequest, err
 	}
 	return &response, fiber.StatusOK, nil

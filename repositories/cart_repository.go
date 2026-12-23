@@ -66,7 +66,7 @@ func (q *cartRepository) FindCarts(
 	err := q.dbRead.QueryRow(ctx, query, params...).Scan(&total)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	if total == 0 {
 		return nil, 0, 0, nil
@@ -97,17 +97,17 @@ func (q *cartRepository) FindCarts(
 		totalDecimal, err := decimal.New(total, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		perPageDecimal, err := decimal.New(request.Limit, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pagesDecimal, err := totalDecimal.Quo(perPageDecimal)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuo")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pages, _, _ = pagesDecimal.Ceil(0).Int64(0)
 		offset = request.Page * request.Limit
@@ -135,7 +135,7 @@ func (q *cartRepository) FindCarts(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	var (
@@ -183,7 +183,7 @@ func (q *cartRepository) FindCarts(
 			&cart.UpdatedAt,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		offset++
 		cart.RowNo = offset
@@ -193,7 +193,7 @@ func (q *cartRepository) FindCarts(
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	if len(cartIDs) == 0 {
 		return response, total, pages, nil
@@ -204,7 +204,7 @@ func (q *cartRepository) FindCarts(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	for rows.Next() {
@@ -234,7 +234,7 @@ func (q *cartRepository) FindCarts(
 			&cartItem.UpdatedAt,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		i := mapCartIDs[cartItem.CartID]
 		cart := response[i]
@@ -244,7 +244,7 @@ func (q *cartRepository) FindCarts(
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	return response, total, pages, nil
 }
@@ -288,7 +288,7 @@ func (q *cartRepository) FindCart(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return &response, err
+		return &response, helper.Unexpected(err)
 	}
 	rows, err := q.dbRead.Query(
 		ctx,
@@ -325,7 +325,7 @@ func (q *cartRepository) FindCart(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return &response, err
+		return &response, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	for rows.Next() {
@@ -355,14 +355,14 @@ func (q *cartRepository) FindCart(
 			&cartItem.UpdatedAt,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return &response, err
+			return &response, helper.Unexpected(err)
 		}
 		response.Items = append(response.Items, &cartItem)
 		response.Quantity += cartItem.Quantity
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return &response, err
+		return &response, helper.Unexpected(err)
 	}
 	return &response, nil
 }
@@ -409,7 +409,7 @@ func (q *cartRepository) SaveCart(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return &response, err
+		return &response, helper.Unexpected(err)
 	}
 	var row pgx.Row
 	if response.ID.Compare(uuid.Nil()) == 0 {
@@ -466,7 +466,7 @@ func (q *cartRepository) SaveCart(
 		&response.UpdatedAt,
 	); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return &response, err
+		return &response, helper.Unexpected(err)
 	}
 	// not nil: a nil slice is sent as NULL, and NOT (id = ANY(NULL)) would keep every row
 	cartItemIDs := []uuid.UUID{}
@@ -599,7 +599,7 @@ func (q *cartRepository) SaveCart(
 			&newCartItem.UpdatedAt,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return &response, err
+			return &response, helper.Unexpected(err)
 		}
 		response.Items = append(response.Items, &newCartItem)
 		response.Quantity += newCartItem.Quantity
@@ -612,7 +612,7 @@ func (q *cartRepository) SaveCart(
 		cartItemIDs,
 	); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return &response, err
+		return &response, helper.Unexpected(err)
 	}
 	return &response, nil
 }

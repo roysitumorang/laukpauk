@@ -50,7 +50,7 @@ func (q *telegramChatRepository) FindMobilePhone(ctx context.Context, chatID int
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return "", err
+		return "", helper.Unexpected(err)
 	}
 	return mobilePhone, nil
 }
@@ -68,7 +68,7 @@ func (q *telegramChatRepository) FindChatID(ctx context.Context, mobilePhone str
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return 0, err
+		return 0, helper.Unexpected(err)
 	}
 	return chatID, nil
 }
@@ -87,7 +87,7 @@ func (q *telegramChatRepository) SaveTelegramChat(ctx context.Context, chatID in
 		now,
 	); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return err
+		return helper.Unexpected(err)
 	}
 	return nil
 }
@@ -97,7 +97,7 @@ func (q *telegramChatRepository) DeleteTelegramChats(ctx context.Context, tx pgx
 	result, err := tx.Exec(ctx, "DELETE FROM telegram_chats WHERE mobile_phone = $1", mobilePhone)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return 0, err
+		return 0, helper.Unexpected(err)
 	}
 	return result.RowsAffected(), nil
 }

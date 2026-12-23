@@ -2,7 +2,6 @@ package controllers
 
 import (
 	"errors"
-	"log/slog"
 	"uuid"
 
 	"github.com/gofiber/fiber/v3"
@@ -63,9 +62,9 @@ func (q *pointController) V1BuyerIndex(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	request, err := sanitizers.FindPoints(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPointsBeforeID")
+		helper.LogError(ctx, err, ctxt, "ErrFindPointsBeforeID")
 		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	page, err := q.pointService.FindPointsBeforeID(
@@ -75,9 +74,9 @@ func (q *pointController) V1BuyerIndex(c fiber.Ctx) (err error) {
 			WithUserIDs(currentUser.ID),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPointsBeforeID")
+		helper.LogError(ctx, err, ctxt, "ErrFindPointsBeforeID")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
@@ -101,9 +100,9 @@ func (q *pointController) V1SellerIndex(c fiber.Ctx) (err error) {
 	ctxt := "PointController-V1SellerIndex"
 	request, err := sanitizers.FindPoints(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPoints")
+		helper.LogError(ctx, err, ctxt, "ErrFindPoints")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	rows, pagination, err := q.pointService.FindPoints(
@@ -111,9 +110,9 @@ func (q *pointController) V1SellerIndex(c fiber.Ctx) (err error) {
 		request.WithRecordStatuses(models.RecordStatusActive),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPoints")
+		helper.LogError(ctx, err, ctxt, "ErrFindPoints")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	pagination.Rows = make([]any, len(rows))
@@ -141,7 +140,7 @@ func (q *pointController) V1SellerShow(c fiber.Ctx) (err error) {
 	ctxt := "PointController-V1SellerShow"
 	pointID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+		helper.LogError(ctx, err, ctxt, "ErrParse")
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrPointNotFound.Error()).
 			JSON(c)
@@ -153,9 +152,9 @@ func (q *pointController) V1SellerShow(c fiber.Ctx) (err error) {
 			WithPointIDs(pointID),
 	)
 	if err != nil && !errors.Is(err, models.ErrPointNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPoint")
+		helper.LogError(ctx, err, ctxt, "ErrFindPoint")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if errors.Is(err, models.ErrPointNotFound) {

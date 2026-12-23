@@ -2,7 +2,6 @@ package sanitizers
 
 import (
 	"context"
-	"log/slog"
 	"net/url"
 	"strconv"
 	"strings"
@@ -14,11 +13,9 @@ import (
 )
 
 func FindRecipes(ctx context.Context, c fiber.Ctx) (*models.RecipeFilter, error) {
-	ctxt := "RecipeSanitizer-FindRecipes"
 	response := models.NewRecipeFilter()
 	originalURL, err := url.ParseRequestURI(c.OriginalURL())
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParseRequestURI")
 		return nil, err
 	}
 	urlValues := originalURL.Query()
@@ -55,7 +52,6 @@ func FindRecipes(ctx context.Context, c fiber.Ctx) (*models.RecipeFilter, error)
 	}
 	limit, err := models.ParseLimit(c.Query("limit"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParseLimit")
 		return nil, err
 	}
 	urlValues.Set("limit", strconv.FormatInt(limit, 10))
@@ -75,14 +71,11 @@ func ValidateRecipe(
 	int,
 	error,
 ) {
-	ctxt := "RecipeSanitizer-ValidateRecipe"
 	var response models.Recipe
 	if err := c.Bind().JSON(&response); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrJSON")
 		return nil, fiber.StatusBadRequest, err
 	}
 	if err := (&response).Validate(); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
 		return nil, fiber.StatusBadRequest, err
 	}
 	return &response, fiber.StatusOK, nil

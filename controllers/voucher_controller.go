@@ -78,9 +78,9 @@ func (q *voucherController) V1SellerIndex(c fiber.Ctx) (err error) {
 	pagination := new(models.Pagination)
 	request, err := sanitizers.FindVouchers(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindVouchers")
+		helper.LogError(ctx, err, ctxt, "ErrFindVouchers")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	rows, pagination, err := q.voucherService.FindVouchers(
@@ -88,9 +88,9 @@ func (q *voucherController) V1SellerIndex(c fiber.Ctx) (err error) {
 		request.WithRecordStatuses(models.RecordStatusActive),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindVouchers")
+		helper.LogError(ctx, err, ctxt, "ErrFindVouchers")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	pagination.Rows = make([]any, len(rows))
@@ -122,9 +122,9 @@ func (q *voucherController) V1SellerCreate(c fiber.Ctx) (err error) {
 	now := time.Now().In(time.Local)
 	request, statusCode, err := sanitizers.ValidateVoucher(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateVoucher")
+		helper.LogError(ctx, err, ctxt, "ErrValidateVoucher")
 		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if request.Code != nil {
@@ -134,9 +134,9 @@ func (q *voucherController) V1SellerCreate(c fiber.Ctx) (err error) {
 				WithCodes(*request.Code),
 		)
 		if err != nil && !errors.Is(err, models.ErrVoucherNotFound) {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindVoucher")
+			helper.LogError(ctx, err, ctxt, "ErrFindVoucher")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 		if err == nil {
@@ -154,13 +154,13 @@ func (q *voucherController) V1SellerCreate(c fiber.Ctx) (err error) {
 	setting, err := q.settingService.FindSetting(ctx)
 	if errors.Is(err, models.ErrSettingNotFound) {
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
+		helper.LogError(ctx, err, ctxt, "ErrFindSetting")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	var filenames []string
@@ -177,9 +177,9 @@ func (q *voucherController) V1SellerCreate(c fiber.Ctx) (err error) {
 				WithTableIDs().
 				WithFilenames(filenames...),
 		); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPhotos")
+			helper.LogError(ctx, err, ctxt, "ErrFindPhotos")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 		if request.Photo != setting.VoucherDefaultPhoto {
@@ -198,9 +198,9 @@ func (q *voucherController) V1SellerCreate(c fiber.Ctx) (err error) {
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -213,17 +213,17 @@ func (q *voucherController) V1SellerCreate(c fiber.Ctx) (err error) {
 	}(ctx)
 	saved, err := q.voucherService.CreateVoucher(ctx, tx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateVoucher")
+		helper.LogError(ctx, err, ctxt, "ErrCreateVoucher")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	nowNano := models.NanoTime{Time: time.Now()}
 	request.ID = saved.ID
 	if err = q.voucherService.ReplaceExcludedProducts(ctx, tx, request, nowNano); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplaceExcludedProducts")
+		helper.LogError(ctx, err, ctxt, "ErrReplaceExcludedProducts")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	for _, photo := range photos {
@@ -237,20 +237,20 @@ func (q *voucherController) V1SellerCreate(c fiber.Ctx) (err error) {
 			photo.UpdatedAt = nowNano
 		}
 		if _, err = q.photoService.UpdatePhoto(ctx, tx, photo); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePhoto")
+			helper.LogError(ctx, err, ctxt, "ErrUpdatePhoto")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	if err = q.voucherService.FindExcludedProducts(ctx, saved); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindExcludedProducts")
+		helper.LogError(ctx, err, ctxt, "ErrFindExcludedProducts")
 	}
 	return helper.NewResponse(fiber.StatusCreated).
 		SetMessage("voucher created successfully").
@@ -274,7 +274,7 @@ func (q *voucherController) V1SellerShow(c fiber.Ctx) (err error) {
 	ctxt := "VoucherController-V1SellerShow"
 	voucherID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+		helper.LogError(ctx, err, ctxt, "ErrParse")
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrVoucherNotFound.Error()).
 			JSON(c)
@@ -287,19 +287,19 @@ func (q *voucherController) V1SellerShow(c fiber.Ctx) (err error) {
 	)
 	if errors.Is(err, models.ErrVoucherNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindVoucher")
+		helper.LogError(ctx, err, ctxt, "ErrFindVoucher")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err = q.voucherService.FindExcludedProducts(ctx, voucher); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindExcludedProducts")
+		helper.LogError(ctx, err, ctxt, "ErrFindExcludedProducts")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
@@ -329,7 +329,7 @@ func (q *voucherController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	voucherID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+		helper.LogError(ctx, err, ctxt, "ErrParse")
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrVoucherNotFound.Error()).
 			JSON(c)
@@ -342,20 +342,20 @@ func (q *voucherController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	)
 	if errors.Is(err, models.ErrVoucherNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindVoucher")
+		helper.LogError(ctx, err, ctxt, "ErrFindVoucher")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	request, statusCode, err := sanitizers.ValidateVoucher(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateVoucher")
+		helper.LogError(ctx, err, ctxt, "ErrValidateVoucher")
 		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if voucher.Code != nil && request.Code != nil && *voucher.Code != *request.Code {
@@ -366,9 +366,9 @@ func (q *voucherController) V1SellerUpdate(c fiber.Ctx) (err error) {
 				WithExcludedVoucherIDs(voucher.ID),
 		)
 		if err != nil && !errors.Is(err, models.ErrVoucherNotFound) {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindVoucher")
+			helper.LogError(ctx, err, ctxt, "ErrFindVoucher")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 		if err == nil {
@@ -388,13 +388,13 @@ func (q *voucherController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	setting, err := q.settingService.FindSetting(ctx)
 	if errors.Is(err, models.ErrSettingNotFound) {
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
+		helper.LogError(ctx, err, ctxt, "ErrFindSetting")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	var filenames []string
@@ -415,9 +415,9 @@ func (q *voucherController) V1SellerUpdate(c fiber.Ctx) (err error) {
 				WithTableIDs(voucher.ID).
 				WithFilenames(filenames...),
 		); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPhotos")
+			helper.LogError(ctx, err, ctxt, "ErrFindPhotos")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 		if request.Photo != setting.VoucherDefaultPhoto {
@@ -436,9 +436,9 @@ func (q *voucherController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -451,15 +451,15 @@ func (q *voucherController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	}(ctx)
 	saved, err := q.voucherService.UpdateVoucher(ctx, tx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateVoucher")
+		helper.LogError(ctx, err, ctxt, "ErrUpdateVoucher")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err = q.voucherService.ReplaceExcludedProducts(ctx, tx, request, request.UpdatedAt); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplaceExcludedProducts")
+		helper.LogError(ctx, err, ctxt, "ErrReplaceExcludedProducts")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if saved.Photo != voucher.Photo {
@@ -475,9 +475,9 @@ func (q *voucherController) V1SellerUpdate(c fiber.Ctx) (err error) {
 				photo.UpdatedAt = nowNano
 			}
 			if _, err = q.photoService.UpdatePhoto(ctx, tx, photo); err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePhoto")
+				helper.LogError(ctx, err, ctxt, "ErrUpdatePhoto")
 				return helper.NewResponse(fiber.StatusUnprocessableEntity).
-					SetMessage(err.Error()).
+					SetMessage(helper.ErrorMessage(err)).
 					JSON(c)
 			}
 		}
@@ -485,11 +485,11 @@ func (q *voucherController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	if err = q.voucherService.FindExcludedProducts(ctx, saved); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindExcludedProducts")
+		helper.LogError(ctx, err, ctxt, "ErrFindExcludedProducts")
 	}
 	return helper.NewResponse(fiber.StatusOK).
 		SetMessage("voucher updated successfully").
@@ -514,7 +514,7 @@ func (q *voucherController) V1SellerDelete(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	voucherID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+		helper.LogError(ctx, err, ctxt, "ErrParse")
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrVoucherNotFound.Error()).
 			JSON(c)
@@ -526,9 +526,9 @@ func (q *voucherController) V1SellerDelete(c fiber.Ctx) (err error) {
 			WithVoucherIDs(voucherID),
 	)
 	if err != nil && !errors.Is(err, models.ErrVoucherNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindVoucher")
+		helper.LogError(ctx, err, ctxt, "ErrFindVoucher")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if errors.Is(err, models.ErrVoucherNotFound) {
@@ -547,9 +547,9 @@ func (q *voucherController) V1SellerDelete(c fiber.Ctx) (err error) {
 	request.DeletionReason = nil
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -562,15 +562,15 @@ func (q *voucherController) V1SellerDelete(c fiber.Ctx) (err error) {
 	}(ctx)
 	saved, err := q.voucherService.UpdateVoucher(ctx, tx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateVoucher")
+		helper.LogError(ctx, err, ctxt, "ErrUpdateVoucher")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
@@ -600,9 +600,9 @@ func (q *voucherController) V1BuyerIndex(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	request, err := sanitizers.FindVouchers(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindVouchers")
+		helper.LogError(ctx, err, ctxt, "ErrFindVouchers")
 		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	now := time.Now()
@@ -613,9 +613,9 @@ func (q *voucherController) V1BuyerIndex(c fiber.Ctx) (err error) {
 			WithTransactionDatetime(now),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindVouchers")
+		helper.LogError(ctx, err, ctxt, "ErrFindVouchers")
 		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	n := len(vouchers)
@@ -635,9 +635,9 @@ func (q *voucherController) V1BuyerIndex(c fiber.Ctx) (err error) {
 		voucherIDs...,
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindVouchersUsages")
+		helper.LogError(ctx, err, ctxt, "ErrFindVouchersUsages")
 		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	for _, voucher := range vouchers {
@@ -647,9 +647,9 @@ func (q *voucherController) V1BuyerIndex(c fiber.Ctx) (err error) {
 	}
 	// the app checks a voucher against the cart: the items of these products don't count
 	if err = q.voucherService.FindExcludedProductIDs(ctx, response); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindExcludedProductIDs")
+		helper.LogError(ctx, err, ctxt, "ErrFindExcludedProductIDs")
 		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
@@ -675,7 +675,7 @@ func (q *voucherController) V1BuyerShow(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	voucherID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+		helper.LogError(ctx, err, ctxt, "ErrParse")
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrVoucherNotFound.Error()).
 			JSON(c)
@@ -695,9 +695,9 @@ func (q *voucherController) V1BuyerShow(c fiber.Ctx) (err error) {
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindVoucher")
+		helper.LogError(ctx, err, ctxt, "ErrFindVoucher")
 		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	mapVouchersUsages, err := q.transactionService.FindVouchersUsages(
@@ -706,9 +706,9 @@ func (q *voucherController) V1BuyerShow(c fiber.Ctx) (err error) {
 		response.ID,
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindVouchersUsages")
+		helper.LogError(ctx, err, ctxt, "ErrFindVouchersUsages")
 		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if response.Usages = mapVouchersUsages[response.ID]; response.Usages >= response.QuotaPerBuyer {
@@ -717,9 +717,9 @@ func (q *voucherController) V1BuyerShow(c fiber.Ctx) (err error) {
 			JSON(c)
 	}
 	if err = q.voucherService.FindExcludedProducts(ctx, response); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindExcludedProducts")
+		helper.LogError(ctx, err, ctxt, "ErrFindExcludedProducts")
 		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).

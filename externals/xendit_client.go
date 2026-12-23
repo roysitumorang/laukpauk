@@ -232,17 +232,17 @@ func (q *XenditClient) createPaymentRequest(ctx context.Context, request XenditP
 	requestBody, err := json.Marshal(request)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrMarshal")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	req.SetBodyRaw(requestBody)
 	if err = q.client.Do(req, resp); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDo")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	var response XenditPaymentRequestResponse
 	if err = json.Unmarshal(resp.Body(), &response); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUnmarshal")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	if resp.StatusCode() != fasthttp.StatusCreated && resp.StatusCode() != fasthttp.StatusOK {
 		return nil, fmt.Errorf("%s: %s", response.ErrorCode, response.Message)
@@ -278,12 +278,12 @@ func (q *XenditClient) CancelPaymentRequest(
 	err := q.client.Do(req, resp)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDo")
-		return false, err
+		return false, helper.Unexpected(err)
 	}
 	var response XenditPaymentRequestResponse
 	if err = json.Unmarshal(resp.Body(), &response); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUnmarshal")
-		return false, err
+		return false, helper.Unexpected(err)
 	}
 	if resp.StatusCode() != fasthttp.StatusOK {
 		return false, fmt.Errorf("%s: %s", response.ErrorCode, response.Message)
@@ -322,12 +322,12 @@ func (q *XenditClient) CancelPayment(
 	err := q.client.Do(req, resp)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDo")
-		return false, err
+		return false, helper.Unexpected(err)
 	}
 	var response XenditPaymentCancellationResponse
 	if err = json.Unmarshal(resp.Body(), &response); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUnmarshal")
-		return false, err
+		return false, helper.Unexpected(err)
 	}
 	if resp.StatusCode() != fasthttp.StatusOK {
 		return false, fmt.Errorf("%s: %s", response.ErrorCode, response.Message)

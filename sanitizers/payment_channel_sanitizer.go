@@ -2,7 +2,6 @@ package sanitizers
 
 import (
 	"context"
-	"log/slog"
 	"net/url"
 	"strconv"
 	"strings"
@@ -14,11 +13,9 @@ import (
 )
 
 func FindPaymentChannels(ctx context.Context, c fiber.Ctx) (*models.PaymentChannelFilter, error) {
-	ctxt := "PaymentChannelSanitizer-FindPaymentChannels"
 	response := models.NewPaymentChannelFilter()
 	originalURL, err := url.ParseRequestURI(c.OriginalURL())
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParseRequestURI")
 		return response, err
 	}
 	urlValues := originalURL.Query()
@@ -65,7 +62,6 @@ func FindPaymentChannels(ctx context.Context, c fiber.Ctx) (*models.PaymentChann
 	}
 	limit, err := models.ParseLimit(c.Query("limit"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParseLimit")
 		return nil, err
 	}
 	urlValues.Set("limit", strconv.FormatInt(limit, 10))

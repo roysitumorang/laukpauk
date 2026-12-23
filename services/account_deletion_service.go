@@ -108,10 +108,8 @@ func mobilePhoneHash(mobilePhone string) string {
 }
 
 func (q *accountDeletionService) MobilePhoneBlocked(ctx context.Context, mobilePhone string) (bool, error) {
-	ctxt := "AccountDeletionService-MobilePhoneBlocked"
 	setting, err := q.settingRepository.FindSetting(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
 		return false, err
 	}
 	// without a period, only the numbers of banned accounts stay blocked
@@ -119,23 +117,17 @@ func (q *accountDeletionService) MobilePhoneBlocked(ctx context.Context, mobileP
 	if setting.DeletedMobilePhoneBlockInDays > 0 {
 		since = time.Now().AddDate(0, 0, -int(setting.DeletedMobilePhoneBlockInDays))
 	}
-	blocked, err := q.userRepository.DeletedMobilePhoneExists(ctx, mobilePhoneHash(mobilePhone), models.NanoTime{Time: since})
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeletedMobilePhoneExists")
-	}
-	return blocked, err
+	return q.userRepository.DeletedMobilePhoneExists(ctx, mobilePhoneHash(mobilePhone), models.NanoTime{Time: since})
 }
 
 func (q *accountDeletionService) DeleteBuyer(ctx context.Context, userID uuid.UUID) (err error) {
 	ctxt := "AccountDeletionService-DeleteBuyer"
 	setting, err := q.settingRepository.FindSetting(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
 		return err
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
 		return err
 	}
 	defer func(ctx context.Context) {
@@ -146,7 +138,6 @@ func (q *accountDeletionService) DeleteBuyer(ctx context.Context, userID uuid.UU
 	// locked first: checkout, payouts and refunds change the wallet under the same lock
 	user, err := q.userRepository.LockUser(ctx, tx, userID)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockUser")
 		return err
 	}
 	if user.Role != models.RoleBuyer || user.Status == models.UserStatusDeleted {
@@ -166,7 +157,6 @@ func (q *accountDeletionService) DeleteBuyer(ctx context.Context, userID uuid.UU
 	); err == nil {
 		return models.ErrAccountDeletionOpenTransactions
 	} else if !errors.Is(err, models.ErrTransactionNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindTransaction")
 		return err
 	}
 	if _, err = q.payoutRepository.FindPayout(
@@ -177,35 +167,28 @@ func (q *accountDeletionService) DeleteBuyer(ctx context.Context, userID uuid.UU
 	); err == nil {
 		return models.ErrAccountDeletionPendingPayout
 	} else if !errors.Is(err, models.ErrPayoutNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPayout")
 		return err
 	}
 	now := models.NanoTime{Time: time.Now()}
 	keptAddressIDs, err := q.transactionRepository.FindDeliveryAddressIDs(ctx, tx, userID)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDeliveryAddressIDs")
 		return err
 	}
 	if err = q.deliveryAddressRepository.DeleteUserDeliveryAddresses(ctx, tx, userID, keptAddressIDs, AccountDeletionReason, now); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteUserDeliveryAddresses")
 		return err
 	}
 	// what the buyer viewed, bought and searched for (the orders themselves are kept, anonymized later)
 	if _, err = q.productHistoryRepository.DeleteUserProductViews(ctx, tx, userID); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteUserProductViews")
 		return err
 	}
 	if _, err = q.productHistoryRepository.DeleteUserProductPurchases(ctx, tx, userID); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteUserProductPurchases")
 		return err
 	}
 	if _, err = q.searchHistoryRepository.DeleteUserSearchHistories(ctx, tx, userID); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteUserSearchHistories")
 		return err
 	}
 	// the sessions, and with them (ON DELETE CASCADE) the devices' notification targets
 	if _, err = q.jsonWebTokenRepository.DeleteJsonWebToken(ctx, tx, models.NewJsonWebTokenFilter().WithUserIDs(userID)); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteJsonWebToken")
 		return err
 	}
 	photos, _, _, err := q.photoRepository.FindPhotos(
@@ -216,7 +199,6 @@ func (q *accountDeletionService) DeleteBuyer(ctx context.Context, userID uuid.UU
 			WithTableIDs(userID),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPhotos")
 		return err
 	}
 	var removedFiles []string
@@ -231,7 +213,6 @@ func (q *accountDeletionService) DeleteBuyer(ctx context.Context, userID uuid.UU
 		photo.DeletedAt = &now
 		photo.DeletionReason = new(AccountDeletionReason)
 		if _, err = q.photoRepository.UpdatePhoto(ctx, tx, photo); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePhoto")
 			return err
 		}
 		removedFiles = append(removedFiles, photo.Filename)
@@ -240,16 +221,14 @@ func (q *accountDeletionService) DeleteBuyer(ctx context.Context, userID uuid.UU
 	blockedPermanently := user.Status == models.UserStatusDeactivated
 	// the Telegram chats that proved the number go with it
 	if _, err = q.telegramChatRepository.DeleteTelegramChats(ctx, tx, user.MobilePhone); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteTelegramChats")
 		return err
 	}
 	if err = q.userRepository.AnonymizeUser(ctx, tx, userID, mobilePhoneHash(user.MobilePhone), setting.BuyerDefaultPhoto, blockedPermanently, now); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAnonymizeUser")
 		return err
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
-		return err
+		return helper.Unexpected(err)
 	}
 	// the photo files go once the deletion is saved; a file that can't be removed is only logged
 	for _, filename := range removedFiles {
@@ -261,10 +240,8 @@ func (q *accountDeletionService) DeleteBuyer(ctx context.Context, userID uuid.UU
 }
 
 func (q *accountDeletionService) CleanUpDeletedAccounts(ctx context.Context) (*AccountCleanup, error) {
-	ctxt := "AccountDeletionService-CleanUpDeletedAccounts"
 	setting, err := q.settingRepository.FindSetting(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
 		return nil, err
 	}
 	now := time.Now()
@@ -273,24 +250,19 @@ func (q *accountDeletionService) CleanUpDeletedAccounts(ctx context.Context) (*A
 		ctx,
 		models.NanoTime{Time: now.AddDate(0, 0, -int(max(setting.DeletedMobilePhoneBlockInDays, 0)))},
 	); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrClearDeletedMobilePhoneHashes")
 		return nil, err
 	}
 	userIDs, err := q.userRepository.FindDeletedUserIDs(ctx, models.NanoTime{Time: now.AddDate(-OtherRecordRetentionYears, 0, 0)})
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDeletedUserIDs")
 		return nil, err
 	}
 	if response.Notifications, err = q.notificationRepository.DeleteUserNotifications(ctx, userIDs...); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteUserNotifications")
 		return nil, err
 	}
 	if response.Messages, err = q.messageRepository.DeleteUserMessages(ctx, userIDs...); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteUserMessages")
 		return nil, err
 	}
 	if userIDs, err = q.userRepository.FindDeletedUserIDs(ctx, models.NanoTime{Time: now.AddDate(-FinancialRecordRetentionYears, 0, 0)}); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDeletedUserIDs")
 		return nil, err
 	}
 	for _, userID := range userIDs {
@@ -309,7 +281,6 @@ func (q *accountDeletionService) anonymizeOrders(ctx context.Context, userID uui
 	ctxt := "AccountDeletionService-anonymizeOrders"
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
 		return 0, err
 	}
 	defer func(ctx context.Context) {
@@ -319,7 +290,6 @@ func (q *accountDeletionService) anonymizeOrders(ctx context.Context, userID uui
 	}(ctx)
 	addressIDs, err := q.transactionRepository.FindDeliveryAddressIDs(ctx, tx, userID)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDeliveryAddressIDs")
 		return 0, err
 	}
 	if len(addressIDs) == 0 {
@@ -327,16 +297,14 @@ func (q *accountDeletionService) anonymizeOrders(ctx context.Context, userID uui
 	}
 	n, err := q.transactionRepository.AnonymizeUserTransactions(ctx, tx, userID, addressIDs[0])
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAnonymizeUserTransactions")
 		return 0, err
 	}
 	if err = q.deliveryAddressRepository.AnonymizeUserDeliveryAddresses(ctx, tx, userID, addressIDs[0]); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAnonymizeUserDeliveryAddresses")
 		return 0, err
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
-		return 0, err
+		return 0, helper.Unexpected(err)
 	}
 	return n, nil
 }

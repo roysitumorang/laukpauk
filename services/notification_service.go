@@ -84,10 +84,8 @@ func (q *notificationService) FindNotifications(
 	ctx context.Context,
 	request *models.NotificationFilter,
 ) ([]*models.Notification, *models.Pagination, error) {
-	ctxt := "NotificationService-FindNotifications"
 	notifications, total, pages, err := q.notificationRepository.FindNotifications(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindNotifications")
 		return nil, nil, err
 	}
 	n := len(notifications)
@@ -104,7 +102,6 @@ func (q *notificationService) FindNotifications(
 		request.UrlValues,
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewPagination")
 		return nil, nil, err
 	}
 	return rows, pagination, nil
@@ -115,15 +112,12 @@ func (q *notificationService) FindNotificationsBeforeID(
 	ctx context.Context,
 	request *models.NotificationFilter,
 ) (*models.CursorPage, error) {
-	ctxt := "NotificationService-FindNotificationsBeforeID"
 	notifications, nextBeforeID, err := q.notificationRepository.FindNotificationsBeforeID(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindNotificationsBeforeID")
 		return nil, err
 	}
 	page, err := models.NewCursorPage(request.Limit, nextBeforeID, request.PaginationURL, request.UrlValues, len(notifications))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewCursorPage")
 		return nil, err
 	}
 	for i := range notifications {
@@ -136,12 +130,7 @@ func (q *notificationService) FindNotification(
 	ctx context.Context,
 	request *models.NotificationFilter,
 ) (*models.Notification, error) {
-	ctxt := "NotificationService-FindNotification"
-	response, err := q.notificationRepository.FindNotification(ctx, request)
-	if err != nil && !errors.Is(err, models.ErrNotificationNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindNotification")
-	}
-	return response, err
+	return q.notificationRepository.FindNotification(ctx, request)
 }
 
 func (q *notificationService) CreateNotification(
@@ -149,14 +138,11 @@ func (q *notificationService) CreateNotification(
 	tx pgx.Tx,
 	request *models.Notification,
 ) (*models.Notification, error) {
-	ctxt := "NotificationService-CreateNotification"
 	response, err := q.notificationRepository.CreateNotification(ctx, tx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateNotification")
 		return nil, err
 	}
 	if err = q.userRepository.AddUnreadNotifications(ctx, tx, response.UserID, unread(response)); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUnreadNotifications")
 		return nil, err
 	}
 	return response, nil
@@ -167,20 +153,16 @@ func (q *notificationService) UpdateNotification(
 	tx pgx.Tx,
 	request *models.Notification,
 ) (*models.Notification, error) {
-	ctxt := "NotificationService-UpdateNotification"
 	// locked first, so a concurrent change of the same notification (two reads) counts once
 	current, err := q.notificationRepository.LockNotification(ctx, tx, request.ID)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockNotification")
 		return nil, err
 	}
 	response, err := q.notificationRepository.UpdateNotification(ctx, tx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateNotification")
 		return nil, err
 	}
 	if err = q.userRepository.AddUnreadNotifications(ctx, tx, response.UserID, unread(response)-unread(current)); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUnreadNotifications")
 		return nil, err
 	}
 	return response, nil
@@ -191,20 +173,14 @@ func (q *notificationService) DeleteNotification(
 	tx pgx.Tx,
 	notificationID uuid.UUID,
 ) error {
-	ctxt := "NotificationService-DeleteNotification"
 	current, err := q.notificationRepository.LockNotification(ctx, tx, notificationID)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockNotification")
 		return err
 	}
 	if err = q.notificationRepository.DeleteNotification(ctx, tx, notificationID); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteNotification")
 		return err
 	}
-	if err = q.userRepository.AddUnreadNotifications(ctx, tx, current.UserID, -unread(current)); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUnreadNotifications")
-	}
-	return err
+	return q.userRepository.AddUnreadNotifications(ctx, tx, current.UserID, -unread(current))
 }
 
 func (q *notificationService) ConsumeMessage(
@@ -230,7 +206,6 @@ func (q *notificationService) ConsumeMessage(
 			return nil
 		}
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindNotification")
 			return err
 		}
 		notificationTargets, _, _, err := q.notificationTargetRepository.FindNotificationTargets(
@@ -239,7 +214,6 @@ func (q *notificationService) ConsumeMessage(
 				WithUserIDs(notification.UserID),
 		)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindNotificationTargets")
 			return err
 		}
 		if len(notificationTargets) == 0 {
@@ -254,7 +228,6 @@ func (q *notificationService) ConsumeMessage(
 		maps.Copy(data, notification.Params)
 		user, err := q.userRepository.FindUser(ctx, models.NewUserFilter().WithUserIDs(notification.UserID))
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
 			return err
 		}
 		data["unread_notifications"] = strconv.FormatInt(user.UnreadNotifications, 10)
@@ -267,14 +240,12 @@ func (q *notificationService) ConsumeMessage(
 				photo,
 				data,
 			); err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSend")
 				return err
 			}
 		}
 		notification.SentAt = new(models.NanoTime{Time: time.Now()})
 		tx, err := repositories.BeginTx(ctx)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
 			return err
 		}
 		defer func(ctx context.Context) {
@@ -286,12 +257,11 @@ func (q *notificationService) ConsumeMessage(
 			}
 		}(ctx)
 		if _, err = q.notificationRepository.UpdateNotification(ctx, tx, notification); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateNotification")
 			return err
 		}
 		if err = tx.Commit(ctx); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
-			return err
+			return helper.Unexpected(err)
 		}
 	case models.TopicNotificationEventBadge:
 		user, err := q.userRepository.FindUser(ctx, models.NewUserFilter().WithUserIDs(message.ID))
@@ -299,7 +269,6 @@ func (q *notificationService) ConsumeMessage(
 			return nil
 		}
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
 			return err
 		}
 		// buyers only: the Android app handles a data-only push in the background. The seller app is a web app,
@@ -313,7 +282,6 @@ func (q *notificationService) ConsumeMessage(
 				WithUserIDs(user.ID),
 		)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindNotificationTargets")
 			return err
 		}
 		data := map[string]string{
@@ -322,7 +290,6 @@ func (q *notificationService) ConsumeMessage(
 		}
 		for _, notificationTarget := range notificationTargets {
 			if _, err = q.fcmClient.Send(ctx, notificationTarget.FirebaseInstallationID, "", "", "", data); err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSend")
 				return err
 			}
 		}
@@ -345,14 +312,11 @@ func (q *notificationService) MarkNotificationsRead(
 	tx pgx.Tx,
 	userID uuid.UUID,
 ) (int64, error) {
-	ctxt := "NotificationService-MarkNotificationsRead"
 	n, err := q.notificationRepository.MarkNotificationsRead(ctx, tx, userID, models.NanoTime{Time: time.Now()})
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrMarkNotificationsRead")
 		return 0, err
 	}
 	if err = q.userRepository.AddUnreadNotifications(ctx, tx, userID, -n); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUnreadNotifications")
 		return 0, err
 	}
 	return n, nil

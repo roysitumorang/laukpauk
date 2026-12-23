@@ -2,11 +2,8 @@ package services
 
 import (
 	"context"
-	"errors"
-	"log/slog"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/roysitumorang/laukpauk/helper"
 	"github.com/roysitumorang/laukpauk/models"
 	"github.com/roysitumorang/laukpauk/repositories"
 )
@@ -53,10 +50,8 @@ func (q *pointSpendingCapService) FindPointSpendingCaps(
 	ctx context.Context,
 	request *models.PointSpendingCapFilter,
 ) ([]*models.PointSpendingCap, *models.Pagination, error) {
-	ctxt := "PointSpendingCapService-FindPointSpendingCaps"
 	pointSpendingCaps, total, pages, err := q.pointSpendingCapRepository.FindPointSpendingCaps(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPointSpendingCaps")
 		return nil, nil, err
 	}
 	n := len(pointSpendingCaps)
@@ -73,7 +68,6 @@ func (q *pointSpendingCapService) FindPointSpendingCaps(
 		request.UrlValues,
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewPagination")
 		return nil, nil, err
 	}
 	return rows, pagination, nil
@@ -83,12 +77,7 @@ func (q *pointSpendingCapService) FindPointSpendingCap(
 	ctx context.Context,
 	request *models.PointSpendingCapFilter,
 ) (*models.PointSpendingCap, error) {
-	ctxt := "PointSpendingCapService-FindPointSpendingCap"
-	response, err := q.pointSpendingCapRepository.FindPointSpendingCap(ctx, request)
-	if err != nil && !errors.Is(err, models.ErrPointSpendingCapNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPointSpendingCap")
-	}
-	return response, err
+	return q.pointSpendingCapRepository.FindPointSpendingCap(ctx, request)
 }
 
 func (q *pointSpendingCapService) CreatePointSpendingCap(
@@ -96,12 +85,7 @@ func (q *pointSpendingCapService) CreatePointSpendingCap(
 	tx pgx.Tx,
 	request *models.PointSpendingCap,
 ) (*models.PointSpendingCap, error) {
-	ctxt := "PointSpendingCapService-CreatePointSpendingCap"
-	response, err := q.pointSpendingCapRepository.CreatePointSpendingCap(ctx, tx, request)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreatePointSpendingCap")
-	}
-	return response, nil
+	return q.pointSpendingCapRepository.CreatePointSpendingCap(ctx, tx, request)
 }
 
 func (q *pointSpendingCapService) UpdatePointSpendingCap(
@@ -109,12 +93,7 @@ func (q *pointSpendingCapService) UpdatePointSpendingCap(
 	tx pgx.Tx,
 	request *models.PointSpendingCap,
 ) (*models.PointSpendingCap, error) {
-	ctxt := "PointSpendingCapService-UpdatePointSpendingCap"
-	response, err := q.pointSpendingCapRepository.UpdatePointSpendingCap(ctx, tx, request)
-	if err != nil && !errors.Is(err, models.ErrPointSpendingCapNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePointSpendingCap")
-	}
-	return response, err
+	return q.pointSpendingCapRepository.UpdatePointSpendingCap(ctx, tx, request)
 }
 
 func (q *pointSpendingCapService) SavePointSpendingCap(
@@ -122,13 +101,10 @@ func (q *pointSpendingCapService) SavePointSpendingCap(
 	tx pgx.Tx,
 	request *models.PointSpendingCap,
 ) (response *models.PointSpendingCap, err error) {
-	ctxt := "PointSpendingCapService-SavePointSpendingCap"
 	if request.New() {
-		if response, err = q.pointSpendingCapRepository.CreatePointSpendingCap(ctx, tx, request); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreatePointSpendingCap")
-		}
-	} else if response, err = q.pointSpendingCapRepository.UpdatePointSpendingCap(ctx, tx, request); err != nil && !errors.Is(err, models.ErrPointSpendingCapNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePointSpendingCap")
+		response, err = q.pointSpendingCapRepository.CreatePointSpendingCap(ctx, tx, request)
+	} else {
+		response, err = q.pointSpendingCapRepository.UpdatePointSpendingCap(ctx, tx, request)
 	}
 	return response, err
 }

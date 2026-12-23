@@ -3,11 +3,9 @@ package services
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/roysitumorang/laukpauk/helper"
 	"github.com/roysitumorang/laukpauk/models"
 	"github.com/roysitumorang/laukpauk/repositories"
 )
@@ -79,10 +77,8 @@ func (q *voucherService) FindVouchers(
 	ctx context.Context,
 	request *models.VoucherFilter,
 ) ([]*models.Voucher, *models.Pagination, error) {
-	ctxt := "VoucherService-FindVouchers"
 	vouchers, total, pages, err := q.voucherRepository.FindVouchers(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindVouchers")
 		return nil, nil, err
 	}
 	n := len(vouchers)
@@ -99,7 +95,6 @@ func (q *voucherService) FindVouchers(
 		request.UrlValues,
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewPagination")
 		return nil, nil, err
 	}
 	return rows, pagination, nil
@@ -109,13 +104,9 @@ func (q *voucherService) FindVoucher(
 	ctx context.Context,
 	request *models.VoucherFilter,
 ) (*models.Voucher, error) {
-	ctxt := "VoucherService-FindVoucher"
 	response, err := q.voucherRepository.FindVoucher(ctx, request)
 	if errors.Is(err, models.ErrVoucherNotFound) {
 		return nil, err
-	}
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindVoucher")
 	}
 	return response, err
 }
@@ -125,25 +116,16 @@ func (q *voucherService) CreateVoucher(
 	tx pgx.Tx,
 	request *models.Voucher,
 ) (*models.Voucher, error) {
-	ctxt := "VoucherService-CreateVoucher"
-	response, err := q.voucherRepository.CreateVoucher(ctx, tx, request)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateVoucher")
-	}
-	return response, err
+	return q.voucherRepository.CreateVoucher(ctx, tx, request)
 }
 func (q *voucherService) UpdateVoucher(
 	ctx context.Context,
 	tx pgx.Tx,
 	request *models.Voucher,
 ) (*models.Voucher, error) {
-	ctxt := "VoucherService-UpdateVoucher"
 	response, err := q.voucherRepository.UpdateVoucher(ctx, tx, request)
 	if errors.Is(err, models.ErrVoucherNotFound) {
 		return nil, err
-	}
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateVoucher")
 	}
 	return response, err
 }
@@ -154,12 +136,7 @@ func (q *voucherService) ReplacePhoto(
 	oldPhoto,
 	newPhoto string,
 ) error {
-	ctxt := "VoucherService-ReplacePhoto"
-	err := q.voucherRepository.ReplacePhoto(ctx, tx, oldPhoto, newPhoto)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplacePhoto")
-	}
-	return err
+	return q.voucherRepository.ReplacePhoto(ctx, tx, oldPhoto, newPhoto)
 }
 
 func (q *voucherService) ReplaceExcludedProducts(
@@ -168,14 +145,12 @@ func (q *voucherService) ReplaceExcludedProducts(
 	request *models.Voucher,
 	now models.NanoTime,
 ) error {
-	ctxt := "VoucherService-ReplaceExcludedProducts"
 	// a newly excluded product must be active; one excluded already stays even if deleted since
 	mapExcludedProductIDs, err := q.voucherExcludedProductRepository.FindExcludedProductIDs(
 		ctx,
 		[]uuid.UUID{request.ID},
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindExcludedProductIDs")
 		return err
 	}
 	excludedProductIDs := make(map[uuid.UUID]struct{}, len(mapExcludedProductIDs[request.ID]))
@@ -196,7 +171,6 @@ func (q *voucherService) ReplaceExcludedProducts(
 				WithProductIDs(newProductIDs...),
 		)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProducts")
 			return err
 		}
 		if len(products) != len(newProductIDs) {
@@ -210,7 +184,6 @@ func (q *voucherService) ReplaceExcludedProducts(
 		request.ExcludedProductIDs,
 		now,
 	); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplaceExcludedProducts")
 		return err
 	}
 	return nil
@@ -220,7 +193,6 @@ func (q *voucherService) FindExcludedProducts(
 	ctx context.Context,
 	voucher *models.Voucher,
 ) error {
-	ctxt := "VoucherService-FindExcludedProducts"
 	voucher.ExcludedProductIDs = []uuid.UUID{}
 	voucher.ExcludedProducts = []*models.VoucherExcludedProduct{}
 	if voucher.ExcludedProductsCount == 0 {
@@ -231,7 +203,6 @@ func (q *voucherService) FindExcludedProducts(
 		[]uuid.UUID{voucher.ID},
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindExcludedProductIDs")
 		return err
 	}
 	productIDs := mapExcludedProductIDs[voucher.ID]
@@ -245,7 +216,6 @@ func (q *voucherService) FindExcludedProducts(
 			WithProductIDs(productIDs...),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProducts")
 		return err
 	}
 	mapProducts := make(map[uuid.UUID]*models.Product, len(products))
@@ -272,7 +242,6 @@ func (q *voucherService) FindExcludedProductIDs(
 	ctx context.Context,
 	vouchers []*models.Voucher,
 ) error {
-	ctxt := "VoucherService-FindExcludedProductIDs"
 	var voucherIDs []uuid.UUID
 	for _, voucher := range vouchers {
 		voucher.ExcludedProductIDs = []uuid.UUID{}
@@ -285,7 +254,6 @@ func (q *voucherService) FindExcludedProductIDs(
 	}
 	mapExcludedProductIDs, err := q.voucherExcludedProductRepository.FindExcludedProductIDs(ctx, voucherIDs)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindExcludedProductIDs")
 		return err
 	}
 	for _, voucher := range vouchers {
