@@ -38,7 +38,7 @@ const DeliveryWeekdaySaturday DeliveryWeekday = DeliveryWeekday(time.Saturday)
 type DeliveryWeekday int
 
 type DeliveryPlan struct {
-	RowNo int64 `json:"-"`
+	RowNo int64 `db:"-" json:"-"`
 	// id (uuid v7: sorts by creation time)
 	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
 	// 0 active, 1 deleted (soft deletion: deleted rows leave every list)
@@ -68,8 +68,8 @@ type DeliveryPlan struct {
 	NextTwoDayWindowMin *NanoTime `json:"next_two_day_window_min" example:"480"`
 	NextTwoDayWindowMax *NanoTime `json:"next_two_day_window_max" example:"1020"`
 	// the windows an order placed now can be delivered in (buyer endpoint)
-	DeliveryTimes    []NanoTime         `json:"delivery_times"`
-	MapDeliveryTimes map[int64]struct{} `json:"-"`
+	DeliveryTimes    []NanoTime         `db:"-" json:"delivery_times"`
+	MapDeliveryTimes map[int64]struct{} `db:"-" json:"-"`
 	// the seller who created it
 	CreatedBy uuid.UUID `json:"created_by" example:"01a28efa-e842-722b-b2f9-ddc3edab080d"`
 	// when it was created

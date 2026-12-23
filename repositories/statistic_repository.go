@@ -168,7 +168,7 @@ func (q *statisticRepository) FindDailyStatistics(ctx context.Context, start, en
 	rows, err := q.dbRead.Query(
 		ctx,
 		`SELECT
-			to_char(day, 'YYYY-MM-DD')
+			to_char(day, 'YYYY-MM-DD') AS date
 			, new_buyers
 			, ordering_buyers
 			, first_time_buyers
@@ -195,36 +195,9 @@ func (q *statisticRepository) FindDailyStatistics(ctx context.Context, start, en
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
 		return nil, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var response []*models.DailyStatistic
-	for rows.Next() {
-		var statistic models.DailyStatistic
-		if err = rows.Scan(
-			&statistic.Date,
-			&statistic.NewBuyers,
-			&statistic.OrderingBuyers,
-			&statistic.FirstTimeBuyers,
-			&statistic.CreatedOrders,
-			&statistic.CompletedOrders,
-			&statistic.CancelledOrders,
-			&statistic.GrossSales,
-			&statistic.DeliveryFees,
-			&statistic.Discounts,
-			&statistic.Revenue,
-			&statistic.CostOfGoods,
-			&statistic.DeliveryCosts,
-			&statistic.PaymentFees,
-			&statistic.GrossProfit,
-			&statistic.NetProfit,
-			&statistic.UpdatedAt,
-		); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, helper.Unexpected(err)
-		}
-		response = append(response, &statistic)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
+	response, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.DailyStatistic])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
 		return nil, helper.Unexpected(err)
 	}
 	return response, nil
@@ -232,14 +205,19 @@ func (q *statisticRepository) FindDailyStatistics(ctx context.Context, start, en
 
 func (q *statisticRepository) CountOrderingBuyers(ctx context.Context, start, end string) (int64, error) {
 	ctxt := "StatisticRepository-CountOrderingBuyers"
-	var response int64
-	if err := q.dbRead.QueryRow(
+	rows, err := q.dbRead.Query(
 		ctx,
 		"SELECT COUNT(DISTINCT user_id) FROM daily_buyers WHERE day BETWEEN $1::date AND $2::date",
 		start,
 		end,
-	).Scan(&response); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return 0, helper.Unexpected(err)
+	}
+	response, err := pgx.CollectOneRow(rows, pgx.RowTo[int64])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return 0, helper.Unexpected(err)
 	}
 	return response, nil
@@ -256,11 +234,11 @@ func (q *statisticRepository) FindBestSellingProducts(
 		ctx,
 		`SELECT
 			product_id
-			, MAX(product_name)
-			, SUM(orders)
-			, SUM(quantity)
-			, SUM(sales)
-			, SUM(cost_of_goods)
+			, MAX(product_name) AS product_name
+			, SUM(orders) AS orders
+			, SUM(quantity) AS quantity
+			, SUM(sales) AS sales
+			, SUM(cost_of_goods) AS cost_of_goods
 		FROM daily_product_sales
 		WHERE day BETWEEN $1::date AND $2::date
 		GROUP BY product_id
@@ -274,25 +252,9 @@ func (q *statisticRepository) FindBestSellingProducts(
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
 		return nil, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var response []*models.ProductSales
-	for rows.Next() {
-		var productSales models.ProductSales
-		if err = rows.Scan(
-			&productSales.ProductID,
-			&productSales.ProductName,
-			&productSales.Orders,
-			&productSales.Quantity,
-			&productSales.Sales,
-			&productSales.CostOfGoods,
-		); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, helper.Unexpected(err)
-		}
-		response = append(response, &productSales)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
+	response, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.ProductSales])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
 		return nil, helper.Unexpected(err)
 	}
 	return response, nil

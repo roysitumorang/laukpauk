@@ -72,10 +72,14 @@ func (q *searchSynonymRepository) FindSearchSynonyms(
 	sb.Reset()
 	_, _ = fmt.Fprintf(sb, "SELECT COUNT(1) FROM search_synonyms %s", condition)
 	query := sb.String()
-	var total int64
-	err := q.dbRead.QueryRow(ctx, query, params...).Scan(&total)
+	rows, err := q.dbRead.Query(ctx, query, params...)
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, 0, 0, helper.Unexpected(err)
+	}
+	total, err := pgx.CollectOneRow(rows, pgx.RowTo[int64])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return nil, 0, 0, helper.Unexpected(err)
 	}
 	if total == 0 {
@@ -140,36 +144,19 @@ func (q *searchSynonymRepository) FindSearchSynonyms(
 		query,
 		orderBy,
 	)
-	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
-	if errors.Is(err, pgx.ErrNoRows) {
-		err = nil
-	}
+	rows, err = q.dbRead.Query(ctx, sb.String(), params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
 		return nil, 0, 0, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var response []*models.SearchSynonym
-	for rows.Next() {
-		var searchSynonym models.SearchSynonym
-		if err = rows.Scan(
-			&searchSynonym.ID,
-			&searchSynonym.Words,
-			&searchSynonym.CreatedBy,
-			&searchSynonym.CreatedAt,
-			&searchSynonym.UpdatedBy,
-			&searchSynonym.UpdatedAt,
-		); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, 0, helper.Unexpected(err)
-		}
+	response, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.SearchSynonym])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
+		return nil, 0, 0, helper.Unexpected(err)
+	}
+	for _, searchSynonym := range response {
 		offset++
 		searchSynonym.RowNo = offset
-		response = append(response, &searchSynonym)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, 0, 0, helper.Unexpected(err)
 	}
 	return response, total, pages, nil
 }
@@ -202,19 +189,17 @@ func (q *searchSynonymRepository) FindSearchSynonym(
 		condition,
 	)
 	var response models.SearchSynonym
-	err := q.dbRead.QueryRow(ctx, sb.String(), params...).Scan(
-		&response.ID,
-		&response.Words,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
-	)
+	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.SearchSynonym])
 	if errors.Is(err, pgx.ErrNoRows) {
 		return &response, models.ErrSearchSynonymNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return &response, helper.Unexpected(err)
 	}
 	return &response, nil
@@ -227,7 +212,7 @@ func (q *searchSynonymRepository) CreateSearchSynonym(
 ) (*models.SearchSynonym, error) {
 	ctxt := "SearchSynonymRepository-CreateSearchSynonym"
 	var response models.SearchSynonym
-	if err := tx.QueryRow(
+	rows, err := tx.Query(
 		ctx,
 		`INSERT INTO search_synonyms (
 			words
@@ -247,15 +232,14 @@ func (q *searchSynonymRepository) CreateSearchSynonym(
 		request.CreatedAt,
 		request.UpdatedBy,
 		request.UpdatedAt,
-	).Scan(
-		&response.ID,
-		&response.Words,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
-	); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.SearchSynonym])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return nil, helper.Unexpected(err)
 	}
 	return &response, nil
@@ -268,7 +252,7 @@ func (q *searchSynonymRepository) UpdateSearchSynonym(
 ) (*models.SearchSynonym, error) {
 	ctxt := "SearchSynonymRepository-UpdateSearchSynonym"
 	var response models.SearchSynonym
-	err := tx.QueryRow(
+	rows, err := tx.Query(
 		ctx,
 		`UPDATE search_synonyms SET
 			words = $1
@@ -285,19 +269,17 @@ func (q *searchSynonymRepository) UpdateSearchSynonym(
 		request.UpdatedBy,
 		request.UpdatedAt,
 		request.ID,
-	).Scan(
-		&response.ID,
-		&response.Words,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
 	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.SearchSynonym])
 	if errors.Is(err, pgx.ErrNoRows) {
 		return &response, models.ErrSearchSynonymNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return &response, helper.Unexpected(err)
 	}
 	return &response, nil

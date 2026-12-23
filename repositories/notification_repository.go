@@ -89,10 +89,14 @@ func (q *notificationRepository) FindNotifications(
 	sb.Reset()
 	_, _ = fmt.Fprintf(sb, "SELECT COUNT(1) FROM notifications %s", condition)
 	query := sb.String()
-	var total int64
-	err := q.dbRead.QueryRow(ctx, query, params...).Scan(&total)
+	rows, err := q.dbRead.Query(ctx, query, params...)
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, 0, 0, helper.Unexpected(err)
+	}
+	total, err := pgx.CollectOneRow(rows, pgx.RowTo[int64])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return nil, 0, 0, helper.Unexpected(err)
 	}
 	if total == 0 {
@@ -164,44 +168,19 @@ func (q *notificationRepository) FindNotifications(
 		query,
 		orderBy,
 	)
-	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
-	if errors.Is(err, pgx.ErrNoRows) {
-		err = nil
-	}
+	rows, err = q.dbRead.Query(ctx, sb.String(), params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
 		return nil, 0, 0, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var response []*models.Notification
-	for rows.Next() {
-		var notification models.Notification
-		if err = rows.Scan(
-			&notification.ID,
-			&notification.UserID,
-			&notification.NotificationType,
-			&notification.Link,
-			&notification.LinkID,
-			&notification.Subject,
-			&notification.Body,
-			&notification.Photo,
-			&notification.Params,
-			&notification.CreatedBy,
-			&notification.CreatedAt,
-			&notification.QueuedAt,
-			&notification.SentAt,
-			&notification.ReadAt,
-		); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, 0, helper.Unexpected(err)
-		}
+	response, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.Notification])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
+		return nil, 0, 0, helper.Unexpected(err)
+	}
+	for _, notification := range response {
 		offset++
 		notification.RowNo = offset
-		response = append(response, &notification)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, 0, 0, helper.Unexpected(err)
 	}
 	return response, total, pages, nil
 }
@@ -252,33 +231,9 @@ func (q *notificationRepository) FindNotificationsBeforeID(
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
 		return nil, nil, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var response []*models.Notification
-	for rows.Next() {
-		var notification models.Notification
-		if err = rows.Scan(
-			&notification.ID,
-			&notification.UserID,
-			&notification.NotificationType,
-			&notification.Link,
-			&notification.LinkID,
-			&notification.Subject,
-			&notification.Body,
-			&notification.Photo,
-			&notification.Params,
-			&notification.CreatedBy,
-			&notification.CreatedAt,
-			&notification.QueuedAt,
-			&notification.SentAt,
-			&notification.ReadAt,
-		); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, nil, helper.Unexpected(err)
-		}
-		response = append(response, &notification)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
+	response, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.Notification])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
 		return nil, nil, helper.Unexpected(err)
 	}
 	if int64(len(response)) <= request.Limit {
@@ -323,27 +278,17 @@ func (q *notificationRepository) FindNotification(
 		condition,
 	)
 	var response models.Notification
-	err := q.dbRead.QueryRow(ctx, sb.String(), params...).Scan(
-		&response.ID,
-		&response.UserID,
-		&response.NotificationType,
-		&response.Link,
-		&response.LinkID,
-		&response.Subject,
-		&response.Body,
-		&response.Photo,
-		&response.Params,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.QueuedAt,
-		&response.SentAt,
-		&response.ReadAt,
-	)
+	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Notification])
 	if errors.Is(err, pgx.ErrNoRows) {
 		return &response, models.ErrNotificationNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return &response, helper.Unexpected(err)
 	}
 	return &response, nil
@@ -356,7 +301,7 @@ func (q *notificationRepository) CreateNotification(
 ) (*models.Notification, error) {
 	ctxt := "NotificationRepository-CreateNotification"
 	var response models.Notification
-	if err := tx.QueryRow(
+	rows, err := tx.Query(
 		ctx,
 		`INSERT INTO notifications (
 			user_id
@@ -396,23 +341,14 @@ func (q *notificationRepository) CreateNotification(
 		request.CreatedBy,
 		request.CreatedAt,
 		request.QueuedAt,
-	).Scan(
-		&response.ID,
-		&response.UserID,
-		&response.NotificationType,
-		&response.Link,
-		&response.LinkID,
-		&response.Subject,
-		&response.Body,
-		&response.Photo,
-		&response.Params,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.QueuedAt,
-		&response.SentAt,
-		&response.ReadAt,
-	); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Notification])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return nil, helper.Unexpected(err)
 	}
 	return &response, nil
@@ -426,7 +362,7 @@ func (q *notificationRepository) LockNotification(
 ) (*models.Notification, error) {
 	ctxt := "NotificationRepository-LockNotification"
 	var response models.Notification
-	err := tx.QueryRow(
+	rows, err := tx.Query(
 		ctx,
 		`SELECT
 			id
@@ -447,27 +383,17 @@ func (q *notificationRepository) LockNotification(
 		WHERE id = $1
 		FOR NO KEY UPDATE`,
 		notificationID,
-	).Scan(
-		&response.ID,
-		&response.UserID,
-		&response.NotificationType,
-		&response.Link,
-		&response.LinkID,
-		&response.Subject,
-		&response.Body,
-		&response.Photo,
-		&response.Params,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.QueuedAt,
-		&response.SentAt,
-		&response.ReadAt,
 	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Notification])
 	if errors.Is(err, pgx.ErrNoRows) {
 		return &response, models.ErrNotificationNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return &response, helper.Unexpected(err)
 	}
 	return &response, nil
@@ -574,23 +500,14 @@ func (q *notificationRepository) UpdateNotification(
 			, read_at`,
 		len(params),
 	)
-	if err = tx.QueryRow(ctx, sb.String(), params...).Scan(
-		&response.ID,
-		&response.UserID,
-		&response.NotificationType,
-		&response.Link,
-		&response.LinkID,
-		&response.Subject,
-		&response.Body,
-		&response.Photo,
-		&response.Params,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.QueuedAt,
-		&response.SentAt,
-		&response.ReadAt,
-	); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+	rows, err := tx.Query(ctx, sb.String(), params...)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return response, helper.Unexpected(err)
+	}
+	*response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Notification])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return response, helper.Unexpected(err)
 	}
 	return response, nil

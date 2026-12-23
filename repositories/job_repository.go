@@ -147,35 +147,20 @@ func (q *jobRepository) ClaimJobs(
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
 		return nil, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var (
-		jobs   []*models.Job
-		jobIDs []uuid.UUID
-	)
-	for rows.Next() {
-		var job models.Job
-		if err = rows.Scan(
-			&job.ID,
-			&job.Topic,
-			&job.Event,
-			&job.RecordID,
-			&job.Attempts,
-		); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, helper.Unexpected(err)
-		}
-		job.Attempts++
-		jobs = append(jobs, &job)
-		jobIDs = append(jobIDs, job.ID)
-	}
-	// closed before the UPDATE: the transaction's connection can't send a query while the rows are open
-	rows.Close()
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrRows")
+	// reads every row and closes them before the UPDATE: the transaction's connection can't send a query while the rows
+	// are open
+	jobs, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.Job])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
 		return nil, helper.Unexpected(err)
 	}
 	if len(jobs) == 0 {
 		return nil, nil
+	}
+	jobIDs := make([]uuid.UUID, len(jobs))
+	for i, job := range jobs {
+		job.Attempts++
+		jobIDs[i] = job.ID
 	}
 	if _, err = tx.Exec(
 		ctx,

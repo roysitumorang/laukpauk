@@ -78,10 +78,14 @@ func (q *pointRepository) FindPoints(
 	sb.Reset()
 	_, _ = fmt.Fprintf(sb, "SELECT COUNT(1) FROM points %s", condition)
 	query := sb.String()
-	var total int64
-	err := q.dbRead.QueryRow(ctx, query, params...).Scan(&total)
+	rows, err := q.dbRead.Query(ctx, query, params...)
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, 0, 0, helper.Unexpected(err)
+	}
+	total, err := pgx.CollectOneRow(rows, pgx.RowTo[int64])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return nil, 0, 0, helper.Unexpected(err)
 	}
 	if total == 0 {
@@ -153,44 +157,19 @@ func (q *pointRepository) FindPoints(
 		query,
 		orderBy,
 	)
-	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
-	if errors.Is(err, pgx.ErrNoRows) {
-		err = nil
-	}
+	rows, err = q.dbRead.Query(ctx, sb.String(), params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
 		return nil, 0, 0, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var response []*models.Point
-	for rows.Next() {
-		var point models.Point
-		if err = rows.Scan(
-			&point.ID,
-			&point.RecordStatus,
-			&point.PointType,
-			&point.UserID,
-			&point.Amount,
-			&point.TransactionID,
-			&point.Description,
-			&point.CreatedBy,
-			&point.CreatedAt,
-			&point.UpdatedBy,
-			&point.UpdatedAt,
-			&point.DeletedBy,
-			&point.DeletedAt,
-			&point.DeletionReason,
-		); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, 0, helper.Unexpected(err)
-		}
+	response, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.Point])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
+		return nil, 0, 0, helper.Unexpected(err)
+	}
+	for _, point := range response {
 		offset++
 		point.RowNo = offset
-		response = append(response, &point)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, 0, 0, helper.Unexpected(err)
 	}
 	return response, total, pages, nil
 }
@@ -241,33 +220,9 @@ func (q *pointRepository) FindPointsBeforeID(
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
 		return nil, nil, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var response []*models.Point
-	for rows.Next() {
-		var point models.Point
-		if err = rows.Scan(
-			&point.ID,
-			&point.RecordStatus,
-			&point.PointType,
-			&point.UserID,
-			&point.Amount,
-			&point.TransactionID,
-			&point.Description,
-			&point.CreatedBy,
-			&point.CreatedAt,
-			&point.UpdatedBy,
-			&point.UpdatedAt,
-			&point.DeletedBy,
-			&point.DeletedAt,
-			&point.DeletionReason,
-		); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, nil, helper.Unexpected(err)
-		}
-		response = append(response, &point)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
+	response, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.Point])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
 		return nil, nil, helper.Unexpected(err)
 	}
 	if int64(len(response)) <= request.Limit {
@@ -313,27 +268,17 @@ func (q *pointRepository) FindPoint(
 	)
 	query := sb.String()
 	var response models.Point
-	err := q.dbRead.QueryRow(ctx, query, params...).Scan(
-		&response.ID,
-		&response.RecordStatus,
-		&response.PointType,
-		&response.UserID,
-		&response.Amount,
-		&response.TransactionID,
-		&response.Description,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
-		&response.DeletedBy,
-		&response.DeletedAt,
-		&response.DeletionReason,
-	)
+	rows, err := q.dbRead.Query(ctx, query, params...)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Point])
 	if errors.Is(err, pgx.ErrNoRows) {
 		return &response, models.ErrPointNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return &response, helper.Unexpected(err)
 	}
 	return &response, nil
@@ -346,7 +291,7 @@ func (q *pointRepository) CreatePoint(
 ) (*models.Point, error) {
 	ctxt := "PointRepository-CreatePoint"
 	var response models.Point
-	err := tx.QueryRow(
+	rows, err := tx.Query(
 		ctx,
 		`INSERT INTO points (
 			record_status
@@ -384,24 +329,14 @@ func (q *pointRepository) CreatePoint(
 		request.CreatedAt,
 		request.UpdatedBy,
 		request.UpdatedAt,
-	).Scan(
-		&response.ID,
-		&response.RecordStatus,
-		&response.PointType,
-		&response.UserID,
-		&response.Amount,
-		&response.TransactionID,
-		&response.Description,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
-		&response.DeletedBy,
-		&response.DeletedAt,
-		&response.DeletionReason,
 	)
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Point])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return nil, helper.Unexpected(err)
 	}
 	return &response, nil
@@ -414,7 +349,7 @@ func (q *pointRepository) UpdatePoint(
 ) (*models.Point, error) {
 	ctxt := "PointRepository-UpdatePoint"
 	var response models.Point
-	err := tx.QueryRow(
+	rows, err := tx.Query(
 		ctx,
 		`SELECT
 			id
@@ -435,27 +370,17 @@ func (q *pointRepository) UpdatePoint(
 		WHERE id = $1
 		FOR NO KEY UPDATE`,
 		request.ID,
-	).Scan(
-		&response.ID,
-		&response.RecordStatus,
-		&response.PointType,
-		&response.UserID,
-		&response.Amount,
-		&response.TransactionID,
-		&response.Description,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
-		&response.DeletedBy,
-		&response.DeletedAt,
-		&response.DeletionReason,
 	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Point])
 	if errors.Is(err, pgx.ErrNoRows) {
 		return &response, models.ErrPointNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return &response, helper.Unexpected(err)
 	}
 	var params []any
@@ -558,23 +483,14 @@ func (q *pointRepository) UpdatePoint(
 			, deletion_reason`,
 		len(params),
 	)
-	if err = tx.QueryRow(ctx, sb.String(), params...).Scan(
-		&response.ID,
-		&response.RecordStatus,
-		&response.PointType,
-		&response.UserID,
-		&response.Amount,
-		&response.TransactionID,
-		&response.Description,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
-		&response.DeletedBy,
-		&response.DeletedAt,
-		&response.DeletionReason,
-	); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+	rows, err = tx.Query(ctx, sb.String(), params...)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Point])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return &response, helper.Unexpected(err)
 	}
 	return &response, nil

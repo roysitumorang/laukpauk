@@ -53,15 +53,15 @@ var MapPayoutSortings = map[string]struct{}{
 }
 
 type Payout struct {
-	RowNo int64 `json:"-"`
+	RowNo int64 `db:"-" json:"-"`
 	// id (uuid v7: sorts by creation time)
 	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
 	// the buyer
 	UserID uuid.UUID `json:"user_id" example:"01a28ee8-8cd6-72bc-8d03-c41e10f77564"`
 	// the buyer's name, for sellers
-	BuyerName string `json:"buyer_name" example:"Rina Wulandari"`
+	BuyerName string `db:"-" json:"buyer_name" example:"Rina Wulandari"`
 	// the buyer's phone, for sellers
-	BuyerMobilePhone string `json:"buyer_mobile_phone" example:"+6281234567890"`
+	BuyerMobilePhone string `db:"-" json:"buyer_mobile_phone" example:"+6281234567890"`
 	// 0 pending, 1 approved (transferred), 2 rejected
 	Status PayoutStatus `json:"status"`
 	// rupiah; left the wallet when asked

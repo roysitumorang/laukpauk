@@ -70,26 +70,6 @@ const contentColumns = `id
 	, deleted_at
 	, deletion_reason`
 
-func scanContent(row pgx.Row, content *models.Content) error {
-	return row.Scan(
-		&content.ID,
-		&content.RecordStatus,
-		&content.Screen,
-		&content.ContentType,
-		&content.Title,
-		&content.Position,
-		&content.Link,
-		&content.Visible,
-		&content.CreatedBy,
-		&content.CreatedAt,
-		&content.UpdatedBy,
-		&content.UpdatedAt,
-		&content.DeletedBy,
-		&content.DeletedAt,
-		&content.DeletionReason,
-	)
-}
-
 func (q *contentRepository) FindContents(
 	ctx context.Context,
 	request *models.ContentFilter,
@@ -104,9 +84,14 @@ func (q *contentRepository) FindContents(
 	condition, params := q.buildCondition(request, sb)
 	sb.Reset()
 	_, _ = fmt.Fprintf(sb, "SELECT COUNT(1) FROM contents %s", condition)
-	var total int64
-	if err := q.dbRead.QueryRow(ctx, sb.String(), params...).Scan(&total); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, 0, 0, helper.Unexpected(err)
+	}
+	total, err := pgx.CollectOneRow(rows, pgx.RowTo[int64])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return nil, 0, 0, helper.Unexpected(err)
 	}
 	if total == 0 {
@@ -153,26 +138,19 @@ func (q *contentRepository) FindContents(
 	query := sb.String()
 	sb.Reset()
 	_, _ = fmt.Fprintf(sb, "SELECT %s FROM contents JOIN (%s) USING (id) %s", contentColumns, query, orderBy)
-	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
+	rows, err = q.dbRead.Query(ctx, sb.String(), params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
 		return nil, 0, 0, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var response []*models.Content
-	for rows.Next() {
-		var content models.Content
-		if err = scanContent(rows, &content); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, 0, helper.Unexpected(err)
-		}
+	response, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.Content])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
+		return nil, 0, 0, helper.Unexpected(err)
+	}
+	for _, content := range response {
 		offset++
 		content.RowNo = offset
-		response = append(response, &content)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, 0, 0, helper.Unexpected(err)
 	}
 	return response, total, pages, nil
 }
@@ -192,12 +170,17 @@ func (q *contentRepository) FindContent(
 	sb.Reset()
 	_, _ = fmt.Fprintf(sb, "SELECT %s FROM contents %s LIMIT 1", contentColumns, condition)
 	var response models.Content
-	err := scanContent(q.dbRead.QueryRow(ctx, sb.String(), params...), &response)
+	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Content])
 	if errors.Is(err, pgx.ErrNoRows) {
 		return &response, models.ErrContentNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return &response, helper.Unexpected(err)
 	}
 	return &response, nil
@@ -210,29 +193,32 @@ func (q *contentRepository) CreateContent(
 ) (*models.Content, error) {
 	ctxt := "ContentRepository-CreateContent"
 	var response models.Content
-	if err := scanContent(
-		tx.QueryRow(
-			ctx,
-			`INSERT INTO contents (
-				record_status, screen, content_type, title, position, link, visible,
-				created_by, created_at, updated_by, updated_at
-			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-			RETURNING `+contentColumns,
-			request.RecordStatus,
-			request.Screen,
-			request.ContentType,
-			request.Title,
-			request.Position,
-			request.Link,
-			request.Visible,
-			request.CreatedBy,
-			request.CreatedAt,
-			request.UpdatedBy,
-			request.UpdatedAt,
-		),
-		&response,
-	); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+	rows, err := tx.Query(
+		ctx,
+		`INSERT INTO contents (
+			record_status, screen, content_type, title, position, link, visible,
+			created_by, created_at, updated_by, updated_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+		RETURNING `+contentColumns,
+		request.RecordStatus,
+		request.Screen,
+		request.ContentType,
+		request.Title,
+		request.Position,
+		request.Link,
+		request.Visible,
+		request.CreatedBy,
+		request.CreatedAt,
+		request.UpdatedBy,
+		request.UpdatedAt,
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Content])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return nil, helper.Unexpected(err)
 	}
 	return &response, nil
@@ -246,41 +232,43 @@ func (q *contentRepository) UpdateContent(
 ) (*models.Content, error) {
 	ctxt := "ContentRepository-UpdateContent"
 	var response models.Content
-	err := scanContent(
-		tx.QueryRow(
-			ctx,
-			`UPDATE contents SET
-				record_status = $1
-				, title = $2
-				, position = $3
-				, link = $4
-				, visible = $5
-				, updated_by = $6
-				, updated_at = $7
-				, deleted_by = $8
-				, deleted_at = $9
-				, deletion_reason = $10
-			WHERE id = $11
-			RETURNING `+contentColumns,
-			request.RecordStatus,
-			request.Title,
-			request.Position,
-			request.Link,
-			request.Visible,
-			request.UpdatedBy,
-			request.UpdatedAt,
-			request.DeletedBy,
-			request.DeletedAt,
-			request.DeletionReason,
-			request.ID,
-		),
-		&response,
+	rows, err := tx.Query(
+		ctx,
+		`UPDATE contents SET
+			record_status = $1
+			, title = $2
+			, position = $3
+			, link = $4
+			, visible = $5
+			, updated_by = $6
+			, updated_at = $7
+			, deleted_by = $8
+			, deleted_at = $9
+			, deletion_reason = $10
+		WHERE id = $11
+		RETURNING `+contentColumns,
+		request.RecordStatus,
+		request.Title,
+		request.Position,
+		request.Link,
+		request.Visible,
+		request.UpdatedBy,
+		request.UpdatedAt,
+		request.DeletedBy,
+		request.DeletedAt,
+		request.DeletionReason,
+		request.ID,
 	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Content])
 	if errors.Is(err, pgx.ErrNoRows) {
 		return &response, models.ErrContentNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return &response, helper.Unexpected(err)
 	}
 	return &response, nil
@@ -376,25 +364,6 @@ const contentItemColumns = `id
 	, deleted_at
 	, deletion_reason`
 
-func scanContentItem(row pgx.Row, item *models.ContentItem) error {
-	return row.Scan(
-		&item.ID,
-		&item.RecordStatus,
-		&item.ContentID,
-		&item.ProductID,
-		&item.Photo,
-		&item.LinkID,
-		&item.Caption,
-		&item.CreatedBy,
-		&item.CreatedAt,
-		&item.UpdatedBy,
-		&item.UpdatedAt,
-		&item.DeletedBy,
-		&item.DeletedAt,
-		&item.DeletionReason,
-	)
-}
-
 func contentItemError(err error) error {
 	if pgxErr, ok := errors.AsType[*pgconn.PgError](err); ok &&
 		pgxErr.Code == pgerrcode.UniqueViolation &&
@@ -415,20 +384,13 @@ func (q *contentItemRepository) FindContentItems(
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
 		return nil, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var response []*models.ContentItem
-	for rows.Next() {
-		var item models.ContentItem
-		if err = scanContentItem(rows, &item); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, helper.Unexpected(err)
-		}
-		item.RowNo = int64(len(response) + 1)
-		response = append(response, &item)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
+	response, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.ContentItem])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
 		return nil, helper.Unexpected(err)
+	}
+	for i, item := range response {
+		item.RowNo = int64(i + 1)
 	}
 	return response, nil
 }
@@ -440,12 +402,17 @@ func (q *contentItemRepository) FindContentItem(
 	ctxt := "ContentItemRepository-FindContentItem"
 	condition, params := q.buildCondition(request)
 	var response models.ContentItem
-	err := scanContentItem(q.dbRead.QueryRow(ctx, "SELECT "+contentItemColumns+" FROM content_items "+condition+" LIMIT 1", params...), &response)
+	rows, err := q.dbRead.Query(ctx, "SELECT "+contentItemColumns+" FROM content_items "+condition+" LIMIT 1", params...)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.ContentItem])
 	if errors.Is(err, pgx.ErrNoRows) {
 		return &response, models.ErrContentItemNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 		return &response, helper.Unexpected(err)
 	}
 	return &response, nil
@@ -458,29 +425,32 @@ func (q *contentItemRepository) CreateContentItem(
 ) (*models.ContentItem, error) {
 	ctxt := "ContentItemRepository-CreateContentItem"
 	var response models.ContentItem
-	if err := scanContentItem(
-		tx.QueryRow(
-			ctx,
-			`INSERT INTO content_items (
-				record_status, content_id, product_id, photo, link_id, caption,
-				created_by, created_at, updated_by, updated_at
-			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-			RETURNING `+contentItemColumns,
-			request.RecordStatus,
-			request.ContentID,
-			request.ProductID,
-			request.Photo,
-			request.LinkID,
-			request.Caption,
-			request.CreatedBy,
-			request.CreatedAt,
-			request.UpdatedBy,
-			request.UpdatedAt,
-		),
-		&response,
-	); err != nil {
+	rows, err := tx.Query(
+		ctx,
+		`INSERT INTO content_items (
+			record_status, content_id, product_id, photo, link_id, caption,
+			created_by, created_at, updated_by, updated_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+		RETURNING `+contentItemColumns,
+		request.RecordStatus,
+		request.ContentID,
+		request.ProductID,
+		request.Photo,
+		request.LinkID,
+		request.Caption,
+		request.CreatedBy,
+		request.CreatedAt,
+		request.UpdatedBy,
+		request.UpdatedAt,
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.ContentItem])
+	if err != nil {
 		if err = contentItemError(err); !errors.Is(err, models.ErrContentItemDuplicatedProduct) {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 			err = helper.Unexpected(err)
 		}
 		return nil, err
@@ -495,42 +465,44 @@ func (q *contentItemRepository) UpdateContentItem(
 ) (*models.ContentItem, error) {
 	ctxt := "ContentItemRepository-UpdateContentItem"
 	var response models.ContentItem
-	err := scanContentItem(
-		tx.QueryRow(
-			ctx,
-			`UPDATE content_items SET
-				record_status = $1
-				, product_id = $2
-				, photo = $3
-				, link_id = $4
-				, caption = $5
-				, updated_by = $6
-				, updated_at = $7
-				, deleted_by = $8
-				, deleted_at = $9
-				, deletion_reason = $10
-			WHERE id = $11
-			RETURNING `+contentItemColumns,
-			request.RecordStatus,
-			request.ProductID,
-			request.Photo,
-			request.LinkID,
-			request.Caption,
-			request.UpdatedBy,
-			request.UpdatedAt,
-			request.DeletedBy,
-			request.DeletedAt,
-			request.DeletionReason,
-			request.ID,
-		),
-		&response,
+	rows, err := tx.Query(
+		ctx,
+		`UPDATE content_items SET
+			record_status = $1
+			, product_id = $2
+			, photo = $3
+			, link_id = $4
+			, caption = $5
+			, updated_by = $6
+			, updated_at = $7
+			, deleted_by = $8
+			, deleted_at = $9
+			, deletion_reason = $10
+		WHERE id = $11
+		RETURNING `+contentItemColumns,
+		request.RecordStatus,
+		request.ProductID,
+		request.Photo,
+		request.LinkID,
+		request.Caption,
+		request.UpdatedBy,
+		request.UpdatedAt,
+		request.DeletedBy,
+		request.DeletedAt,
+		request.DeletionReason,
+		request.ID,
 	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.ContentItem])
 	if errors.Is(err, pgx.ErrNoRows) {
 		return &response, models.ErrContentItemNotFound
 	}
 	if err != nil {
 		if err = contentItemError(err); !errors.Is(err, models.ErrContentItemDuplicatedProduct) {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
 			err = helper.Unexpected(err)
 		}
 		return &response, err

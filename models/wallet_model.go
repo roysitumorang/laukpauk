@@ -63,7 +63,7 @@ var MapWalletSortings = map[string]struct{}{
 }
 
 type Wallet struct {
-	RowNo int64 `json:"-"`
+	RowNo int64 `db:"-" json:"-"`
 	// id (uuid v7: sorts by creation time)
 	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
 	// the buyer
@@ -73,7 +73,7 @@ type Wallet struct {
 	// the order
 	TransactionID *uuid.UUID `json:"transaction_id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
 	// the order's reference number
-	TransactionReferenceNumber *string `json:"transaction_reference_number" example:"LP20261219001ABCD"`
+	TransactionReferenceNumber *string `db:"-" json:"transaction_reference_number" example:"LP20261219001ABCD"`
 	// the payout, for types 3 and 4
 	PayoutID *uuid.UUID `json:"payout_id"`
 	// rupiah; negative when it leaves the wallet
