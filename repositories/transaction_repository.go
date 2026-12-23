@@ -665,7 +665,7 @@ func (q *transactionRepository) findTransaction(
 		&response.CompletedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrTransactionNotFound
+		return &response, models.ErrTransactionNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")

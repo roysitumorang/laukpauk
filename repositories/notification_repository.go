@@ -340,7 +340,7 @@ func (q *notificationRepository) FindNotification(
 		&response.ReadAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrNotificationNotFound
+		return &response, models.ErrNotificationNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
@@ -464,7 +464,7 @@ func (q *notificationRepository) LockNotification(
 		&response.ReadAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrNotificationNotFound
+		return &response, models.ErrNotificationNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")

@@ -284,7 +284,7 @@ func (q *cartRepository) FindCart(
 		&response.UpdatedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrCartNotFound
+		return &response, models.ErrCartNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")

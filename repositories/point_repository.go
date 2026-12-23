@@ -330,7 +330,7 @@ func (q *pointRepository) FindPoint(
 		&response.DeletionReason,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrPointNotFound
+		return &response, models.ErrPointNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
@@ -452,7 +452,7 @@ func (q *pointRepository) UpdatePoint(
 		&response.DeletionReason,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrPointNotFound
+		return &response, models.ErrPointNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")

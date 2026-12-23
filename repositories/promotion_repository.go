@@ -252,7 +252,7 @@ func (q *promotionRepository) FindPromotion(
 		&response.DeletionReason,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrPromotionNotFound
+		return &response, models.ErrPromotionNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
@@ -404,7 +404,7 @@ func (q *promotionRepository) UpdatePromotion(
 		&response.DeletionReason,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrPromotionNotFound
+		return &response, models.ErrPromotionNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")

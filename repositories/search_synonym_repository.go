@@ -211,7 +211,7 @@ func (q *searchSynonymRepository) FindSearchSynonym(
 		&response.UpdatedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrSearchSynonymNotFound
+		return &response, models.ErrSearchSynonymNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
@@ -294,7 +294,7 @@ func (q *searchSynonymRepository) UpdateSearchSynonym(
 		&response.UpdatedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrSearchSynonymNotFound
+		return &response, models.ErrSearchSynonymNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")

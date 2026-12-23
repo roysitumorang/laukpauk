@@ -238,7 +238,7 @@ func (q *photoRepository) FindPhoto(
 		&response.DeletionReason,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrPhotoNotFound
+		return &response, models.ErrPhotoNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
@@ -371,7 +371,7 @@ func (q *photoRepository) UpdatePhoto(
 		&response.DeletionReason,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrPhotoNotFound
+		return &response, models.ErrPhotoNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")

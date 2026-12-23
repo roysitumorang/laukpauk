@@ -274,7 +274,7 @@ func (q *deliveryAddressRepository) FindDeliveryAddress(
 		&response.DeletionReason,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrDeliveryAddressNotFound
+		return &response, models.ErrDeliveryAddressNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
@@ -415,7 +415,7 @@ func (q *deliveryAddressRepository) UpdateDeliveryAddress(
 		&response.DeletionReason,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrDeliveryAddressNotFound
+		return &response, models.ErrDeliveryAddressNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")

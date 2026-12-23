@@ -114,7 +114,7 @@ func (q *pointEarningCapService) UpdatePointEarningCap(
 	if err != nil && !errors.Is(err, models.ErrPointEarningCapNotFound) {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePointEarningCap")
 	}
-	return response, nil
+	return response, err
 }
 
 func (q *pointEarningCapService) SavePointEarningCap(

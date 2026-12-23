@@ -241,7 +241,7 @@ func (q *messageRepository) FindMessage(
 		&response.SentAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrMessageNotFound
+		return &response, models.ErrMessageNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
@@ -348,7 +348,7 @@ func (q *messageRepository) UpdateMessage(
 		&response.SentAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrMessageNotFound
+		return &response, models.ErrMessageNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")

@@ -131,7 +131,7 @@ func (q *pointEarningCapController) V1SellerCreate(c fiber.Ctx) (err error) {
 				SetMessage(err.Error()).
 				JSON(c)
 		}
-		if pointEarningCap != nil {
+		if err == nil {
 			if pointEarningCap.RecordStatus == models.RecordStatusActive {
 				return helper.NewResponse(fiber.StatusUnprocessableEntity).
 					SetMessage(models.ErrPointEarningCapShoppingCostOverlapping.Error()).
@@ -210,7 +210,7 @@ func (q *pointEarningCapController) V1SellerShow(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if pointEarningCap == nil {
+	if errors.Is(err, models.ErrPointEarningCapNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrPointEarningCapNotFound.Error()).
 			JSON(c)
@@ -256,7 +256,7 @@ func (q *pointEarningCapController) V1SellerUpdate(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if pointEarningCap == nil {
+	if errors.Is(err, models.ErrPointEarningCapNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrPointEarningCapNotFound.Error()).
 			JSON(c)
@@ -270,7 +270,7 @@ func (q *pointEarningCapController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	}
 	if (pointEarningCap.MinimumShoppingCost != request.MinimumShoppingCost) &&
 		(pointEarningCap.MaximumShoppingCost != request.MaximumShoppingCost) {
-		otherPointEarningCap, err := q.pointEarningCapService.FindPointEarningCap(
+		_, err := q.pointEarningCapService.FindPointEarningCap(
 			ctx,
 			models.NewPointEarningCapFilter().
 				WithShoppingCost(request.MinimumShoppingCost, request.MaximumShoppingCost).
@@ -282,7 +282,7 @@ func (q *pointEarningCapController) V1SellerUpdate(c fiber.Ctx) (err error) {
 				SetMessage(err.Error()).
 				JSON(c)
 		}
-		if otherPointEarningCap != nil {
+		if err == nil {
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
 				SetMessage(models.ErrPointEarningCapShoppingCostOverlapping.Error()).
 				JSON(c)
@@ -359,7 +359,7 @@ func (q *pointEarningCapController) V1SellerDelete(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if pointEarningCap == nil {
+	if errors.Is(err, models.ErrPointEarningCapNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrPointEarningCapNotFound.Error()).
 			JSON(c)

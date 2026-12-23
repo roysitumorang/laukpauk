@@ -72,7 +72,7 @@ func (q *cartController) V1BuyerIndex(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if response == nil {
+	if errors.Is(err, models.ErrCartNotFound) {
 		response = &models.Cart{
 			UserID: &currentUser.ID,
 		}

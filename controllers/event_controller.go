@@ -236,7 +236,7 @@ func (q *eventController) V1CodeEvents(c fiber.Ctx) error {
 	if err != nil && !errors.Is(err, models.ErrUserNotFound) {
 		return helper.NewResponse(fiber.StatusInternalServerError).SetMessage(err.Error()).JSON(c)
 	}
-	if user == nil || user.OtpPurpose == nil {
+	if errors.Is(err, models.ErrUserNotFound) || user.OtpPurpose == nil {
 		return helper.NewResponse(fiber.StatusNotFound).SetMessage("code not found").JSON(c)
 	}
 	challenge = strings.Clone(challenge)
@@ -273,7 +273,7 @@ func (q *eventController) codeEvents(
 		return err
 	}
 	state := models.OtpStateMismatch
-	if user != nil && user.OtpPurpose != nil {
+	if err == nil && user.OtpPurpose != nil {
 		state = q.userService.CheckOtp(user, *user.OtpPurpose, challenge, time.Now())
 	}
 	if err = sendCodeState(stream, state.String()); err != nil || state.Final() {

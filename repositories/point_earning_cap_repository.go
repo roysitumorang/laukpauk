@@ -229,7 +229,7 @@ func (q *pointEarningCapRepository) FindPointEarningCap(
 		&response.DeletionReason,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrPointEarningCapNotFound
+		return &response, models.ErrPointEarningCapNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
@@ -344,7 +344,7 @@ func (q *pointEarningCapRepository) UpdatePointEarningCap(
 		&response.DeletionReason,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrPointEarningCapNotFound
+		return &response, models.ErrPointEarningCapNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")

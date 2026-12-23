@@ -130,7 +130,7 @@ func (q *pointSpendingCapController) V1SellerCreate(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if pointSpendingCap != nil {
+	if err == nil {
 		if pointSpendingCap.RecordStatus == models.RecordStatusActive {
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
 				SetMessage(models.ErrPointSpendingCapShoppingCostOverlapping.Error()).
@@ -208,7 +208,7 @@ func (q *pointSpendingCapController) V1SellerShow(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if pointSpendingCap == nil {
+	if errors.Is(err, models.ErrPointSpendingCapNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrPointSpendingCapNotFound.Error()).
 			JSON(c)
@@ -254,7 +254,7 @@ func (q *pointSpendingCapController) V1SellerUpdate(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if pointSpendingCap == nil {
+	if errors.Is(err, models.ErrPointSpendingCapNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrPointSpendingCapNotFound.Error()).
 			JSON(c)
@@ -268,7 +268,7 @@ func (q *pointSpendingCapController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	}
 	if pointSpendingCap.MinimumShoppingCost != request.MinimumShoppingCost ||
 		pointSpendingCap.MaximumShoppingCost != request.MaximumShoppingCost {
-		otherPointSpendingCap, err := q.pointSpendingCapService.FindPointSpendingCap(
+		_, err := q.pointSpendingCapService.FindPointSpendingCap(
 			ctx,
 			models.NewPointSpendingCapFilter().
 				WithShoppingCost(request.MinimumShoppingCost, request.MaximumShoppingCost).
@@ -280,7 +280,7 @@ func (q *pointSpendingCapController) V1SellerUpdate(c fiber.Ctx) (err error) {
 				SetMessage(err.Error()).
 				JSON(c)
 		}
-		if otherPointSpendingCap != nil {
+		if err == nil {
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
 				SetMessage(models.ErrPointSpendingCapShoppingCostOverlapping.Error()).
 				JSON(c)
@@ -357,7 +357,7 @@ func (q *pointSpendingCapController) V1SellerDelete(c fiber.Ctx) (err error) {
 			SetMessage(err.Error()).
 			JSON(c)
 	}
-	if request == nil {
+	if errors.Is(err, models.ErrPointSpendingCapNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrPointSpendingCapNotFound.Error()).
 			JSON(c)

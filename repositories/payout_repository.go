@@ -326,7 +326,7 @@ func (q *payoutRepository) FindPayout(
 		&response.UpdatedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrPayoutNotFound
+		return &response, models.ErrPayoutNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
@@ -454,7 +454,7 @@ func (q *payoutRepository) UpdatePayout(
 		&response.UpdatedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrPayoutNotFound
+		return &response, models.ErrPayoutNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")

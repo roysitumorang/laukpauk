@@ -235,7 +235,7 @@ func (q *bannerRepository) FindBanner(
 		&response.DeletionReason,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrBannerNotFound
+		return &response, models.ErrBannerNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
@@ -350,7 +350,7 @@ func (q *bannerRepository) UpdateBanner(
 		&response.DeletionReason,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrBannerNotFound
+		return &response, models.ErrBannerNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")

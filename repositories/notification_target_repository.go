@@ -204,7 +204,7 @@ func (q *notificationTargetRepository) FindNotificationTarget(
 		&response.UpdatedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrNotificationTargetNotFound
+		return &response, models.ErrNotificationTargetNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")

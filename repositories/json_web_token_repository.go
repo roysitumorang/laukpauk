@@ -200,7 +200,7 @@ func (q *jsonWebTokenRepository) FindJsonWebToken(
 		&response.ExpiredAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrJsonWebTokenNotFound
+		return &response, models.ErrJsonWebTokenNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")

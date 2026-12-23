@@ -263,7 +263,7 @@ func (q *recipeItemRepository) FindRecipeItem(
 		&response.DeletionReason,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrRecipeItemNotFound
+		return &response, models.ErrRecipeItemNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
@@ -414,7 +414,7 @@ func (q *recipeItemRepository) UpdateRecipeItem(
 		&response.DeletionReason,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrRecipeItemNotFound
+		return &response, models.ErrRecipeItemNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")

@@ -129,7 +129,7 @@ func (q *productCategoryController) V1SellerCreate(c fiber.Ctx) (err error) {
 			WithNames(request.Name),
 	)
 	if errors.Is(err, models.ErrProductCategoryNotFound) {
-		err = nil
+		productCategory, err = nil, nil
 	}
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProductCategory")
@@ -451,7 +451,7 @@ func (q *productCategoryController) V1SellerUpdate(c fiber.Ctx) (err error) {
 				WithExcludedProductCategoryIDs(productCategory.ID),
 		)
 		if errors.Is(err, models.ErrProductCategoryNotFound) {
-			err = nil
+			otherProductCategory, err = nil, nil
 		}
 		if err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProductCategory")

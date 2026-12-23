@@ -119,7 +119,7 @@ func (q *productVariantController) V1SellerCreate(c fiber.Ctx) (err error) {
 			WithStockUnits(request.StockUnit),
 	)
 	if errors.Is(err, models.ErrProductVariantNotFound) {
-		err = nil
+		productVariant, err = nil, nil
 	}
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProductVariant")
@@ -333,7 +333,7 @@ func (q *productVariantController) V1SellerUpdate(c fiber.Ctx) (err error) {
 				WithExcludedProductVariantIDs(productVariant.ID),
 		)
 		if errors.Is(err, models.ErrProductVariantNotFound) {
-			err = nil
+			otherProductVariant, err = nil, nil
 		}
 		if err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProductVariant")

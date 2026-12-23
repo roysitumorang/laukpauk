@@ -138,7 +138,7 @@ func (q *recipeItemController) V1SellerCreate(c fiber.Ctx) (err error) {
 			WithProductIDs(request.ProductID),
 	)
 	if errors.Is(err, models.ErrRecipeItemNotFound) {
-		err = nil
+		recipeItem, err = nil, nil
 	}
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindRecipeItem")

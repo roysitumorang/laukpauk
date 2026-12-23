@@ -154,7 +154,7 @@ func (q *recipeController) V1SellerCreate(c fiber.Ctx) (err error) {
 				WithNames(*request.Name),
 		)
 		if errors.Is(err, models.ErrRecipeNotFound) {
-			err = nil
+			recipe, err = nil, nil
 		}
 		if err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindRecipe")
@@ -437,7 +437,7 @@ func (q *recipeController) V1SellerUpdate(c fiber.Ctx) (err error) {
 		}
 	}
 	if recipe.Name != nil && request.Name != nil && *recipe.Name != *request.Name {
-		otherRecipe, err := q.recipeService.FindRecipe(
+		_, err := q.recipeService.FindRecipe(
 			ctx,
 			models.NewRecipeFilter().
 				WithNames(*request.Name).
@@ -449,7 +449,7 @@ func (q *recipeController) V1SellerUpdate(c fiber.Ctx) (err error) {
 				SetMessage(err.Error()).
 				JSON(c)
 		}
-		if otherRecipe != nil {
+		if err == nil {
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
 				SetMessage(models.ErrUniqueRecipeNameViolation.Error()).
 				JSON(c)

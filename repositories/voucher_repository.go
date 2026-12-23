@@ -329,7 +329,7 @@ func (q *voucherRepository) FindVoucher(
 		&response.DeletionReason,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrVoucherNotFound
+		return &response, models.ErrVoucherNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
@@ -545,7 +545,7 @@ func (q *voucherRepository) UpdateVoucher(
 		&response.DeletionReason,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrVoucherNotFound
+		return &response, models.ErrVoucherNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")

@@ -132,7 +132,7 @@ func (q *settingRepository) FindSetting(
 		&response.UpdatedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrSettingNotFound
+		return &response, models.ErrSettingNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")

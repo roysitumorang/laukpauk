@@ -139,7 +139,7 @@ func (q *deliveryAddressController) V1BuyerCreate(c fiber.Ctx) (err error) {
 			WithDestinationLatitudes(request.DestinationLatitude),
 	)
 	if errors.Is(err, models.ErrDeliveryAddressNotFound) {
-		err = nil
+		deliveryAddress, err = nil, nil
 	}
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDeliveryAddress")
