@@ -475,61 +475,6 @@ type SignInResponse struct {
 	User *User `json:"user"`
 }
 
-// UserAccount is the request body a seller sends to create or update an
-// account: a staff seller (owner only) or a buyer. Address and referrer only
-// apply to buyers.
-type UserAccount struct {
-	Name           string     `json:"name"`
-	Username       string     `json:"username"`
-	MobilePhone    string     `json:"mobile_phone"`
-	Address        *string    `json:"address"`
-	ReferrerID     *uuid.UUID `json:"referrer_id"`
-	Base64Password string     `json:"password"`
-	Password       string     `json:"-"`
-	Photo          string     `json:"-"`
-}
-
-func (q *UserAccount) Validate(passwordRequired, addressRequired bool) error {
-	if q.Name = strings.TrimSpace(q.Name); q.Name == "" {
-		return errors.New("name: is required")
-	}
-	if q.Username = strings.TrimSpace(strings.ToLower(q.Username)); q.Username == "" {
-		return errors.New("username: is required")
-	}
-	if q.MobilePhone = strings.TrimSpace(q.MobilePhone); q.MobilePhone == "" {
-		return errors.New("mobile_phone: is required")
-	}
-	mobilePhone, err := phonenumbers.Parse(q.MobilePhone, "ID")
-	if err != nil {
-		return fmt.Errorf("mobile_phone: %w", err)
-	}
-	if !phonenumbers.IsValidNumber(mobilePhone) {
-		return errors.New("mobile_phone: is invalid")
-	}
-	q.MobilePhone = phonenumbers.Format(mobilePhone, phonenumbers.E164)
-	if q.Address != nil {
-		if *q.Address = strings.TrimSpace(*q.Address); *q.Address == "" {
-			q.Address = nil
-		}
-	}
-	if q.Address == nil && addressRequired {
-		return errors.New("address: is required")
-	}
-	if q.ReferrerID != nil && q.ReferrerID.Compare(uuid.Nil()) == 0 {
-		q.ReferrerID = nil
-	}
-	if q.Base64Password = strings.TrimSpace(q.Base64Password); q.Base64Password == "" {
-		if passwordRequired {
-			return errors.New("password: is required")
-		}
-		return nil
-	}
-	if q.Password, err = helper.Base64Decode(q.Base64Password); err != nil {
-		return fmt.Errorf("password: %s", err.Error())
-	}
-	return nil
-}
-
 // MobilePhoneChange asks to change the signed-in user's mobile phone to MobilePhone (normalized to E.164 like
 // sign-up's), with the current password, base64 like sign-in's.
 type MobilePhoneChange struct {
