@@ -86,7 +86,7 @@ jobs:
       - name: build and configure the backend
         working-directory: backend
         run: |
-          go build -ldflags "-X github.com/roysitumorang/laukpauk/config.AppName=laukpauk" -o laukpauk .
+          go build -ldflags "-X github.com/roysitumorang/laukpauk/build.AppName=laukpauk" -o laukpauk .
           bash e2e/env.sh
       - name: start the backend
         working-directory: backend

@@ -9,7 +9,7 @@ import (
 	"sync"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/roysitumorang/laukpauk/config"
+	"github.com/roysitumorang/laukpauk/build"
 )
 
 var logger *slog.Logger
@@ -28,9 +28,9 @@ func logContext(args ...string) []any {
 	n := len(args)
 	fields := make([]any, 2+n/2)
 	var j int
-	fields[j] = slog.String("topic", Sprintf("%s-service-log", config.AppName))
+	fields[j] = slog.String("topic", Sprintf("%s-service-log", build.AppName))
 	j++
-	fields[j] = slog.String("service", config.AppName)
+	fields[j] = slog.String("service", build.AppName)
 	j++
 	for i := 0; i < n; i += 2 {
 		if i+1 >= n {

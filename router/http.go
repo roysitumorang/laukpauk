@@ -26,7 +26,7 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/rewrite"
 	"github.com/gofiber/fiber/v3/middleware/static"
 	"github.com/gofiber/utils/v2"
-	"github.com/roysitumorang/laukpauk/config"
+	"github.com/roysitumorang/laukpauk/build"
 	"github.com/roysitumorang/laukpauk/controllers"
 	_ "github.com/roysitumorang/laukpauk/docs"
 	"github.com/roysitumorang/laukpauk/helper"
@@ -275,11 +275,11 @@ func (q *Service) HTTPServerMain(stop context.Context, logger *slog.Logger, shut
 	app.Get("/ping", func(c fiber.Ctx) error {
 		return helper.NewResponse(fiber.StatusOK).
 			SetData(map[string]any{
-				"version": config.Version,
-				"commit":  config.Commit,
-				"build":   config.Build,
-				"upsince": config.Now.Format(time.RFC3339),
-				"uptime":  time.Since(config.Now).String(),
+				"version": build.Version,
+				"commit":  build.Commit,
+				"build":   build.Time,
+				"upsince": build.Now.Format(time.RFC3339),
+				"uptime":  time.Since(build.Now).String(),
 			}).JSON(c)
 	}).
 		Get("/metrics", basicAuth, monitor.New(monitor.Config{
