@@ -13,8 +13,8 @@ require (
 	github.com/gofiber/contrib/v3/sentry v1.1.22
 	github.com/gofiber/contrib/v3/swaggo v1.0.21
 	github.com/gofiber/fiber/v3 v3.8.0
-	github.com/gofiber/storage/valkey v0.5.2
-	github.com/gofiber/utils/v2 v2.6.6
+	github.com/gofiber/storage/valkey v0.6.0
+	github.com/gofiber/utils/v2 v2.6.7
 	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/google/uuid v1.6.0
 	github.com/govalues/decimal v0.1.36
@@ -26,9 +26,9 @@ require (
 	github.com/samber/slog-fiber v1.22.2
 	github.com/shamaton/msgpack/v3 v3.3.0
 	github.com/swaggo/swag v1.16.6
-	github.com/twmb/franz-go v1.22.4
+	github.com/twmb/franz-go v1.22.5
 	github.com/twmb/franz-go/pkg/kmsg v1.15.3
-	github.com/urfave/cli/v3 v3.16.0
+	github.com/urfave/cli/v3 v3.16.2
 	github.com/valkey-io/valkey-go v1.0.81
 	github.com/valyala/fasthttp v1.84.0
 	golang.org/x/crypto v0.62.0
@@ -53,7 +53,7 @@ require (
 	github.com/go-openapi/swag/stringutils v0.31.0 // indirect
 	github.com/go-openapi/swag/typeutils v0.31.0 // indirect
 	github.com/go-openapi/swag/yamlutils v0.31.0 // indirect
-	github.com/gofiber/schema v1.11.3 // indirect
+	github.com/gofiber/schema v1.11.4 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
 	github.com/jackc/puddle/v2 v2.2.4 // indirect
