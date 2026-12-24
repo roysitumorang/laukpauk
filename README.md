@@ -263,7 +263,7 @@ curl -s "https://api.telegram.org/bot$(sed -n 's/^TELEGRAM_BOT_TOKEN=//p' .env)/
 
 The version is the time the file was created, in nanoseconds since 1970, and never changes afterwards. The server runs every migration that is missing when it starts, in version order, also one that is older than the last one that ran. So a branch that is merged late still gets its migration, but that migration must not depend on running before the newer ones.
 
-Every table has its own migration, which creates it with its indexes and first rows. Tables come after the ones they refer to. Once production has run a migration, it never changes: a new one changes the table instead, and only that table. Migrations are Go functions, so they can also change data in ways SQL alone can't.
+Every table has its own migration, which creates it with its indexes and first rows. Tables come after the ones they refer to. Once production has run a migration, it never changes: a new one changes the table instead, and only that table. Migrations are Go functions, so they can also change data in ways SQL alone can't. `Up` makes the change and `Down` undoes it. `Down` runs when `Up` fails; it matters for databases such as MariaDB, which can't roll back changes of tables. PostgreSQL rolls everything back by itself, and logs an extra error because it refuses `Down` in a failed transaction.
 
 The table `migrations` keeps the version, the description and the time of each one that ran. To change a description, rename the file with it; a test compares the two. A database made before the versions had descriptions must be created again (step 2).
 

@@ -28,6 +28,9 @@ func TestMigrations(t *testing.T) {
 		if migration.Up == nil {
 			t.Errorf("migration %d does nothing", migration.Version)
 		}
+		if migration.Down == nil {
+			t.Errorf("migration %d has no Down", migration.Version)
+		}
 		expected = append(expected, fmt.Sprintf("%d_%s.go", migration.Version, slugify(migration.Description)))
 	}
 	files, err := filepath.Glob("*.go")

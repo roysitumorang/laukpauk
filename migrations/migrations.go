@@ -29,6 +29,9 @@ type Migration struct {
 	// Description says what the step does. The name of the file has it too.
 	Description string
 	Up          func(ctx context.Context, tx pgx.Tx) error
+	// Down undoes Up. It runs when Up fails, for databases such as MariaDB, which commit every change of a table at
+	// once. PostgreSQL rolls the transaction back anyway, and refuses Down in the failed one.
+	Down func(ctx context.Context, tx pgx.Tx) error
 }
 
 // Migrations holds the steps. Every file adds its own.
@@ -99,6 +102,9 @@ func (m *Migrator) Migrate(ctx context.Context) error {
 		if err = migration.Up(ctx, tx); err != nil {
 			err = fmt.Errorf("migration %d (%s): %w", migration.Version, migration.Description, err)
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrUp")
+			if errDown := migration.Down(ctx, tx); errDown != nil {
+				helper.Capture(ctx, slog.LevelError, errDown, ctxt, "ErrDown")
+			}
 			return err
 		}
 		if _, err = tx.Exec(
@@ -198,11 +204,22 @@ func init() {
 			}
 			return
 		},
+		Down: func(ctx context.Context, tx pgx.Tx) (err error) {
+			ctxt := "Migration-Down"
+			if _, err = tx.Exec(
+				ctx,
+				%s,
+			); err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+			}
+			return
+		},
 	})
 }
 `,
 		version,
 		strings.ReplaceAll(slug, "_", " "),
+		"``",
 		"``",
 	)
 	return path, os.WriteFile(path, helper.String2ByteSlice(content), 0600)

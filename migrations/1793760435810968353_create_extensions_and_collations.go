@@ -40,5 +40,16 @@ func init() {
 			}
 			return
 		},
+		// the extensions stay: a superuser may have created them (README, step 2)
+		Down: func(ctx context.Context, tx pgx.Tx) (err error) {
+			ctxt := "Migration-Down"
+			for _, query := range []string{"DROP COLLATION case_insensitive", "DROP COLLATION natural_sort"} {
+				if _, err = tx.Exec(ctx, query); err != nil {
+					helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+					return
+				}
+			}
+			return
+		},
 	})
 }

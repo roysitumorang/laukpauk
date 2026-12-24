@@ -35,5 +35,12 @@ func init() {
 			}
 			return
 		},
+		Down: func(ctx context.Context, tx pgx.Tx) (err error) {
+			ctxt := "Migration-Down"
+			if _, err = tx.Exec(ctx, "DROP TABLE telegram_chats"); err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+			}
+			return
+		},
 	})
 }

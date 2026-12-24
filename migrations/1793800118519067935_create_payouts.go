@@ -55,5 +55,22 @@ func init() {
 			}
 			return
 		},
+		Down: func(ctx context.Context, tx pgx.Tx) (err error) {
+			ctxt := "Migration-Down"
+			if _, err = tx.Exec(
+				ctx,
+				"ALTER TABLE wallets DROP COLUMN payout_id",
+			); err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+				return
+			}
+			if _, err = tx.Exec(
+				ctx,
+				"DROP TABLE payouts",
+			); err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+			}
+			return
+		},
 	})
 }
