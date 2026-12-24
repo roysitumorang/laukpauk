@@ -10,8 +10,8 @@ require (
 	github.com/go-co-op/gocron/v2 v2.23.2
 	github.com/goccy/go-json v0.12.0
 	github.com/gofiber/contrib/v3/monitor v1.2.11
-	github.com/gofiber/contrib/v3/sentry v1.1.22
-	github.com/gofiber/contrib/v3/swaggo v1.0.21
+	github.com/gofiber/contrib/v3/sentry v1.1.23
+	github.com/gofiber/contrib/v3/swaggo v1.0.22
 	github.com/gofiber/fiber/v3 v3.8.0
 	github.com/gofiber/storage/valkey v0.6.0
 	github.com/gofiber/utils/v2 v2.6.7
@@ -24,11 +24,11 @@ require (
 	github.com/kolesa-team/go-webp v1.0.6
 	github.com/nyaruka/phonenumbers v1.8.1
 	github.com/samber/slog-fiber v1.22.2
-	github.com/shamaton/msgpack/v3 v3.3.0
+	github.com/shamaton/msgpack/v3 v3.3.1
 	github.com/swaggo/swag v1.16.6
 	github.com/twmb/franz-go v1.22.5
 	github.com/twmb/franz-go/pkg/kmsg v1.15.3
-	github.com/urfave/cli/v3 v3.16.2
+	github.com/urfave/cli/v3 v3.16.3
 	github.com/valkey-io/valkey-go v1.0.81
 	github.com/valyala/fasthttp v1.84.0
 	golang.org/x/crypto v0.62.0
