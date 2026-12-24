@@ -4,7 +4,7 @@ GOBASE=$(shell pwd)
 PORT_HTTP:=$(shell sed -n 's/^PORT=//p' .env 2>/dev/null | tail -n 1 | tr -d '"\r ')
 PORT_PPROF:=$(shell sed -n 's/^PORT_PROFILE=//p' .env 2>/dev/null | tail -n 1 | tr -d '"\r ')
 
-.PHONY: build debug release run stop doc upgrade-dependencies profile
+.PHONY: build debug release run stop doc upgrade-dependencies profile migration migration-status
 
 # make build|run [debug|release]
 # - debug, the default: race detector, and no optimisations, for a debugger
@@ -52,3 +52,13 @@ upgrade-dependencies:
 profile:
 	@if [ -z "$(PORT_PPROF)" ]; then echo " > PORT_PROFILE isn't set in .env"; exit 1; fi
 	@curl -f -o default.pgo "http://127.0.0.1:$(PORT_PPROF)/debug/pprof/profile?seconds=30"
+
+# make migration name=add_language_to_users
+# creates an empty migration; the name says what it does
+export name
+migration:
+	@go run . migration new "$$name"
+
+# lists the migrations, and whether each one ran
+migration-status:
+	@go run . migration status
