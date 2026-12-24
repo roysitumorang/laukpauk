@@ -1,0 +1,95 @@
+package migrations
+
+import (
+	"context"
+	"log/slog"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/roysitumorang/laukpauk/helper"
+)
+
+func init() {
+	Migrations = append(Migrations, Migration{
+		Version:     1793798929531125831,
+		Description: "create promotions",
+		Up: func(ctx context.Context, tx pgx.Tx) (err error) {
+			ctxt := "Migration-Up"
+			// promotions
+			if _, err = tx.Exec(
+				ctx,
+				`CREATE TABLE promotions (
+					id UUID NOT NULL PRIMARY KEY DEFAULT uuidv7()
+					, record_status smallint NOT NULL
+					, promotion_type smallint NOT NULL DEFAULT 0
+					, name text COLLATE "case_insensitive" NOT NULL
+					, code text COLLATE "case_insensitive" CONSTRAINT promotions_unique_code UNIQUE
+					, deleted_code text COLLATE "case_insensitive"
+					, description text NOT NULL
+					, discount bigint NOT NULL
+					, quota_per_buyer bigint NOT NULL
+					, effective_start_date bigint NOT NULL
+					, effective_end_date bigint NOT NULL
+					, created_by UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
+					, created_at bigint NOT NULL
+					, updated_by UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
+					, updated_at bigint NOT NULL
+					, deleted_by UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
+					, deleted_at bigint
+					, deletion_reason text
+				);`,
+			); err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+				return
+			}
+			if _, err = tx.Exec(
+				ctx,
+				"CREATE INDEX promotions_record_status_idx ON promotions (record_status)",
+			); err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+				return
+			}
+			if _, err = tx.Exec(
+				ctx,
+				"CREATE INDEX promotions_name_idx ON promotions (name)",
+			); err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+				return
+			}
+			if _, err = tx.Exec(
+				ctx,
+				"CREATE INDEX promotions_effective_start_date_idx ON promotions (effective_start_date)",
+			); err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+				return
+			}
+			if _, err = tx.Exec(
+				ctx,
+				"CREATE INDEX promotions_effective_end_date_idx ON promotions (effective_end_date)",
+			); err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+				return
+			}
+			if _, err = tx.Exec(
+				ctx,
+				"CREATE INDEX promotions_created_by_idx ON promotions (created_by)",
+			); err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+				return
+			}
+			if _, err = tx.Exec(
+				ctx,
+				"CREATE INDEX promotions_updated_by_idx ON promotions (updated_by)",
+			); err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+				return
+			}
+			if _, err = tx.Exec(
+				ctx,
+				"CREATE INDEX promotions_deleted_by_idx ON promotions (deleted_by)",
+			); err != nil {
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+			}
+			return
+		},
+	})
+}
