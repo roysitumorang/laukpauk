@@ -4320,9 +4320,16 @@ step('seller edits: a recipe\'s ingredient and step, a promotion item, a home se
   }
   const item = await apiAs(token, 'GET', `/v1/seller/recipe_items/${items[0].id}`);
   ok(item, 'recipe item detail');
-  ok(await apiAs(token, 'PUT', `/v1/seller/recipe_items/${items[0].id}`, { ...item.json.data, quantity: 3, note: 'Iris tipis' }), 'recipe item edit');
+  ok(await apiAs(token, 'PUT', `/v1/seller/recipe_items/${items[0].id}`, { ...item.json.data, product_ready_stock: undefined, quantity: 3, note: 'Iris tipis' }), 'recipe item edit');
   const edited = (await apiAs(token, 'GET', `/v1/seller/recipe_items/${items[0].id}`)).json.data;
   expect(edited.quantity === 3 && edited.note === 'Iris tipis', `edited ingredient: ${edited.quantity} ${edited.note}`);
+  // buyers see the ready stock of the product, both after adding an ingredient and after changing one
+  const shown = (await apiAs(null, 'GET', `/v1/buyer/recipes/${recipeId}`)).json.data.items;
+  expect(shown.length === items.length, `buyers see ${shown.length} of ${items.length} ingredients`);
+  for (const i of shown) {
+    const ready = sql(`SELECT ready_stock FROM products WHERE id = '${i.product_id}'`) === 't';
+    expect(i.product_ready_stock === ready, `${i.product_name}: ready stock ${i.product_ready_stock}, its product ${ready}`);
+  }
   ok(await apiAs(token, 'GET', `/v1/seller/recipe_guides/${guides[0].id}`), 'recipe guide detail');
   ok(await apiAs(token, 'DELETE', `/v1/seller/recipe_guides/${guides[0].id}`), 'recipe guide delete', 204);
   const left = (await apiAs(token, 'GET', `/v1/seller/recipes/${recipeId}`)).json.data;
