@@ -2,11 +2,8 @@ package services
 
 import (
 	"context"
-	"errors"
-	"log/slog"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/roysitumorang/laukpauk/helper"
 	"github.com/roysitumorang/laukpauk/models"
 	"github.com/roysitumorang/laukpauk/repositories"
 )
@@ -53,10 +50,8 @@ func (q *pointEarningService) FindPointEarnings(
 	ctx context.Context,
 	request *models.PointEarningFilter,
 ) ([]*models.PointEarning, *models.Pagination, error) {
-	ctxt := "PointEarningService-FindPointEarnings"
 	pointEarnings, total, pages, err := q.pointEarningRepository.FindPointEarnings(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPointEarnings")
 		return nil, nil, err
 	}
 	n := len(pointEarnings)
@@ -73,7 +68,6 @@ func (q *pointEarningService) FindPointEarnings(
 		request.UrlValues,
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewPagination")
 		return nil, nil, err
 	}
 	return rows, pagination, nil
@@ -83,12 +77,7 @@ func (q *pointEarningService) FindPointEarning(
 	ctx context.Context,
 	request *models.PointEarningFilter,
 ) (*models.PointEarning, error) {
-	ctxt := "PointEarningService-FindPointEarning"
-	response, err := q.pointEarningRepository.FindPointEarning(ctx, request)
-	if err != nil && !errors.Is(err, models.ErrPointEarningNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPointEarning")
-	}
-	return response, err
+	return q.pointEarningRepository.FindPointEarning(ctx, request)
 }
 
 func (q *pointEarningService) CreatePointEarning(
@@ -96,12 +85,7 @@ func (q *pointEarningService) CreatePointEarning(
 	tx pgx.Tx,
 	request *models.PointEarning,
 ) (*models.PointEarning, error) {
-	ctxt := "PointEarningService-CreatePointEarning"
-	response, err := q.pointEarningRepository.CreatePointEarning(ctx, tx, request)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreatePointEarning")
-	}
-	return response, nil
+	return q.pointEarningRepository.CreatePointEarning(ctx, tx, request)
 }
 
 func (q *pointEarningService) UpdatePointEarning(
@@ -109,12 +93,7 @@ func (q *pointEarningService) UpdatePointEarning(
 	tx pgx.Tx,
 	request *models.PointEarning,
 ) (*models.PointEarning, error) {
-	ctxt := "PointEarningService-UpdatePointEarning"
-	response, err := q.pointEarningRepository.UpdatePointEarning(ctx, tx, request)
-	if err != nil && !errors.Is(err, models.ErrPointEarningNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePointEarning")
-	}
-	return response, nil
+	return q.pointEarningRepository.UpdatePointEarning(ctx, tx, request)
 }
 
 func (q *pointEarningService) SavePointEarning(
@@ -122,13 +101,10 @@ func (q *pointEarningService) SavePointEarning(
 	tx pgx.Tx,
 	request *models.PointEarning,
 ) (response *models.PointEarning, err error) {
-	ctxt := "PointEarningService-SavePointEarning"
 	if request.New() {
-		if response, err = q.pointEarningRepository.CreatePointEarning(ctx, tx, request); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreatePointEarning")
-		}
-	} else if response, err = q.pointEarningRepository.UpdatePointEarning(ctx, tx, request); err != nil && !errors.Is(err, models.ErrPointEarningNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePointEarning")
+		response, err = q.pointEarningRepository.CreatePointEarning(ctx, tx, request)
+	} else {
+		response, err = q.pointEarningRepository.UpdatePointEarning(ctx, tx, request)
 	}
 	return response, err
 }

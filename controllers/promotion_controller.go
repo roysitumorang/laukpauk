@@ -75,9 +75,9 @@ func (q *promotionController) V1SellerIndex(c fiber.Ctx) (err error) {
 	pagination := new(models.Pagination)
 	request, err := sanitizers.FindPromotions(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPromotions")
+		helper.LogError(ctx, err, ctxt, "ErrFindPromotions")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	rows, pagination, err := q.promotionService.FindPromotions(
@@ -85,9 +85,9 @@ func (q *promotionController) V1SellerIndex(c fiber.Ctx) (err error) {
 		request.WithRecordStatuses(models.RecordStatusActive),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPromotions")
+		helper.LogError(ctx, err, ctxt, "ErrFindPromotions")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	pagination.Rows = make([]any, len(rows))
@@ -119,9 +119,9 @@ func (q *promotionController) V1SellerCreate(c fiber.Ctx) (err error) {
 	now := time.Now().In(time.Local)
 	request, statusCode, err := sanitizers.ValidatePromotion(ctx, c, nil)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidatePromotion")
+		helper.LogError(ctx, err, ctxt, "ErrValidatePromotion")
 		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if request.Code != nil {
@@ -131,12 +131,12 @@ func (q *promotionController) V1SellerCreate(c fiber.Ctx) (err error) {
 				WithCodes(*request.Code),
 		)
 		if errors.Is(err, models.ErrPromotionNotFound) {
-			err = nil
+			promotion, err = nil, nil
 		}
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPromotion")
+			helper.LogError(ctx, err, ctxt, "ErrFindPromotion")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 		if promotion != nil {
@@ -153,9 +153,9 @@ func (q *promotionController) V1SellerCreate(c fiber.Ctx) (err error) {
 	request.UpdatedAt = models.NanoTime{Time: now}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -168,15 +168,15 @@ func (q *promotionController) V1SellerCreate(c fiber.Ctx) (err error) {
 	}(ctx)
 	response, err := q.promotionService.CreatePromotion(ctx, tx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreatePromotion")
+		helper.LogError(ctx, err, ctxt, "ErrCreatePromotion")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusCreated).
@@ -201,7 +201,7 @@ func (q *promotionController) V1SellerShow(c fiber.Ctx) (err error) {
 	ctxt := "PromotionController-V1SellerShow"
 	promotionID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+		helper.LogError(ctx, err, ctxt, "ErrParse")
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrPromotionNotFound.Error()).
 			JSON(c)
@@ -218,16 +218,16 @@ func (q *promotionController) V1SellerShow(c fiber.Ctx) (err error) {
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPromotion")
+		helper.LogError(ctx, err, ctxt, "ErrFindPromotion")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if response.PromotionType == models.PromotionTypeProduct {
 		if err = q.promotionService.WithItems(ctx, false, response); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrWithItems")
+			helper.LogError(ctx, err, ctxt, "ErrWithItems")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 	}
@@ -258,7 +258,7 @@ func (q *promotionController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	promotionID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+		helper.LogError(ctx, err, ctxt, "ErrParse")
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrPromotionNotFound.Error()).
 			JSON(c)
@@ -275,16 +275,16 @@ func (q *promotionController) V1SellerUpdate(c fiber.Ctx) (err error) {
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPromotion")
+		helper.LogError(ctx, err, ctxt, "ErrFindPromotion")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	request, statusCode, err := sanitizers.ValidatePromotion(ctx, c, &promotion.PromotionType)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidatePromotion")
+		helper.LogError(ctx, err, ctxt, "ErrValidatePromotion")
 		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if promotion.Code != nil && request.Code != nil && *promotion.Code != *request.Code {
@@ -295,12 +295,12 @@ func (q *promotionController) V1SellerUpdate(c fiber.Ctx) (err error) {
 				WithExcludedPromotionIDs(promotion.ID),
 		)
 		if errors.Is(err, models.ErrPromotionNotFound) {
-			err = nil
+			otherPromotion, err = nil, nil
 		}
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPromotion")
+			helper.LogError(ctx, err, ctxt, "ErrFindPromotion")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 		if otherPromotion != nil {
@@ -318,9 +318,9 @@ func (q *promotionController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	request.DeletionReason = nil
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -335,19 +335,19 @@ func (q *promotionController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	if errors.Is(err, models.ErrPromotionItemOverlap) {
 		// its items' new dates overlap another promotion of the same variants
 		return helper.NewResponse(fiber.StatusConflict).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePromotion")
+		helper.LogError(ctx, err, ctxt, "ErrUpdatePromotion")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
@@ -373,7 +373,7 @@ func (q *promotionController) V1SellerDelete(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	promotionID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+		helper.LogError(ctx, err, ctxt, "ErrParse")
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrPromotionNotFound.Error()).
 			JSON(c)
@@ -386,13 +386,13 @@ func (q *promotionController) V1SellerDelete(c fiber.Ctx) (err error) {
 	)
 	if errors.Is(err, models.ErrPromotionNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPromotion")
+		helper.LogError(ctx, err, ctxt, "ErrFindPromotion")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if promotion.Code != nil {
@@ -405,9 +405,9 @@ func (q *promotionController) V1SellerDelete(c fiber.Ctx) (err error) {
 	promotion.DeletionReason = nil
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -419,15 +419,15 @@ func (q *promotionController) V1SellerDelete(c fiber.Ctx) (err error) {
 		}
 	}(ctx)
 	if _, err = q.promotionService.UpdatePromotion(ctx, tx, promotion); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePromotion")
+		helper.LogError(ctx, err, ctxt, "ErrUpdatePromotion")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusNoContent).
@@ -459,9 +459,9 @@ func (q *promotionController) V1BuyerIndex(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	request, err := sanitizers.FindPromotions(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPromotions")
+		helper.LogError(ctx, err, ctxt, "ErrFindPromotions")
 		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	promotions, _, err := q.promotionService.FindPromotions(
@@ -472,15 +472,15 @@ func (q *promotionController) V1BuyerIndex(c fiber.Ctx) (err error) {
 			WithLimit(0),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPromotions")
+		helper.LogError(ctx, err, ctxt, "ErrFindPromotions")
 		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err = q.withBuyerItems(ctx, currentUser.ID, promotions...); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrWithBuyerItems")
+		helper.LogError(ctx, err, ctxt, "ErrWithBuyerItems")
 		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	response := []*models.Promotion{}
@@ -554,17 +554,17 @@ func (q *promotionController) V1BuyerShow(c fiber.Ctx) (err error) {
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPromotion")
+		helper.LogError(ctx, err, ctxt, "ErrFindPromotion")
 		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if response.PromotionType == models.PromotionTypeProduct {
 		// a product promotion of the Promo tab, with its available items
 		if err = q.withBuyerItems(ctx, currentUser.ID, response); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrWithBuyerItems")
+			helper.LogError(ctx, err, ctxt, "ErrWithBuyerItems")
 			return helper.NewResponse(fiber.StatusBadRequest).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 		return helper.NewResponse(fiber.StatusOK).
@@ -577,9 +577,9 @@ func (q *promotionController) V1BuyerShow(c fiber.Ctx) (err error) {
 		response.ID,
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPromotionsUsages")
+		helper.LogError(ctx, err, ctxt, "ErrFindPromotionsUsages")
 		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if response.Usages = mapPromotionsUsages[response.ID]; response.Usages >= response.QuotaPerBuyer {
@@ -610,13 +610,13 @@ func (q *promotionController) findProductPromotion(c fiber.Ctx, ctxt string) (*m
 	)
 	if errors.Is(err, models.ErrPromotionNotFound) {
 		return nil, helper.NewResponse(fiber.StatusNotFound).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPromotion")
+		helper.LogError(ctx, err, ctxt, "ErrFindPromotion")
 		return nil, helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if promotion.PromotionType != models.PromotionTypeProduct {
@@ -645,13 +645,13 @@ func (q *promotionController) findPromotionItem(c fiber.Ctx, ctxt string, promot
 	)
 	if errors.Is(err, models.ErrPromotionItemNotFound) {
 		return nil, helper.NewResponse(fiber.StatusNotFound).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPromotionItem")
+		helper.LogError(ctx, err, ctxt, "ErrFindPromotionItem")
 		return nil, helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	return item, nil
@@ -663,9 +663,9 @@ func (q *promotionController) savePromotionItem(c fiber.Ctx, ctxt string, promot
 	ctx := c.Context()
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -677,7 +677,7 @@ func (q *promotionController) savePromotionItem(c fiber.Ctx, ctxt string, promot
 	switch {
 	case errors.Is(err, models.ErrPromotionItemOverlap):
 		return helper.NewResponse(fiber.StatusConflict).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	case errors.Is(err, models.ErrProductVariantNotFound):
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
@@ -685,13 +685,13 @@ func (q *promotionController) savePromotionItem(c fiber.Ctx, ctxt string, promot
 			JSON(c)
 	case err != nil:
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	return helper.NewResponse(statusCode).
@@ -728,7 +728,7 @@ func (q *promotionController) V1SellerCreateItem(c fiber.Ctx) (err error) {
 	request, statusCode, err := sanitizers.ValidatePromotionItem(c.Context(), c)
 	if err != nil {
 		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	now := models.NanoTime{Time: time.Now()}
@@ -770,7 +770,7 @@ func (q *promotionController) V1SellerUpdateItem(c fiber.Ctx) (err error) {
 	request, statusCode, err := sanitizers.ValidatePromotionItem(c.Context(), c)
 	if err != nil {
 		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if request.TotalQuantity < item.SoldQuantity {
@@ -815,9 +815,9 @@ func (q *promotionController) V1SellerDeleteItem(c fiber.Ctx) (err error) {
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -827,13 +827,13 @@ func (q *promotionController) V1SellerDeleteItem(c fiber.Ctx) (err error) {
 	}(ctx)
 	if _, err = q.promotionService.DeletePromotionItem(ctx, tx, item, currentUser.ID, nil); err != nil {
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusNoContent).

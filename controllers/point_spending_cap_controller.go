@@ -66,9 +66,9 @@ func (q *pointSpendingCapController) V1SellerIndex(c fiber.Ctx) (err error) {
 	ctxt := "PointSpendingCapController-V1SellerIndex"
 	request, err := sanitizers.FindPointSpendingCaps(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPointSpendingCaps")
+		helper.LogError(ctx, err, ctxt, "ErrFindPointSpendingCaps")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	rows, pagination, err := q.pointSpendingCapService.FindPointSpendingCaps(
@@ -76,9 +76,9 @@ func (q *pointSpendingCapController) V1SellerIndex(c fiber.Ctx) (err error) {
 		request.WithRecordStatuses(models.RecordStatusActive),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPointSpendingCaps")
+		helper.LogError(ctx, err, ctxt, "ErrFindPointSpendingCaps")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	pagination.Rows = make([]any, len(rows))
@@ -107,9 +107,9 @@ func (q *pointSpendingCapController) V1SellerCreate(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	request, statusCode, err := sanitizers.ValidatePointSpendingCap(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidatePointSpendingCap")
+		helper.LogError(ctx, err, ctxt, "ErrValidatePointSpendingCap")
 		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	createdBy := currentUser.ID
@@ -125,12 +125,12 @@ func (q *pointSpendingCapController) V1SellerCreate(c fiber.Ctx) (err error) {
 			WithShoppingCost(request.MinimumShoppingCost, request.MaximumShoppingCost),
 	)
 	if err != nil && !errors.Is(err, models.ErrPointSpendingCapNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPointSpendingCap")
+		helper.LogError(ctx, err, ctxt, "ErrFindPointSpendingCap")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
-	if pointSpendingCap != nil {
+	if err == nil {
 		if pointSpendingCap.RecordStatus == models.RecordStatusActive {
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
 				SetMessage(models.ErrPointSpendingCapShoppingCostOverlapping.Error()).
@@ -143,9 +143,9 @@ func (q *pointSpendingCapController) V1SellerCreate(c fiber.Ctx) (err error) {
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -158,15 +158,15 @@ func (q *pointSpendingCapController) V1SellerCreate(c fiber.Ctx) (err error) {
 	}(ctx)
 	saved, err := q.pointSpendingCapService.SavePointSpendingCap(ctx, tx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSavePointSpendingCap")
+		helper.LogError(ctx, err, ctxt, "ErrSavePointSpendingCap")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
@@ -191,7 +191,7 @@ func (q *pointSpendingCapController) V1SellerShow(c fiber.Ctx) (err error) {
 	ctxt := "PointSpendingCapController-V1SellerShow"
 	pointSpendingCapID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+		helper.LogError(ctx, err, ctxt, "ErrParse")
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrPointSpendingCapNotFound.Error()).
 			JSON(c)
@@ -203,12 +203,12 @@ func (q *pointSpendingCapController) V1SellerShow(c fiber.Ctx) (err error) {
 			WithPointSpendingCapIDs(pointSpendingCapID),
 	)
 	if err != nil && !errors.Is(err, models.ErrPointSpendingCapNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPointSpendingCap")
+		helper.LogError(ctx, err, ctxt, "ErrFindPointSpendingCap")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
-	if pointSpendingCap == nil {
+	if errors.Is(err, models.ErrPointSpendingCapNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrPointSpendingCapNotFound.Error()).
 			JSON(c)
@@ -237,7 +237,7 @@ func (q *pointSpendingCapController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	pointSpendingCapID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+		helper.LogError(ctx, err, ctxt, "ErrParse")
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrPointSpendingCapNotFound.Error()).
 			JSON(c)
@@ -249,38 +249,38 @@ func (q *pointSpendingCapController) V1SellerUpdate(c fiber.Ctx) (err error) {
 			WithPointSpendingCapIDs(pointSpendingCapID),
 	)
 	if err != nil && !errors.Is(err, models.ErrPointSpendingCapNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPointSpendingCap")
+		helper.LogError(ctx, err, ctxt, "ErrFindPointSpendingCap")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
-	if pointSpendingCap == nil {
+	if errors.Is(err, models.ErrPointSpendingCapNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrPointSpendingCapNotFound.Error()).
 			JSON(c)
 	}
 	request, statusCode, err := sanitizers.ValidatePointSpendingCap(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidatePointSpendingCap")
+		helper.LogError(ctx, err, ctxt, "ErrValidatePointSpendingCap")
 		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if pointSpendingCap.MinimumShoppingCost != request.MinimumShoppingCost ||
 		pointSpendingCap.MaximumShoppingCost != request.MaximumShoppingCost {
-		otherPointSpendingCap, err := q.pointSpendingCapService.FindPointSpendingCap(
+		_, err := q.pointSpendingCapService.FindPointSpendingCap(
 			ctx,
 			models.NewPointSpendingCapFilter().
 				WithShoppingCost(request.MinimumShoppingCost, request.MaximumShoppingCost).
 				WithExcludedPointSpendingCapIDs(pointSpendingCap.ID),
 		)
 		if err != nil && !errors.Is(err, models.ErrPointSpendingCapNotFound) {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPointSpendingCap")
+			helper.LogError(ctx, err, ctxt, "ErrFindPointSpendingCap")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
-		if otherPointSpendingCap != nil {
+		if err == nil {
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
 				SetMessage(models.ErrPointSpendingCapShoppingCostOverlapping.Error()).
 				JSON(c)
@@ -291,9 +291,9 @@ func (q *pointSpendingCapController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	request.UpdatedAt = models.NanoTime{Time: time.Now()}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -306,15 +306,15 @@ func (q *pointSpendingCapController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	}(ctx)
 	saved, err := q.pointSpendingCapService.UpdatePointSpendingCap(ctx, tx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePointSpendingCap")
+		helper.LogError(ctx, err, ctxt, "ErrUpdatePointSpendingCap")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
@@ -340,7 +340,7 @@ func (q *pointSpendingCapController) V1SellerDelete(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	pointSpendingCapID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+		helper.LogError(ctx, err, ctxt, "ErrParse")
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrPointSpendingCapNotFound.Error()).
 			JSON(c)
@@ -352,12 +352,12 @@ func (q *pointSpendingCapController) V1SellerDelete(c fiber.Ctx) (err error) {
 			WithPointSpendingCapIDs(pointSpendingCapID),
 	)
 	if err != nil && !errors.Is(err, models.ErrPointSpendingCapNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPointSpendingCap")
+		helper.LogError(ctx, err, ctxt, "ErrFindPointSpendingCap")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
-	if request == nil {
+	if errors.Is(err, models.ErrPointSpendingCapNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrPointSpendingCapNotFound.Error()).
 			JSON(c)
@@ -368,9 +368,9 @@ func (q *pointSpendingCapController) V1SellerDelete(c fiber.Ctx) (err error) {
 	request.DeletionReason = nil
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -383,15 +383,15 @@ func (q *pointSpendingCapController) V1SellerDelete(c fiber.Ctx) (err error) {
 	}(ctx)
 	saved, err := q.pointSpendingCapService.UpdatePointSpendingCap(ctx, tx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePointSpendingCap")
+		helper.LogError(ctx, err, ctxt, "ErrUpdatePointSpendingCap")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
@@ -418,9 +418,9 @@ func (q *pointSpendingCapController) V1BuyerIndex(c fiber.Ctx) (err error) {
 			WithRecordStatuses(models.RecordStatusActive),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPointSpendingCaps")
+		helper.LogError(ctx, err, ctxt, "ErrFindPointSpendingCaps")
 		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).

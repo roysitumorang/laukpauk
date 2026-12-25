@@ -79,11 +79,15 @@ func (q *productCategoryRepository) FindProductCategories(
 	sb.Reset()
 	_, _ = fmt.Fprintf(sb, "SELECT COUNT(1) FROM product_categories %s", condition)
 	query := sb.String()
-	var total int64
-	err := q.dbRead.QueryRow(ctx, query, params...).Scan(&total)
+	rows, err := q.dbRead.Query(ctx, query, params...)
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, 0, 0, err
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, 0, 0, helper.Unexpected(err)
+	}
+	total, err := pgx.CollectOneRow(rows, pgx.RowTo[int64])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	if total == 0 {
 		return nil, 0, 0, nil
@@ -114,17 +118,17 @@ func (q *productCategoryRepository) FindProductCategories(
 		totalDecimal, err := decimal.New(total, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		perPageDecimal, err := decimal.New(request.Limit, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pagesDecimal, err := totalDecimal.Quo(perPageDecimal)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuo")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pages, _, _ = pagesDecimal.Ceil(0).Int64(0)
 		offset = request.Page * request.Limit
@@ -152,42 +156,19 @@ func (q *productCategoryRepository) FindProductCategories(
 		query,
 		orderBy,
 	)
-	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
-	if errors.Is(err, pgx.ErrNoRows) {
-		err = nil
-	}
+	rows, err = q.dbRead.Query(ctx, sb.String(), params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var response []*models.ProductCategory
-	for rows.Next() {
-		var productCategory models.ProductCategory
-		if err = rows.Scan(
-			&productCategory.ID,
-			&productCategory.RecordStatus,
-			&productCategory.Name,
-			&productCategory.Description,
-			&productCategory.Photo,
-			&productCategory.CreatedBy,
-			&productCategory.CreatedAt,
-			&productCategory.UpdatedBy,
-			&productCategory.UpdatedAt,
-			&productCategory.DeletedBy,
-			&productCategory.DeletedAt,
-			&productCategory.DeletionReason,
-		); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, 0, err
-		}
+	response, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.ProductCategory])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
+		return nil, 0, 0, helper.Unexpected(err)
+	}
+	for _, productCategory := range response {
 		offset++
 		productCategory.RowNo = offset
-		response = append(response, &productCategory)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, 0, 0, err
 	}
 	return response, total, pages, nil
 }
@@ -225,26 +206,18 @@ func (q *productCategoryRepository) FindProductCategory(
 	)
 	query := sb.String()
 	var response models.ProductCategory
-	err := q.dbRead.QueryRow(ctx, query, params...).Scan(
-		&response.ID,
-		&response.RecordStatus,
-		&response.Name,
-		&response.Description,
-		&response.Photo,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
-		&response.DeletedBy,
-		&response.DeletedAt,
-		&response.DeletionReason,
-	)
+	rows, err := q.dbRead.Query(ctx, query, params...)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.ProductCategory])
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrProductCategoryNotFound
+		return &response, models.ErrProductCategoryNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+		return &response, helper.Unexpected(err)
 	}
 	return &response, nil
 }
@@ -256,7 +229,7 @@ func (q *productCategoryRepository) CreateProductCategory(
 ) (*models.ProductCategory, error) {
 	ctxt := "ProductCategoryRepository-CreateProductCategory"
 	var response models.ProductCategory
-	if err := tx.QueryRow(
+	rows, err := tx.Query(
 		ctx,
 		`INSERT INTO product_categories (
 			record_status
@@ -288,26 +261,20 @@ func (q *productCategoryRepository) CreateProductCategory(
 		request.CreatedAt,
 		request.UpdatedBy,
 		request.UpdatedAt,
-	).Scan(
-		&response.ID,
-		&response.RecordStatus,
-		&response.Name,
-		&response.Description,
-		&response.Photo,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
-		&response.DeletedBy,
-		&response.DeletedAt,
-		&response.DeletionReason,
-	); err != nil {
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.ProductCategory])
+	if err != nil {
 		if pgxErr, ok := errors.AsType[*pgconn.PgError](err); ok &&
 			pgxErr.Code == pgerrcode.UniqueViolation &&
 			pgxErr.ConstraintName == "product_categories_unique_name_idx" {
 			err = models.ErrUniqueProductCategoryNameViolation
 		} else {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+			err = helper.Unexpected(err)
 		}
 		return nil, err
 	}
@@ -321,7 +288,7 @@ func (q *productCategoryRepository) UpdateProductCategory(
 ) (*models.ProductCategory, error) {
 	ctxt := "ProductCategoryRepository-UpdateProductCategory"
 	var response models.ProductCategory
-	err := tx.QueryRow(
+	rows, err := tx.Query(
 		ctx,
 		`SELECT
 			id
@@ -340,26 +307,18 @@ func (q *productCategoryRepository) UpdateProductCategory(
 		WHERE id = $1
 		FOR UPDATE`,
 		request.ID,
-	).Scan(
-		&response.ID,
-		&response.RecordStatus,
-		&response.Name,
-		&response.Description,
-		&response.Photo,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
-		&response.DeletedBy,
-		&response.DeletedAt,
-		&response.DeletionReason,
 	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.ProductCategory])
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrProductCategoryNotFound
+		return &response, models.ErrProductCategoryNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+		return &response, helper.Unexpected(err)
 	}
 	var params []any
 	var n int
@@ -463,28 +422,22 @@ func (q *productCategoryRepository) UpdateProductCategory(
 			, deletion_reason`,
 		len(params),
 	)
-	if err = tx.QueryRow(ctx, sb.String(), params...).Scan(
-		&response.ID,
-		&response.RecordStatus,
-		&response.Name,
-		&response.Description,
-		&response.Photo,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
-		&response.DeletedBy,
-		&response.DeletedAt,
-		&response.DeletionReason,
-	); err != nil {
+	rows, err = tx.Query(ctx, sb.String(), params...)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.ProductCategory])
+	if err != nil {
 		if pgxErr, ok := errors.AsType[*pgconn.PgError](err); ok &&
 			pgxErr.Code == pgerrcode.UniqueViolation &&
 			pgxErr.ConstraintName == "product_categories_unique_name_idx" {
 			err = models.ErrUniqueProductCategoryNameViolation
 		} else {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+			err = helper.Unexpected(err)
 		}
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }
@@ -520,6 +473,7 @@ func (q *productCategoryRepository) ReplacePhoto(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+		err = helper.Unexpected(err)
 	}
 	return err
 }

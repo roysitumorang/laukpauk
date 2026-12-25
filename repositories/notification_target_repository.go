@@ -67,11 +67,15 @@ func (q *notificationTargetRepository) FindNotificationTargets(
 	sb.Reset()
 	_, _ = fmt.Fprintf(sb, "SELECT COUNT(1) FROM notification_targets %s", condition)
 	query := sb.String()
-	var total int64
-	err := q.dbRead.QueryRow(ctx, query, params...).Scan(&total)
+	rows, err := q.dbRead.Query(ctx, query, params...)
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, 0, 0, err
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, 0, 0, helper.Unexpected(err)
+	}
+	total, err := pgx.CollectOneRow(rows, pgx.RowTo[int64])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	if total == 0 {
 		return nil, 0, 0, nil
@@ -102,17 +106,17 @@ func (q *notificationTargetRepository) FindNotificationTargets(
 		totalDecimal, err := decimal.New(total, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		perPageDecimal, err := decimal.New(request.Limit, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pagesDecimal, err := totalDecimal.Quo(perPageDecimal)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuo")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pages, _, _ = pagesDecimal.Ceil(0).Int64(0)
 		offset = request.Page * request.Limit
@@ -134,36 +138,19 @@ func (q *notificationTargetRepository) FindNotificationTargets(
 		query,
 		orderBy,
 	)
-	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
-	if errors.Is(err, pgx.ErrNoRows) {
-		err = nil
-	}
+	rows, err = q.dbRead.Query(ctx, sb.String(), params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var response []*models.NotificationTarget
-	for rows.Next() {
-		var notificationTarget models.NotificationTarget
-		if err = rows.Scan(
-			&notificationTarget.ID,
-			&notificationTarget.UserID,
-			&notificationTarget.JsonWebTokenID,
-			&notificationTarget.FirebaseInstallationID,
-			&notificationTarget.CreatedAt,
-			&notificationTarget.UpdatedAt,
-		); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, 0, err
-		}
+	response, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.NotificationTarget])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
+		return nil, 0, 0, helper.Unexpected(err)
+	}
+	for _, notificationTarget := range response {
 		offset++
 		notificationTarget.RowNo = offset
-		response = append(response, &notificationTarget)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, 0, 0, err
 	}
 	return response, total, pages, nil
 }
@@ -195,20 +182,18 @@ func (q *notificationTargetRepository) FindNotificationTarget(
 	)
 	query := sb.String()
 	var response models.NotificationTarget
-	err := q.dbRead.QueryRow(ctx, query, params...).Scan(
-		&response.ID,
-		&response.UserID,
-		&response.JsonWebTokenID,
-		&response.FirebaseInstallationID,
-		&response.CreatedAt,
-		&response.UpdatedAt,
-	)
+	rows, err := q.dbRead.Query(ctx, query, params...)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.NotificationTarget])
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrNotificationTargetNotFound
+		return &response, models.ErrNotificationTargetNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+		return &response, helper.Unexpected(err)
 	}
 	return &response, nil
 }
@@ -220,7 +205,7 @@ func (q *notificationTargetRepository) SaveNotificationTarget(
 ) (*models.NotificationTarget, error) {
 	ctxt := "NotificationTargetRepository-SaveNotificationTarget"
 	var response models.NotificationTarget
-	err := tx.QueryRow(
+	rows, err := tx.Query(
 		ctx,
 		`SELECT
 			id
@@ -233,23 +218,21 @@ func (q *notificationTargetRepository) SaveNotificationTarget(
 		WHERE firebase_installation_id = $1
 		FOR UPDATE`,
 		request.FirebaseInstallationID,
-	).Scan(
-		&response.ID,
-		&response.UserID,
-		&response.JsonWebTokenID,
-		&response.FirebaseInstallationID,
-		&response.CreatedAt,
-		&response.UpdatedAt,
 	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.NotificationTarget])
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = nil
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+		return &response, helper.Unexpected(err)
 	}
 	if response.ID.Compare(uuid.Nil()) == 0 {
-		if err = tx.QueryRow(
+		rows, err = tx.Query(
 			ctx,
 			`INSERT INTO notification_targets (
 				user_id
@@ -269,16 +252,15 @@ func (q *notificationTargetRepository) SaveNotificationTarget(
 			request.FirebaseInstallationID,
 			request.CreatedAt,
 			request.UpdatedAt,
-		).Scan(
-			&response.ID,
-			&response.UserID,
-			&response.JsonWebTokenID,
-			&response.FirebaseInstallationID,
-			&response.CreatedAt,
-			&response.UpdatedAt,
-		); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
+		)
+		if err != nil {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+			return &response, helper.Unexpected(err)
+		}
+		response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.NotificationTarget])
+		if err != nil {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+			return &response, helper.Unexpected(err)
 		}
 	} else {
 		var params []any
@@ -327,16 +309,15 @@ func (q *notificationTargetRepository) SaveNotificationTarget(
 				, updated_at`,
 			len(params),
 		)
-		if err = tx.QueryRow(ctx, sb.String(), params...).Scan(
-			&response.ID,
-			&response.UserID,
-			&response.JsonWebTokenID,
-			&response.FirebaseInstallationID,
-			&response.CreatedAt,
-			&response.UpdatedAt,
-		); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
+		rows, err = tx.Query(ctx, sb.String(), params...)
+		if err != nil {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+			return &response, helper.Unexpected(err)
+		}
+		response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.NotificationTarget])
+		if err != nil {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+			return &response, helper.Unexpected(err)
 		}
 	}
 	return &response, nil
@@ -363,7 +344,7 @@ func (q *notificationTargetRepository) DeleteNotificationTarget(
 	result, err := tx.Exec(ctx, sb.String(), params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return 0, err
+		return 0, helper.Unexpected(err)
 	}
 	return result.RowsAffected(), nil
 }

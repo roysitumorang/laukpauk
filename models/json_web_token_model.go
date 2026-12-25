@@ -13,7 +13,7 @@ var ErrJsonWebTokenNotFound = errors.New("json web token not found")
 var ErrUniqueJsonWebTokenViolation = errors.New("token: already exists")
 
 type JsonWebToken struct {
-	RowNo     int64     `json:"-"`
+	RowNo     int64     `db:"-" json:"-"`
 	ID        uuid.UUID `json:"-"`
 	UserID    uuid.UUID `json:"user_id"`
 	UserAgent string    `json:"user_agent"`

@@ -62,7 +62,7 @@ func (q *EmbeddingClient) Embed(ctx context.Context, texts []string, dimensions 
 	})
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrMarshal")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	req := fasthttp.AcquireRequest()
 	resp := fasthttp.AcquireResponse()
@@ -82,12 +82,12 @@ func (q *EmbeddingClient) Embed(ctx context.Context, texts []string, dimensions 
 			err = fmt.Errorf("%w: %d texts, none within %s (EMBEDDING_TIMEOUT_DURATION) from %s", ErrEmbeddingTimeout, len(texts), q.timeout, q.endpoint)
 		}
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDo")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	if statusCode := resp.StatusCode(); statusCode != fasthttp.StatusOK {
 		err = fmt.Errorf("%w: status %d: %s", ErrEmbedding, statusCode, helper.ByteSlice2String(resp.Body()))
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrStatusCode")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	var response struct {
 		Data []struct {
@@ -97,24 +97,24 @@ func (q *EmbeddingClient) Embed(ctx context.Context, texts []string, dimensions 
 	}
 	if err = json.Unmarshal(resp.Body(), &response); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUnmarshal")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	if len(response.Data) != len(texts) {
 		err = fmt.Errorf("%w: %d embeddings for %d texts", ErrEmbedding, len(response.Data), len(texts))
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrData")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	embeddings := make([][]float32, len(texts))
 	for _, item := range response.Data {
 		if item.Index < 0 || item.Index >= len(texts) || embeddings[item.Index] != nil {
 			err = fmt.Errorf("%w: unexpected index %d", ErrEmbedding, item.Index)
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrIndex")
-			return nil, err
+			return nil, helper.Unexpected(err)
 		}
 		if len(item.Embedding) != dimensions {
 			err = fmt.Errorf("%w: %d dimensions, want %d (EMBEDDING_MODEL %q)", ErrEmbedding, len(item.Embedding), dimensions, q.model)
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDimensions")
-			return nil, err
+			return nil, helper.Unexpected(err)
 		}
 		embeddings[item.Index] = item.Embedding
 	}

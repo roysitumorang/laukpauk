@@ -2,7 +2,6 @@ package repositories
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -71,11 +70,15 @@ func (q *walletRepository) FindWallets(
 	sb.Reset()
 	_, _ = fmt.Fprintf(sb, "SELECT COUNT(1) FROM wallets %s", condition)
 	query := sb.String()
-	var total int64
-	err := q.dbRead.QueryRow(ctx, query, params...).Scan(&total)
+	rows, err := q.dbRead.Query(ctx, query, params...)
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, 0, 0, err
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, 0, 0, helper.Unexpected(err)
+	}
+	total, err := pgx.CollectOneRow(rows, pgx.RowTo[int64])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	if total == 0 {
 		return nil, 0, 0, nil
@@ -106,17 +109,17 @@ func (q *walletRepository) FindWallets(
 		totalDecimal, err := decimal.New(total, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		perPageDecimal, err := decimal.New(request.Limit, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pagesDecimal, err := totalDecimal.Quo(perPageDecimal)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuo")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pages, _, _ = pagesDecimal.Ceil(0).Int64(0)
 		offset = request.Page * request.Limit
@@ -140,38 +143,19 @@ func (q *walletRepository) FindWallets(
 		query,
 		orderBy,
 	)
-	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
-	if errors.Is(err, pgx.ErrNoRows) {
-		err = nil
-	}
+	rows, err = q.dbRead.Query(ctx, sb.String(), params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var response []*models.Wallet
-	for rows.Next() {
-		var wallet models.Wallet
-		if err = rows.Scan(
-			&wallet.ID,
-			&wallet.UserID,
-			&wallet.WalletTransferType,
-			&wallet.TransactionID,
-			&wallet.PayoutID,
-			&wallet.Amount,
-			&wallet.Description,
-			&wallet.CreatedAt,
-		); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, 0, err
-		}
+	response, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.Wallet])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
+		return nil, 0, 0, helper.Unexpected(err)
+	}
+	for _, wallet := range response {
 		offset++
 		wallet.RowNo = offset
-		response = append(response, &wallet)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, 0, 0, err
 	}
 	return response, total, pages, nil
 }
@@ -214,30 +198,12 @@ func (q *walletRepository) FindWalletsBeforeID(
 	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, nil, err
+		return nil, nil, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var response []*models.Wallet
-	for rows.Next() {
-		var wallet models.Wallet
-		if err = rows.Scan(
-			&wallet.ID,
-			&wallet.UserID,
-			&wallet.WalletTransferType,
-			&wallet.TransactionID,
-			&wallet.PayoutID,
-			&wallet.Amount,
-			&wallet.Description,
-			&wallet.CreatedAt,
-		); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, nil, err
-		}
-		response = append(response, &wallet)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, nil, err
+	response, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.Wallet])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
+		return nil, nil, helper.Unexpected(err)
 	}
 	if int64(len(response)) <= request.Limit {
 		return response, nil, nil
@@ -254,7 +220,7 @@ func (q *walletRepository) CreateWallet(
 ) (*models.Wallet, error) {
 	ctxt := "WalletRepository-CreateWallet"
 	var response models.Wallet
-	err := tx.QueryRow(
+	rows, err := tx.Query(
 		ctx,
 		`INSERT INTO wallets (
 			user_id
@@ -280,19 +246,15 @@ func (q *walletRepository) CreateWallet(
 		request.Amount,
 		request.Description,
 		request.CreatedAt,
-	).Scan(
-		&response.ID,
-		&response.UserID,
-		&response.WalletTransferType,
-		&response.TransactionID,
-		&response.PayoutID,
-		&response.Amount,
-		&response.Description,
-		&response.CreatedAt,
 	)
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Wallet])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+		return nil, helper.Unexpected(err)
 	}
 	return &response, nil
 }
@@ -315,7 +277,7 @@ func (q *walletRepository) SumWalletAmounts(
 	var sum, count int64
 	if err := tx.QueryRow(ctx, sb.String(), params...).Scan(&sum, &count); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return 0, 0, err
+		return 0, 0, helper.Unexpected(err)
 	}
 	return sum, count, nil
 }

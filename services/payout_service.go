@@ -71,15 +71,12 @@ func (q *payoutService) FindPayouts(
 	ctx context.Context,
 	request *models.PayoutFilter,
 ) ([]*models.Payout, *models.Pagination, error) {
-	ctxt := "PayoutService-FindPayouts"
 	payouts, total, pages, err := q.payoutRepository.FindPayouts(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPayouts")
 		return nil, nil, err
 	}
 	rows, err := q.withBuyerNames(ctx, payouts)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrWithBuyerNames")
 		return nil, nil, err
 	}
 	pagination, err := models.NewPagination(
@@ -91,7 +88,6 @@ func (q *payoutService) FindPayouts(
 		request.UrlValues,
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewPagination")
 		return nil, nil, err
 	}
 	return rows, pagination, nil
@@ -104,20 +100,16 @@ func (q *payoutService) FindPayoutsBeforeID(
 	ctx context.Context,
 	request *models.PayoutFilter,
 ) (*models.CursorPage, error) {
-	ctxt := "PayoutService-FindPayoutsBeforeID"
 	payouts, nextBeforeID, err := q.payoutRepository.FindPayoutsBeforeID(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPayoutsBeforeID")
 		return nil, err
 	}
 	rows, err := q.withBuyerNames(ctx, payouts)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrWithBuyerNames")
 		return nil, err
 	}
 	page, err := models.NewCursorPage(request.Limit, nextBeforeID, request.PaginationURL, request.UrlValues, len(rows))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewCursorPage")
 		return nil, err
 	}
 	for i := range rows {
@@ -128,7 +120,6 @@ func (q *payoutService) FindPayoutsBeforeID(
 
 // withBuyerNames adds each payout's buyer name and mobile phone.
 func (q *payoutService) withBuyerNames(ctx context.Context, payouts []*models.Payout) ([]*models.Payout, error) {
-	ctxt := "PayoutService-withBuyerNames"
 	var userIDs []uuid.UUID
 	mapUserIDs := map[uuid.UUID]struct{}{}
 	for _, payout := range payouts {
@@ -140,7 +131,6 @@ func (q *payoutService) withBuyerNames(ctx context.Context, payouts []*models.Pa
 	if len(userIDs) > 0 {
 		buyers, _, _, err := q.userRepository.FindUsers(ctx, models.NewUserFilter().WithUserIDs(userIDs...))
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUsers")
 			return nil, err
 		}
 		mapBuyers := make(map[uuid.UUID]*models.User, len(buyers))
@@ -161,20 +151,15 @@ func (q *payoutService) FindPayout(
 	ctx context.Context,
 	request *models.PayoutFilter,
 ) (*models.Payout, error) {
-	ctxt := "PayoutService-FindPayout"
 	payout, err := q.payoutRepository.FindPayout(ctx, request)
 	if err != nil {
-		if !errors.Is(err, models.ErrPayoutNotFound) {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPayout")
-		}
 		return nil, err
 	}
 	buyer, err := q.userRepository.FindUser(ctx, models.NewUserFilter().WithUserIDs(payout.UserID))
 	if err != nil && !errors.Is(err, models.ErrUserNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
 		return nil, err
 	}
-	if buyer != nil {
+	if err == nil {
 		payout.BuyerName = buyer.Name
 		payout.BuyerMobilePhone = buyer.MobilePhone
 	}
@@ -192,7 +177,6 @@ func (q *payoutService) RequestPayout(
 	ctxt := "PayoutService-RequestPayout"
 	setting, err := q.settingRepository.FindSetting(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
 		return nil, err
 	}
 	if request.Amount < setting.MinimumPayoutAmount {
@@ -200,7 +184,6 @@ func (q *payoutService) RequestPayout(
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
 		return nil, err
 	}
 	defer func(ctx context.Context) {
@@ -228,14 +211,10 @@ func (q *payoutService) RequestPayout(
 		UpdatedAt:         models.NanoTime{Time: now},
 	})
 	if err != nil {
-		if !errors.Is(err, models.ErrPayoutPending) {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreatePayout")
-		}
 		return nil, err
 	}
 	balances, err := q.userRepository.AddUserBalances(ctx, tx, buyer.ID, 0, -request.Amount, now)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
 		return nil, err
 	}
 	if balances.Wallet == nil || *balances.Wallet < 0 {
@@ -249,12 +228,11 @@ func (q *payoutService) RequestPayout(
 		Description:        helper.Sprintf("Penarikan ke %s %s a.n. %s", request.BankName, request.BankAccountNumber, request.BankAccountHolder),
 		CreatedAt:          models.NanoTime{Time: now},
 	}); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateWallet")
 		return nil, err
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	response.BuyerName = buyer.Name
 	response.BuyerMobilePhone = buyer.MobilePhone
@@ -272,7 +250,6 @@ func (q *payoutService) ApprovePayout(
 	ctxt := "PayoutService-ApprovePayout"
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
 		return nil, err
 	}
 	defer func(ctx context.Context) {
@@ -291,14 +268,11 @@ func (q *payoutService) ApprovePayout(
 	payout.UpdatedAt = models.NanoTime{Time: now}
 	response, err := q.payoutRepository.UpdatePayout(ctx, tx, payout)
 	if err != nil {
-		if !errors.Is(err, models.ErrPayoutNotFound) {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePayout")
-		}
 		return nil, err
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	response.BuyerName, response.BuyerMobilePhone = payout.BuyerName, payout.BuyerMobilePhone
 	return response, nil
@@ -315,7 +289,6 @@ func (q *payoutService) RejectPayout(
 	ctxt := "PayoutService-RejectPayout"
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
 		return nil, err
 	}
 	defer func(ctx context.Context) {
@@ -334,13 +307,9 @@ func (q *payoutService) RejectPayout(
 	payout.UpdatedAt = models.NanoTime{Time: now}
 	response, err := q.payoutRepository.UpdatePayout(ctx, tx, payout)
 	if err != nil {
-		if !errors.Is(err, models.ErrPayoutNotFound) {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePayout")
-		}
 		return nil, err
 	}
 	if _, err = q.userRepository.AddUserBalances(ctx, tx, response.UserID, 0, response.Amount, now); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAddUserBalances")
 		return nil, err
 	}
 	if _, err = q.walletRepository.CreateWallet(ctx, tx, &models.Wallet{
@@ -351,12 +320,11 @@ func (q *payoutService) RejectPayout(
 		Description:        helper.Sprintf("Penarikan ditolak: %s", request.RejectionReason),
 		CreatedAt:          models.NanoTime{Time: now},
 	}); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateWallet")
 		return nil, err
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	response.BuyerName, response.BuyerMobilePhone = payout.BuyerName, payout.BuyerMobilePhone
 	return response, nil

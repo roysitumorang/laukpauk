@@ -1,8 +1,6 @@
 package controllers
 
 import (
-	"log/slog"
-
 	"github.com/gofiber/fiber/v3"
 	"github.com/roysitumorang/laukpauk/helper"
 	"github.com/roysitumorang/laukpauk/middlewares"
@@ -60,14 +58,14 @@ func (q *statisticController) V1SellerDashboard(c fiber.Ctx) (err error) {
 	period, err := models.ParseStatisticPeriod(c.Query("period_start"), c.Query("period_end"), c.Query("interval"))
 	if err != nil {
 		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	response, err := q.statisticService.FindDashboard(ctx, period)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDashboard")
+		helper.LogError(ctx, err, ctxt, "ErrFindDashboard")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).

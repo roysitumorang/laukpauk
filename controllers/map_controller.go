@@ -1,7 +1,6 @@
 package controllers
 
 import (
-	"log/slog"
 	"strings"
 	"unicode/utf8"
 
@@ -80,7 +79,7 @@ func (q *mapController) V1BuyerGeocode(c fiber.Ctx) error {
 	}
 	address, err := q.googleMapsClient.ReverseGeocode(ctx, latitude, longitude)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReverseGeocode")
+		helper.LogError(ctx, err, ctxt, "ErrReverseGeocode")
 		return helper.NewResponse(fiber.StatusBadGateway).
 			SetMessage(externals.ErrGoogleMaps.Error()).
 			JSON(c)
@@ -121,7 +120,7 @@ func (q *mapController) V1BuyerPlaces(c fiber.Ctx) error {
 	}
 	places, err := q.googleMapsClient.SearchPlaces(ctx, textQuery)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSearchPlaces")
+		helper.LogError(ctx, err, ctxt, "ErrSearchPlaces")
 		return helper.NewResponse(fiber.StatusBadGateway).
 			SetMessage(externals.ErrGoogleMaps.Error()).
 			JSON(c)

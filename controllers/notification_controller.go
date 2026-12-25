@@ -84,9 +84,9 @@ func (q *notificationController) V1SellerIndex(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	request, err := sanitizers.FindNotifications(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindNotifications")
+		helper.LogError(ctx, err, ctxt, "ErrFindNotifications")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	rows, pagination, err := q.notificationService.FindNotifications(
@@ -94,9 +94,9 @@ func (q *notificationController) V1SellerIndex(c fiber.Ctx) (err error) {
 		request.WithUserIDs(currentUser.ID),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindNotifications")
+		helper.LogError(ctx, err, ctxt, "ErrFindNotifications")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	pagination.Rows = make([]any, len(rows))
@@ -132,9 +132,9 @@ func (q *notificationController) V1SellerOutbox(c fiber.Ctx) (err error) {
 	ctxt := "NotificationController-V1SellerOutbox"
 	request, err := sanitizers.FindNotifications(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindNotifications")
+		helper.LogError(ctx, err, ctxt, "ErrFindNotifications")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	request.WithNotificationTypes(models.NotificationTypeOther)
@@ -148,9 +148,9 @@ func (q *notificationController) V1SellerOutbox(c fiber.Ctx) (err error) {
 	}
 	rows, pagination, err := q.notificationService.FindNotifications(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindNotifications")
+		helper.LogError(ctx, err, ctxt, "ErrFindNotifications")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if len(rows) > 0 {
@@ -160,9 +160,9 @@ func (q *notificationController) V1SellerOutbox(c fiber.Ctx) (err error) {
 		}
 		var users []*models.User
 		if users, _, err = q.userService.FindUsers(ctx, models.NewUserFilter().WithUserIDs(userIDs...)); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUsers")
+			helper.LogError(ctx, err, ctxt, "ErrFindUsers")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 		recipients := make(map[uuid.UUID]*models.NotificationRecipient, len(users))
@@ -207,9 +207,9 @@ func (q *notificationController) V1SellerCreate(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	request, statusCode, err := sanitizers.ValidateNotification(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateNotification")
+		helper.LogError(ctx, err, ctxt, "ErrValidateNotification")
 		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	user, err := q.userService.FindUser(
@@ -225,9 +225,9 @@ func (q *notificationController) V1SellerCreate(c fiber.Ctx) (err error) {
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+		helper.LogError(ctx, err, ctxt, "ErrFindUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	recipient := &models.NotificationRecipient{
@@ -254,9 +254,9 @@ func (q *notificationController) V1SellerCreate(c fiber.Ctx) (err error) {
 				WithTableIDs().
 				WithFilenames(filenames...),
 		); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPhotos")
+			helper.LogError(ctx, err, ctxt, "ErrFindPhotos")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 		if requestPhoto != "" {
@@ -288,9 +288,9 @@ func (q *notificationController) V1SellerCreate(c fiber.Ctx) (err error) {
 	request.ReadAt = nil
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -303,9 +303,9 @@ func (q *notificationController) V1SellerCreate(c fiber.Ctx) (err error) {
 	}(ctx)
 	notification, err := q.notificationService.CreateNotification(ctx, tx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateNotification")
+		helper.LogError(ctx, err, ctxt, "ErrCreateNotification")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	nowNano := models.NanoTime{Time: time.Now()}
@@ -320,16 +320,16 @@ func (q *notificationController) V1SellerCreate(c fiber.Ctx) (err error) {
 			photo.UpdatedAt = nowNano
 		}
 		if _, err = q.photoService.UpdatePhoto(ctx, tx, photo); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePhoto")
+			helper.LogError(ctx, err, ctxt, "ErrUpdatePhoto")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	notification.Recipient = recipient
@@ -367,20 +367,20 @@ func (q *notificationController) V1SellerShow(c fiber.Ctx) (err error) {
 	)
 	if errors.Is(err, models.ErrNotificationNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindNotification")
+		helper.LogError(ctx, err, ctxt, "ErrFindNotification")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	users, _, err := q.userService.FindUsers(ctx, models.NewUserFilter().WithUserIDs(notification.UserID))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUsers")
+		helper.LogError(ctx, err, ctxt, "ErrFindUsers")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	for _, user := range users {
@@ -430,13 +430,13 @@ func (q *notificationController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	)
 	if errors.Is(err, models.ErrNotificationNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindNotification")
+		helper.LogError(ctx, err, ctxt, "ErrFindNotification")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if notification.QueuedAt != nil {
@@ -446,9 +446,9 @@ func (q *notificationController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	}
 	request, statusCode, err := sanitizers.ValidateNotification(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateNotification")
+		helper.LogError(ctx, err, ctxt, "ErrValidateNotification")
 		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	user, err := q.userService.FindUser(
@@ -464,9 +464,9 @@ func (q *notificationController) V1SellerUpdate(c fiber.Ctx) (err error) {
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+		helper.LogError(ctx, err, ctxt, "ErrFindUser")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	recipient := &models.NotificationRecipient{
@@ -501,9 +501,9 @@ func (q *notificationController) V1SellerUpdate(c fiber.Ctx) (err error) {
 				WithTableIDs(notification.ID).
 				WithFilenames(filenames...),
 		); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPhotos")
+			helper.LogError(ctx, err, ctxt, "ErrFindPhotos")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 		if requestPhoto != "" {
@@ -530,9 +530,9 @@ func (q *notificationController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -545,9 +545,9 @@ func (q *notificationController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	}(ctx)
 	response, err := q.notificationService.UpdateNotification(ctx, tx, notification)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateNotification")
+		helper.LogError(ctx, err, ctxt, "ErrUpdateNotification")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if requestPhoto != currentPhoto {
@@ -563,9 +563,9 @@ func (q *notificationController) V1SellerUpdate(c fiber.Ctx) (err error) {
 				photo.UpdatedAt = nowNano
 			}
 			if _, err = q.photoService.UpdatePhoto(ctx, tx, photo); err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePhoto")
+				helper.LogError(ctx, err, ctxt, "ErrUpdatePhoto")
 				return helper.NewResponse(fiber.StatusUnprocessableEntity).
-					SetMessage(err.Error()).
+					SetMessage(helper.ErrorMessage(err)).
 					JSON(c)
 			}
 		}
@@ -573,7 +573,7 @@ func (q *notificationController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	response.Recipient = recipient
@@ -615,13 +615,13 @@ func (q *notificationController) V1SellerSend(c fiber.Ctx) (err error) {
 	)
 	if errors.Is(err, models.ErrNotificationNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindNotification")
+		helper.LogError(ctx, err, ctxt, "ErrFindNotification")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if notification.QueuedAt != nil {
@@ -632,9 +632,9 @@ func (q *notificationController) V1SellerSend(c fiber.Ctx) (err error) {
 	notification.QueuedAt = new(models.NanoTime{Time: time.Now()})
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -647,15 +647,15 @@ func (q *notificationController) V1SellerSend(c fiber.Ctx) (err error) {
 	}(ctx)
 	response, err := q.notificationService.UpdateNotification(ctx, tx, notification)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateNotification")
+		helper.LogError(ctx, err, ctxt, "ErrUpdateNotification")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	if err = q.publisher.Publish(ctx, models.TopicPayload{
@@ -663,7 +663,7 @@ func (q *notificationController) V1SellerSend(c fiber.Ctx) (err error) {
 		Event: models.TopicNotificationEventSend,
 		ID:    response.ID,
 	}); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrPublish")
+		helper.LogError(ctx, err, ctxt, "ErrPublish")
 	}
 	return helper.NewResponse(fiber.StatusOK).
 		SetMessage("notification sent successfully").
@@ -702,13 +702,13 @@ func (q *notificationController) V1SellerDelete(c fiber.Ctx) (err error) {
 	)
 	if errors.Is(err, models.ErrNotificationNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindNotification")
+		helper.LogError(ctx, err, ctxt, "ErrFindNotification")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if notification.QueuedAt != nil {
@@ -735,17 +735,17 @@ func (q *notificationController) V1SellerDelete(c fiber.Ctx) (err error) {
 				WithTableIDs(notification.ID).
 				WithFilenames(filenames...),
 		); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPhotos")
+			helper.LogError(ctx, err, ctxt, "ErrFindPhotos")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -757,9 +757,9 @@ func (q *notificationController) V1SellerDelete(c fiber.Ctx) (err error) {
 		}
 	}(ctx)
 	if err = q.notificationService.DeleteNotification(ctx, tx, notification.ID); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteNotification")
+		helper.LogError(ctx, err, ctxt, "ErrDeleteNotification")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	nowNano := models.NanoTime{Time: time.Now()}
@@ -774,16 +774,16 @@ func (q *notificationController) V1SellerDelete(c fiber.Ctx) (err error) {
 			photo.UpdatedAt = nowNano
 		}
 		if _, err = q.photoService.UpdatePhoto(ctx, tx, photo); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePhoto")
+			helper.LogError(ctx, err, ctxt, "ErrUpdatePhoto")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusNoContent).
@@ -807,7 +807,7 @@ func (q *notificationController) V1SellerRead(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	notificationID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+		helper.LogError(ctx, err, ctxt, "ErrParse")
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrNotificationNotFound.Error()).
 			JSON(c)
@@ -820,12 +820,12 @@ func (q *notificationController) V1SellerRead(c fiber.Ctx) (err error) {
 			WithReadAtBlank(new(true)),
 	)
 	if err != nil && !errors.Is(err, models.ErrNotificationNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindNotification")
+		helper.LogError(ctx, err, ctxt, "ErrFindNotification")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
-	if notification == nil {
+	if errors.Is(err, models.ErrNotificationNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrNotificationNotFound.Error()).
 			JSON(c)
@@ -833,9 +833,9 @@ func (q *notificationController) V1SellerRead(c fiber.Ctx) (err error) {
 	notification.ReadAt = new(models.NanoTime{Time: time.Now()})
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -848,15 +848,15 @@ func (q *notificationController) V1SellerRead(c fiber.Ctx) (err error) {
 	}(ctx)
 	saved, err := q.notificationService.UpdateNotification(ctx, tx, notification)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateNotification")
+		helper.LogError(ctx, err, ctxt, "ErrUpdateNotification")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
@@ -889,18 +889,18 @@ func (q *notificationController) V1BuyerIndex(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	request, err := sanitizers.FindNotifications(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindNotificationsBeforeID")
+		helper.LogError(ctx, err, ctxt, "ErrFindNotificationsBeforeID")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	request.WithUserIDs(currentUser.ID).
 		WithQueuedAtBlank(new(false))
 	page, err := q.notificationService.FindNotificationsBeforeID(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindNotificationsBeforeID")
+		helper.LogError(ctx, err, ctxt, "ErrFindNotificationsBeforeID")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
@@ -929,7 +929,7 @@ func (q *notificationController) V1BuyerShow(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	notificationID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+		helper.LogError(ctx, err, ctxt, "ErrParse")
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrNotificationNotFound.Error()).
 			JSON(c)
@@ -942,12 +942,12 @@ func (q *notificationController) V1BuyerShow(c fiber.Ctx) (err error) {
 			WithQueuedAtBlank(new(false)),
 	)
 	if err != nil && !errors.Is(err, models.ErrNotificationNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindNotification")
+		helper.LogError(ctx, err, ctxt, "ErrFindNotification")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
-	if notification == nil {
+	if errors.Is(err, models.ErrNotificationNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrNotificationNotFound.Error()).
 			JSON(c)
@@ -956,9 +956,9 @@ func (q *notificationController) V1BuyerShow(c fiber.Ctx) (err error) {
 		notification.ReadAt = new(models.NanoTime{Time: time.Now()})
 		tx, err := repositories.BeginTx(ctx)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+			helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 		defer func(ctx context.Context) {
@@ -967,15 +967,15 @@ func (q *notificationController) V1BuyerShow(c fiber.Ctx) (err error) {
 			}
 		}(ctx)
 		if notification, err = q.notificationService.UpdateNotification(ctx, tx, notification); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateNotification")
+			helper.LogError(ctx, err, ctxt, "ErrUpdateNotification")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 		if err = tx.Commit(ctx); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.UnexpectedErrorMessage).
 				JSON(c)
 		}
 		q.publishBadge(ctx, currentUser.ID)
@@ -1004,9 +1004,9 @@ func (q *notificationController) V1ReadAll(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -1016,15 +1016,15 @@ func (q *notificationController) V1ReadAll(c fiber.Ctx) (err error) {
 	}(ctx)
 	n, err := q.notificationService.MarkNotificationsRead(ctx, tx, currentUser.ID)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrMarkNotificationsRead")
+		helper.LogError(ctx, err, ctxt, "ErrMarkNotificationsRead")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	if n > 0 {
@@ -1045,6 +1045,6 @@ func (q *notificationController) publishBadge(ctx context.Context, userID uuid.U
 		Event: models.TopicNotificationEventBadge,
 		ID:    userID,
 	}); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrPublish")
+		helper.LogError(ctx, err, ctxt, "ErrPublish")
 	}
 }

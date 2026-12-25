@@ -2,7 +2,6 @@ package sanitizers
 
 import (
 	"context"
-	"log/slog"
 	"net/url"
 	"strconv"
 	"strings"
@@ -14,11 +13,9 @@ import (
 )
 
 func FindVouchers(ctx context.Context, c fiber.Ctx) (*models.VoucherFilter, error) {
-	ctxt := "VoucherSanitizer-FindVouchers"
 	response := models.NewVoucherFilter()
 	originalURL, err := url.ParseRequestURI(c.OriginalURL())
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParseRequestURI")
 		return nil, err
 	}
 	urlValues := originalURL.Query()
@@ -61,7 +58,6 @@ func FindVouchers(ctx context.Context, c fiber.Ctx) (*models.VoucherFilter, erro
 	}
 	limit, err := models.ParseLimit(c.Query("limit"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParseLimit")
 		return nil, err
 	}
 	urlValues.Set("limit", strconv.FormatInt(limit, 10))
@@ -74,14 +70,11 @@ func FindVouchers(ctx context.Context, c fiber.Ctx) (*models.VoucherFilter, erro
 }
 
 func ValidateVoucher(ctx context.Context, c fiber.Ctx) (*models.Voucher, int, error) {
-	ctxt := "VoucherSanitizer-ValidateVoucher"
 	var response models.Voucher
 	if err := c.Bind().JSON(&response); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrJSON")
 		return nil, fiber.StatusBadRequest, err
 	}
 	if err := (&response).Validate(); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
 		return nil, fiber.StatusBadRequest, err
 	}
 	return &response, fiber.StatusOK, nil

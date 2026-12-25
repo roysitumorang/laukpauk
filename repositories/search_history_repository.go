@@ -83,7 +83,7 @@ func (q *searchHistoryRepository) RecordSearch(
 		searchedAt,
 	); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return err
+		return helper.Unexpected(err)
 	}
 	return nil
 }
@@ -110,26 +110,12 @@ func (q *searchHistoryRepository) FindSearchHistories(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var response []*models.SearchHistory
-	for rows.Next() {
-		var searchHistory models.SearchHistory
-		if err = rows.Scan(
-			&searchHistory.ID,
-			&searchHistory.Keyword,
-			&searchHistory.Searches,
-			&searchHistory.LastSearchedAt,
-		); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
-		}
-		response = append(response, &searchHistory)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, err
+	response, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.SearchHistory])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -143,7 +129,7 @@ func (q *searchHistoryRepository) DeleteSearchHistory(
 	tag, err := q.dbWrite.Exec(ctx, "DELETE FROM search_histories WHERE id = $1 AND user_id = $2", searchHistoryID, userID)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return err
+		return helper.Unexpected(err)
 	}
 	if tag.RowsAffected() == 0 {
 		return models.ErrSearchHistoryNotFound
@@ -169,7 +155,7 @@ func (q *searchHistoryRepository) DeleteUserSearchHistories(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return 0, err
+		return 0, helper.Unexpected(err)
 	}
 	return rowsAffected, nil
 }
@@ -182,7 +168,7 @@ func (q *searchHistoryRepository) DeleteSearchHistoriesBefore(
 	tag, err := q.dbWrite.Exec(ctx, "DELETE FROM search_histories WHERE last_searched_at < $1", lastSearchedAt)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return 0, err
+		return 0, helper.Unexpected(err)
 	}
 	return tag.RowsAffected(), nil
 }

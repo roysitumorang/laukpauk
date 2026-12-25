@@ -3,7 +3,6 @@ package sanitizers
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"net/url"
 	"strconv"
 	"strings"
@@ -16,11 +15,9 @@ import (
 )
 
 func FindNotifications(ctx context.Context, c fiber.Ctx) (*models.NotificationFilter, error) {
-	ctxt := "NotificationSanitizer-FindNotifications"
 	response := models.NewNotificationFilter()
 	originalURL, err := url.ParseRequestURI(c.OriginalURL())
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParseRequestURI")
 		return response, err
 	}
 	urlValues := originalURL.Query()
@@ -31,7 +28,6 @@ func FindNotifications(ctx context.Context, c fiber.Ctx) (*models.NotificationFi
 		for _, value := range notificationTypes {
 			notificationType := models.NotificationType(strings.TrimSpace(value))
 			if _, ok := models.MapNotificationTypes[notificationType]; !ok {
-				helper.Log(ctx, slog.LevelError, "notification_type: not found", ctxt, "ErrNotificationType")
 				return response, errors.New("notification_type: not found")
 			}
 			filter = append(filter, notificationType)
@@ -75,7 +71,6 @@ func FindNotifications(ctx context.Context, c fiber.Ctx) (*models.NotificationFi
 	if beforeID := strings.TrimSpace(c.Query("before_id")); beforeID != "" {
 		id, err := uuid.Parse(beforeID)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
 			return nil, errors.New("before_id: is invalid")
 		}
 		urlValues.Set("before_id", id.String())
@@ -83,7 +78,6 @@ func FindNotifications(ctx context.Context, c fiber.Ctx) (*models.NotificationFi
 	}
 	limit, err := models.ParseLimit(c.Query("limit"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParseLimit")
 		return nil, err
 	}
 	urlValues.Set("limit", strconv.FormatInt(limit, 10))
@@ -99,14 +93,11 @@ func ValidateNotification(
 	ctx context.Context,
 	c fiber.Ctx,
 ) (*models.Notification, int, error) {
-	ctxt := "NotificationSanitizer-ValidateNotification"
 	var response models.Notification
 	if err := c.Bind().JSON(&response); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrJSON")
 		return nil, fiber.StatusBadRequest, err
 	}
 	if err := (&response).Validate(); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
 		return nil, fiber.StatusBadRequest, err
 	}
 	return &response, fiber.StatusOK, nil

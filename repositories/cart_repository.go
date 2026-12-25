@@ -62,11 +62,15 @@ func (q *cartRepository) FindCarts(
 	sb.Reset()
 	_, _ = fmt.Fprintf(sb, "SELECT COUNT(1) FROM carts %s", condition)
 	query := sb.String()
-	var total int64
-	err := q.dbRead.QueryRow(ctx, query, params...).Scan(&total)
+	rows, err := q.dbRead.Query(ctx, query, params...)
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, 0, 0, err
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, 0, 0, helper.Unexpected(err)
+	}
+	total, err := pgx.CollectOneRow(rows, pgx.RowTo[int64])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	if total == 0 {
 		return nil, 0, 0, nil
@@ -97,17 +101,17 @@ func (q *cartRepository) FindCarts(
 		totalDecimal, err := decimal.New(total, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		perPageDecimal, err := decimal.New(request.Limit, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pagesDecimal, err := totalDecimal.Quo(perPageDecimal)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuo")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pages, _, _ = pagesDecimal.Ceil(0).Int64(0)
 		offset = request.Page * request.Limit
@@ -129,19 +133,27 @@ func (q *cartRepository) FindCarts(
 		query,
 		orderBy,
 	)
-	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
-	if errors.Is(err, pgx.ErrNoRows) {
-		err = nil
-	}
+	rows, err = q.dbRead.Query(ctx, sb.String(), params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var (
-		response []*models.Cart
-		cartIDs  []uuid.UUID
-	)
+	response, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.Cart])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
+		return nil, 0, 0, helper.Unexpected(err)
+	}
+	if len(response) == 0 {
+		return response, total, pages, nil
+	}
+	cartIDs := make([]uuid.UUID, len(response))
+	mapCarts := make(map[uuid.UUID]*models.Cart, len(response))
+	for i, cart := range response {
+		offset++
+		cart.RowNo = offset
+		cartIDs[i] = cart.ID
+		mapCarts[cart.ID] = cart
+	}
 	sb.Reset()
 	_, _ = sb.WriteString(
 		`SELECT
@@ -171,80 +183,20 @@ func (q *cartRepository) FindCarts(
 		WHERE cart_id = ANY($1)
 		ORDER BY id`,
 	)
-	mapCartIDs := map[uuid.UUID]int{}
-	for rows.Next() {
-		var cart models.Cart
-		if err = rows.Scan(
-			&cart.ID,
-			&cart.UserID,
-			&cart.DeletedUserID,
-			&cart.GiftID,
-			&cart.CreatedAt,
-			&cart.UpdatedAt,
-		); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, 0, err
-		}
-		offset++
-		cart.RowNo = offset
-		response = append(response, &cart)
-		mapCartIDs[cart.ID] = len(response) - 1
-		cartIDs = append(cartIDs, cart.ID)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, 0, 0, err
-	}
-	if len(cartIDs) == 0 {
-		return response, total, pages, nil
-	}
 	rows, err = q.dbRead.Query(ctx, sb.String(), cartIDs)
-	if errors.Is(err, pgx.ErrNoRows) {
-		err = nil
-	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var cartItem models.CartItem
-		if err = rows.Scan(
-			&cartItem.ID,
-			&cartItem.CartID,
-			&cartItem.ProductVariantID,
-			&cartItem.ProductCategoryID,
-			&cartItem.ProductCategoryName,
-			&cartItem.ProductID,
-			&cartItem.ProductName,
-			&cartItem.ProductPhoto,
-			&cartItem.ProductReadyStock,
-			&cartItem.StockUnit,
-			&cartItem.CostPrice,
-			&cartItem.SellingPrice,
-			&cartItem.DiscountType,
-			&cartItem.DiscountRate,
-			&cartItem.DiscountMinimumQuantity,
-			&cartItem.DiscountAmount,
-			&cartItem.SalePrice,
-			&cartItem.Description,
-			&cartItem.Quantity,
-			&cartItem.Note,
-			&cartItem.CreatedAt,
-			&cartItem.UpdatedAt,
-		); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, 0, err
-		}
-		i := mapCartIDs[cartItem.CartID]
-		cart := response[i]
+	cartItems, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.CartItem])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
+		return nil, 0, 0, helper.Unexpected(err)
+	}
+	for _, cartItem := range cartItems {
+		cart := mapCarts[cartItem.CartID]
 		cart.Quantity += cartItem.Quantity
-		cart.Items = append(cart.Items, &cartItem)
-		response[i] = cart
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, 0, 0, err
+		cart.Items = append(cart.Items, cartItem)
 	}
 	return response, total, pages, nil
 }
@@ -275,22 +227,20 @@ func (q *cartRepository) FindCart(
 		condition,
 	)
 	var response models.Cart
-	err := q.dbRead.QueryRow(ctx, sb.String(), params...).Scan(
-		&response.ID,
-		&response.UserID,
-		&response.DeletedUserID,
-		&response.GiftID,
-		&response.CreatedAt,
-		&response.UpdatedAt,
-	)
+	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Cart])
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrCartNotFound
+		return &response, models.ErrCartNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+		return &response, helper.Unexpected(err)
 	}
-	rows, err := q.dbRead.Query(
+	rows, err = q.dbRead.Query(
 		ctx,
 		`SELECT
 			id
@@ -320,49 +270,18 @@ func (q *cartRepository) FindCart(
 		ORDER BY id`,
 		response.ID,
 	)
-	if errors.Is(err, pgx.ErrNoRows) {
-		err = nil
-	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return &response, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var cartItem models.CartItem
-		if err = rows.Scan(
-			&cartItem.ID,
-			&cartItem.CartID,
-			&cartItem.ProductVariantID,
-			&cartItem.ProductCategoryID,
-			&cartItem.ProductCategoryName,
-			&cartItem.ProductID,
-			&cartItem.ProductName,
-			&cartItem.ProductPhoto,
-			&cartItem.ProductReadyStock,
-			&cartItem.StockUnit,
-			&cartItem.CostPrice,
-			&cartItem.SellingPrice,
-			&cartItem.DiscountType,
-			&cartItem.DiscountRate,
-			&cartItem.DiscountMinimumQuantity,
-			&cartItem.DiscountAmount,
-			&cartItem.SalePrice,
-			&cartItem.Description,
-			&cartItem.Quantity,
-			&cartItem.Note,
-			&cartItem.CreatedAt,
-			&cartItem.UpdatedAt,
-		); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
-		}
-		response.Items = append(response.Items, &cartItem)
+	cartItems, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.CartItem])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
+		return &response, helper.Unexpected(err)
+	}
+	for _, cartItem := range cartItems {
+		response.Items = append(response.Items, cartItem)
 		response.Quantity += cartItem.Quantity
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, err
 	}
 	return &response, nil
 }
@@ -382,7 +301,7 @@ func (q *cartRepository) SaveCart(
 	} else if request.DeletedUserID != nil {
 		buyerID = *request.DeletedUserID
 	}
-	err := tx.QueryRow(
+	rows, err := tx.Query(
 		ctx,
 		`SELECT
 			id
@@ -396,24 +315,21 @@ func (q *cartRepository) SaveCart(
 		FOR UPDATE`,
 		request.ID,
 		buyerID,
-	).Scan(
-		&response.ID,
-		&response.UserID,
-		&response.DeletedUserID,
-		&response.GiftID,
-		&response.CreatedAt,
-		&response.UpdatedAt,
 	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Cart])
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = nil
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+		return &response, helper.Unexpected(err)
 	}
-	var row pgx.Row
 	if response.ID.Compare(uuid.Nil()) == 0 {
-		row = tx.QueryRow(
+		rows, err = tx.Query(
 			ctx,
 			`INSERT INTO carts (
 				user_id
@@ -436,7 +352,7 @@ func (q *cartRepository) SaveCart(
 			request.UpdatedAt,
 		)
 	} else {
-		row = tx.QueryRow(
+		rows, err = tx.Query(
 			ctx,
 			`UPDATE carts SET
 				user_id = $1
@@ -457,16 +373,14 @@ func (q *cartRepository) SaveCart(
 			request.ID,
 		)
 	}
-	if err = row.Scan(
-		&response.ID,
-		&response.UserID,
-		&response.DeletedUserID,
-		&response.GiftID,
-		&response.CreatedAt,
-		&response.UpdatedAt,
-	); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Cart])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+		return &response, helper.Unexpected(err)
 	}
 	// not nil: a nil slice is sent as NULL, and NOT (id = ANY(NULL)) would keep every row
 	cartItemIDs := []uuid.UUID{}
@@ -550,7 +464,7 @@ func (q *cartRepository) SaveCart(
 			continue
 		}
 		var newCartItem models.CartItem
-		if err = tx.QueryRow(
+		rows, err = tx.Query(
 			ctx,
 			sb.String(),
 			response.ID,
@@ -574,32 +488,15 @@ func (q *cartRepository) SaveCart(
 			oldCartItem.Note,
 			oldCartItem.CreatedAt,
 			oldCartItem.UpdatedAt,
-		).Scan(
-			&newCartItem.ID,
-			&newCartItem.CartID,
-			&newCartItem.ProductVariantID,
-			&newCartItem.ProductCategoryID,
-			&newCartItem.ProductCategoryName,
-			&newCartItem.ProductID,
-			&newCartItem.ProductName,
-			&newCartItem.ProductPhoto,
-			&newCartItem.ProductReadyStock,
-			&newCartItem.StockUnit,
-			&newCartItem.CostPrice,
-			&newCartItem.SellingPrice,
-			&newCartItem.DiscountType,
-			&newCartItem.DiscountRate,
-			&newCartItem.DiscountMinimumQuantity,
-			&newCartItem.DiscountAmount,
-			&newCartItem.SalePrice,
-			&newCartItem.Description,
-			&newCartItem.Quantity,
-			&newCartItem.Note,
-			&newCartItem.CreatedAt,
-			&newCartItem.UpdatedAt,
-		); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
+		)
+		if err != nil {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+			return &response, helper.Unexpected(err)
+		}
+		newCartItem, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.CartItem])
+		if err != nil {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+			return &response, helper.Unexpected(err)
 		}
 		response.Items = append(response.Items, &newCartItem)
 		response.Quantity += newCartItem.Quantity
@@ -612,7 +509,7 @@ func (q *cartRepository) SaveCart(
 		cartItemIDs,
 	); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return nil, err
+		return &response, helper.Unexpected(err)
 	}
 	return &response, nil
 }

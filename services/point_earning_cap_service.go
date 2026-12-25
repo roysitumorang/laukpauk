@@ -2,11 +2,8 @@ package services
 
 import (
 	"context"
-	"errors"
-	"log/slog"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/roysitumorang/laukpauk/helper"
 	"github.com/roysitumorang/laukpauk/models"
 	"github.com/roysitumorang/laukpauk/repositories"
 )
@@ -53,10 +50,8 @@ func (q *pointEarningCapService) FindPointEarningCaps(
 	ctx context.Context,
 	request *models.PointEarningCapFilter,
 ) ([]*models.PointEarningCap, *models.Pagination, error) {
-	ctxt := "PointEarningCapService-FindPointEarningCaps"
 	pointEarningCaps, total, pages, err := q.pointEarningCapRepository.FindPointEarningCaps(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPointEarningCaps")
 		return nil, nil, err
 	}
 	n := len(pointEarningCaps)
@@ -73,7 +68,6 @@ func (q *pointEarningCapService) FindPointEarningCaps(
 		request.UrlValues,
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewPagination")
 		return nil, nil, err
 	}
 	return rows, pagination, nil
@@ -83,12 +77,7 @@ func (q *pointEarningCapService) FindPointEarningCap(
 	ctx context.Context,
 	request *models.PointEarningCapFilter,
 ) (*models.PointEarningCap, error) {
-	ctxt := "PointEarningCapService-FindPointEarningCap"
-	response, err := q.pointEarningCapRepository.FindPointEarningCap(ctx, request)
-	if err != nil && !errors.Is(err, models.ErrPointEarningCapNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPointEarningCap")
-	}
-	return response, err
+	return q.pointEarningCapRepository.FindPointEarningCap(ctx, request)
 }
 
 func (q *pointEarningCapService) CreatePointEarningCap(
@@ -96,12 +85,7 @@ func (q *pointEarningCapService) CreatePointEarningCap(
 	tx pgx.Tx,
 	request *models.PointEarningCap,
 ) (*models.PointEarningCap, error) {
-	ctxt := "PointEarningCapService-CreatePointEarningCap"
-	response, err := q.pointEarningCapRepository.CreatePointEarningCap(ctx, tx, request)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreatePointEarningCap")
-	}
-	return response, nil
+	return q.pointEarningCapRepository.CreatePointEarningCap(ctx, tx, request)
 }
 
 func (q *pointEarningCapService) UpdatePointEarningCap(
@@ -109,12 +93,7 @@ func (q *pointEarningCapService) UpdatePointEarningCap(
 	tx pgx.Tx,
 	request *models.PointEarningCap,
 ) (*models.PointEarningCap, error) {
-	ctxt := "PointEarningCapService-UpdatePointEarningCap"
-	response, err := q.pointEarningCapRepository.UpdatePointEarningCap(ctx, tx, request)
-	if err != nil && !errors.Is(err, models.ErrPointEarningCapNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePointEarningCap")
-	}
-	return response, nil
+	return q.pointEarningCapRepository.UpdatePointEarningCap(ctx, tx, request)
 }
 
 func (q *pointEarningCapService) SavePointEarningCap(
@@ -122,13 +101,10 @@ func (q *pointEarningCapService) SavePointEarningCap(
 	tx pgx.Tx,
 	request *models.PointEarningCap,
 ) (response *models.PointEarningCap, err error) {
-	ctxt := "PointEarningCapService-SavePointEarningCap"
 	if request.New() {
-		if response, err = q.pointEarningCapRepository.CreatePointEarningCap(ctx, tx, request); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreatePointEarningCap")
-		}
-	} else if response, err = q.pointEarningCapRepository.UpdatePointEarningCap(ctx, tx, request); err != nil && !errors.Is(err, models.ErrPointEarningCapNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePointEarningCap")
+		response, err = q.pointEarningCapRepository.CreatePointEarningCap(ctx, tx, request)
+	} else {
+		response, err = q.pointEarningCapRepository.UpdatePointEarningCap(ctx, tx, request)
 	}
 	return response, err
 }

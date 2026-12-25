@@ -62,7 +62,7 @@ var MapRewardPointSortings = map[string]struct{}{
 }
 
 type Point struct {
-	RowNo int64 `json:"-"`
+	RowNo int64 `db:"-" json:"-"`
 	// id (uuid v7: sorts by creation time)
 	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
 	// 0 active, 1 deleted (soft deletion: deleted rows leave every list)
@@ -72,19 +72,19 @@ type Point struct {
 	// the buyer
 	UserID uuid.UUID `json:"user_id" example:"01a28ee8-8cd6-72bc-8d03-c41e10f77564"`
 	// the buyer's name, for sellers
-	BuyerName string `json:"buyer_name" example:"Rina Wulandari"`
+	BuyerName string `db:"-" json:"buyer_name" example:"Rina Wulandari"`
 	// the buyer's username, for sellers
-	BuyerUsername string `json:"buyer_username" example:"rina"`
+	BuyerUsername string `db:"-" json:"buyer_username" example:"rina"`
 	// the buyer's phone, for sellers
-	BuyerMobilePhone string `json:"buyer_mobile_phone" example:"+6281234567890"`
+	BuyerMobilePhone string `db:"-" json:"buyer_mobile_phone" example:"+6281234567890"`
 	// the buyer's referral code
-	BuyerReferralCode string `json:"buyer_referral_code" example:"R0000001"`
+	BuyerReferralCode string `db:"-" json:"buyer_referral_code" example:"R0000001"`
 	// points; negative when spent
 	Amount int64 `json:"amount" example:"25"`
 	// the order
 	TransactionID *uuid.UUID `json:"transaction_id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
 	// the order's reference number
-	TransactionReferenceNumber *string `json:"transaction_reference_number" example:"LP20261219001ABCD"`
+	TransactionReferenceNumber *string `db:"-" json:"transaction_reference_number" example:"LP20261219001ABCD"`
 	Description                string  `json:"description" example:"Poin belanja LP20261219001ABCD"`
 	// the seller who created it
 	CreatedBy *uuid.UUID `json:"created_by" example:"01a28efa-e842-722b-b2f9-ddc3edab080d"`

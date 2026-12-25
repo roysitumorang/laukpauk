@@ -2,12 +2,9 @@ package services
 
 import (
 	"context"
-	"errors"
-	"log/slog"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/roysitumorang/laukpauk/helper"
 	"github.com/roysitumorang/laukpauk/models"
 	"github.com/roysitumorang/laukpauk/repositories"
 )
@@ -78,15 +75,12 @@ func (q *contentService) FindContents(
 	ctx context.Context,
 	request *models.ContentFilter,
 ) ([]*models.Content, *models.Pagination, error) {
-	ctxt := "ContentService-FindContents"
 	contents, total, pages, err := q.contentRepository.FindContents(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindContents")
 		return nil, nil, err
 	}
 	pagination, err := models.NewPagination(total, pages, request.Limit, request.Page, request.PaginationURL, request.UrlValues)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewPagination")
 		return nil, nil, err
 	}
 	return contents, pagination, nil
@@ -96,12 +90,7 @@ func (q *contentService) FindContent(
 	ctx context.Context,
 	request *models.ContentFilter,
 ) (*models.Content, error) {
-	ctxt := "ContentService-FindContent"
-	response, err := q.contentRepository.FindContent(ctx, request)
-	if err != nil && !errors.Is(err, models.ErrContentNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindContent")
-	}
-	return response, err
+	return q.contentRepository.FindContent(ctx, request)
 }
 
 func (q *contentService) CreateContent(
@@ -109,12 +98,7 @@ func (q *contentService) CreateContent(
 	tx pgx.Tx,
 	request *models.Content,
 ) (*models.Content, error) {
-	ctxt := "ContentService-CreateContent"
-	response, err := q.contentRepository.CreateContent(ctx, tx, request)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateContent")
-	}
-	return response, err
+	return q.contentRepository.CreateContent(ctx, tx, request)
 }
 
 func (q *contentService) UpdateContent(
@@ -122,24 +106,14 @@ func (q *contentService) UpdateContent(
 	tx pgx.Tx,
 	request *models.Content,
 ) (*models.Content, error) {
-	ctxt := "ContentService-UpdateContent"
-	response, err := q.contentRepository.UpdateContent(ctx, tx, request)
-	if err != nil && !errors.Is(err, models.ErrContentNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateContent")
-	}
-	return response, err
+	return q.contentRepository.UpdateContent(ctx, tx, request)
 }
 
 func (q *contentService) FindContentItem(
 	ctx context.Context,
 	request *models.ContentItemFilter,
 ) (*models.ContentItem, error) {
-	ctxt := "ContentService-FindContentItem"
-	response, err := q.contentItemRepository.FindContentItem(ctx, request)
-	if err != nil && !errors.Is(err, models.ErrContentItemNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindContentItem")
-	}
-	return response, err
+	return q.contentItemRepository.FindContentItem(ctx, request)
 }
 
 func (q *contentService) CreateContentItem(
@@ -147,12 +121,7 @@ func (q *contentService) CreateContentItem(
 	tx pgx.Tx,
 	request *models.ContentItem,
 ) (*models.ContentItem, error) {
-	ctxt := "ContentService-CreateContentItem"
-	response, err := q.contentItemRepository.CreateContentItem(ctx, tx, request)
-	if err != nil && !errors.Is(err, models.ErrContentItemDuplicatedProduct) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateContentItem")
-	}
-	return response, err
+	return q.contentItemRepository.CreateContentItem(ctx, tx, request)
 }
 
 func (q *contentService) UpdateContentItem(
@@ -160,12 +129,7 @@ func (q *contentService) UpdateContentItem(
 	tx pgx.Tx,
 	request *models.ContentItem,
 ) (*models.ContentItem, error) {
-	ctxt := "ContentService-UpdateContentItem"
-	response, err := q.contentItemRepository.UpdateContentItem(ctx, tx, request)
-	if err != nil && !errors.Is(err, models.ErrContentItemDuplicatedProduct) && !errors.Is(err, models.ErrContentItemNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateContentItem")
-	}
-	return response, err
+	return q.contentItemRepository.UpdateContentItem(ctx, tx, request)
 }
 
 func (q *contentService) WithItems(
@@ -174,7 +138,6 @@ func (q *contentService) WithItems(
 	limit int,
 	contents ...*models.Content,
 ) error {
-	ctxt := "ContentService-WithItems"
 	if len(contents) == 0 {
 		return nil
 	}
@@ -192,7 +155,6 @@ func (q *contentService) WithItems(
 			WithRecordStatuses(models.RecordStatusActive),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindContentItems")
 		return err
 	}
 	// the products of the products sections, in one query
@@ -212,7 +174,6 @@ func (q *contentService) WithItems(
 		}
 		products, _, _, err := q.productRepository.FindProducts(ctx, filter)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProducts")
 			return err
 		}
 		for _, product := range products {

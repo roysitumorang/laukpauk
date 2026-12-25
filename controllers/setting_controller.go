@@ -81,9 +81,9 @@ func (q *settingController) V1Show(c fiber.Ctx) (err error) {
 	ctxt := "SettingController-V1Show"
 	response, err := q.settingService.FindSetting(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
+		helper.LogError(ctx, err, ctxt, "ErrFindSetting")
 		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
@@ -108,21 +108,21 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	request, statusCode, err := sanitizers.ValidateSetting(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateSetting")
+		helper.LogError(ctx, err, ctxt, "ErrValidateSetting")
 		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	setting, err := q.settingService.FindSetting(ctx)
 	if errors.Is(err, models.ErrSettingNotFound) {
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
+		helper.LogError(ctx, err, ctxt, "ErrFindSetting")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	now := time.Now()
@@ -169,9 +169,9 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 				WithTableIDs(setting.ID).
 				WithFilenames(oldfilenames...),
 		); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPhotos")
+			helper.LogError(ctx, err, ctxt, "ErrFindPhotos")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 	}
@@ -186,9 +186,9 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 				WithTableIDs(setting.ID).
 				WithFilenames(newFilenames...),
 		); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPhotos")
+			helper.LogError(ctx, err, ctxt, "ErrFindPhotos")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 		for _, newPhoto := range newPhotos {
@@ -246,9 +246,9 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	defer func(ctx context.Context) {
@@ -261,9 +261,9 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 	}(ctx)
 	response, err := q.settingService.UpdateSetting(ctx, tx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateSetting")
+		helper.LogError(ctx, err, ctxt, "ErrUpdateSetting")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	for _, photo := range oldPhotos {
@@ -271,9 +271,9 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 		photo.DeletedBy = &currentUser.ID
 		photo.DeletedAt = &nowNano
 		if _, err = q.photoService.UpdatePhoto(ctx, tx, photo); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePhoto")
+			helper.LogError(ctx, err, ctxt, "ErrUpdatePhoto")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 	}
@@ -282,9 +282,9 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 		photo.UpdatedBy = currentUser.ID
 		photo.UpdatedAt = nowNano
 		if _, err = q.photoService.UpdatePhoto(ctx, tx, photo); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePhoto")
+			helper.LogError(ctx, err, ctxt, "ErrUpdatePhoto")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 	}
@@ -296,9 +296,9 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 			setting.SellerDefaultPhoto,
 			response.SellerDefaultPhoto,
 		); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplacePhoto")
+			helper.LogError(ctx, err, ctxt, "ErrReplacePhoto")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 	}
@@ -310,9 +310,9 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 			setting.BuyerDefaultPhoto,
 			response.BuyerDefaultPhoto,
 		); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplacePhoto")
+			helper.LogError(ctx, err, ctxt, "ErrReplacePhoto")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 	}
@@ -323,9 +323,9 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 			setting.BannerDefaultPhoto,
 			response.BannerDefaultPhoto,
 		); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplacePhoto")
+			helper.LogError(ctx, err, ctxt, "ErrReplacePhoto")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 	}
@@ -336,9 +336,9 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 			setting.ProductCategoryDefaultPhoto,
 			response.ProductCategoryDefaultPhoto,
 		); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplacePhoto")
+			helper.LogError(ctx, err, ctxt, "ErrReplacePhoto")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 	}
@@ -349,9 +349,9 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 			setting.ProductDefaultPhoto,
 			response.ProductDefaultPhoto,
 		); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplacePhoto")
+			helper.LogError(ctx, err, ctxt, "ErrReplacePhoto")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 		if err = q.productVariantService.ReplaceProductPhoto(
@@ -360,9 +360,9 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 			setting.ProductDefaultPhoto,
 			response.ProductDefaultPhoto,
 		); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplaceProductPhoto")
+			helper.LogError(ctx, err, ctxt, "ErrReplaceProductPhoto")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 		if err = q.recipeItemService.ReplaceProductPhoto(
@@ -371,9 +371,9 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 			setting.ProductDefaultPhoto,
 			response.ProductDefaultPhoto,
 		); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplaceProductPhoto")
+			helper.LogError(ctx, err, ctxt, "ErrReplaceProductPhoto")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 	}
@@ -384,9 +384,9 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 			setting.VoucherDefaultPhoto,
 			response.VoucherDefaultPhoto,
 		); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplacePhoto")
+			helper.LogError(ctx, err, ctxt, "ErrReplacePhoto")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 	}
@@ -397,16 +397,16 @@ func (q *settingController) V1Update(c fiber.Ctx) (err error) {
 			setting.RecipeDefaultPhoto,
 			response.RecipeDefaultPhoto,
 		); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplacePhoto")
+			helper.LogError(ctx, err, ctxt, "ErrReplacePhoto")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(err.Error()).
+				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).

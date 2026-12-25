@@ -47,6 +47,11 @@ type RecipeItemRepository interface {
 		oldProductPhoto,
 		newProductPhoto string,
 	) error
+	SyncProduct(
+		ctx context.Context,
+		tx pgx.Tx,
+		product *models.Product,
+	) error
 }
 
 type recipeItemRepository struct {
@@ -79,11 +84,15 @@ func (q *recipeItemRepository) FindRecipeItems(
 	sb.Reset()
 	_, _ = fmt.Fprintf(sb, "SELECT COUNT(1) FROM recipe_items %s", condition)
 	query := sb.String()
-	var total int64
-	err := q.dbRead.QueryRow(ctx, query, params...).Scan(&total)
+	rows, err := q.dbRead.Query(ctx, query, params...)
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, 0, 0, err
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, 0, 0, helper.Unexpected(err)
+	}
+	total, err := pgx.CollectOneRow(rows, pgx.RowTo[int64])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	if total == 0 {
 		return nil, 0, 0, nil
@@ -114,17 +123,17 @@ func (q *recipeItemRepository) FindRecipeItems(
 		totalDecimal, err := decimal.New(total, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		perPageDecimal, err := decimal.New(request.Limit, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pagesDecimal, err := totalDecimal.Quo(perPageDecimal)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuo")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pages, _, _ = pagesDecimal.Ceil(0).Int64(0)
 		offset = request.Page * request.Limit
@@ -158,48 +167,19 @@ func (q *recipeItemRepository) FindRecipeItems(
 		query,
 		orderBy,
 	)
-	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
-	if errors.Is(err, pgx.ErrNoRows) {
-		err = nil
-	}
+	rows, err = q.dbRead.Query(ctx, sb.String(), params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var response []*models.RecipeItem
-	for rows.Next() {
-		var recipeItem models.RecipeItem
-		if err = rows.Scan(
-			&recipeItem.ID,
-			&recipeItem.RecordStatus,
-			&recipeItem.RecipeID,
-			&recipeItem.ProductID,
-			&recipeItem.ProductName,
-			&recipeItem.ProductPhoto,
-			&recipeItem.ProductReadyStock,
-			&recipeItem.ProductVariantID,
-			&recipeItem.ProductVariantStockUnit,
-			&recipeItem.Quantity,
-			&recipeItem.Note,
-			&recipeItem.CreatedBy,
-			&recipeItem.CreatedAt,
-			&recipeItem.UpdatedBy,
-			&recipeItem.UpdatedAt,
-			&recipeItem.DeletedBy,
-			&recipeItem.DeletedAt,
-			&recipeItem.DeletionReason,
-		); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, 0, err
-		}
+	response, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.RecipeItem])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
+		return nil, 0, 0, helper.Unexpected(err)
+	}
+	for _, recipeItem := range response {
 		offset++
 		recipeItem.RowNo = offset
-		response = append(response, &recipeItem)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, 0, 0, err
 	}
 	return response, total, pages, nil
 }
@@ -242,32 +222,18 @@ func (q *recipeItemRepository) FindRecipeItem(
 		condition,
 	)
 	var response models.RecipeItem
-	err := q.dbRead.QueryRow(ctx, sb.String(), params...).Scan(
-		&response.ID,
-		&response.RecordStatus,
-		&response.RecipeID,
-		&response.ProductID,
-		&response.ProductName,
-		&response.ProductPhoto,
-		&response.ProductReadyStock,
-		&response.ProductVariantID,
-		&response.ProductVariantStockUnit,
-		&response.Quantity,
-		&response.Note,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
-		&response.DeletedBy,
-		&response.DeletedAt,
-		&response.DeletionReason,
-	)
+	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.RecipeItem])
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrRecipeItemNotFound
+		return &response, models.ErrRecipeItemNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+		return &response, helper.Unexpected(err)
 	}
 	return &response, nil
 }
@@ -279,7 +245,7 @@ func (q *recipeItemRepository) CreateRecipeItem(
 ) (*models.RecipeItem, error) {
 	ctxt := "RecipeItemRepository-CreateRecipeItem"
 	var response models.RecipeItem
-	if err := tx.QueryRow(
+	rows, err := tx.Query(
 		ctx,
 		`INSERT INTO recipe_items (
 			record_status
@@ -329,32 +295,20 @@ func (q *recipeItemRepository) CreateRecipeItem(
 		request.CreatedAt,
 		request.UpdatedBy,
 		request.UpdatedAt,
-	).Scan(
-		&response.ID,
-		&response.RecordStatus,
-		&response.RecipeID,
-		&response.ProductID,
-		&response.ProductName,
-		&response.ProductPhoto,
-		&response.ProductReadyStock,
-		&response.ProductVariantID,
-		&response.ProductVariantStockUnit,
-		&response.Quantity,
-		&response.Note,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
-		&response.DeletedBy,
-		&response.DeletedAt,
-		&response.DeletionReason,
-	); err != nil {
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.RecipeItem])
+	if err != nil {
 		if pgxErr, ok := errors.AsType[*pgconn.PgError](err); ok &&
 			pgxErr.Code == pgerrcode.UniqueViolation &&
 			pgxErr.ConstraintName == "recipe_items_unique_recipe_product_idx" {
 			err = models.ErrUniqueRecipeItemProductIdViolation
 		} else {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+			err = helper.Unexpected(err)
 		}
 		return nil, err
 	}
@@ -368,7 +322,7 @@ func (q *recipeItemRepository) UpdateRecipeItem(
 ) (*models.RecipeItem, error) {
 	ctxt := "RecipeItemRepository-UpdateRecipeItem"
 	var response models.RecipeItem
-	err := tx.QueryRow(
+	rows, err := tx.Query(
 		ctx,
 		`SELECT
 			id
@@ -393,32 +347,18 @@ func (q *recipeItemRepository) UpdateRecipeItem(
 		WHERE id = $1
 		FOR UPDATE`,
 		request.ID,
-	).Scan(
-		&response.ID,
-		&response.RecordStatus,
-		&response.RecipeID,
-		&response.ProductID,
-		&response.ProductName,
-		&response.ProductPhoto,
-		&response.ProductReadyStock,
-		&response.ProductVariantID,
-		&response.ProductVariantStockUnit,
-		&response.Quantity,
-		&response.Note,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
-		&response.DeletedBy,
-		&response.DeletedAt,
-		&response.DeletionReason,
 	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.RecipeItem])
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrRecipeItemNotFound
+		return &response, models.ErrRecipeItemNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+		return &response, helper.Unexpected(err)
 	}
 	var params []any
 	var n int
@@ -563,34 +503,22 @@ func (q *recipeItemRepository) UpdateRecipeItem(
 			, deletion_reason`,
 		len(params),
 	)
-	if err = tx.QueryRow(ctx, sb.String(), params...).Scan(
-		&response.ID,
-		&response.RecordStatus,
-		&response.RecipeID,
-		&response.ProductID,
-		&response.ProductName,
-		&response.ProductPhoto,
-		&response.ProductReadyStock,
-		&response.ProductVariantID,
-		&response.ProductVariantStockUnit,
-		&response.Quantity,
-		&response.Note,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
-		&response.DeletedBy,
-		&response.DeletedAt,
-		&response.DeletionReason,
-	); err != nil {
+	rows, err = tx.Query(ctx, sb.String(), params...)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.RecipeItem])
+	if err != nil {
 		if pgxErr, ok := errors.AsType[*pgconn.PgError](err); ok &&
 			pgxErr.Code == pgerrcode.UniqueViolation &&
 			pgxErr.ConstraintName == "recipe_items_unique_recipe_product_idx" {
 			err = models.ErrUniqueRecipeItemProductIdViolation
 		} else {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+			err = helper.Unexpected(err)
 		}
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }
@@ -626,6 +554,39 @@ func (q *recipeItemRepository) ReplaceProductPhoto(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+		err = helper.Unexpected(err)
+	}
+	return err
+}
+
+// SyncProduct copies product's name, photo and ready stock to the recipe items that have it. A deleted product can't be
+// ordered, whatever its ready stock was.
+func (q *recipeItemRepository) SyncProduct(
+	ctx context.Context,
+	tx pgx.Tx,
+	product *models.Product,
+) error {
+	ctxt := "RecipeItemRepository-SyncProduct"
+	_, err := tx.Exec(
+		ctx,
+		`UPDATE recipe_items SET
+			product_name = $1
+			, product_photo = $2
+			, product_ready_stock = $3
+		WHERE product_id = $4
+			AND (
+				product_name <> $1
+				OR product_photo <> $2
+				OR product_ready_stock <> $3
+			)`,
+		product.Name,
+		product.Photo,
+		product.ReadyStock && product.RecordStatus == models.RecordStatusActive,
+		product.ID,
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+		err = helper.Unexpected(err)
 	}
 	return err
 }

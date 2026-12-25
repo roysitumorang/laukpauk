@@ -1,7 +1,6 @@
 package controllers
 
 import (
-	"log/slog"
 	"strconv"
 
 	"github.com/gofiber/fiber/v3"
@@ -58,9 +57,9 @@ func (q *paymentChannelController) V1BuyerIndex(c fiber.Ctx) (err error) {
 			WithAmount(max(0, amount)),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPaymentChannels")
+		helper.LogError(ctx, err, ctxt, "ErrFindPaymentChannels")
 		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).

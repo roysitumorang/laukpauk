@@ -43,7 +43,7 @@ const TopicNotificationEventSend TopicEvent = "send"
 const TopicNotificationEventBadge TopicEvent = "badge"
 
 type Notification struct {
-	RowNo int64 `json:"-"`
+	RowNo int64 `db:"-" json:"-"`
 	// id (uuid v7: sorts by creation time)
 	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
 	// who it is for
@@ -73,7 +73,7 @@ type Notification struct {
 	// when the user opened it; null while unread
 	ReadAt *NanoTime `json:"read_at"`
 	// Recipient is filled in by the seller endpoints, not stored.
-	Recipient *NotificationRecipient `json:"recipient,omitempty"`
+	Recipient *NotificationRecipient `db:"-" json:"recipient,omitempty"`
 }
 
 // NotificationRecipient is the buyer a seller's notification goes to.

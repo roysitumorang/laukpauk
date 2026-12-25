@@ -114,17 +114,17 @@ var MapVoucherSortings = map[string]struct{}{
 }
 
 type Voucher struct {
-	RowNo int64 `json:"-"`
+	RowNo int64 `db:"-" json:"-"`
 	// id (uuid v7: sorts by creation time)
 	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
 	// 0 active, 1 deleted (soft deletion: deleted rows leave every list)
 	RecordStatus RecordStatus `json:"record_status"`
 	// 0 delivery, 1 shopping
 	VoucherType     VoucherType `json:"voucher_type"`
-	VoucherTypeName string      `json:"voucher_type_name" example:"shopping"`
+	VoucherTypeName string      `db:"-" json:"voucher_type_name" example:"shopping"`
 	// 0 all buyers, 1 new buyers, 2 loyal buyers, 3 early shoppers
 	TargetAudience     VoucherTargetAudience `json:"target_audience"`
-	TargetAudienceName string                `json:"target_audience_name" example:"all"`
+	TargetAudienceName string                `db:"-" json:"target_audience_name" example:"all"`
 	Code               *string               `json:"code" example:"HEMAT10"`
 	// the code it had before deletion (the code is freed for reuse)
 	DeletedCode *string `json:"deleted_code"`
@@ -162,16 +162,16 @@ type Voucher struct {
 	// why it was deleted
 	DeletionReason *string `json:"deletion_reason"`
 	// how many times the signed-in buyer used it (buyer endpoints)
-	Usages  int64       `json:"usages" example:"0"`
-	UserIDs []uuid.UUID `json:"-"`
+	Usages  int64       `db:"-" json:"usages" example:"0"`
+	UserIDs []uuid.UUID `db:"-" json:"-"`
 	// the products the voucher doesn't apply to, with all their variants: they count toward neither the minimum
 	// purchase nor the discount. ExcludedProductIDs is what the seller sends; the details answer both it and
 	// ExcludedProducts, the buyer list ExcludedProductIDs (to check the cart), the seller list neither.
 	ExcludedProductsCount int64 `json:"excluded_products_count" example:"2"`
 	// request: products that don't count toward the minimum and get no discount
-	ExcludedProductIDs []uuid.UUID `json:"excluded_product_ids,omitzero"`
+	ExcludedProductIDs []uuid.UUID `db:"-" json:"excluded_product_ids,omitzero"`
 	// those products (detail)
-	ExcludedProducts []*VoucherExcludedProduct `json:"excluded_products,omitzero"`
+	ExcludedProducts []*VoucherExcludedProduct `db:"-" json:"excluded_products,omitzero"`
 }
 
 // VoucherExcludedProduct is a product a voucher doesn't apply to

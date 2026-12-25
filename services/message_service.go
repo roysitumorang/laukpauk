@@ -88,10 +88,8 @@ func (q *messageService) FindMessages(
 	ctx context.Context,
 	request *models.MessageFilter,
 ) ([]*models.Message, *models.Pagination, error) {
-	ctxt := "MessageService-FindMessages"
 	messages, total, pages, err := q.messageRepository.FindMessages(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindMessages")
 		return nil, nil, err
 	}
 	n := len(messages)
@@ -108,7 +106,6 @@ func (q *messageService) FindMessages(
 		request.UrlValues,
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewPagination")
 		return nil, nil, err
 	}
 	return rows, pagination, nil
@@ -118,12 +115,7 @@ func (q *messageService) FindMessage(
 	ctx context.Context,
 	request *models.MessageFilter,
 ) (*models.Message, error) {
-	ctxt := "MessageService-FindMessage"
-	response, err := q.messageRepository.FindMessage(ctx, request)
-	if err != nil && !errors.Is(err, models.ErrMessageNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindMessage")
-	}
-	return response, err
+	return q.messageRepository.FindMessage(ctx, request)
 }
 
 func (q *messageService) CreateMessage(
@@ -131,10 +123,8 @@ func (q *messageService) CreateMessage(
 	tx pgx.Tx,
 	request *models.Message,
 ) (*models.Message, error) {
-	ctxt := "MessageService-CreateMessage"
 	response, err := q.messageRepository.CreateMessage(ctx, tx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateMessage")
 		return nil, err
 	}
 	return response, nil
@@ -145,10 +135,8 @@ func (q *messageService) UpdateMessage(
 	tx pgx.Tx,
 	request *models.Message,
 ) (*models.Message, error) {
-	ctxt := "MessageService-UpdateMessage"
 	response, err := q.messageRepository.UpdateMessage(ctx, tx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateMessage")
 		return nil, err
 	}
 	return response, nil
@@ -159,12 +147,7 @@ func (q *messageService) DeleteMessage(
 	tx pgx.Tx,
 	messageID uuid.UUID,
 ) (int64, error) {
-	ctxt := "MessageService-DeleteMessage"
-	response, err := q.messageRepository.DeleteMessage(ctx, tx, messageID)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteMessage")
-	}
-	return response, err
+	return q.messageRepository.DeleteMessage(ctx, tx, messageID)
 }
 
 func (q *messageService) ConsumeMessage(
@@ -186,7 +169,6 @@ func (q *messageService) ConsumeMessage(
 		return nil
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindMessage")
 		return err
 	}
 	var providerMessageID, deliveryStatus string
@@ -227,7 +209,6 @@ func (q *messageService) ConsumeMessage(
 	message.UpdatedAt = now
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
 		return err
 	}
 	defer func(ctx context.Context) {
@@ -239,12 +220,11 @@ func (q *messageService) ConsumeMessage(
 		}
 	}(ctx)
 	if _, err = q.messageRepository.UpdateMessage(ctx, tx, message); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateMessage")
 		return err
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
-		return err
+		return helper.Unexpected(err)
 	}
 	return nil
 }
@@ -281,7 +261,6 @@ func (q *messageService) UpdateDeliveryStatus(
 	ctxt := "MessageService-UpdateDeliveryStatus"
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
 		return err
 	}
 	defer func(ctx context.Context) {
@@ -299,12 +278,11 @@ func (q *messageService) UpdateDeliveryStatus(
 		deliveryStatus,
 		models.NanoTime{Time: time.Now()},
 	); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateDeliveryStatus")
 		return err
 	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
-		return err
+		return helper.Unexpected(err)
 	}
 	return nil
 }

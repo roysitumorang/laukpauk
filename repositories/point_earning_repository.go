@@ -68,11 +68,15 @@ func (q *pointEarningRepository) FindPointEarnings(
 	sb.Reset()
 	_, _ = fmt.Fprintf(sb, "SELECT COUNT(1) FROM point_earnings %s", condition)
 	query := sb.String()
-	var total int64
-	err := q.dbRead.QueryRow(ctx, query, params...).Scan(&total)
+	rows, err := q.dbRead.Query(ctx, query, params...)
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, 0, 0, err
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, 0, 0, helper.Unexpected(err)
+	}
+	total, err := pgx.CollectOneRow(rows, pgx.RowTo[int64])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	if total == 0 {
 		return nil, 0, 0, nil
@@ -103,17 +107,17 @@ func (q *pointEarningRepository) FindPointEarnings(
 		totalDecimal, err := decimal.New(total, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		perPageDecimal, err := decimal.New(request.Limit, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pagesDecimal, err := totalDecimal.Quo(perPageDecimal)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuo")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pages, _, _ = pagesDecimal.Ceil(0).Int64(0)
 		offset = request.Page * request.Limit
@@ -136,37 +140,19 @@ func (q *pointEarningRepository) FindPointEarnings(
 		query,
 		orderBy,
 	)
-	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
-	if errors.Is(err, pgx.ErrNoRows) {
-		err = nil
-	}
+	rows, err = q.dbRead.Query(ctx, sb.String(), params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var response []*models.PointEarning
-	for rows.Next() {
-		var pointEarning models.PointEarning
-		if err = rows.Scan(
-			&pointEarning.ID,
-			&pointEarning.UserID,
-			&pointEarning.StartDate,
-			&pointEarning.EndDate,
-			&pointEarning.Amount,
-			&pointEarning.CreatedAt,
-			&pointEarning.UpdatedAt,
-		); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, 0, err
-		}
+	response, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.PointEarning])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
+		return nil, 0, 0, helper.Unexpected(err)
+	}
+	for _, pointEarning := range response {
 		offset++
 		pointEarning.RowNo = offset
-		response = append(response, &pointEarning)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, 0, 0, err
 	}
 	return response, total, pages, nil
 }
@@ -199,21 +185,18 @@ func (q *pointEarningRepository) FindPointEarning(
 	)
 	query := sb.String()
 	var response models.PointEarning
-	err := q.dbRead.QueryRow(ctx, query, params...).Scan(
-		&response.ID,
-		&response.UserID,
-		&response.StartDate,
-		&response.EndDate,
-		&response.Amount,
-		&response.CreatedAt,
-		&response.UpdatedAt,
-	)
+	rows, err := q.dbRead.Query(ctx, query, params...)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.PointEarning])
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrPointEarningNotFound
+		return &response, models.ErrPointEarningNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+		return &response, helper.Unexpected(err)
 	}
 	return &response, nil
 }
@@ -225,7 +208,7 @@ func (q *pointEarningRepository) CreatePointEarning(
 ) (*models.PointEarning, error) {
 	ctxt := "PointEarningRepository-CreatePointEarning"
 	var response models.PointEarning
-	err := tx.QueryRow(
+	rows, err := tx.Query(
 		ctx,
 		`INSERT INTO point_earnings (
 			user_id
@@ -248,22 +231,20 @@ func (q *pointEarningRepository) CreatePointEarning(
 		request.Amount,
 		request.CreatedAt,
 		request.UpdatedAt,
-	).Scan(
-		&response.ID,
-		&response.UserID,
-		&response.StartDate,
-		&response.EndDate,
-		&response.Amount,
-		&response.CreatedAt,
-		&response.UpdatedAt,
 	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.PointEarning])
 	if err != nil {
 		if pgxErr, ok := errors.AsType[*pgconn.PgError](err); ok &&
 			pgxErr.Code == pgerrcode.UniqueViolation &&
 			pgxErr.ConstraintName == "point_earnings_unique_user_id_start_date_end_date" {
 			err = models.ErrPointEarningUniqueBuyerIdStartDateEndDate
 		} else {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+			err = helper.Unexpected(err)
 		}
 		return nil, err
 	}
@@ -277,7 +258,7 @@ func (q *pointEarningRepository) UpdatePointEarning(
 ) (*models.PointEarning, error) {
 	ctxt := "PointEarningRepository-UpdatePointEarning"
 	var response models.PointEarning
-	err := tx.QueryRow(
+	rows, err := tx.Query(
 		ctx,
 		`SELECT
 			id
@@ -291,20 +272,18 @@ func (q *pointEarningRepository) UpdatePointEarning(
 		WHERE id = $1
 		FOR UPDATE`,
 		request.ID,
-	).Scan(
-		&response.ID,
-		&response.UserID,
-		&response.StartDate,
-		&response.EndDate,
-		&response.CreatedAt,
-		&response.UpdatedAt,
 	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.PointEarning])
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrPointEarningNotFound
+		return &response, models.ErrPointEarningNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+		return &response, helper.Unexpected(err)
 	}
 	var params []any
 	var n int
@@ -345,23 +324,22 @@ func (q *pointEarningRepository) UpdatePointEarning(
 			, updated_at`,
 		len(params),
 	)
-	if err = tx.QueryRow(ctx, sb.String(), params...).Scan(
-		&response.ID,
-		&response.UserID,
-		&response.StartDate,
-		&response.EndDate,
-		&response.Amount,
-		&response.CreatedAt,
-		&response.UpdatedAt,
-	); err != nil {
+	rows, err = tx.Query(ctx, sb.String(), params...)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.PointEarning])
+	if err != nil {
 		if pgxErr, ok := errors.AsType[*pgconn.PgError](err); ok &&
 			pgxErr.Code == pgerrcode.UniqueViolation &&
 			pgxErr.ConstraintName == "point_earnings_unique_user_id_start_date_end_date" {
 			err = models.ErrPointEarningUniqueBuyerIdStartDateEndDate
 		} else {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+			err = helper.Unexpected(err)
 		}
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }

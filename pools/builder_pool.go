@@ -24,15 +24,3 @@ func (q *builderPool) Get() *strings.Builder {
 func (q *builderPool) Put(builder *strings.Builder) {
 	q.pool.Put(builder)
 }
-
-func (q *builderPool) Reset() {
-	q.Get().Reset()
-}
-
-func (q *builderPool) WriteString(s string) (int, error) {
-	return q.Get().WriteString(s)
-}
-
-func (q *builderPool) String() string {
-	return q.Get().String()
-}

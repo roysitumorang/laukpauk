@@ -2,11 +2,8 @@ package services
 
 import (
 	"context"
-	"errors"
-	"log/slog"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/roysitumorang/laukpauk/helper"
 	"github.com/roysitumorang/laukpauk/models"
 	"github.com/roysitumorang/laukpauk/repositories"
 )
@@ -59,10 +56,8 @@ func (q *productCategoryService) FindProductCategories(
 	ctx context.Context,
 	request *models.ProductCategoryFilter,
 ) ([]*models.ProductCategory, *models.Pagination, error) {
-	ctxt := "ProductCategoryService-FindProductCategories"
 	productCategories, total, pages, err := q.productCategoryRepository.FindProductCategories(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProductCategories")
 		return nil, nil, err
 	}
 	n := len(productCategories)
@@ -79,7 +74,6 @@ func (q *productCategoryService) FindProductCategories(
 		request.UrlValues,
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewPagination")
 		return nil, nil, err
 	}
 	return rows, pagination, nil
@@ -89,12 +83,7 @@ func (q *productCategoryService) FindProductCategory(
 	ctx context.Context,
 	request *models.ProductCategoryFilter,
 ) (*models.ProductCategory, error) {
-	ctxt := "ProductCategoryService-FindProductCategory"
-	response, err := q.productCategoryRepository.FindProductCategory(ctx, request)
-	if err != nil && !errors.Is(err, models.ErrProductCategoryNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProductCategory")
-	}
-	return response, err
+	return q.productCategoryRepository.FindProductCategory(ctx, request)
 }
 
 func (q *productCategoryService) CreateProductCategory(
@@ -102,12 +91,7 @@ func (q *productCategoryService) CreateProductCategory(
 	tx pgx.Tx,
 	request *models.ProductCategory,
 ) (*models.ProductCategory, error) {
-	ctxt := "ProductCategoryService-CreateProductCategory"
-	response, err := q.productCategoryRepository.CreateProductCategory(ctx, tx, request)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateProductCategory")
-	}
-	return response, err
+	return q.productCategoryRepository.CreateProductCategory(ctx, tx, request)
 }
 
 func (q *productCategoryService) UpdateProductCategory(
@@ -115,12 +99,7 @@ func (q *productCategoryService) UpdateProductCategory(
 	tx pgx.Tx,
 	request *models.ProductCategory,
 ) (*models.ProductCategory, error) {
-	ctxt := "ProductCategoryService-UpdateProductCategory"
-	response, err := q.productCategoryRepository.UpdateProductCategory(ctx, tx, request)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateProductCategory")
-	}
-	return response, err
+	return q.productCategoryRepository.UpdateProductCategory(ctx, tx, request)
 }
 
 func (q *productCategoryService) SaveProductCategory(
@@ -128,12 +107,7 @@ func (q *productCategoryService) SaveProductCategory(
 	tx pgx.Tx,
 	request *models.ProductCategory,
 ) (*models.ProductCategory, error) {
-	ctxt := "ProductCategoryService-SaveProductCategory"
-	response, err := q.productCategoryRepository.SaveProductCategory(ctx, tx, request)
-	if err != nil && !errors.Is(err, models.ErrProductCategoryNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSaveProductCategory")
-	}
-	return response, err
+	return q.productCategoryRepository.SaveProductCategory(ctx, tx, request)
 }
 
 func (q *productCategoryService) ReplacePhoto(
@@ -142,10 +116,5 @@ func (q *productCategoryService) ReplacePhoto(
 	oldPhoto,
 	newPhoto string,
 ) error {
-	ctxt := "ProductCategoryService-ReplacePhoto"
-	err := q.productCategoryRepository.ReplacePhoto(ctx, tx, oldPhoto, newPhoto)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplacePhoto")
-	}
-	return err
+	return q.productCategoryRepository.ReplacePhoto(ctx, tx, oldPhoto, newPhoto)
 }

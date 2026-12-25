@@ -3,7 +3,6 @@ package sanitizers
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"net/url"
 	"strconv"
 	"strings"
@@ -16,11 +15,9 @@ import (
 )
 
 func FindProducts(ctx context.Context, c fiber.Ctx) (*models.ProductFilter, error) {
-	ctxt := "ProductSanitizer-FindProducts"
 	response := models.NewProductFilter()
 	originalURL, err := url.ParseRequestURI(c.OriginalURL())
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParseRequestURI")
 		return nil, err
 	}
 	urlValues := originalURL.Query()
@@ -36,7 +33,6 @@ func FindProducts(ctx context.Context, c fiber.Ctx) (*models.ProductFilter, erro
 	if productCategoryID := strings.TrimSpace(c.Query("product_category_id")); productCategoryID != "" {
 		id, err := uuid.Parse(productCategoryID)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
 			return nil, errors.New("product_category_id: is invalid")
 		}
 		urlValues.Set("product_category_id", id.String())
@@ -73,7 +69,6 @@ func FindProducts(ctx context.Context, c fiber.Ctx) (*models.ProductFilter, erro
 	}
 	limit, err := models.ParseLimit(c.Query("limit"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParseLimit")
 		return nil, err
 	}
 	urlValues.Set("limit", strconv.FormatInt(limit, 10))
@@ -93,14 +88,11 @@ func ValidateProduct(
 	int,
 	error,
 ) {
-	ctxt := "ProductSanitizer-ValidateProduct"
 	var response models.Product
 	if err := c.Bind().JSON(&response); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrJSON")
 		return nil, fiber.StatusBadRequest, err
 	}
 	if err := (&response).Validate(); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
 		return nil, fiber.StatusBadRequest, err
 	}
 	return &response, fiber.StatusOK, nil

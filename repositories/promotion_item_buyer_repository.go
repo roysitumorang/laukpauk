@@ -74,20 +74,15 @@ func (q *promotionItemBuyerRepository) FindBoughtPromotionItemIDs(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var promotionItemID uuid.UUID
-		if err = rows.Scan(&promotionItemID); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
-		}
+	boughtPromotionItemIDs, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
+		return nil, helper.Unexpected(err)
+	}
+	for _, promotionItemID := range boughtPromotionItemIDs {
 		response[promotionItemID] = struct{}{}
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, err
 	}
 	return response, nil
 }
@@ -114,7 +109,7 @@ func (q *promotionItemBuyerRepository) CreatePromotionItemBuyer(
 			return models.ErrPromotionItemAlreadyBought
 		}
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return err
+		return helper.Unexpected(err)
 	}
 	return nil
 }
@@ -134,21 +129,12 @@ func (q *promotionItemBuyerRepository) DeletePromotionItemBuyers(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var response []*models.PromotionItemBuyer
-	for rows.Next() {
-		var row models.PromotionItemBuyer
-		if err = rows.Scan(&row.ID, &row.PromotionItemID, &row.UserID, &row.TransactionID, &row.Quantity, &row.CreatedAt); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
-		}
-		response = append(response, &row)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, err
+	response, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.PromotionItemBuyer])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }

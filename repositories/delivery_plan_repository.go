@@ -68,11 +68,15 @@ func (q *deliveryPlanRepository) FindDeliveryPlans(
 	sb.Reset()
 	_, _ = fmt.Fprintf(sb, "SELECT COUNT(1) FROM delivery_plans %s", condition)
 	query := sb.String()
-	var total int64
-	err := q.dbRead.QueryRow(ctx, query, params...).Scan(&total)
+	rows, err := q.dbRead.Query(ctx, query, params...)
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, 0, 0, err
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, 0, 0, helper.Unexpected(err)
+	}
+	total, err := pgx.CollectOneRow(rows, pgx.RowTo[int64])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	if total == 0 {
 		return nil, 0, 0, nil
@@ -103,17 +107,17 @@ func (q *deliveryPlanRepository) FindDeliveryPlans(
 		totalDecimal, err := decimal.New(total, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		perPageDecimal, err := decimal.New(request.Limit, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pagesDecimal, err := totalDecimal.Quo(perPageDecimal)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuo")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pages, _, _ = pagesDecimal.Ceil(0).Int64(0)
 		offset = request.Page * request.Limit
@@ -128,18 +132,18 @@ func (q *deliveryPlanRepository) FindDeliveryPlans(
 			, record_status
 			, name
 			, weekday
-			, lower(transaction_window)
-			, upper(transaction_window) - 1
+			, lower(transaction_window) AS transaction_window_min
+			, upper(transaction_window) - 1 AS transaction_window_max
 			, delivery_time_interval
 			, same_day
-			, lower(same_day_window)
-			, upper(same_day_window) - 1
+			, lower(same_day_window) AS same_day_window_min
+			, upper(same_day_window) - 1 AS same_day_window_max
 			, next_day
-			, lower(next_day_window)
-			, upper(next_day_window) - 1
+			, lower(next_day_window) AS next_day_window_min
+			, upper(next_day_window) - 1 AS next_day_window_max
 			, next_two_day
-			, lower(next_two_day_window)
-			, upper(next_two_day_window) - 1
+			, lower(next_two_day_window) AS next_two_day_window_min
+			, upper(next_two_day_window) - 1 AS next_two_day_window_max
 			, created_by
 			, created_at
 			, updated_by
@@ -152,53 +156,20 @@ func (q *deliveryPlanRepository) FindDeliveryPlans(
 		query,
 		orderBy,
 	)
-	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
-	if errors.Is(err, pgx.ErrNoRows) {
-		err = nil
-	}
+	rows, err = q.dbRead.Query(ctx, sb.String(), params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var response []*models.DeliveryPlan
-	for rows.Next() {
-		var deliveryPlan models.DeliveryPlan
-		if err = rows.Scan(
-			&deliveryPlan.ID,
-			&deliveryPlan.RecordStatus,
-			&deliveryPlan.Name,
-			&deliveryPlan.Weekday,
-			&deliveryPlan.TransactionWindowMin,
-			&deliveryPlan.TransactionWindowMax,
-			&deliveryPlan.DeliveryTimeInterval,
-			&deliveryPlan.SameDay,
-			&deliveryPlan.SameDayWindowMin,
-			&deliveryPlan.SameDayWindowMax,
-			&deliveryPlan.NextDay,
-			&deliveryPlan.NextDayWindowMin,
-			&deliveryPlan.NextDayWindowMax,
-			&deliveryPlan.NextTwoDay,
-			&deliveryPlan.NextTwoDayWindowMin,
-			&deliveryPlan.NextTwoDayWindowMax,
-			&deliveryPlan.CreatedBy,
-			&deliveryPlan.CreatedAt,
-			&deliveryPlan.UpdatedBy,
-			&deliveryPlan.UpdatedAt,
-			&deliveryPlan.DeletedBy,
-			&deliveryPlan.DeletedAt,
-			&deliveryPlan.DeletionReason,
-		); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, 0, err
-		}
+	response, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.DeliveryPlan])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
+		return nil, 0, 0, helper.Unexpected(err)
+	}
+	for _, deliveryPlan := range response {
 		offset++
 		deliveryPlan.RowNo = offset
-		response = append(response, (&deliveryPlan).Populate())
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, 0, 0, err
+		deliveryPlan.Populate()
 	}
 	return response, total, pages, nil
 }
@@ -223,18 +194,18 @@ func (q *deliveryPlanRepository) FindDeliveryPlan(
 			, record_status
 			, name
 			, weekday
-			, lower(transaction_window)
-			, upper(transaction_window) - 1
+			, lower(transaction_window) AS transaction_window_min
+			, upper(transaction_window) - 1 AS transaction_window_max
 			, delivery_time_interval
 			, same_day
-			, lower(same_day_window)
-			, upper(same_day_window) - 1
+			, lower(same_day_window) AS same_day_window_min
+			, upper(same_day_window) - 1 AS same_day_window_max
 			, next_day
-			, lower(next_day_window)
-			, upper(next_day_window) - 1
+			, lower(next_day_window) AS next_day_window_min
+			, upper(next_day_window) - 1 AS next_day_window_max
 			, next_two_day
-			, lower(next_two_day_window)
-			, upper(next_two_day_window) - 1
+			, lower(next_two_day_window) AS next_two_day_window_min
+			, upper(next_two_day_window) - 1 AS next_two_day_window_max
 			, created_by
 			, created_at
 			, updated_by
@@ -246,37 +217,18 @@ func (q *deliveryPlanRepository) FindDeliveryPlan(
 		condition,
 	)
 	var response models.DeliveryPlan
-	err := q.dbRead.QueryRow(ctx, sb.String(), params...).Scan(
-		&response.ID,
-		&response.RecordStatus,
-		&response.Name,
-		&response.Weekday,
-		&response.TransactionWindowMin,
-		&response.TransactionWindowMax,
-		&response.DeliveryTimeInterval,
-		&response.SameDay,
-		&response.SameDayWindowMin,
-		&response.SameDayWindowMax,
-		&response.NextDay,
-		&response.NextDayWindowMin,
-		&response.NextDayWindowMax,
-		&response.NextTwoDay,
-		&response.NextTwoDayWindowMin,
-		&response.NextTwoDayWindowMax,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
-		&response.DeletedBy,
-		&response.DeletedAt,
-		&response.DeletionReason,
-	)
+	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.DeliveryPlan])
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrDeliveryPlanNotFound
+		return &response, models.ErrDeliveryPlanNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+		return &response, helper.Unexpected(err)
 	}
 	return (&response).Populate(), nil
 }
@@ -345,18 +297,18 @@ func (q *deliveryPlanRepository) CreateDeliveryPlan(
 			, record_status
 			, name
 			, weekday
-			, lower(transaction_window)
-			, upper(transaction_window) - 1
+			, lower(transaction_window) AS transaction_window_min
+			, upper(transaction_window) - 1 AS transaction_window_max
 			, delivery_time_interval
 			, same_day
-			, lower(same_day_window)
-			, upper(same_day_window) - 1
+			, lower(same_day_window) AS same_day_window_min
+			, upper(same_day_window) - 1 AS same_day_window_max
 			, next_day
-			, lower(next_day_window)
-			, upper(next_day_window) - 1
+			, lower(next_day_window) AS next_day_window_min
+			, upper(next_day_window) - 1 AS next_day_window_max
 			, next_two_day
-			, lower(next_two_day_window)
-			, upper(next_two_day_window) - 1
+			, lower(next_two_day_window) AS next_two_day_window_min
+			, upper(next_two_day_window) - 1 AS next_two_day_window_max
 			, created_by
 			, created_at
 			, updated_by
@@ -368,7 +320,7 @@ func (q *deliveryPlanRepository) CreateDeliveryPlan(
 		nextDayInterval,
 		nextTwoDayInterval,
 	)
-	err := tx.QueryRow(
+	rows, err := tx.Query(
 		ctx,
 		sb.String(),
 		request.RecordStatus,
@@ -390,38 +342,20 @@ func (q *deliveryPlanRepository) CreateDeliveryPlan(
 		request.CreatedAt,
 		request.UpdatedBy,
 		request.UpdatedAt,
-	).Scan(
-		&response.ID,
-		&response.RecordStatus,
-		&response.Name,
-		&response.Weekday,
-		&response.TransactionWindowMin,
-		&response.TransactionWindowMax,
-		&response.DeliveryTimeInterval,
-		&response.SameDay,
-		&response.SameDayWindowMin,
-		&response.SameDayWindowMax,
-		&response.NextDay,
-		&response.NextDayWindowMin,
-		&response.NextDayWindowMax,
-		&response.NextTwoDay,
-		&response.NextTwoDayWindowMin,
-		&response.NextTwoDayWindowMax,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
-		&response.DeletedBy,
-		&response.DeletedAt,
-		&response.DeletionReason,
 	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.DeliveryPlan])
 	if err != nil {
 		if pgxErr, ok := errors.AsType[*pgconn.PgError](err); ok &&
 			pgxErr.Code == pgerrcode.ExclusionViolation &&
 			pgxErr.ConstraintName == "delivery_plans_no_overlapping_transaction_window" {
 			err = models.ErrUniqueDeliveryPlanTransactionWindowViolation
 		} else {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+			err = helper.Unexpected(err)
 		}
 		return nil, err
 	}
@@ -435,25 +369,25 @@ func (q *deliveryPlanRepository) UpdateDeliveryPlan(
 ) (*models.DeliveryPlan, error) {
 	ctxt := "DeliveryPlanRepository-UpdateDeliveryPlan"
 	var response models.DeliveryPlan
-	err := tx.QueryRow(
+	rows, err := tx.Query(
 		ctx,
 		`SELECT
 			id
 			, record_status
 			, name
 			, weekday
-			, lower(transaction_window)
-			, upper(transaction_window) - 1
+			, lower(transaction_window) AS transaction_window_min
+			, upper(transaction_window) - 1 AS transaction_window_max
 			, delivery_time_interval
 			, same_day
-			, lower(same_day_window)
-			, upper(same_day_window) - 1
+			, lower(same_day_window) AS same_day_window_min
+			, upper(same_day_window) - 1 AS same_day_window_max
 			, next_day
-			, lower(next_day_window)
-			, upper(next_day_window) - 1
+			, lower(next_day_window) AS next_day_window_min
+			, upper(next_day_window) - 1 AS next_day_window_max
 			, next_two_day
-			, lower(next_two_day_window)
-			, upper(next_two_day_window) - 1
+			, lower(next_two_day_window) AS next_two_day_window_min
+			, upper(next_two_day_window) - 1 AS next_two_day_window_max
 			, created_by
 			, created_at
 			, updated_by
@@ -465,34 +399,15 @@ func (q *deliveryPlanRepository) UpdateDeliveryPlan(
 		WHERE id = $1
 		FOR UPDATE`,
 		request.ID,
-	).Scan(
-		&response.ID,
-		&response.RecordStatus,
-		&response.Name,
-		&response.Weekday,
-		&response.TransactionWindowMin,
-		&response.TransactionWindowMax,
-		&response.DeliveryTimeInterval,
-		&response.SameDay,
-		&response.SameDayWindowMin,
-		&response.SameDayWindowMax,
-		&response.NextDay,
-		&response.NextDayWindowMin,
-		&response.NextDayWindowMax,
-		&response.NextTwoDay,
-		&response.NextTwoDayWindowMin,
-		&response.NextTwoDayWindowMax,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
-		&response.DeletedBy,
-		&response.DeletedAt,
-		&response.DeletionReason,
 	)
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.DeliveryPlan])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+		return nil, helper.Unexpected(err)
 	}
 	var params []any
 	var n int
@@ -634,18 +549,18 @@ func (q *deliveryPlanRepository) UpdateDeliveryPlan(
 			, record_status
 			, name
 			, weekday
-			, lower(transaction_window)
-			, upper(transaction_window) - 1
+			, lower(transaction_window) AS transaction_window_min
+			, upper(transaction_window) - 1 AS transaction_window_max
 			, delivery_time_interval
 			, same_day
-			, lower(same_day_window)
-			, upper(same_day_window) - 1
+			, lower(same_day_window) AS same_day_window_min
+			, upper(same_day_window) - 1 AS same_day_window_max
 			, next_day
-			, lower(next_day_window)
-			, upper(next_day_window) - 1
+			, lower(next_day_window) AS next_day_window_min
+			, upper(next_day_window) - 1 AS next_day_window_max
 			, next_two_day
-			, lower(next_two_day_window)
-			, upper(next_two_day_window) - 1
+			, lower(next_two_day_window) AS next_two_day_window_min
+			, upper(next_two_day_window) - 1 AS next_two_day_window_max
 			, created_by
 			, created_at
 			, updated_by
@@ -655,37 +570,20 @@ func (q *deliveryPlanRepository) UpdateDeliveryPlan(
 			, deletion_reason`,
 		len(params),
 	)
-	if err = tx.QueryRow(ctx, sb.String(), params...).Scan(
-		&response.ID,
-		&response.RecordStatus,
-		&response.Name,
-		&response.Weekday,
-		&response.TransactionWindowMin,
-		&response.TransactionWindowMax,
-		&response.DeliveryTimeInterval,
-		&response.SameDay,
-		&response.SameDayWindowMin,
-		&response.SameDayWindowMax,
-		&response.NextDay,
-		&response.NextDayWindowMin,
-		&response.NextDayWindowMax,
-		&response.NextTwoDay,
-		&response.NextTwoDayWindowMin,
-		&response.NextTwoDayWindowMax,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
-		&response.DeletedBy,
-		&response.DeletedAt,
-		&response.DeletionReason,
-	); err != nil {
+	rows, err = tx.Query(ctx, sb.String(), params...)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.DeliveryPlan])
+	if err != nil {
 		if pgxErr, ok := errors.AsType[*pgconn.PgError](err); ok &&
 			pgxErr.Code == pgerrcode.ExclusionViolation &&
 			pgxErr.ConstraintName == "delivery_plans_no_overlapping_transaction_window" {
 			err = models.ErrUniqueDeliveryPlanTransactionWindowViolation
 		} else {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+			err = helper.Unexpected(err)
 		}
 		return nil, err
 	}

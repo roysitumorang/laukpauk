@@ -2,7 +2,6 @@ package controllers
 
 import (
 	"errors"
-	"log/slog"
 	"strings"
 	"time"
 
@@ -126,8 +125,8 @@ func (q *eventController) ticket(c fiber.Ctx, role string) error {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	ticket, err := q.eventService.CreateTicket(ctx, role+":"+currentUser.ID.String())
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateTicket")
-		return helper.NewResponse(fiber.StatusInternalServerError).SetMessage(err.Error()).JSON(c)
+		helper.LogError(ctx, err, ctxt, "ErrCreateTicket")
+		return helper.NewResponse(fiber.StatusInternalServerError).SetMessage(helper.ErrorMessage(err)).JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusCreated).SetData(ticket).JSON(c)
 }
@@ -142,7 +141,7 @@ func (q *eventController) userEvents(c fiber.Ctx, role string) error {
 		return invalid.JSON(c)
 	}
 	if err != nil {
-		return helper.NewResponse(fiber.StatusInternalServerError).SetMessage(err.Error()).JSON(c)
+		return helper.NewResponse(fiber.StatusInternalServerError).SetMessage(helper.ErrorMessage(err)).JSON(c)
 	}
 	ownerRole, ownerID, _ := strings.Cut(owner, ":")
 	userID, err := uuid.Parse(ownerID)
@@ -154,7 +153,7 @@ func (q *eventController) userEvents(c fiber.Ctx, role string) error {
 		return invalid.JSON(c)
 	}
 	if err != nil {
-		return helper.NewResponse(fiber.StatusInternalServerError).SetMessage(err.Error()).JSON(c)
+		return helper.NewResponse(fiber.StatusInternalServerError).SetMessage(helper.ErrorMessage(err)).JSON(c)
 	}
 	subscription, err := q.eventService.Subscribe(
 		models.UserEventChannel(userID),
@@ -163,12 +162,12 @@ func (q *eventController) userEvents(c fiber.Ctx, role string) error {
 	)
 	switch {
 	case errors.Is(err, services.ErrTooManyEventStreams):
-		return helper.NewResponse(fiber.StatusTooManyRequests).SetMessage(err.Error()).JSON(c)
+		return helper.NewResponse(fiber.StatusTooManyRequests).SetMessage(helper.ErrorMessage(err)).JSON(c)
 	case errors.Is(err, services.ErrEventServiceStopped):
-		return helper.NewResponse(fiber.StatusServiceUnavailable).SetMessage(err.Error()).JSON(c)
+		return helper.NewResponse(fiber.StatusServiceUnavailable).SetMessage(helper.ErrorMessage(err)).JSON(c)
 	case err != nil:
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSubscribe")
-		return helper.NewResponse(fiber.StatusInternalServerError).SetMessage(err.Error()).JSON(c)
+		helper.LogError(ctx, err, ctxt, "ErrSubscribe")
+		return helper.NewResponse(fiber.StatusInternalServerError).SetMessage(helper.ErrorMessage(err)).JSON(c)
 	}
 	return eventStream(c, subscription, func(_ fiber.Ctx, stream *sse.Stream) error {
 		lifetime := time.NewTimer(models.EventStreamLifetime)
@@ -234,9 +233,9 @@ func (q *eventController) V1CodeEvents(c fiber.Ctx) error {
 	otpChallenge := helper.ComputeHMAC(challenge)
 	user, err := q.userService.FindUser(ctx, models.NewUserFilter().WithOtpChallenge(otpChallenge))
 	if err != nil && !errors.Is(err, models.ErrUserNotFound) {
-		return helper.NewResponse(fiber.StatusInternalServerError).SetMessage(err.Error()).JSON(c)
+		return helper.NewResponse(fiber.StatusInternalServerError).SetMessage(helper.ErrorMessage(err)).JSON(c)
 	}
-	if user == nil || user.OtpPurpose == nil {
+	if errors.Is(err, models.ErrUserNotFound) || user.OtpPurpose == nil {
 		return helper.NewResponse(fiber.StatusNotFound).SetMessage("code not found").JSON(c)
 	}
 	challenge = strings.Clone(challenge)
@@ -247,12 +246,12 @@ func (q *eventController) V1CodeEvents(c fiber.Ctx) error {
 	)
 	switch {
 	case errors.Is(err, services.ErrTooManyEventStreams):
-		return helper.NewResponse(fiber.StatusTooManyRequests).SetMessage(err.Error()).JSON(c)
+		return helper.NewResponse(fiber.StatusTooManyRequests).SetMessage(helper.ErrorMessage(err)).JSON(c)
 	case errors.Is(err, services.ErrEventServiceStopped):
-		return helper.NewResponse(fiber.StatusServiceUnavailable).SetMessage(err.Error()).JSON(c)
+		return helper.NewResponse(fiber.StatusServiceUnavailable).SetMessage(helper.ErrorMessage(err)).JSON(c)
 	case err != nil:
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSubscribe")
-		return helper.NewResponse(fiber.StatusInternalServerError).SetMessage(err.Error()).JSON(c)
+		helper.LogError(ctx, err, ctxt, "ErrSubscribe")
+		return helper.NewResponse(fiber.StatusInternalServerError).SetMessage(helper.ErrorMessage(err)).JSON(c)
 	}
 	return eventStream(c, subscription, func(_ fiber.Ctx, stream *sse.Stream) error {
 		return q.codeEvents(stream, subscription, challenge, otpChallenge)
@@ -273,7 +272,7 @@ func (q *eventController) codeEvents(
 		return err
 	}
 	state := models.OtpStateMismatch
-	if user != nil && user.OtpPurpose != nil {
+	if err == nil && user.OtpPurpose != nil {
 		state = q.userService.CheckOtp(user, *user.OtpPurpose, challenge, time.Now())
 	}
 	if err = sendCodeState(stream, state.String()); err != nil || state.Final() {

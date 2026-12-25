@@ -2,11 +2,8 @@ package services
 
 import (
 	"context"
-	"errors"
-	"log/slog"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/roysitumorang/laukpauk/helper"
 	"github.com/roysitumorang/laukpauk/models"
 	"github.com/roysitumorang/laukpauk/repositories"
 )
@@ -65,10 +62,8 @@ func (q *productVariantService) FindProductVariants(
 	ctx context.Context,
 	request *models.ProductVariantFilter,
 ) ([]*models.ProductVariant, *models.Pagination, error) {
-	ctxt := "ProductVariantService-FindProductVariants"
 	productVariants, total, pages, err := q.productVariantRepository.FindProductVariants(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProductVariants")
 		return nil, nil, err
 	}
 	n := len(productVariants)
@@ -85,7 +80,6 @@ func (q *productVariantService) FindProductVariants(
 		request.UrlValues,
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewPagination")
 		return nil, nil, err
 	}
 	return rows, pagination, nil
@@ -95,12 +89,7 @@ func (q *productVariantService) FindProductVariant(
 	ctx context.Context,
 	request *models.ProductVariantFilter,
 ) (*models.ProductVariant, error) {
-	ctxt := "ProductVariantService-FindProductVariant"
-	response, err := q.productVariantRepository.FindProductVariant(ctx, request)
-	if err != nil && !errors.Is(err, models.ErrProductVariantNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProductVariant")
-	}
-	return response, err
+	return q.productVariantRepository.FindProductVariant(ctx, request)
 }
 
 func (q *productVariantService) CreateProductVariant(
@@ -108,12 +97,7 @@ func (q *productVariantService) CreateProductVariant(
 	tx pgx.Tx,
 	request *models.ProductVariant,
 ) (*models.ProductVariant, error) {
-	ctxt := "ProductVariantService-CreateProductVariant"
-	response, err := q.productVariantRepository.CreateProductVariant(ctx, tx, request)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateProductVariant")
-	}
-	return response, err
+	return q.productVariantRepository.CreateProductVariant(ctx, tx, request)
 }
 
 func (q *productVariantService) UpdateProductVariant(
@@ -121,10 +105,8 @@ func (q *productVariantService) UpdateProductVariant(
 	tx pgx.Tx,
 	request *models.ProductVariant,
 ) (*models.ProductVariant, error) {
-	ctxt := "ProductVariantService-UpdateProductVariant"
 	response, err := q.productVariantRepository.UpdateProductVariant(ctx, tx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateProductVariant")
 		return nil, err
 	}
 	if err = q.syncPromotionItems(ctx, tx, response); err != nil {
@@ -141,7 +123,6 @@ func (q *productVariantService) syncPromotionItems(
 	tx pgx.Tx,
 	productVariant *models.ProductVariant,
 ) error {
-	ctxt := "ProductVariantService-syncPromotionItems"
 	items, err := q.promotionItemRepository.LockPromotionItems(
 		ctx,
 		tx,
@@ -150,7 +131,6 @@ func (q *productVariantService) syncPromotionItems(
 			WithRecordStatuses(models.RecordStatusActive),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockPromotionItems")
 		return err
 	}
 	for _, item := range items {
@@ -165,9 +145,6 @@ func (q *productVariantService) syncPromotionItems(
 			return err
 		}
 		if _, err = q.promotionItemRepository.UpdatePromotionItem(ctx, tx, item); err != nil {
-			if !errors.Is(err, models.ErrPromotionItemDiscountTooHigh) {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePromotionItem")
-			}
 			return err
 		}
 	}
@@ -179,13 +156,10 @@ func (q *productVariantService) SaveProductVariant(
 	tx pgx.Tx,
 	request *models.ProductVariant,
 ) (response *models.ProductVariant, err error) {
-	ctxt := "ProductVariantService-SaveProductVariant"
 	if request.New() {
-		if response, err = q.productVariantRepository.CreateProductVariant(ctx, tx, request); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateProductVariant")
-		}
+		response, err = q.productVariantRepository.CreateProductVariant(ctx, tx, request)
 	} else if response, err = q.productVariantRepository.UpdateProductVariant(ctx, tx, request); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateProductVariant")
+		return response, err
 	} else if err = q.syncPromotionItems(ctx, tx, response); err != nil {
 		return nil, err
 	}
@@ -198,15 +172,10 @@ func (q *productVariantService) ReplaceProductPhoto(
 	oldProductPhoto,
 	newProductPhoto string,
 ) error {
-	ctxt := "ProductVariantService-ReplaceProductPhoto"
 	err := q.productVariantRepository.ReplaceProductPhoto(ctx, tx, oldProductPhoto, newProductPhoto)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplaceProductPhoto")
 		return err
 	}
 	// the promotion items' copies of the photo too
-	if err = q.promotionItemRepository.ReplaceProductPhoto(ctx, tx, oldProductPhoto, newProductPhoto); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReplaceProductPhotoPromotionItems")
-	}
-	return err
+	return q.promotionItemRepository.ReplaceProductPhoto(ctx, tx, oldProductPhoto, newProductPhoto)
 }

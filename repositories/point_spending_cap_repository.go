@@ -68,11 +68,15 @@ func (q *pointSpendingCapRepository) FindPointSpendingCaps(
 	sb.Reset()
 	_, _ = fmt.Fprintf(sb, "SELECT COUNT(1) FROM point_spending_caps %s", condition)
 	query := sb.String()
-	var total int64
-	err := q.dbRead.QueryRow(ctx, query, params...).Scan(&total)
+	rows, err := q.dbRead.Query(ctx, query, params...)
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, 0, 0, err
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, 0, 0, helper.Unexpected(err)
+	}
+	total, err := pgx.CollectOneRow(rows, pgx.RowTo[int64])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	if total == 0 {
 		return nil, 0, 0, nil
@@ -103,17 +107,17 @@ func (q *pointSpendingCapRepository) FindPointSpendingCaps(
 		totalDecimal, err := decimal.New(total, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		perPageDecimal, err := decimal.New(request.Limit, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pagesDecimal, err := totalDecimal.Quo(perPageDecimal)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuo")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pages, _, _ = pagesDecimal.Ceil(0).Int64(0)
 		offset = request.Page * request.Limit
@@ -126,8 +130,8 @@ func (q *pointSpendingCapRepository) FindPointSpendingCaps(
 		`SELECT
 			id
 			, record_status
-			, LOWER(shopping_cost)
-			, UPPER(shopping_cost) - 1
+			, LOWER(shopping_cost) AS minimum_shopping_cost
+			, UPPER(shopping_cost) - 1 AS maximum_shopping_cost
 			, max_spendable_points
 			, created_by
 			, created_at
@@ -141,42 +145,20 @@ func (q *pointSpendingCapRepository) FindPointSpendingCaps(
 		query,
 		orderBy,
 	)
-	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
-	if errors.Is(err, pgx.ErrNoRows) {
-		err = nil
-	}
+	rows, err = q.dbRead.Query(ctx, sb.String(), params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var response []*models.PointSpendingCap
-	for rows.Next() {
-		var pointSpendingCap models.PointSpendingCap
-		if err = rows.Scan(
-			&pointSpendingCap.ID,
-			&pointSpendingCap.RecordStatus,
-			&pointSpendingCap.MinimumShoppingCost,
-			&pointSpendingCap.MaximumShoppingCost,
-			&pointSpendingCap.MaxSpendablePoints,
-			&pointSpendingCap.CreatedBy,
-			&pointSpendingCap.CreatedAt,
-			&pointSpendingCap.UpdatedBy,
-			&pointSpendingCap.UpdatedAt,
-			&pointSpendingCap.DeletedBy,
-			&pointSpendingCap.DeletedAt,
-			&pointSpendingCap.DeletionReason,
-		); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, 0, err
-		}
+	response, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.PointSpendingCap])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
+		return nil, 0, 0, helper.Unexpected(err)
+	}
+	for _, pointSpendingCap := range response {
 		offset++
 		pointSpendingCap.RowNo = offset
-		response = append(response, (&pointSpendingCap).Populate())
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, 0, 0, err
+		pointSpendingCap.Populate()
 	}
 	return response, total, pages, nil
 }
@@ -199,8 +181,8 @@ func (q *pointSpendingCapRepository) FindPointSpendingCap(
 		`SELECT
 			id
 			, record_status
-			, LOWER(shopping_cost)
-			, UPPER(shopping_cost) - 1
+			, LOWER(shopping_cost) AS minimum_shopping_cost
+			, UPPER(shopping_cost) - 1 AS maximum_shopping_cost
 			, max_spendable_points
 			, created_by
 			, created_at
@@ -214,26 +196,18 @@ func (q *pointSpendingCapRepository) FindPointSpendingCap(
 	)
 	query := sb.String()
 	var response models.PointSpendingCap
-	err := q.dbRead.QueryRow(ctx, query, params...).Scan(
-		&response.ID,
-		&response.RecordStatus,
-		&response.MinimumShoppingCost,
-		&response.MaximumShoppingCost,
-		&response.MaxSpendablePoints,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
-		&response.DeletedBy,
-		&response.DeletedAt,
-		&response.DeletionReason,
-	)
+	rows, err := q.dbRead.Query(ctx, query, params...)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.PointSpendingCap])
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrPointSpendingCapNotFound
+		return &response, models.ErrPointSpendingCapNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+		return &response, helper.Unexpected(err)
 	}
 	return (&response).Populate(), nil
 }
@@ -245,7 +219,7 @@ func (q *pointSpendingCapRepository) CreatePointSpendingCap(
 ) (*models.PointSpendingCap, error) {
 	ctxt := "PointSpendingCapRepository-CreatePointSpendingCap"
 	var response models.PointSpendingCap
-	err := tx.QueryRow(
+	rows, err := tx.Query(
 		ctx,
 		`INSERT INTO point_spending_caps (
 			record_status
@@ -258,8 +232,8 @@ func (q *pointSpendingCapRepository) CreatePointSpendingCap(
 		) VALUES ($1, int8range($2, $3, '[]'), $4, $5, $6, $7, $8)
 		RETURNING id
 			, record_status
-			, LOWER(shopping_cost)
-			, UPPER(shopping_cost) - 1
+			, LOWER(shopping_cost) AS minimum_shopping_cost
+			, UPPER(shopping_cost) - 1 AS maximum_shopping_cost
 			, max_spendable_points
 			, created_by
 			, created_at
@@ -276,27 +250,20 @@ func (q *pointSpendingCapRepository) CreatePointSpendingCap(
 		request.CreatedAt,
 		request.UpdatedBy,
 		request.UpdatedAt,
-	).Scan(
-		&response.ID,
-		&response.RecordStatus,
-		&response.MinimumShoppingCost,
-		&response.MaximumShoppingCost,
-		&response.MaxSpendablePoints,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
-		&response.DeletedBy,
-		&response.DeletedAt,
-		&response.DeletionReason,
 	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.PointSpendingCap])
 	if err != nil {
 		if pgxErr, ok := errors.AsType[*pgconn.PgError](err); ok &&
 			pgxErr.Code == pgerrcode.ExclusionViolation &&
 			pgxErr.ConstraintName == "point_spending_caps_no_overlapping_shopping_cost" {
 			err = models.ErrPointSpendingCapShoppingCostOverlapping
 		} else {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+			err = helper.Unexpected(err)
 		}
 		return nil, err
 	}
@@ -310,13 +277,13 @@ func (q *pointSpendingCapRepository) UpdatePointSpendingCap(
 ) (*models.PointSpendingCap, error) {
 	ctxt := "PointSpendingCapRepository-UpdatePointSpendingCap"
 	var response models.PointSpendingCap
-	err := tx.QueryRow(
+	rows, err := tx.Query(
 		ctx,
 		`SELECT
 			id
 			, record_status
-			, LOWER(shopping_cost)
-			, UPPER(shopping_cost) - 1
+			, LOWER(shopping_cost) AS minimum_shopping_cost
+			, UPPER(shopping_cost) - 1 AS maximum_shopping_cost
 			, max_spendable_points
 			, created_by
 			, created_at
@@ -329,26 +296,18 @@ func (q *pointSpendingCapRepository) UpdatePointSpendingCap(
 		WHERE id = $1
 		FOR UPDATE`,
 		request.ID,
-	).Scan(
-		&response.ID,
-		&response.RecordStatus,
-		&response.MinimumShoppingCost,
-		&response.MaximumShoppingCost,
-		&response.MaxSpendablePoints,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
-		&response.DeletedBy,
-		&response.DeletedAt,
-		&response.DeletionReason,
 	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.PointSpendingCap])
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrPointSpendingCapNotFound
+		return &response, models.ErrPointSpendingCapNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+		return &response, helper.Unexpected(err)
 	}
 	var params []any
 	var n int
@@ -434,8 +393,8 @@ func (q *pointSpendingCapRepository) UpdatePointSpendingCap(
 		` WHERE id = $%d
 		RETURNING id
 			, record_status
-			, LOWER(shopping_cost)
-			, UPPER(shopping_cost) - 1
+			, LOWER(shopping_cost) AS minimum_shopping_cost
+			, UPPER(shopping_cost) - 1 AS maximum_shopping_cost
 			, max_spendable_points
 			, created_by
 			, created_at
@@ -446,28 +405,22 @@ func (q *pointSpendingCapRepository) UpdatePointSpendingCap(
 			, deletion_reason`,
 		len(params),
 	)
-	if err = tx.QueryRow(ctx, sb.String(), params...).Scan(
-		&response.ID,
-		&response.RecordStatus,
-		&response.MinimumShoppingCost,
-		&response.MaximumShoppingCost,
-		&response.MaxSpendablePoints,
-		&response.CreatedBy,
-		&response.CreatedAt,
-		&response.UpdatedBy,
-		&response.UpdatedAt,
-		&response.DeletedBy,
-		&response.DeletedAt,
-		&response.DeletionReason,
-	); err != nil {
+	rows, err = tx.Query(ctx, sb.String(), params...)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.PointSpendingCap])
+	if err != nil {
 		if pgxErr, ok := errors.AsType[*pgconn.PgError](err); ok &&
 			pgxErr.Code == pgerrcode.UniqueViolation &&
 			pgxErr.ConstraintName == "point_spending_caps_no_overlapping_shopping_cost" {
 			err = models.ErrPointSpendingCapShoppingCostOverlapping
 		} else {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+			err = helper.Unexpected(err)
 		}
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }

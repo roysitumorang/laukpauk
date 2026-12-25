@@ -2,7 +2,6 @@ package sanitizers
 
 import (
 	"context"
-	"log/slog"
 	"net/url"
 	"strconv"
 	"strings"
@@ -14,11 +13,9 @@ import (
 )
 
 func FindGifts(ctx context.Context, c fiber.Ctx) (*models.GiftFilter, error) {
-	ctxt := "GiftSanitizer-FindGifts"
 	response := models.NewGiftFilter()
 	originalURL, err := url.ParseRequestURI(c.OriginalURL())
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParseRequestURI")
 		return nil, err
 	}
 	urlValues := originalURL.Query()
@@ -47,7 +44,6 @@ func FindGifts(ctx context.Context, c fiber.Ctx) (*models.GiftFilter, error) {
 	}
 	limit, err := models.ParseLimit(c.Query("limit"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParseLimit")
 		return nil, err
 	}
 	urlValues.Set("limit", strconv.FormatInt(limit, 10))
@@ -59,14 +55,11 @@ func FindGifts(ctx context.Context, c fiber.Ctx) (*models.GiftFilter, error) {
 }
 
 func ValidateGift(ctx context.Context, c fiber.Ctx) (*models.Gift, int, error) {
-	ctxt := "GiftSanitizer-ValidateGift"
 	var response models.Gift
 	if err := c.Bind().JSON(&response); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrJSON")
 		return nil, fiber.StatusBadRequest, err
 	}
 	if err := response.Validate(); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
 		return nil, fiber.StatusBadRequest, err
 	}
 	return &response, fiber.StatusOK, nil

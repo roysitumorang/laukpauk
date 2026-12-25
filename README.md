@@ -142,8 +142,10 @@ Keep Ollama on `127.0.0.1` unless the backend runs on another machine (then set 
 ```sh
 git clone https://github.com/roysitumorang/laukpauk.git
 cd laukpauk
-make release   # builds ./laukpauk
+make build release   # builds ./laukpauk
 ```
+
+The release build needs a CPU with x86-64-v3 (Intel since 2013, AMD since 2015). `make build` alone builds for development, with the race detector and without optimisations. `make run` and `make run release` build the same way, then start the service in place of the one that is running. Builds never change `go.mod`: run `go mod tidy` yourself after changing dependencies.
 
 ## 6. Configure
 
@@ -166,7 +168,7 @@ echo "ENCRYPTION_SECRET_KEY=$(openssl rand -hex 16)"
 # the password of the first seller account (username bigben), base64
 echo "DEFAULT_PASSWORD=$(printf 'a-strong-password' | base64)"
 
-# /metrics and /env: basic auth, the password as {SHA256}<base64 of its SHA-256>
+# /metrics: basic auth, the password as {SHA256}<base64 of its SHA-256>
 echo "BASIC_AUTH_PASSWORD={SHA256}$(printf 'another-password' | openssl dgst -sha256 -binary | base64)"
 ```
 
@@ -209,6 +211,8 @@ Run from the folder holding `.env`:
 
 `GET /ping` answers when it's up. `run` also runs the scheduled jobs (expired tokens, unpaid orders, account cleanup, embeddings, similar products and others), so run one instance only.
 
+To profile the running service, set `PORT_PROFILE` (e.g. `6060`): pprof then listens on `127.0.0.1` at that port, never on `PORT`. On the server, `make profile` records 30 seconds of CPU into `default.pgo`; from elsewhere, tunnel first with `ssh -L 6060:127.0.0.1:6060 <server>`. Empty means off. Keep the port out of the reverse proxy's configuration.
+
 `run` is one process (Go uses every core), so the scheduled jobs, the job consumers and the database pools exist once. It stops gracefully on SIGTERM or Ctrl-C (`systemctl stop`, `docker stop`, `make stop`):
 - the HTTP server takes no new connections and lets the running requests finish;
 - the job consumers start no new job: the running one finishes, and the jobs claimed but not started go back to the queue;
@@ -249,12 +253,26 @@ Put a reverse proxy with TLS (nginx, Caddy) in front of `PORT`, serving `DOMAIN`
 curl -s "https://api.telegram.org/bot$(sed -n 's/^TELEGRAM_BOT_TOKEN=//p' .env)/getWebhookInfo"
 ```
 
+## Migrations
+
+| Command | Does |
+|---|---|
+| `make migration name=add_language_to_users` | creates `migrations/<version>_add_language_to_users.go`, an empty migration. It needs a name that says what the migration does |
+| `make migration-status` | lists the migrations: `up` ran, `down` didn't, and `(no file)` ran but isn't in this version of the code. It uses `.env`, like the server |
+| `./laukpauk migration run` | only migrates, without starting the server |
+
+The version is the time the file was created, in nanoseconds since 1970, and never changes afterwards. The server runs every migration that is missing when it starts, in version order, also one that is older than the last one that ran. So a branch that is merged late still gets its migration, but that migration must not depend on running before the newer ones.
+
+Every table has its own migration, which creates it with its indexes and first rows. Tables come after the ones they refer to. Once production has run a migration, it never changes: a new one changes the table instead, and only that table. Migrations are Go functions, so they can also change data in ways SQL alone can't. `Up` makes the change and `Down` undoes it. `Down` runs when `Up` fails; it matters for databases such as MariaDB, which can't roll back changes of tables. PostgreSQL rolls everything back by itself, and logs an extra error because it refuses `Down` in a failed transaction.
+
+The table `migrations` keeps the version, the description and the time of each one that ran. To change a description, rename the file with it; a test compares the two. A database made before the versions had descriptions must be created again (step 2).
+
 ## Commands
 
 | Command | Does |
 |---|---|
 | `laukpauk run` | the API and the scheduled jobs |
-| `laukpauk migration run` / `new` | runs the migrations / creates a migration file |
+| `laukpauk migration run` / `status` / `new NAME` | runs the missing migrations / lists them, and whether each one ran / creates a migration file (see [Migrations](#migrations)) |
 | `laukpauk payment_channel sync` | saves the active gateway's payment methods |
 | `laukpauk product embed` / `reembed` / `similar` / `popularity` / `pairs` | embeds changed products / every product / recomputes similar products / counts orders of the last 30 days / recomputes products often bought together (the last three also daily) |
 | `laukpauk search cleanup` | deletes buyers' searches not repeated for 12 months and searches that found nothing not repeated for 90 days (also daily) |

@@ -104,7 +104,7 @@ func (q *whatsappController) V1WebhookReceive(c fiber.Ctx) error {
 	if err := json.Unmarshal(body, &payload); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUnmarshal")
 		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
+			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
 	if payload.Object == externals.WhatsappWebhookObject {
@@ -126,9 +126,9 @@ func (q *whatsappController) V1WebhookReceive(c fiber.Ctx) error {
 						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("whatsapp: message %s to %s %s", status.ID, status.RecipientID, status.Status), ctxt, "")
 					}
 					if err := q.messageService.UpdateDeliveryStatus(ctx, status.ID, status.Status); err != nil {
-						helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateDeliveryStatus")
+						helper.LogError(ctx, err, ctxt, "ErrUpdateDeliveryStatus")
 						return helper.NewResponse(fiber.StatusInternalServerError).
-							SetMessage(err.Error()).
+							SetMessage(helper.ErrorMessage(err)).
 							JSON(c)
 					}
 				}
@@ -144,9 +144,9 @@ func (q *whatsappController) V1WebhookReceive(c fiber.Ctx) error {
 					}
 					tx, err := repositories.BeginTx(ctx)
 					if err != nil {
-						helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+						helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 						return helper.NewResponse(fiber.StatusInternalServerError).
-							SetMessage(err.Error()).
+							SetMessage(helper.ErrorMessage(err)).
 							JSON(c)
 					}
 					confirmed, err := q.userService.ConfirmOtp(ctx, tx, "+"+message.From, codes[0][1], time.Now().In(time.Local))
@@ -159,7 +159,7 @@ func (q *whatsappController) V1WebhookReceive(c fiber.Ctx) error {
 					if err != nil {
 						helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrConfirmOtp")
 						return helper.NewResponse(fiber.StatusInternalServerError).
-							SetMessage(err.Error()).
+							SetMessage(helper.UnexpectedErrorMessage).
 							JSON(c)
 					}
 					q.userService.PublishCodeConfirmed(ctx, confirmed)

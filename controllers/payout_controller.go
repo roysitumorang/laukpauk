@@ -2,7 +2,6 @@ package controllers
 
 import (
 	"errors"
-	"log/slog"
 	"uuid"
 
 	"github.com/gofiber/fiber/v3"
@@ -66,16 +65,16 @@ func (q *payoutController) V1BuyerIndex(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	request, err := sanitizers.FindPayouts(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPayoutsBeforeID")
+		helper.LogError(ctx, err, ctxt, "ErrFindPayoutsBeforeID")
 		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	page, err := q.payoutService.FindPayoutsBeforeID(ctx, request.WithUserIDs(currentUser.ID))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPayoutsBeforeID")
+		helper.LogError(ctx, err, ctxt, "ErrFindPayoutsBeforeID")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
@@ -104,16 +103,16 @@ func (q *payoutController) V1BuyerCreate(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	request, statusCode, err := sanitizers.ValidatePayoutRequest(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidatePayoutRequest")
+		helper.LogError(ctx, err, ctxt, "ErrValidatePayoutRequest")
 		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	response, err := q.payoutService.RequestPayout(ctx, currentUser, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRequestPayout")
+		helper.LogError(ctx, err, ctxt, "ErrRequestPayout")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusCreated).
@@ -139,7 +138,7 @@ func (q *payoutController) V1BuyerShow(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	payoutID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+		helper.LogError(ctx, err, ctxt, "ErrParse")
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrPayoutNotFound.Error()).
 			JSON(c)
@@ -152,13 +151,13 @@ func (q *payoutController) V1BuyerShow(c fiber.Ctx) (err error) {
 	)
 	if errors.Is(err, models.ErrPayoutNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPayout")
+		helper.LogError(ctx, err, ctxt, "ErrFindPayout")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
@@ -185,16 +184,16 @@ func (q *payoutController) V1SellerIndex(c fiber.Ctx) (err error) {
 	ctxt := "PayoutController-V1SellerIndex"
 	request, err := sanitizers.FindPayouts(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPayouts")
+		helper.LogError(ctx, err, ctxt, "ErrFindPayouts")
 		return helper.NewResponse(fiber.StatusBadRequest).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	rows, pagination, err := q.payoutService.FindPayouts(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPayouts")
+		helper.LogError(ctx, err, ctxt, "ErrFindPayouts")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	pagination.Rows = make([]any, len(rows))
@@ -222,7 +221,7 @@ func (q *payoutController) V1SellerShow(c fiber.Ctx) (err error) {
 	ctxt := "PayoutController-V1SellerShow"
 	payoutID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+		helper.LogError(ctx, err, ctxt, "ErrParse")
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrPayoutNotFound.Error()).
 			JSON(c)
@@ -230,13 +229,13 @@ func (q *payoutController) V1SellerShow(c fiber.Ctx) (err error) {
 	payout, err := q.payoutService.FindPayout(ctx, models.NewPayoutFilter().WithPayoutIDs(payoutID))
 	if errors.Is(err, models.ErrPayoutNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPayout")
+		helper.LogError(ctx, err, ctxt, "ErrFindPayout")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
@@ -265,7 +264,7 @@ func (q *payoutController) V1SellerApprove(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	payoutID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+		helper.LogError(ctx, err, ctxt, "ErrParse")
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrPayoutNotFound.Error()).
 			JSON(c)
@@ -278,32 +277,32 @@ func (q *payoutController) V1SellerApprove(c fiber.Ctx) (err error) {
 	)
 	if errors.Is(err, models.ErrPayoutNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPayout")
+		helper.LogError(ctx, err, ctxt, "ErrFindPayout")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	request, statusCode, err := sanitizers.ValidatePayoutApproval(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidatePayoutApproval")
+		helper.LogError(ctx, err, ctxt, "ErrValidatePayoutApproval")
 		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	response, err := q.payoutService.ApprovePayout(ctx, payout, currentUser.ID, request)
 	if errors.Is(err, models.ErrPayoutNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrApprovePayout")
+		helper.LogError(ctx, err, ctxt, "ErrApprovePayout")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).
@@ -333,7 +332,7 @@ func (q *payoutController) V1SellerReject(c fiber.Ctx) (err error) {
 	currentUser, _ := c.Locals(models.CurrentUser).(*models.User)
 	payoutID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+		helper.LogError(ctx, err, ctxt, "ErrParse")
 		return helper.NewResponse(fiber.StatusNotFound).
 			SetMessage(models.ErrPayoutNotFound.Error()).
 			JSON(c)
@@ -346,32 +345,32 @@ func (q *payoutController) V1SellerReject(c fiber.Ctx) (err error) {
 	)
 	if errors.Is(err, models.ErrPayoutNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPayout")
+		helper.LogError(ctx, err, ctxt, "ErrFindPayout")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	request, statusCode, err := sanitizers.ValidatePayoutRejection(ctx, c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidatePayoutRejection")
+		helper.LogError(ctx, err, ctxt, "ErrValidatePayoutRejection")
 		return helper.NewResponse(statusCode).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	response, err := q.payoutService.RejectPayout(ctx, payout, currentUser.ID, request)
 	if errors.Is(err, models.ErrPayoutNotFound) {
 		return helper.NewResponse(fiber.StatusNotFound).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRejectPayout")
+		helper.LogError(ctx, err, ctxt, "ErrRejectPayout")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(err.Error()).
+			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
 	return helper.NewResponse(fiber.StatusOK).

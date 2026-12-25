@@ -127,11 +127,15 @@ func (q *transactionRepository) FindTransactions(
 	sb.Reset()
 	_, _ = fmt.Fprintf(sb, "SELECT COUNT(1) FROM transactions %s", condition)
 	query := sb.String()
-	var total int64
-	err := q.dbRead.QueryRow(ctx, query, params...).Scan(&total)
+	rows, err := q.dbRead.Query(ctx, query, params...)
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, 0, 0, err
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, 0, 0, helper.Unexpected(err)
+	}
+	total, err := pgx.CollectOneRow(rows, pgx.RowTo[int64])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+		return nil, 0, 0, helper.Unexpected(err)
 	}
 	if total == 0 || request.ReturnCountOnly {
 		return nil, total, 0, nil
@@ -162,17 +166,17 @@ func (q *transactionRepository) FindTransactions(
 		totalDecimal, err := decimal.New(total, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		perPageDecimal, err := decimal.New(request.Limit, 0)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNew")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pagesDecimal, err := totalDecimal.Quo(perPageDecimal)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuo")
-			return nil, 0, 0, err
+			return nil, 0, 0, helper.Unexpected(err)
 		}
 		pages, _, _ = pagesDecimal.Ceil(0).Int64(0)
 		offset = request.Page * request.Limit
@@ -267,20 +271,27 @@ func (q *transactionRepository) FindTransactions(
 		query,
 		orderBy,
 	)
-	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
-	if errors.Is(err, pgx.ErrNoRows) {
-		err = nil
-	}
+	rows, err = q.dbRead.Query(ctx, sb.String(), params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var (
-		response       []*models.Transaction
-		transactionIDs []uuid.UUID
-	)
-	mapTransactionIDs := map[uuid.UUID]int{}
+	response, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.Transaction])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
+		return nil, 0, 0, helper.Unexpected(err)
+	}
+	if len(response) == 0 {
+		return response, total, pages, nil
+	}
+	transactionIDs := make([]uuid.UUID, len(response))
+	mapTransactions := make(map[uuid.UUID]*models.Transaction, len(response))
+	for i, transaction := range response {
+		offset++
+		transaction.RowNo = offset
+		transactionIDs[i] = transaction.ID
+		mapTransactions[transaction.ID] = transaction
+	}
 	sb.Reset()
 	_, _ = sb.WriteString(
 		`SELECT
@@ -309,150 +320,20 @@ func (q *transactionRepository) FindTransactions(
 		WHERE transaction_id = ANY($1)
 		ORDER BY id`,
 	)
-	for rows.Next() {
-		var transaction models.Transaction
-		if err = rows.Scan(
-			&transaction.ID,
-			&transaction.ParentID,
-			&transaction.Reordered,
-			&transaction.UserID,
-			&transaction.CartID,
-			&transaction.ReferenceNumber,
-			&transaction.Status,
-			&transaction.SubStatus,
-			&transaction.RecipientName,
-			&transaction.RecipientMobilePhone,
-			&transaction.BuyerNote,
-			&transaction.ShoppingCost,
-			&transaction.ReferrerID,
-			&transaction.ReferralCode,
-			&transaction.ReferrerPoints,
-			&transaction.RefereePoints,
-			&transaction.VoucherID,
-			&transaction.VoucherType,
-			&transaction.VoucherDiscount,
-			&transaction.PromotionID,
-			&transaction.PromotionCode,
-			&transaction.GiftID,
-			&transaction.GiftName,
-			&transaction.GiftDescription,
-			&transaction.GiftPhoto,
-			&transaction.PromotionDiscount,
-			&transaction.PointsDiscounted,
-			&transaction.PointsDiscount,
-			&transaction.WalletDiscounted,
-			&transaction.WalletAmount,
-			&transaction.WalletDiscount,
-			&transaction.DiscountedShoppingCost,
-			&transaction.DeliveryEstimatedCost,
-			&transaction.DiscountedDeliveryEstimatedCost,
-			&transaction.DeliveryAddressID,
-			&transaction.DeliveryDestinationLongitude,
-			&transaction.DeliveryDestinationLatitude,
-			&transaction.DeliveryDistanceKM,
-			&transaction.DeliveryStreetAddress,
-			&transaction.DeliveryStreetAddressNote,
-			&transaction.DeliveryInstruction,
-			&transaction.DeliveryDatetime,
-			&transaction.PaymentAmount,
-			&transaction.PaymentDueDate,
-			&transaction.PaymentChannelID,
-			&transaction.PaymentChannelName,
-			&transaction.PaymentGateway,
-			&transaction.PaymentReference,
-			&transaction.PaymentType,
-			&transaction.PaymentCode,
-			&transaction.PaymentURL,
-			&transaction.PaymentInstructions,
-			&transaction.CreatedAt,
-			&transaction.UpdatedAt,
-			&transaction.CancelledAt,
-			&transaction.PaymentStatus,
-			&transaction.PaymentFailureReason,
-			&transaction.PaymentFee,
-			&transaction.PaymentNotificationID,
-			&transaction.PaymentDetails,
-			&transaction.PaidAt,
-			&transaction.CancellationRequestedAt,
-			&transaction.CancellationReason,
-			&transaction.CancelledBy,
-			&transaction.ProcessedBy,
-			&transaction.ProcessedAt,
-			&transaction.RevisedShoppingCost,
-			&transaction.RevisedDiscountedShoppingCost,
-			&transaction.RevisedPaymentAmount,
-			&transaction.RevisionRefund,
-			&transaction.CancellationRefund,
-			&transaction.PointsRefund,
-			&transaction.ShippedBy,
-			&transaction.ShippedAt,
-			&transaction.DeliveryActualCost,
-			&transaction.ReceivedAt,
-			&transaction.Complaint,
-			&transaction.CompletedBy,
-			&transaction.CompletedAt,
-		); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, 0, err
-		}
-		offset++
-		transaction.RowNo = offset
-		response = append(response, &transaction)
-		transactionIDs = append(transactionIDs, transaction.ID)
-		mapTransactionIDs[transaction.ID] = len(transactionIDs) - 1
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, 0, 0, err
-	}
-	if len(transactionIDs) == 0 {
-		return response, total, pages, nil
-	}
 	rows, err = q.dbRead.Query(ctx, sb.String(), transactionIDs)
-	if errors.Is(err, pgx.ErrNoRows) {
-		err = nil
-	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, 0, 0, err
+		return nil, 0, 0, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var i int
-	for rows.Next() {
-		var transactionItem models.TransactionItem
-		if err = rows.Scan(
-			&transactionItem.ID,
-			&transactionItem.TransactionID,
-			&transactionItem.ProductVariantID,
-			&transactionItem.ProductID,
-			&transactionItem.ProductName,
-			&transactionItem.ProductPhoto,
-			&transactionItem.StockUnit,
-			&transactionItem.CostPrice,
-			&transactionItem.SellingPrice,
-			&transactionItem.DiscountMinimumQuantity,
-			&transactionItem.DiscountAmount,
-			&transactionItem.Quantity,
-			&transactionItem.Subtotal,
-			&transactionItem.BuyerNote,
-			&transactionItem.RevisedQuantity,
-			&transactionItem.RevisedSubtotal,
-			&transactionItem.RevisionNote,
-			&transactionItem.OutOfStock,
-			&transactionItem.PromotionItemID,
-			&transactionItem.PromotionDiscount,
-			&transactionItem.ExcludedFromVoucher,
-		); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, 0, err
-		}
-		i = mapTransactionIDs[transactionItem.TransactionID]
-		transactionItem.RowNo = int64(len(response[i].Items) + 1)
-		response[i].Items = append(response[i].Items, &transactionItem)
+	transactionItems, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.TransactionItem])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
+		return nil, 0, 0, helper.Unexpected(err)
 	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, 0, 0, err
+	for _, transactionItem := range transactionItems {
+		transaction := mapTransactions[transactionItem.TransactionID]
+		transactionItem.RowNo = int64(len(transaction.Items) + 1)
+		transaction.Items = append(transaction.Items, transactionItem)
 	}
 	return response, total, pages, nil
 }
@@ -583,95 +464,20 @@ func (q *transactionRepository) findTransaction(
 	}
 	query := sb.String()
 	var response models.Transaction
-	err := db.QueryRow(ctx, query, params...).Scan(
-		&response.ID,
-		&response.ParentID,
-		&response.Reordered,
-		&response.UserID,
-		&response.CartID,
-		&response.ReferenceNumber,
-		&response.Status,
-		&response.SubStatus,
-		&response.RecipientName,
-		&response.RecipientMobilePhone,
-		&response.BuyerNote,
-		&response.ShoppingCost,
-		&response.ReferrerID,
-		&response.ReferralCode,
-		&response.ReferrerPoints,
-		&response.RefereePoints,
-		&response.VoucherID,
-		&response.VoucherType,
-		&response.VoucherDiscount,
-		&response.PromotionID,
-		&response.PromotionCode,
-		&response.GiftID,
-		&response.GiftName,
-		&response.GiftDescription,
-		&response.GiftPhoto,
-		&response.PromotionDiscount,
-		&response.PointsDiscounted,
-		&response.PointsDiscount,
-		&response.WalletDiscounted,
-		&response.WalletAmount,
-		&response.WalletDiscount,
-		&response.DiscountedShoppingCost,
-		&response.DeliveryEstimatedCost,
-		&response.DiscountedDeliveryEstimatedCost,
-		&response.DeliveryAddressID,
-		&response.DeliveryDestinationLongitude,
-		&response.DeliveryDestinationLatitude,
-		&response.DeliveryDistanceKM,
-		&response.DeliveryStreetAddress,
-		&response.DeliveryStreetAddressNote,
-		&response.DeliveryInstruction,
-		&response.DeliveryDatetime,
-		&response.PaymentAmount,
-		&response.PaymentDueDate,
-		&response.PaymentChannelID,
-		&response.PaymentChannelName,
-		&response.PaymentGateway,
-		&response.PaymentReference,
-		&response.PaymentType,
-		&response.PaymentCode,
-		&response.PaymentURL,
-		&response.PaymentInstructions,
-		&response.CreatedAt,
-		&response.UpdatedAt,
-		&response.CancelledAt,
-		&response.PaymentStatus,
-		&response.PaymentFailureReason,
-		&response.PaymentFee,
-		&response.PaymentNotificationID,
-		&response.PaymentDetails,
-		&response.PaidAt,
-		&response.CancellationRequestedAt,
-		&response.CancellationReason,
-		&response.CancelledBy,
-		&response.ProcessedBy,
-		&response.ProcessedAt,
-		&response.RevisedShoppingCost,
-		&response.RevisedDiscountedShoppingCost,
-		&response.RevisedPaymentAmount,
-		&response.RevisionRefund,
-		&response.CancellationRefund,
-		&response.PointsRefund,
-		&response.ShippedBy,
-		&response.ShippedAt,
-		&response.DeliveryActualCost,
-		&response.ReceivedAt,
-		&response.Complaint,
-		&response.CompletedBy,
-		&response.CompletedAt,
-	)
+	rows, err := db.Query(ctx, query, params...)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Transaction])
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrTransactionNotFound
+		return &response, models.ErrTransactionNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+		return &response, helper.Unexpected(err)
 	}
-	rows, err := db.Query(
+	rows, err = db.Query(
 		ctx,
 		`SELECT
 			id
@@ -705,43 +511,15 @@ func (q *transactionRepository) findTransaction(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return &response, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var transactionItem models.TransactionItem
-		if err = rows.Scan(
-			&transactionItem.ID,
-			&transactionItem.TransactionID,
-			&transactionItem.ProductVariantID,
-			&transactionItem.ProductID,
-			&transactionItem.ProductName,
-			&transactionItem.ProductPhoto,
-			&transactionItem.StockUnit,
-			&transactionItem.CostPrice,
-			&transactionItem.SellingPrice,
-			&transactionItem.DiscountMinimumQuantity,
-			&transactionItem.DiscountAmount,
-			&transactionItem.Quantity,
-			&transactionItem.Subtotal,
-			&transactionItem.BuyerNote,
-			&transactionItem.RevisedQuantity,
-			&transactionItem.RevisedSubtotal,
-			&transactionItem.RevisionNote,
-			&transactionItem.OutOfStock,
-			&transactionItem.PromotionItemID,
-			&transactionItem.PromotionDiscount,
-			&transactionItem.ExcludedFromVoucher,
-		); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
-		}
-		transactionItem.RowNo = int64(len(response.Items) + 1)
-		response.Items = append(response.Items, &transactionItem)
+	response.Items, err = pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.TransactionItem])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
+		return &response, helper.Unexpected(err)
 	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, err
+	for i, transactionItem := range response.Items {
+		transactionItem.RowNo = int64(i + 1)
 	}
 	return &response, nil
 }
@@ -753,7 +531,7 @@ func (q *transactionRepository) CreateTransaction(
 ) (*models.Transaction, error) {
 	ctxt := "TransactionRepository-CreateTransaction"
 	var response models.Transaction
-	err := tx.QueryRow(
+	rows, err := tx.Query(
 		ctx,
 		`INSERT INTO transactions (
 			parent_id
@@ -947,87 +725,12 @@ func (q *transactionRepository) CreateTransaction(
 		request.CancellationRefund,
 		request.PointsRefund,
 		request.DeliveryActualCost,
-	).Scan(
-		&response.ID,
-		&response.ParentID,
-		&response.Reordered,
-		&response.UserID,
-		&response.CartID,
-		&response.ReferenceNumber,
-		&response.Status,
-		&response.SubStatus,
-		&response.RecipientName,
-		&response.RecipientMobilePhone,
-		&response.BuyerNote,
-		&response.ShoppingCost,
-		&response.ReferrerID,
-		&response.ReferralCode,
-		&response.ReferrerPoints,
-		&response.RefereePoints,
-		&response.VoucherID,
-		&response.VoucherType,
-		&response.VoucherDiscount,
-		&response.PromotionID,
-		&response.PromotionCode,
-		&response.GiftID,
-		&response.GiftName,
-		&response.GiftDescription,
-		&response.GiftPhoto,
-		&response.PromotionDiscount,
-		&response.PointsDiscounted,
-		&response.PointsDiscount,
-		&response.WalletDiscounted,
-		&response.WalletAmount,
-		&response.WalletDiscount,
-		&response.DiscountedShoppingCost,
-		&response.DeliveryEstimatedCost,
-		&response.DiscountedDeliveryEstimatedCost,
-		&response.DeliveryAddressID,
-		&response.DeliveryDestinationLongitude,
-		&response.DeliveryDestinationLatitude,
-		&response.DeliveryDistanceKM,
-		&response.DeliveryStreetAddress,
-		&response.DeliveryStreetAddressNote,
-		&response.DeliveryInstruction,
-		&response.DeliveryDatetime,
-		&response.PaymentAmount,
-		&response.PaymentDueDate,
-		&response.PaymentChannelID,
-		&response.PaymentChannelName,
-		&response.PaymentGateway,
-		&response.PaymentReference,
-		&response.PaymentType,
-		&response.PaymentCode,
-		&response.PaymentURL,
-		&response.PaymentInstructions,
-		&response.CreatedAt,
-		&response.UpdatedAt,
-		&response.CancelledAt,
-		&response.PaymentStatus,
-		&response.PaymentFailureReason,
-		&response.PaymentFee,
-		&response.PaymentNotificationID,
-		&response.PaymentDetails,
-		&response.PaidAt,
-		&response.CancellationRequestedAt,
-		&response.CancellationReason,
-		&response.CancelledBy,
-		&response.ProcessedBy,
-		&response.ProcessedAt,
-		&response.RevisedShoppingCost,
-		&response.RevisedDiscountedShoppingCost,
-		&response.RevisedPaymentAmount,
-		&response.RevisionRefund,
-		&response.CancellationRefund,
-		&response.PointsRefund,
-		&response.ShippedBy,
-		&response.ShippedAt,
-		&response.DeliveryActualCost,
-		&response.ReceivedAt,
-		&response.Complaint,
-		&response.CompletedBy,
-		&response.CompletedAt,
 	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return &response, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Transaction])
 	if err != nil {
 		if pgxErr, ok := errors.AsType[*pgconn.PgError](err); ok &&
 			pgxErr.Code == pgerrcode.UniqueViolation {
@@ -1038,9 +741,10 @@ func (q *transactionRepository) CreateTransaction(
 				err = models.ErrUniqueTransactionReferenceNumberViolation
 			}
 		} else {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+			err = helper.Unexpected(err)
 		}
-		return nil, err
+		return &response, err
 	}
 	if len(request.Items) == 0 {
 		return &response, nil
@@ -1133,54 +837,22 @@ func (q *transactionRepository) CreateTransaction(
 			, promotion_discount
 			, excluded_from_voucher`,
 	)
-	rows, err := tx.Query(ctx, sb.String(), params...)
-	if errors.Is(err, pgx.ErrNoRows) {
-		err = nil
-	}
+	rows, err = tx.Query(ctx, sb.String(), params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return &response, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var transactionItem models.TransactionItem
-		if err = rows.Scan(
-			&transactionItem.ID,
-			&transactionItem.TransactionID,
-			&transactionItem.ProductVariantID,
-			&transactionItem.ProductID,
-			&transactionItem.ProductName,
-			&transactionItem.ProductPhoto,
-			&transactionItem.StockUnit,
-			&transactionItem.CostPrice,
-			&transactionItem.SellingPrice,
-			&transactionItem.DiscountMinimumQuantity,
-			&transactionItem.DiscountAmount,
-			&transactionItem.Quantity,
-			&transactionItem.Subtotal,
-			&transactionItem.BuyerNote,
-			&transactionItem.RevisedQuantity,
-			&transactionItem.RevisedSubtotal,
-			&transactionItem.RevisionNote,
-			&transactionItem.OutOfStock,
-			&transactionItem.PromotionItemID,
-			&transactionItem.PromotionDiscount,
-			&transactionItem.ExcludedFromVoucher,
-		); err != nil {
-			if pgxErr, ok := errors.AsType[*pgconn.PgError](err); ok &&
-				pgxErr.Code == pgerrcode.UniqueViolation &&
-				pgxErr.ConstraintName == "transaction_items_unique_transaction_id_product_variant_id" {
-				err = models.ErrUniqueTransactionProductVariantIdViolation
-			} else {
-				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			}
-			return nil, err
+	response.Items, err = pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.TransactionItem])
+	if err != nil {
+		if pgxErr, ok := errors.AsType[*pgconn.PgError](err); ok &&
+			pgxErr.Code == pgerrcode.UniqueViolation &&
+			pgxErr.ConstraintName == "transaction_items_unique_transaction_id_product_variant_id" {
+			err = models.ErrUniqueTransactionProductVariantIdViolation
+		} else {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
+			err = helper.Unexpected(err)
 		}
-		response.Items = append(response.Items, &transactionItem)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, err
+		return &response, err
 	}
 	return &response, nil
 }
@@ -1191,10 +863,8 @@ func (q *transactionRepository) UpdateTransaction(
 	request *models.Transaction,
 ) (*models.Transaction, error) {
 	ctxt := "TransactionRepository-UpdateTransaction"
-	response := models.Transaction{
-		Items: make([]*models.TransactionItem, len(request.Items)),
-	}
-	err := tx.QueryRow(
+	var response models.Transaction
+	rows, err := tx.Query(
 		ctx,
 		`SELECT
 			id
@@ -1280,90 +950,15 @@ func (q *transactionRepository) UpdateTransaction(
 		WHERE id = $1
 		FOR UPDATE`,
 		request.ID,
-	).Scan(
-		&response.ID,
-		&response.ParentID,
-		&response.Reordered,
-		&response.UserID,
-		&response.CartID,
-		&response.ReferenceNumber,
-		&response.Status,
-		&response.SubStatus,
-		&response.RecipientName,
-		&response.RecipientMobilePhone,
-		&response.BuyerNote,
-		&response.ShoppingCost,
-		&response.ReferrerID,
-		&response.ReferralCode,
-		&response.ReferrerPoints,
-		&response.RefereePoints,
-		&response.VoucherID,
-		&response.VoucherType,
-		&response.VoucherDiscount,
-		&response.PromotionID,
-		&response.PromotionCode,
-		&response.GiftID,
-		&response.GiftName,
-		&response.GiftDescription,
-		&response.GiftPhoto,
-		&response.PromotionDiscount,
-		&response.PointsDiscounted,
-		&response.PointsDiscount,
-		&response.WalletDiscounted,
-		&response.WalletAmount,
-		&response.WalletDiscount,
-		&response.DiscountedShoppingCost,
-		&response.DeliveryEstimatedCost,
-		&response.DiscountedDeliveryEstimatedCost,
-		&response.DeliveryAddressID,
-		&response.DeliveryDestinationLongitude,
-		&response.DeliveryDestinationLatitude,
-		&response.DeliveryDistanceKM,
-		&response.DeliveryStreetAddress,
-		&response.DeliveryStreetAddressNote,
-		&response.DeliveryInstruction,
-		&response.DeliveryDatetime,
-		&response.PaymentAmount,
-		&response.PaymentDueDate,
-		&response.PaymentChannelID,
-		&response.PaymentChannelName,
-		&response.PaymentGateway,
-		&response.PaymentReference,
-		&response.PaymentType,
-		&response.PaymentCode,
-		&response.PaymentURL,
-		&response.PaymentInstructions,
-		&response.CreatedAt,
-		&response.UpdatedAt,
-		&response.CancelledAt,
-		&response.PaymentStatus,
-		&response.PaymentFailureReason,
-		&response.PaymentFee,
-		&response.PaymentNotificationID,
-		&response.PaymentDetails,
-		&response.PaidAt,
-		&response.CancellationRequestedAt,
-		&response.CancellationReason,
-		&response.CancelledBy,
-		&response.ProcessedBy,
-		&response.ProcessedAt,
-		&response.RevisedShoppingCost,
-		&response.RevisedDiscountedShoppingCost,
-		&response.RevisedPaymentAmount,
-		&response.RevisionRefund,
-		&response.CancellationRefund,
-		&response.PointsRefund,
-		&response.ShippedBy,
-		&response.ShippedAt,
-		&response.DeliveryActualCost,
-		&response.ReceivedAt,
-		&response.Complaint,
-		&response.CompletedBy,
-		&response.CompletedAt,
 	)
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Transaction])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+		return nil, helper.Unexpected(err)
 	}
 	var params []any
 	var n int
@@ -1714,94 +1309,21 @@ func (q *transactionRepository) UpdateTransaction(
 				, completed_at`,
 			n-1, n,
 		)
-		if err = tx.QueryRow(ctx, sb.String(), params...).Scan(
-			&response.ID,
-			&response.ParentID,
-			&response.Reordered,
-			&response.UserID,
-			&response.CartID,
-			&response.ReferenceNumber,
-			&response.Status,
-			&response.SubStatus,
-			&response.RecipientName,
-			&response.RecipientMobilePhone,
-			&response.BuyerNote,
-			&response.ShoppingCost,
-			&response.ReferrerID,
-			&response.ReferralCode,
-			&response.ReferrerPoints,
-			&response.RefereePoints,
-			&response.VoucherID,
-			&response.VoucherType,
-			&response.VoucherDiscount,
-			&response.PromotionID,
-			&response.PromotionCode,
-			&response.GiftID,
-			&response.GiftName,
-			&response.GiftDescription,
-			&response.GiftPhoto,
-			&response.PromotionDiscount,
-			&response.PointsDiscounted,
-			&response.PointsDiscount,
-			&response.WalletDiscounted,
-			&response.WalletAmount,
-			&response.WalletDiscount,
-			&response.DiscountedShoppingCost,
-			&response.DeliveryEstimatedCost,
-			&response.DiscountedDeliveryEstimatedCost,
-			&response.DeliveryAddressID,
-			&response.DeliveryDestinationLongitude,
-			&response.DeliveryDestinationLatitude,
-			&response.DeliveryDistanceKM,
-			&response.DeliveryStreetAddress,
-			&response.DeliveryStreetAddressNote,
-			&response.DeliveryInstruction,
-			&response.DeliveryDatetime,
-			&response.PaymentAmount,
-			&response.PaymentDueDate,
-			&response.PaymentChannelID,
-			&response.PaymentChannelName,
-			&response.PaymentGateway,
-			&response.PaymentReference,
-			&response.PaymentType,
-			&response.PaymentCode,
-			&response.PaymentURL,
-			&response.PaymentInstructions,
-			&response.CreatedAt,
-			&response.UpdatedAt,
-			&response.CancelledAt,
-			&response.PaymentStatus,
-			&response.PaymentFailureReason,
-			&response.PaymentFee,
-			&response.PaymentNotificationID,
-			&response.PaymentDetails,
-			&response.PaidAt,
-			&response.CancellationRequestedAt,
-			&response.CancellationReason,
-			&response.CancelledBy,
-			&response.ProcessedBy,
-			&response.ProcessedAt,
-			&response.RevisedShoppingCost,
-			&response.RevisedDiscountedShoppingCost,
-			&response.RevisedPaymentAmount,
-			&response.RevisionRefund,
-			&response.CancellationRefund,
-			&response.PointsRefund,
-			&response.ShippedBy,
-			&response.ShippedAt,
-			&response.DeliveryActualCost,
-			&response.ReceivedAt,
-			&response.Complaint,
-			&response.CompletedBy,
-			&response.CompletedAt,
-		); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
+		rows, err = tx.Query(ctx, sb.String(), params...)
+		if err != nil {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+			return nil, helper.Unexpected(err)
+		}
+		response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Transaction])
+		if err != nil {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+			return nil, helper.Unexpected(err)
 		}
 	}
+	response.Items = make([]*models.TransactionItem, len(request.Items))
 	for i, itemRequest := range request.Items {
 		var itemResponse models.TransactionItem
-		if err = tx.QueryRow(
+		rows, err = tx.Query(
 			ctx,
 			`SELECT
 				id
@@ -1831,31 +1353,15 @@ func (q *transactionRepository) UpdateTransaction(
 			FOR NO KEY UPDATE`,
 			request.ID,
 			itemRequest.ID,
-		).Scan(
-			&itemResponse.ID,
-			&itemResponse.TransactionID,
-			&itemResponse.ProductVariantID,
-			&itemResponse.ProductID,
-			&itemResponse.ProductName,
-			&itemResponse.ProductPhoto,
-			&itemResponse.StockUnit,
-			&itemResponse.CostPrice,
-			&itemResponse.SellingPrice,
-			&itemResponse.DiscountMinimumQuantity,
-			&itemResponse.DiscountAmount,
-			&itemResponse.Quantity,
-			&itemResponse.Subtotal,
-			&itemResponse.BuyerNote,
-			&itemResponse.RevisedQuantity,
-			&itemResponse.RevisedSubtotal,
-			&itemResponse.RevisionNote,
-			&itemResponse.OutOfStock,
-			&itemResponse.PromotionItemID,
-			&itemResponse.PromotionDiscount,
-			&itemResponse.ExcludedFromVoucher,
-		); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
+		)
+		if err != nil {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+			return nil, helper.Unexpected(err)
+		}
+		itemResponse, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.TransactionItem])
+		if err != nil {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+			return nil, helper.Unexpected(err)
 		}
 		params = params[:0]
 		sb.Reset()
@@ -1919,31 +1425,15 @@ func (q *transactionRepository) UpdateTransaction(
 				, excluded_from_voucher`,
 			len(params),
 		)
-		if err = tx.QueryRow(ctx, sb.String(), params...).Scan(
-			&itemResponse.ID,
-			&itemResponse.TransactionID,
-			&itemResponse.ProductVariantID,
-			&itemResponse.ProductID,
-			&itemResponse.ProductName,
-			&itemResponse.ProductPhoto,
-			&itemResponse.StockUnit,
-			&itemResponse.CostPrice,
-			&itemResponse.SellingPrice,
-			&itemResponse.DiscountMinimumQuantity,
-			&itemResponse.DiscountAmount,
-			&itemResponse.Quantity,
-			&itemResponse.Subtotal,
-			&itemResponse.BuyerNote,
-			&itemResponse.RevisedQuantity,
-			&itemResponse.RevisedSubtotal,
-			&itemResponse.RevisionNote,
-			&itemResponse.OutOfStock,
-			&itemResponse.PromotionItemID,
-			&itemResponse.PromotionDiscount,
-			&itemResponse.ExcludedFromVoucher,
-		); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
+		rows, err = tx.Query(ctx, sb.String(), params...)
+		if err != nil {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+			return nil, helper.Unexpected(err)
+		}
+		itemResponse, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.TransactionItem])
+		if err != nil {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+			return nil, helper.Unexpected(err)
 		}
 		response.Items[i] = &itemResponse
 	}
@@ -1987,29 +1477,20 @@ func (q *transactionRepository) FindVouchersUsages(
 	}
 	_, _ = sb.WriteString(" GROUP BY voucher_id HAVING COUNT(1) > 0")
 	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
-	if errors.Is(err, pgx.ErrNoRows) {
-		err = nil
-	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var voucherID uuid.UUID
-		var usages int64
-		if err = rows.Scan(
-			&voucherID,
-			&usages,
-		); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
-		}
+	var (
+		voucherID uuid.UUID
+		usages    int64
+	)
+	if _, err = pgx.ForEachRow(rows, []any{&voucherID, &usages}, func() error {
 		response[voucherID] = usages
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, err
+		return nil
+	}); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrForEachRow")
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -2051,29 +1532,20 @@ func (q *transactionRepository) FindPromotionsUsages(
 	}
 	_, _ = sb.WriteString(" GROUP BY promotion_id HAVING COUNT(1) > 0")
 	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
-	if errors.Is(err, pgx.ErrNoRows) {
-		err = nil
-	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var promotionID uuid.UUID
-		var usages int64
-		if err = rows.Scan(
-			&promotionID,
-			&usages,
-		); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
-		}
+	var (
+		promotionID uuid.UUID
+		usages      int64
+	)
+	if _, err = pgx.ForEachRow(rows, []any{&promotionID, &usages}, func() error {
 		response[promotionID] = usages
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, err
+		return nil
+	}); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrForEachRow")
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -2202,21 +1674,12 @@ func (q *transactionRepository) FindDeliveryAddressIDs(
 	rows, err := tx.Query(ctx, `SELECT DISTINCT delivery_address_id FROM transactions WHERE user_id = $1`, userID)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var response []uuid.UUID
-	for rows.Next() {
-		var id uuid.UUID
-		if err = rows.Scan(&id); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
-		}
-		response = append(response, id)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrRows")
-		return nil, err
+	response, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -2248,7 +1711,7 @@ func (q *transactionRepository) AnonymizeUserTransactions(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return 0, err
+		return 0, helper.Unexpected(err)
 	}
 	return result.RowsAffected(), nil
 }
@@ -2273,22 +1736,19 @@ func (q *transactionRepository) CountProductOrders(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
-	defer rows.Close()
 	response := map[uuid.UUID]int64{}
-	for rows.Next() {
-		var productID uuid.UUID
-		var count int64
-		if err = rows.Scan(&productID, &count); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
-		}
+	var (
+		productID uuid.UUID
+		count     int64
+	)
+	if _, err = pgx.ForEachRow(rows, []any{&productID, &count}, func() error {
 		response[productID] = count
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, err
+		return nil
+	}); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrForEachRow")
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -2301,7 +1761,7 @@ func (q *transactionRepository) CountProductPairs(
 	ctxt := "TransactionRepository-CountProductPairs"
 	rows, err := q.dbRead.Query(
 		ctx,
-		`SELECT a.product_id, b.product_id, COUNT(DISTINCT a.transaction_id)
+		`SELECT a.product_id, b.product_id AS paired_product_id, COUNT(DISTINCT a.transaction_id) AS orders
 		FROM transaction_items a
 		JOIN transaction_items b ON b.transaction_id = a.transaction_id AND b.product_id <> a.product_id
 		JOIN transactions t ON t.id = a.transaction_id
@@ -2319,21 +1779,12 @@ func (q *transactionRepository) CountProductPairs(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var response []*models.ProductPairCount
-	for rows.Next() {
-		var count models.ProductPairCount
-		if err = rows.Scan(&count.ProductID, &count.PairedProductID, &count.Orders); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
-		}
-		response = append(response, &count)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, err
+	response, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.ProductPairCount])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -2356,22 +1807,19 @@ func (q *transactionRepository) FindBuyerOrderCounts(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
-	defer rows.Close()
 	response := map[uuid.UUID]int64{}
-	for rows.Next() {
-		var userID uuid.UUID
-		var count int64
-		if err = rows.Scan(&userID, &count); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
-		}
+	var (
+		userID uuid.UUID
+		count  int64
+	)
+	if _, err = pgx.ForEachRow(rows, []any{&userID, &count}, func() error {
 		response[userID] = count
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, err
+		return nil
+	}); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrForEachRow")
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -2394,20 +1842,15 @@ func (q *transactionRepository) FindBuyersOrderedBefore(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var userID uuid.UUID
-		if err = rows.Scan(&userID); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
-		}
-		response[userID] = struct{}{}
+	buyerIDs, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
+		return nil, helper.Unexpected(err)
 	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, err
+	for _, buyerID := range buyerIDs {
+		response[buyerID] = struct{}{}
 	}
 	return response, nil
 }
@@ -2420,15 +1863,15 @@ func (q *transactionRepository) SumCompletedTransactions(
 	ctxt := "TransactionRepository-SumCompletedTransactions"
 	var response models.CompletedTransactionSums
 	// paid: money and wallet, after the seller's revisions (revised_payment_amount is the money part)
-	if err := q.dbRead.QueryRow(
+	rows, err := q.dbRead.Query(
 		ctx,
 		`SELECT
-			COUNT(1)
-			, COALESCE(SUM(revised_shopping_cost), 0)
-			, COALESCE(SUM(delivery_estimated_cost), 0)
-			, COALESCE(SUM(revised_payment_amount + wallet_discount), 0)
-			, COALESCE(SUM(delivery_actual_cost), 0)
-			, COALESCE(SUM(payment_fee), 0)
+			COUNT(1) AS count
+			, COALESCE(SUM(revised_shopping_cost), 0) AS gross_sales
+			, COALESCE(SUM(delivery_estimated_cost), 0) AS delivery_fees
+			, COALESCE(SUM(revised_payment_amount + wallet_discount), 0) AS paid
+			, COALESCE(SUM(delivery_actual_cost), 0) AS delivery_costs
+			, COALESCE(SUM(payment_fee), 0) AS payment_fees
 		FROM transactions
 		WHERE status = $1
 			AND completed_at >= $2
@@ -2436,16 +1879,15 @@ func (q *transactionRepository) SumCompletedTransactions(
 		models.TransactionStatusCompleted,
 		start,
 		end,
-	).Scan(
-		&response.Count,
-		&response.GrossSales,
-		&response.DeliveryFees,
-		&response.Paid,
-		&response.DeliveryCosts,
-		&response.PaymentFees,
-	); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.CompletedTransactionSums])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+		return nil, helper.Unexpected(err)
 	}
 	return &response, nil
 }
@@ -2456,8 +1898,7 @@ func (q *transactionRepository) CountCancelledTransactions(
 	end models.NanoTime,
 ) (int64, error) {
 	ctxt := "TransactionRepository-CountCancelledTransactions"
-	var response int64
-	if err := q.dbRead.QueryRow(
+	rows, err := q.dbRead.Query(
 		ctx,
 		`SELECT COUNT(1)
 		FROM transactions
@@ -2467,9 +1908,15 @@ func (q *transactionRepository) CountCancelledTransactions(
 		models.TransactionStatusCancelled,
 		start,
 		end,
-	).Scan(&response); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return 0, err
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return 0, helper.Unexpected(err)
+	}
+	response, err := pgx.CollectOneRow(rows, pgx.RowTo[int64])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+		return 0, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -2485,11 +1932,11 @@ func (q *transactionRepository) SumProductSales(
 		ctx,
 		`SELECT
 			i.product_id
-			, MAX(i.product_name)
-			, COUNT(DISTINCT i.transaction_id)
-			, SUM(i.revised_quantity)
-			, SUM(i.revised_subtotal)
-			, SUM(i.cost_price * i.revised_quantity)
+			, MAX(i.product_name) AS product_name
+			, COUNT(DISTINCT i.transaction_id) AS orders
+			, SUM(i.revised_quantity) AS quantity
+			, SUM(i.revised_subtotal) AS sales
+			, SUM(i.cost_price * i.revised_quantity) AS cost_of_goods
 		FROM transaction_items i
 		JOIN transactions t ON t.id = i.transaction_id
 		WHERE t.status = $1
@@ -2504,38 +1951,27 @@ func (q *transactionRepository) SumProductSales(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var response []*models.ProductSales
-	for rows.Next() {
-		var productSales models.ProductSales
-		if err = rows.Scan(
-			&productSales.ProductID,
-			&productSales.ProductName,
-			&productSales.Orders,
-			&productSales.Quantity,
-			&productSales.Sales,
-			&productSales.CostOfGoods,
-		); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
-		}
-		response = append(response, &productSales)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, err
+	response, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.ProductSales])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
 
 func (q *transactionRepository) FindFirstTransactionTime(ctx context.Context) (*models.NanoTime, error) {
 	ctxt := "TransactionRepository-FindFirstTransactionTime"
-	var response *models.NanoTime
-	if err := q.dbRead.QueryRow(ctx, "SELECT MIN(created_at) FROM transactions").Scan(&response); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+	rows, err := q.dbRead.Query(ctx, "SELECT MIN(created_at) FROM transactions")
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, helper.Unexpected(err)
+	}
+	response, err := pgx.CollectOneRow(rows, pgx.RowTo[*models.NanoTime])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }

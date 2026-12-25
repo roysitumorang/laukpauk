@@ -3,11 +3,9 @@ package services
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/roysitumorang/laukpauk/helper"
 	"github.com/roysitumorang/laukpauk/models"
 	"github.com/roysitumorang/laukpauk/repositories"
 )
@@ -59,15 +57,12 @@ func (q *pointService) FindPoints(
 	ctx context.Context,
 	request *models.PointFilter,
 ) ([]*models.Point, *models.Pagination, error) {
-	ctxt := "PointService-FindPoints"
 	points, total, pages, err := q.pointRepository.FindPoints(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPoints")
 		return nil, nil, err
 	}
 	rows, err := q.withBuyersAndReferenceNumbers(ctx, points)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrWithBuyersAndReferenceNumbers")
 		return nil, nil, err
 	}
 	pagination, err := models.NewPagination(
@@ -79,7 +74,6 @@ func (q *pointService) FindPoints(
 		request.UrlValues,
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewPagination")
 		return nil, nil, err
 	}
 	return rows, pagination, nil
@@ -90,20 +84,16 @@ func (q *pointService) FindPointsBeforeID(
 	ctx context.Context,
 	request *models.PointFilter,
 ) (*models.CursorPage, error) {
-	ctxt := "PointService-FindPointsBeforeID"
 	points, nextBeforeID, err := q.pointRepository.FindPointsBeforeID(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPointsBeforeID")
 		return nil, err
 	}
 	rows, err := q.withBuyersAndReferenceNumbers(ctx, points)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrWithBuyersAndReferenceNumbers")
 		return nil, err
 	}
 	page, err := models.NewCursorPage(request.Limit, nextBeforeID, request.PaginationURL, request.UrlValues, len(rows))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewCursorPage")
 		return nil, err
 	}
 	for i := range rows {
@@ -114,7 +104,6 @@ func (q *pointService) FindPointsBeforeID(
 
 // withBuyersAndReferenceNumbers adds each point row's buyer and transaction reference number.
 func (q *pointService) withBuyersAndReferenceNumbers(ctx context.Context, points []*models.Point) ([]*models.Point, error) {
-	ctxt := "PointService-withBuyersAndReferenceNumbers"
 	n := len(points)
 	rows := make([]*models.Point, n)
 	if n > 0 {
@@ -143,7 +132,6 @@ func (q *pointService) withBuyersAndReferenceNumbers(ctx context.Context, points
 					WithUserIDs(userIDs...),
 			)
 			if err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUsers")
 				return nil, err
 			}
 			for _, buyer := range buyers {
@@ -158,7 +146,6 @@ func (q *pointService) withBuyersAndReferenceNumbers(ctx context.Context, points
 					WithTransactionIDs(transactionIDs...),
 			)
 			if err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindTransactions")
 				return nil, err
 			}
 			for _, transaction := range transactions {
@@ -185,13 +172,11 @@ func (q *pointService) FindPoint(
 	ctx context.Context,
 	request *models.PointFilter,
 ) (*models.Point, error) {
-	ctxt := "PointService-FindPoint"
 	response, err := q.pointRepository.FindPoint(ctx, request)
 	if errors.Is(err, models.ErrPointNotFound) {
 		return nil, err
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPoint")
 		return nil, err
 	}
 	buyer, err := q.userRepository.FindUser(
@@ -200,7 +185,6 @@ func (q *pointService) FindPoint(
 			WithUserIDs(response.UserID),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
 		return nil, err
 	}
 	response.SetBuyer(buyer)
@@ -211,7 +195,6 @@ func (q *pointService) FindPoint(
 				WithTransactionIDs(*response.TransactionID),
 		)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindTransaction")
 			return nil, err
 		}
 		response.TransactionReferenceNumber = &transaction.ReferenceNumber
@@ -224,10 +207,8 @@ func (q *pointService) CreatePoint(
 	tx pgx.Tx,
 	request *models.Point,
 ) (*models.Point, error) {
-	ctxt := "PointService-CreatePoint"
 	response, err := q.pointRepository.CreatePoint(ctx, tx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreatePoint")
 		return nil, err
 	}
 	buyer, err := q.userRepository.FindUser(
@@ -236,7 +217,6 @@ func (q *pointService) CreatePoint(
 			WithUserIDs(response.UserID),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
 		return nil, err
 	}
 	response.SetBuyer(buyer)
@@ -247,7 +227,6 @@ func (q *pointService) CreatePoint(
 				WithTransactionIDs(*response.TransactionID),
 		)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindTransaction")
 			return nil, err
 		}
 		response.TransactionReferenceNumber = &transaction.ReferenceNumber
@@ -260,13 +239,11 @@ func (q *pointService) UpdatePoint(
 	tx pgx.Tx,
 	request *models.Point,
 ) (*models.Point, error) {
-	ctxt := "PointService-UpdatePoint"
 	response, err := q.pointRepository.UpdatePoint(ctx, tx, request)
 	if errors.Is(err, models.ErrPointNotFound) {
 		return nil, err
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePoint")
 		return nil, err
 	}
 	buyer, err := q.userRepository.FindUser(
@@ -275,7 +252,6 @@ func (q *pointService) UpdatePoint(
 			WithUserIDs(response.UserID),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
 		return nil, err
 	}
 	response.SetBuyer(buyer)
@@ -286,7 +262,6 @@ func (q *pointService) UpdatePoint(
 				WithTransactionIDs(*response.TransactionID),
 		)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindTransaction")
 			return nil, err
 		}
 		response.TransactionReferenceNumber = &transaction.ReferenceNumber

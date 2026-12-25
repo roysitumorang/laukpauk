@@ -81,12 +81,12 @@ func (q *RoutesApiClient) ComputeDistanceMeters(
 	err := q.client.Do(req, resp)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDo")
-		return 0, err
+		return 0, helper.Unexpected(err)
 	}
 	var response []RoutesApiResponse
 	if err = json.Unmarshal(resp.Body(), &response); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUnmarshal")
-		return 0, err
+		return 0, helper.Unexpected(err)
 	}
 	if len(response) == 0 {
 		return 0, ErrRoutesApiEmptyResponse

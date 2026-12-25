@@ -95,7 +95,7 @@ func (q TransactionStatus) Equal(v TransactionStatus) bool {
 }
 
 type Transaction struct {
-	RowNo int64 `json:"-"`
+	RowNo int64 `db:"-" json:"-"`
 	// id (uuid v7: sorts by creation time)
 	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
 	// the order it was reordered from
@@ -232,18 +232,18 @@ type Transaction struct {
 	CompletedBy *uuid.UUID `json:"completed_by"`
 	CompletedAt *NanoTime  `json:"completed_at"`
 	// its lines
-	Items []*TransactionItem `json:"items"`
+	Items []*TransactionItem `db:"-" json:"items"`
 }
 
 type TransactionItem struct {
-	RowNo int64 `json:"-"`
+	RowNo int64 `db:"-" json:"-"`
 	// id (uuid v7: sorts by creation time)
 	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
 	// the order
 	TransactionID uuid.UUID `json:"transaction_id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
 	// CartItemID is input only: it picks the cart item a new transaction item
 	// comes from. It is not stored, so it is empty when read back.
-	CartItemID *uuid.UUID `json:"cart_item_id,omitempty" example:"01a28ee8-8cd6-72bc-8d03-c41e10f77564"`
+	CartItemID *uuid.UUID `db:"-" json:"cart_item_id,omitempty" example:"01a28ee8-8cd6-72bc-8d03-c41e10f77564"`
 	// the variant
 	ProductVariantID uuid.UUID `json:"product_variant_id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
 	// the product

@@ -36,7 +36,7 @@ database you can throw away: the tests fill it.
 export DB_WRITE_URL=postgres://postgres:postgres@localhost:5432/laukpauk?sslmode=disable
 
 # the backend, from this repository's root: build it, write its test .env, start it on port 19000
-go build -ldflags "-X github.com/roysitumorang/laukpauk/config.AppName=laukpauk" -o laukpauk .
+go build -ldflags "-X github.com/roysitumorang/laukpauk/build.AppName=laukpauk" -o laukpauk .
 bash e2e/env.sh          # overwrites .env: keep yours somewhere else first
 ./laukpauk run > /tmp/backend.log 2>&1 &
 

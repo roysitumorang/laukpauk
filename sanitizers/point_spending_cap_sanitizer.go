@@ -3,7 +3,6 @@ package sanitizers
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"net/url"
 	"strconv"
 	"strings"
@@ -15,11 +14,9 @@ import (
 )
 
 func FindPointSpendingCaps(ctx context.Context, c fiber.Ctx) (*models.PointSpendingCapFilter, error) {
-	ctxt := "PointSpendingCapSanitizer-FindPointSpendingCaps"
 	response := models.NewPointSpendingCapFilter()
 	originalURL, err := url.ParseRequestURI(c.OriginalURL())
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParseRequestURI")
 		return response, err
 	}
 	urlValues := originalURL.Query()
@@ -57,7 +54,6 @@ func FindPointSpendingCaps(ctx context.Context, c fiber.Ctx) (*models.PointSpend
 	}
 	limit, err := models.ParseLimit(c.Query("limit"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParseLimit")
 		return nil, err
 	}
 	urlValues.Set("limit", strconv.FormatInt(limit, 10))
@@ -70,15 +66,12 @@ func FindPointSpendingCaps(ctx context.Context, c fiber.Ctx) (*models.PointSpend
 }
 
 func ValidatePointSpendingCap(ctx context.Context, c fiber.Ctx) (*models.PointSpendingCap, int, error) {
-	ctxt := "PointSpendingCapSanitizer-ValidatePointSpendingCap"
 	var response models.PointSpendingCap
 	err := c.Bind().Body(&response)
 	if fiberErr, ok := errors.AsType[*fiber.Error](err); ok {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBody")
 		return &response, fiberErr.Code, err
 	}
 	if err = (&response).Validate(); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
 		return &response, fiber.StatusBadRequest, err
 	}
 	return &response, fiber.StatusOK, nil

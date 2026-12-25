@@ -131,7 +131,7 @@ func (q *eventService) CreateTicket(ctx context.Context, owner string) (*models.
 	expiredAt := time.Now().Add(models.EventTicketDuration)
 	if err := q.broker.Put(ctx, eventTicketPrefix+helper.ComputeHMAC(ticket), owner, models.EventTicketDuration); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrPut")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return &models.EventTicket{Ticket: ticket, ExpiredAt: expiredAt}, nil
 }
@@ -144,7 +144,7 @@ func (q *eventService) UseTicket(ctx context.Context, ticket string) (string, er
 	owner, err := q.broker.Take(ctx, eventTicketPrefix+helper.ComputeHMAC(ticket))
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrTake")
-		return "", err
+		return "", helper.Unexpected(err)
 	}
 	if owner == "" {
 		return "", ErrEventTicketInvalid
@@ -157,10 +157,11 @@ func (q *eventService) Publish(ctx context.Context, channel string, event *model
 	message, err := json.Marshal(event)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrMarshal")
-		return err
+		return helper.Unexpected(err)
 	}
 	if err = q.broker.Publish(ctx, channel, string(message)); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrPublish")
+		err = helper.Unexpected(err)
 	}
 	return err
 }

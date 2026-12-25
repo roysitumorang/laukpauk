@@ -5,9 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"math"
-	"net/http"
 	"os"
-	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -19,19 +17,16 @@ import (
 	fibersentry "github.com/gofiber/contrib/v3/sentry"
 	"github.com/gofiber/contrib/v3/swaggo"
 	"github.com/gofiber/fiber/v3"
-	"github.com/gofiber/fiber/v3/middleware/adaptor"
 	"github.com/gofiber/fiber/v3/middleware/compress"
 	"github.com/gofiber/fiber/v3/middleware/cors"
 	"github.com/gofiber/fiber/v3/middleware/etag"
 	"github.com/gofiber/fiber/v3/middleware/helmet"
-	"github.com/gofiber/fiber/v3/middleware/pprof"
 	"github.com/gofiber/fiber/v3/middleware/recover"
 	"github.com/gofiber/fiber/v3/middleware/requestid"
 	"github.com/gofiber/fiber/v3/middleware/rewrite"
 	"github.com/gofiber/fiber/v3/middleware/static"
 	"github.com/gofiber/utils/v2"
-	"github.com/joho/godotenv"
-	"github.com/roysitumorang/laukpauk/config"
+	"github.com/roysitumorang/laukpauk/build"
 	"github.com/roysitumorang/laukpauk/controllers"
 	_ "github.com/roysitumorang/laukpauk/docs"
 	"github.com/roysitumorang/laukpauk/helper"
@@ -74,11 +69,11 @@ func (q *Service) HTTPServerMain(stop context.Context, logger *slog.Logger, shut
 		MsgPackEncoder: msgpack.Marshal,
 		MsgPackDecoder: msgpack.Unmarshal,
 		ErrorHandler: func(ctx fiber.Ctx, err error) error {
-			statusCode := fiber.StatusInternalServerError
 			if e, ok := errors.AsType[*fiber.Error](err); ok {
-				statusCode = e.Code
+				return helper.NewResponse(e.Code).SetMessage(e.Message).JSON(ctx)
 			}
-			return helper.NewResponse(statusCode).SetMessage(err.Error()).JSON(ctx)
+			helper.LogError(ctx, err, ctxt, "ErrHandler")
+			return helper.NewResponse(fiber.StatusInternalServerError).SetMessage(helper.UnexpectedErrorMessage).JSON(ctx)
 		},
 		TrustProxy: true,
 		TrustProxyConfig: fiber.TrustProxyConfig{
@@ -253,7 +248,6 @@ func (q *Service) HTTPServerMain(stop context.Context, logger *slog.Logger, shut
 			},
 		}),
 		cors.New(),
-		pprof.New(),
 		helmet.New(),
 	}
 	if sentryEnabled := os.Getenv("SENTRY_ENABLED") == "1"; sentryEnabled {
@@ -276,31 +270,21 @@ func (q *Service) HTTPServerMain(stop context.Context, logger *slog.Logger, shut
 	}
 	app.Use(middlewares...)
 	if debug {
-		app.Get("/debug/pprof/*", adaptor.HTTPHandler(http.DefaultServeMux))
 		app.Get("/swagger/*", swaggo.HandlerDefault)
 	}
 	app.Get("/ping", func(c fiber.Ctx) error {
 		return helper.NewResponse(fiber.StatusOK).
 			SetData(map[string]any{
-				"version": config.Version,
-				"commit":  config.Commit,
-				"build":   config.Build,
-				"upsince": config.Now.Format(time.RFC3339),
-				"uptime":  time.Since(config.Now).String(),
+				"version": build.Version,
+				"commit":  build.Commit,
+				"build":   build.Time,
+				"upsince": build.Now.Format(time.RFC3339),
+				"uptime":  time.Since(build.Now).String(),
 			}).JSON(c)
 	}).
 		Get("/metrics", basicAuth, monitor.New(monitor.Config{
 			APIOnly: true,
 		})).
-		Get("/env", basicAuth, func(c fiber.Ctx) error {
-			envMap, err := godotenv.Read(".env")
-			if err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRead")
-				return helper.NewResponse(fiber.StatusBadRequest).SetMessage(err.Error()).JSON(c)
-			}
-			envMap["GO_VERSION"] = runtime.Version()
-			return helper.NewResponse(fiber.StatusOK).SetData(envMap).JSON(c)
-		}).
 		Get("/assets*", allowCrossOriginEmbedding, static.New("", static.Config{
 			FS: os.DirFS("assets"),
 		})).
@@ -322,7 +306,6 @@ func (q *Service) HTTPServerMain(stop context.Context, logger *slog.Logger, shut
 		q.ProductCategoryService,
 		q.ProductService,
 		q.ProductVariantService,
-		q.RecipeItemService,
 		q.Storage,
 		q.UserService,
 		q.JsonWebTokenService,

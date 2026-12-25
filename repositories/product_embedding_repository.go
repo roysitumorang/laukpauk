@@ -96,7 +96,7 @@ func (q *productEmbeddingRepository) SaveProductEmbedding(
 		updatedAt,
 	); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return err
+		return helper.Unexpected(err)
 	}
 	return nil
 }
@@ -108,21 +108,12 @@ func (q *productEmbeddingRepository) FindEmbeddedProductIDs(
 	rows, err := q.dbRead.Query(ctx, "SELECT product_id FROM product_embeddings ORDER BY product_id")
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var response []uuid.UUID
-	for rows.Next() {
-		var productID uuid.UUID
-		if err = rows.Scan(&productID); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
-		}
-		response = append(response, productID)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, err
+	response, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -134,24 +125,28 @@ func (q *productEmbeddingRepository) FindNearestProducts(
 ) ([]*models.ProductNeighbour, error) {
 	ctxt := "ProductEmbeddingRepository-FindNearestProducts"
 	// the embedding first, then a search by a constant vector, which the HNSW index serves
-	var embedding string
-	err := q.dbRead.QueryRow(
+	rows, err := q.dbRead.Query(
 		ctx,
 		"SELECT embedding::text FROM product_embeddings WHERE product_id = $1",
 		productID,
-	).Scan(&embedding)
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, helper.Unexpected(err)
+	}
+	embedding, err := pgx.CollectOneRow(rows, pgx.RowTo[string])
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+		return nil, helper.Unexpected(err)
 	}
-	rows, err := q.dbRead.Query(
+	rows, err = q.dbRead.Query(
 		ctx,
 		`SELECT
 			product_id
-			, 1 - (embedding <=> $1::text::vector)
+			, 1 - (embedding <=> $1::text::vector) AS similarity
 		FROM product_embeddings
 		WHERE product_id <> $2
 		ORDER BY embedding <=> $1::text::vector
@@ -162,21 +157,12 @@ func (q *productEmbeddingRepository) FindNearestProducts(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var response []*models.ProductNeighbour
-	for rows.Next() {
-		var neighbour models.ProductNeighbour
-		if err = rows.Scan(&neighbour.ProductID, &neighbour.Similarity); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
-		}
-		response = append(response, &neighbour)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, err
+	response, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.ProductNeighbour])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -190,7 +176,7 @@ func (q *productEmbeddingRepository) ReplaceProductSimilarities(
 	ctxt := "ProductEmbeddingRepository-ReplaceProductSimilarities"
 	if _, err := tx.Exec(ctx, "DELETE FROM product_similarities WHERE product_id = $1", productID); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return err
+		return helper.Unexpected(err)
 	}
 	if len(similarities) == 0 {
 		return nil
@@ -208,7 +194,7 @@ func (q *productEmbeddingRepository) ReplaceProductSimilarities(
 	}
 	if _, err := tx.Exec(ctx, sb.String(), params...); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return err
+		return helper.Unexpected(err)
 	}
 	return nil
 }
@@ -225,21 +211,12 @@ func (q *productEmbeddingRepository) FindSimilarProductIDs(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var response []uuid.UUID
-	for rows.Next() {
-		var similarProductID uuid.UUID
-		if err = rows.Scan(&similarProductID); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
-		}
-		response = append(response, similarProductID)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, err
+	response, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -259,21 +236,12 @@ func (q *productEmbeddingRepository) FindProductSimilarities(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
-	defer rows.Close()
-	var response []*models.ProductSimilarity
-	for rows.Next() {
-		var similarity models.ProductSimilarity
-		if err = rows.Scan(&similarity.ProductID, &similarity.SimilarProductID, &similarity.Rank, &similarity.Score); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
-		}
-		response = append(response, &similarity)
-	}
-	if err = rows.Err(); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrErr")
-		return nil, err
+	response, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.ProductSimilarity])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }

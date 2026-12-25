@@ -2,11 +2,8 @@ package services
 
 import (
 	"context"
-	"errors"
-	"log/slog"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/roysitumorang/laukpauk/helper"
 	"github.com/roysitumorang/laukpauk/models"
 	"github.com/roysitumorang/laukpauk/repositories"
 )
@@ -50,10 +47,8 @@ func (q *notificationTargetService) FindNotificationTargets(
 	ctx context.Context,
 	request *models.NotificationTargetFilter,
 ) ([]*models.NotificationTarget, *models.Pagination, error) {
-	ctxt := "NotificationTargetService-FindNotificationTargets"
 	notificationTargets, total, pages, err := q.notificationTargetRepository.FindNotificationTargets(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindNotificationTargets")
 		return nil, nil, err
 	}
 	n := len(notificationTargets)
@@ -70,7 +65,6 @@ func (q *notificationTargetService) FindNotificationTargets(
 		request.UrlValues,
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewPagination")
 		return nil, nil, err
 	}
 	return rows, pagination, nil
@@ -80,12 +74,7 @@ func (q *notificationTargetService) FindNotificationTarget(
 	ctx context.Context,
 	request *models.NotificationTargetFilter,
 ) (*models.NotificationTarget, error) {
-	ctxt := "NotificationTargetService-FindNotificationTarget"
-	response, err := q.notificationTargetRepository.FindNotificationTarget(ctx, request)
-	if err != nil && !errors.Is(err, models.ErrNotificationTargetNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindNotificationTarget")
-	}
-	return response, err
+	return q.notificationTargetRepository.FindNotificationTarget(ctx, request)
 }
 
 func (q *notificationTargetService) SaveNotificationTarget(
@@ -93,12 +82,7 @@ func (q *notificationTargetService) SaveNotificationTarget(
 	tx pgx.Tx,
 	request *models.NotificationTarget,
 ) (*models.NotificationTarget, error) {
-	ctxt := "NotificationTargetService-CreateNotificationTarget"
-	response, err := q.notificationTargetRepository.SaveNotificationTarget(ctx, tx, request)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSaveNotificationTarget")
-	}
-	return response, err
+	return q.notificationTargetRepository.SaveNotificationTarget(ctx, tx, request)
 }
 
 func (q *notificationTargetService) DeleteNotificationTarget(
@@ -106,10 +90,5 @@ func (q *notificationTargetService) DeleteNotificationTarget(
 	tx pgx.Tx,
 	request *models.NotificationTargetFilter,
 ) (int64, error) {
-	ctxt := "NotificationTargetService-DeleteNotificationTarget"
-	response, err := q.notificationTargetRepository.DeleteNotificationTarget(ctx, tx, request)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteNotificationTarget")
-	}
-	return response, nil
+	return q.notificationTargetRepository.DeleteNotificationTarget(ctx, tx, request)
 }

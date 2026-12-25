@@ -58,7 +58,7 @@ var MapContentSortings = map[string]struct{}{
 
 // Content is a section of the home or search screen, in position order (legacy konten).
 type Content struct {
-	RowNo int64 `json:"-"`
+	RowNo int64 `db:"-" json:"-"`
 	// id (uuid v7: sorts by creation time)
 	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
 	// 0 active, 1 deleted (soft deletion: deleted rows leave every list)
@@ -90,7 +90,7 @@ type Content struct {
 	// why it was deleted
 	DeletionReason *string `json:"deletion_reason"`
 	// filled in by the endpoints that show them; not stored here
-	Items []*ContentItem `json:"items,omitempty"`
+	Items []*ContentItem `db:"-" json:"items,omitempty"`
 }
 
 func (q *Content) New() bool {
@@ -126,7 +126,7 @@ func (q *Content) Validate() error {
 // ContentItem is a product of a products section, or a banner (photo, caption, the link_id its section's link
 // opens) of a banners section (legacy konten_item); newest first.
 type ContentItem struct {
-	RowNo int64 `json:"-"`
+	RowNo int64 `db:"-" json:"-"`
 	// id (uuid v7: sorts by creation time)
 	ID uuid.UUID `json:"id" example:"01a28efa-0d98-7e84-b68f-9db74be11c82"`
 	// 0 active, 1 deleted (soft deletion: deleted rows leave every list)
@@ -156,7 +156,7 @@ type ContentItem struct {
 	// why it was deleted
 	DeletionReason *string `json:"deletion_reason"`
 	// a products section's product, filled in by the endpoints; not stored here
-	Product *Product `json:"product,omitempty"`
+	Product *Product `db:"-" json:"product,omitempty"`
 }
 
 func (q *ContentItem) New() bool {

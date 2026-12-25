@@ -2,11 +2,8 @@ package services
 
 import (
 	"context"
-	"errors"
-	"log/slog"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/roysitumorang/laukpauk/helper"
 	"github.com/roysitumorang/laukpauk/models"
 	"github.com/roysitumorang/laukpauk/repositories"
 )
@@ -48,10 +45,8 @@ func (q *photoService) FindPhotos(
 	ctx context.Context,
 	request *models.PhotoFilter,
 ) ([]*models.Photo, *models.Pagination, error) {
-	ctxt := "PhotoService-FindPhotos"
 	photos, total, pages, err := q.photoRepository.FindPhotos(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPhotos")
 		return nil, nil, err
 	}
 	n := len(photos)
@@ -68,7 +63,6 @@ func (q *photoService) FindPhotos(
 		request.UrlValues,
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNewPagination")
 		return nil, nil, err
 	}
 	return rows, pagination, nil
@@ -78,12 +72,7 @@ func (q *photoService) FindPhoto(
 	ctx context.Context,
 	request *models.PhotoFilter,
 ) (*models.Photo, error) {
-	ctxt := "PhotoService-FindPhoto"
-	response, err := q.photoRepository.FindPhoto(ctx, request)
-	if err != nil && !errors.Is(err, models.ErrPhotoNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPhoto")
-	}
-	return response, err
+	return q.photoRepository.FindPhoto(ctx, request)
 }
 
 func (q *photoService) CreatePhoto(
@@ -91,12 +80,7 @@ func (q *photoService) CreatePhoto(
 	tx pgx.Tx,
 	request *models.Photo,
 ) (*models.Photo, error) {
-	ctxt := "PhotoService-CreatePhoto"
-	response, err := q.photoRepository.CreatePhoto(ctx, tx, request)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreatePhoto")
-	}
-	return response, err
+	return q.photoRepository.CreatePhoto(ctx, tx, request)
 }
 
 func (q *photoService) UpdatePhoto(
@@ -104,10 +88,5 @@ func (q *photoService) UpdatePhoto(
 	tx pgx.Tx,
 	request *models.Photo,
 ) (*models.Photo, error) {
-	ctxt := "PhotoService-UpdatePhoto"
-	response, err := q.photoRepository.UpdatePhoto(ctx, tx, request)
-	if err != nil && !errors.Is(err, models.ErrPhotoNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePhoto")
-	}
-	return response, err
+	return q.photoRepository.UpdatePhoto(ctx, tx, request)
 }

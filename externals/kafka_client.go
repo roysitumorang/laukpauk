@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/goccy/go-json/v2"
-	"github.com/roysitumorang/laukpauk/config"
+	"github.com/roysitumorang/laukpauk/build"
 	"github.com/roysitumorang/laukpauk/helper"
 	"github.com/roysitumorang/laukpauk/models"
 	"github.com/roysitumorang/laukpauk/pools"
@@ -32,14 +32,14 @@ type KafkaTopic struct {
 }
 
 func NewKafkaClient(ctx context.Context, brokers []string) (*KafkaClient, error) {
-	return newKafkaClient(ctx, brokers, config.AppName, models.SliceTopics...)
+	return newKafkaClient(ctx, brokers, build.AppName, models.SliceTopics...)
 }
 
 // NewKafkaRetryClient consumes models.KafkaRetryTopic(attempts), in its own consumer group: its records wait their
 // delay, which would hold up the other topics
 func NewKafkaRetryClient(ctx context.Context, brokers []string, attempts int) (*KafkaClient, error) {
 	topic := models.KafkaRetryTopic(attempts)
-	return newKafkaClient(ctx, brokers, config.AppName+"-"+topic, topic)
+	return newKafkaClient(ctx, brokers, build.AppName+"-"+topic, topic)
 }
 
 // NewKafkaShareClient consumes the job topics in share group models.KafkaShareGroupSuffix (KAFKA_CONSUMER=share):
@@ -48,17 +48,17 @@ func NewKafkaRetryClient(ctx context.Context, brokers []string, attempts int) (*
 // were handled (let the queue empty before switching).
 func NewKafkaShareClient(ctx context.Context, brokers []string) (*KafkaClient, error) {
 	ctxt := "KafkaClient-NewKafkaShareClient"
-	group := config.AppName + models.KafkaShareGroupSuffix
+	group := build.AppName + models.KafkaShareGroupSuffix
 	// a broker just started has no group coordinator for a while: asked again for up to a minute
 	deadline := time.Now().Add(time.Minute)
 	for {
-		err := prepareShareGroup(ctx, brokers, group, config.AppName)
+		err := prepareShareGroup(ctx, brokers, group, build.AppName)
 		if err == nil {
 			break
 		}
 		if !kerr.IsRetriable(err) || time.Now().After(deadline) {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrPrepareShareGroup")
-			return nil, err
+			return nil, helper.Unexpected(err)
 		}
 		helper.Log(ctx, slog.LevelWarn, err.Error(), ctxt, "ErrPrepareShareGroup")
 		select {
@@ -86,7 +86,7 @@ func NewKafkaShareClient(ctx context.Context, brokers []string) (*KafkaClient, e
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNewClient")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return &KafkaClient{client: client, share: true}, nil
 }
@@ -210,7 +210,7 @@ func newKafkaClient(ctx context.Context, brokers []string, group string, topics 
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNewClient")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return &KafkaClient{client: client}, nil
 }
@@ -219,6 +219,7 @@ func (s *KafkaClient) Ping(ctx context.Context) (err error) {
 	ctxt := "KafkaClient-Ping"
 	if err = s.client.Ping(ctx); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrPing")
+		err = helper.Unexpected(err)
 	}
 	return
 }
@@ -249,7 +250,7 @@ func (s *KafkaClient) publish(ctx context.Context, topic string, request ...mode
 		payload, err := json.Marshal(message)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrMarshal")
-			return err
+			return helper.Unexpected(err)
 		}
 		wg.Add(1)
 		record := &kgo.Record{
@@ -270,6 +271,7 @@ func (s *KafkaClient) publish(ctx context.Context, topic string, request ...mode
 	wg.Wait()
 	if err = s.client.Flush(ctx); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrFlush")
+		err = helper.Unexpected(err)
 	}
 	return
 }
@@ -294,6 +296,7 @@ func (s *KafkaClient) FlushAcks(ctx context.Context) (err error) {
 	ctxt := "KafkaClient-FlushAcks"
 	if err = s.client.FlushAcks(ctx); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrFlushAcks")
+		err = helper.Unexpected(err)
 	}
 	return
 }
@@ -302,6 +305,7 @@ func (s *KafkaClient) CommitUncommittedOffsets(ctx context.Context) (err error) 
 	ctxt := "KafkaClient-CommitUncommittedOffsets"
 	if err = s.client.CommitUncommittedOffsets(ctx); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCommitUncommittedOffsets")
+		err = helper.Unexpected(err)
 	}
 	return
 }

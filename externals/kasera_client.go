@@ -164,14 +164,14 @@ func (q *KaseraClient) do(ctx context.Context, method, path, idempotencyKey stri
 		requestBody, err := json.Marshal(body)
 		if err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrMarshal")
-			return err
+			return helper.Unexpected(err)
 		}
 		req.Header.SetContentType("application/json")
 		req.SetBodyRaw(requestBody)
 	}
 	if err := q.client.Do(req, resp); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDo")
-		return err
+		return helper.Unexpected(err)
 	}
 	if resp.StatusCode() >= fasthttp.StatusBadRequest {
 		var kaseraError KaseraError
@@ -184,7 +184,7 @@ func (q *KaseraClient) do(ctx context.Context, method, path, idempotencyKey stri
 	}
 	if err := json.Unmarshal(resp.Body(), response); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUnmarshal")
-		return err
+		return helper.Unexpected(err)
 	}
 	return nil
 }

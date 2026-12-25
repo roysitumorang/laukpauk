@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/roysitumorang/laukpauk/helper"
 	"github.com/roysitumorang/laukpauk/models"
@@ -37,7 +38,7 @@ func (q *transactionCounterRepository) SaveTransactionCounter(
 ) (*models.TransactionCounter, error) {
 	ctxt := "TransactionCounterRepository-SaveTransactionCounter"
 	var response models.TransactionCounter
-	if err := q.dbWrite.QueryRow(
+	rows, err := q.dbWrite.Query(
 		ctx,
 		`INSERT INTO transaction_counters (
 			transaction_window
@@ -56,15 +57,15 @@ func (q *transactionCounterRepository) SaveTransactionCounter(
 		request.TransactionWindow,
 		request.CreatedAt,
 		request.UpdatedAt,
-	).Scan(
-		&response.ID,
-		&response.TransactionWindow,
-		&response.Hits,
-		&response.CreatedAt,
-		&response.UpdatedAt,
-	); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, helper.Unexpected(err)
+	}
+	response, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[models.TransactionCounter])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+		return nil, helper.Unexpected(err)
 	}
 	return &response, nil
 }
