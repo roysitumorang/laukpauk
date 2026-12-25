@@ -21,13 +21,13 @@ func init() {
 				"CREATE EXTENSION IF NOT EXISTS pg_trgm",
 				// pgvector: product embeddings, for similar products
 				"CREATE EXTENSION IF NOT EXISTS vector",
-				`CREATE COLLATION natural_sort (
+				`CREATE COLLATION IF NOT EXISTS natural_sort (
 					PROVIDER = 'icu'
 					, LOCALE = 'en-US-u-kn-true'
 				)`,
 				// case-insensitive comparisons ("ks-level2") that also sort numbers naturally ("kn-true": "Item 2"
 				// before "Item 10"), like natural_sort
-				`CREATE COLLATION case_insensitive (
+				`CREATE COLLATION IF NOT EXISTS case_insensitive (
 					PROVIDER = 'icu'
 					, LOCALE = 'und-u-kn-true-ks-level2'
 					, DETERMINISTIC = false
