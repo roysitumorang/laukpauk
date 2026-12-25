@@ -6,6 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/roysitumorang/laukpauk/helper"
+	"github.com/roysitumorang/laukpauk/models"
 )
 
 func init() {
@@ -19,10 +20,11 @@ func init() {
 			if _, err = tx.Exec(
 				ctx,
 				`UPDATE recipe_items SET
-					product_ready_stock = products.ready_stock
+					product_ready_stock = products.ready_stock AND products.record_status = $1
 				FROM products
 				WHERE products.id = recipe_items.product_id
-					AND recipe_items.product_ready_stock <> products.ready_stock`,
+					AND recipe_items.product_ready_stock <> (products.ready_stock AND products.record_status = $1)`,
+				models.RecordStatusActive,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 			}

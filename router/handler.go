@@ -312,7 +312,7 @@ func MakeHandler(ctx context.Context, opts ...HandlerOption) (*Service, error) {
 	if !models.ValidSimilarProductsSource(similarProductsSource) {
 		return nil, errors.New("env SIMILAR_PRODUCTS_SOURCE must be embedding, postgres or category")
 	}
-	productService := services.NewProductService(productRepository, searchSynonymRepository, productEmbeddingRepository, productHistoryRepository, transactionRepository, productPairRepository, similarProductsSource)
+	productService := services.NewProductService(productRepository, searchSynonymRepository, productEmbeddingRepository, productHistoryRepository, transactionRepository, productPairRepository, recipeItemRepository, similarProductsSource)
 	productVariantService := services.NewProductVariantService(productVariantRepository, productRepository, promotionItemRepository)
 	messageService := services.NewMessageService(
 		messageRepository,

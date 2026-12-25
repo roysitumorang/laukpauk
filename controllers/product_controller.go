@@ -27,7 +27,6 @@ type productController struct {
 	productCategoryService services.ProductCategoryService
 	productService         services.ProductService
 	productVariantService  services.ProductVariantService
-	recipeItemService      services.RecipeItemService
 	storage                fiber.Storage
 	userService            services.UserService
 	jsonWebTokenService    services.JsonWebTokenService
@@ -40,7 +39,6 @@ func NewProductController(
 	productCategoryService services.ProductCategoryService,
 	productService services.ProductService,
 	productVariantService services.ProductVariantService,
-	recipeItemService services.RecipeItemService,
 	storage fiber.Storage,
 	userService services.UserService,
 	jsonWebTokenService services.JsonWebTokenService,
@@ -52,7 +50,6 @@ func NewProductController(
 		productCategoryService: productCategoryService,
 		productService:         productService,
 		productVariantService:  productVariantService,
-		recipeItemService:      recipeItemService,
 		storage:                storage,
 		userService:            userService,
 		jsonWebTokenService:    jsonWebTokenService,
@@ -388,7 +385,6 @@ func (q *productController) V1SellerCreate(c fiber.Ctx) (err error) {
 	request.UpdatedBy = currentUser.ID
 	request.UpdatedAt = models.NanoTime{Time: now}
 	var productVariants []*models.ProductVariant
-	var recipeItems []*models.RecipeItem
 	if product != nil {
 		if product.RecordStatus == models.RecordStatusActive {
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
@@ -415,16 +411,6 @@ func (q *productController) V1SellerCreate(c fiber.Ctx) (err error) {
 				WithProductIDs(product.ID),
 		); err != nil {
 			helper.LogError(ctx, err, ctxt, "ErrFindProductVariants")
-			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(helper.ErrorMessage(err)).
-				JSON(c)
-		}
-		if recipeItems, _, err = q.recipeItemService.FindRecipeItems(
-			ctx,
-			models.NewRecipeItemFilter().
-				WithProductIDs(product.ID),
-		); err != nil {
-			helper.LogError(ctx, err, ctxt, "ErrFindRecipeItems")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
 				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
@@ -489,17 +475,6 @@ func (q *productController) V1SellerCreate(c fiber.Ctx) (err error) {
 		productVariant.ProductReadyStock = response.ReadyStock
 		if _, err = q.productVariantService.UpdateProductVariant(ctx, tx, productVariant); err != nil {
 			helper.LogError(ctx, err, ctxt, "ErrUpdateProductVariant")
-			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(helper.ErrorMessage(err)).
-				JSON(c)
-		}
-	}
-	for _, recipeItem := range recipeItems {
-		recipeItem.ProductName = response.Name
-		recipeItem.ProductPhoto = response.Photo
-		recipeItem.ProductReadyStock = response.ReadyStock
-		if _, err = q.recipeItemService.UpdateRecipeItem(ctx, tx, recipeItem); err != nil {
-			helper.LogError(ctx, err, ctxt, "ErrUpdateRecipeItem")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
 				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
@@ -765,17 +740,6 @@ func (q *productController) V1SellerUpdate(c fiber.Ctx) (err error) {
 			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
-	recipeItems, _, err := q.recipeItemService.FindRecipeItems(
-		ctx,
-		models.NewRecipeItemFilter().
-			WithProductIDs(product.ID),
-	)
-	if err != nil {
-		helper.LogError(ctx, err, ctxt, "ErrFindRecipeItems")
-		return helper.NewResponse(fiber.StatusUnprocessableEntity).
-			SetMessage(helper.ErrorMessage(err)).
-			JSON(c)
-	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
@@ -806,17 +770,6 @@ func (q *productController) V1SellerUpdate(c fiber.Ctx) (err error) {
 		productVariant.ProductReadyStock = response.ReadyStock
 		if _, err = q.productVariantService.UpdateProductVariant(ctx, tx, productVariant); err != nil {
 			helper.LogError(ctx, err, ctxt, "ErrUpdateProductVariant")
-			return helper.NewResponse(fiber.StatusUnprocessableEntity).
-				SetMessage(helper.ErrorMessage(err)).
-				JSON(c)
-		}
-	}
-	for _, recipeItem := range recipeItems {
-		recipeItem.ProductName = response.Name
-		recipeItem.ProductPhoto = response.Photo
-		recipeItem.ProductReadyStock = response.ReadyStock
-		if _, err = q.recipeItemService.UpdateRecipeItem(ctx, tx, recipeItem); err != nil {
-			helper.LogError(ctx, err, ctxt, "ErrUpdateRecipeItem")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
 				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
