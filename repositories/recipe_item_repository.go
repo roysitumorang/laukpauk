@@ -47,6 +47,11 @@ type RecipeItemRepository interface {
 		oldProductPhoto,
 		newProductPhoto string,
 	) error
+	SyncProduct(
+		ctx context.Context,
+		tx pgx.Tx,
+		product *models.Product,
+	) error
 }
 
 type recipeItemRepository struct {
@@ -546,6 +551,38 @@ func (q *recipeItemRepository) ReplaceProductPhoto(
 		WHERE product_photo = $2`,
 		newProductPhoto,
 		oldProductPhoto,
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+		err = helper.Unexpected(err)
+	}
+	return err
+}
+
+// SyncProduct copies product's name, photo and ready stock to the recipe items that have it. A deleted product can't be
+// ordered, whatever its ready stock was.
+func (q *recipeItemRepository) SyncProduct(
+	ctx context.Context,
+	tx pgx.Tx,
+	product *models.Product,
+) error {
+	ctxt := "RecipeItemRepository-SyncProduct"
+	_, err := tx.Exec(
+		ctx,
+		`UPDATE recipe_items SET
+			product_name = $1
+			, product_photo = $2
+			, product_ready_stock = $3
+		WHERE product_id = $4
+			AND (
+				product_name <> $1
+				OR product_photo <> $2
+				OR product_ready_stock <> $3
+			)`,
+		product.Name,
+		product.Photo,
+		product.ReadyStock && product.RecordStatus == models.RecordStatusActive,
+		product.ID,
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")

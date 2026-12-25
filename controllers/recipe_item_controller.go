@@ -130,6 +130,7 @@ func (q *recipeItemController) V1SellerCreate(c fiber.Ctx) (err error) {
 	request.ProductID = product.ID
 	request.ProductName = product.Name
 	request.ProductPhoto = product.Photo
+	request.ProductReadyStock = product.ReadyStock
 	request.ProductVariantStockUnit = variant.StockUnit
 	recipeItem, err := q.recipeItemService.FindRecipeItem(
 		ctx,
@@ -332,6 +333,7 @@ func (q *recipeItemController) V1SellerUpdate(c fiber.Ctx) (err error) {
 	request.ProductID = product.ID
 	request.ProductName = product.Name
 	request.ProductPhoto = product.Photo
+	request.ProductReadyStock = product.ReadyStock
 	request.ProductVariantStockUnit = variant.StockUnit
 	request.UpdatedBy = currentUser.ID
 	request.UpdatedAt = models.NanoTime{Time: time.Now()}

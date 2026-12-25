@@ -98,6 +98,7 @@ type productService struct {
 	productHistoryRepository   repositories.ProductHistoryRepository
 	transactionRepository      repositories.TransactionRepository
 	productPairRepository      repositories.ProductPairRepository
+	recipeItemRepository       repositories.RecipeItemRepository
 	// env SIMILAR_PRODUCTS_SOURCE: where "Produk Serupa" comes from (models.SimilarProductsSourceEmbedding...)
 	similarProductsSource string
 }
@@ -109,6 +110,7 @@ func NewProductService(
 	productHistoryRepository repositories.ProductHistoryRepository,
 	transactionRepository repositories.TransactionRepository,
 	productPairRepository repositories.ProductPairRepository,
+	recipeItemRepository repositories.RecipeItemRepository,
 	similarProductsSource string,
 ) ProductService {
 	return &productService{
@@ -119,6 +121,7 @@ func NewProductService(
 		productHistoryRepository:   productHistoryRepository,
 		transactionRepository:      transactionRepository,
 		productPairRepository:      productPairRepository,
+		recipeItemRepository:       recipeItemRepository,
 	}
 }
 
@@ -615,12 +618,17 @@ func (q *productService) CreateProduct(
 	return q.productRepository.CreateProduct(ctx, tx, request)
 }
 
+// UpdateProduct also brings the recipe items of the product up to date, whichever way the product changed.
 func (q *productService) UpdateProduct(
 	ctx context.Context,
 	tx pgx.Tx,
 	request *models.Product,
 ) (*models.Product, error) {
-	return q.productRepository.UpdateProduct(ctx, tx, request)
+	response, err := q.productRepository.UpdateProduct(ctx, tx, request)
+	if err != nil {
+		return response, err
+	}
+	return response, q.recipeItemRepository.SyncProduct(ctx, tx, response)
 }
 
 func (q *productService) SaveProduct(
@@ -628,7 +636,11 @@ func (q *productService) SaveProduct(
 	tx pgx.Tx,
 	request *models.Product,
 ) (*models.Product, error) {
-	return q.productRepository.SaveProduct(ctx, tx, request)
+	response, err := q.productRepository.SaveProduct(ctx, tx, request)
+	if err != nil {
+		return response, err
+	}
+	return response, q.recipeItemRepository.SyncProduct(ctx, tx, response)
 }
 
 func (q *productService) ReplacePhoto(

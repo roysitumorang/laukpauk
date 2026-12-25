@@ -306,7 +306,6 @@ func (q *Service) HTTPServerMain(stop context.Context, logger *slog.Logger, shut
 		q.ProductCategoryService,
 		q.ProductService,
 		q.ProductVariantService,
-		q.RecipeItemService,
 		q.Storage,
 		q.UserService,
 		q.JsonWebTokenService,
