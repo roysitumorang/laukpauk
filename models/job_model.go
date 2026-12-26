@@ -33,12 +33,19 @@ const (
 	DefaultKafkaShareWorkers = 4
 	// KafkaCloseTimeout is how long a stop waits for the Kafka clients to leave their groups
 	KafkaCloseTimeout = 5 * time.Second
+	// KafkaPublishTimeout is how long a request waits for the brokers to store its jobs
+	KafkaPublishTimeout = 5 * time.Second
+	// KafkaPause is the wait of a consumer after an error of the brokers
+	KafkaPause = time.Second
 	// KafkaShareFeature is the broker feature of share groups, at least version 1 when they are on
 	KafkaShareFeature = "share.version"
 )
 
 // ErrKafkaShareGroupsOff: the brokers don't have share groups on (Kafka before 4.2, or share.version 0)
 var ErrKafkaShareGroupsOff = errors.New("kafka: share groups are off on the brokers (share.version < 1); turn them on with kafka-features.sh --bootstrap-server <broker> upgrade --feature share.version=1, or use KAFKA_CONSUMER=group")
+
+// ErrKafkaPublishPending: the brokers didn't answer in time. The client keeps the record and sends it once they are back
+var ErrKafkaPublishPending = errors.New("kafka: the brokers don't answer; the message is sent once they do, unless the server stops first")
 
 // ParseKafkaShareWorkers reads env KAFKA_SHARE_WORKERS: empty is DefaultKafkaShareWorkers
 func ParseKafkaShareWorkers(value string) (int, error) {

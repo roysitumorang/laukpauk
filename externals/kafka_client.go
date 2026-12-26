@@ -7,14 +7,12 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
-	"sync"
 	"time"
 
 	"github.com/goccy/go-json/v2"
 	"github.com/roysitumorang/laukpauk/build"
 	"github.com/roysitumorang/laukpauk/helper"
 	"github.com/roysitumorang/laukpauk/models"
-	"github.com/roysitumorang/laukpauk/pools"
 	"github.com/twmb/franz-go/pkg/kerr"
 	"github.com/twmb/franz-go/pkg/kgo"
 	"github.com/twmb/franz-go/pkg/kmsg"
@@ -224,56 +222,77 @@ func (s *KafkaClient) Ping(ctx context.Context) (err error) {
 	return
 }
 
-// Publish sends each payload to the topic it names
+// Publish sends each payload to the topic it names, for a request: it answers an error when the brokers refuse one,
+// or models.ErrKafkaPublishPending when they don't answer within models.KafkaPublishTimeout. A pending payload isn't
+// lost: the client sends it once the brokers are back, unless the server stops first.
 func (s *KafkaClient) Publish(ctx context.Context, request ...models.TopicPayload) (err error) {
-	return s.publish(ctx, "", request...)
+	return s.publish(ctx, models.KafkaPublishTimeout, "", request...)
 }
 
-// PublishTo sends the payloads to topic (a retry or dead-letter topic), which they don't name
+// PublishTo sends the payloads to topic (a retry or dead-letter topic), which they don't name. It waits for the
+// brokers however long they are away: a job's record is committed after this, so it must not be lost.
 func (s *KafkaClient) PublishTo(ctx context.Context, topic string, request ...models.TopicPayload) (err error) {
-	return s.publish(ctx, topic, request...)
+	return s.publish(ctx, 0, topic, request...)
 }
 
-func (s *KafkaClient) publish(ctx context.Context, topic string, request ...models.TopicPayload) (err error) {
+func (s *KafkaClient) publish(ctx context.Context, timeout time.Duration, topic string, request ...models.TopicPayload) error {
 	ctxt := "KafkaClient-Publish"
 	if len(request) == 0 {
-		return
+		return nil
 	}
-	sb := pools.BuilderPool.Get()
-	defer func() {
-		sb.Reset()
-		pools.BuilderPool.Put(sb)
-	}()
-	now := time.Now()
-	var wg sync.WaitGroup
-	for _, message := range request {
+	records := make([]*kgo.Record, len(request))
+	for i, message := range request {
 		payload, err := json.Marshal(message)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrMarshal")
 			return helper.Unexpected(err)
 		}
-		wg.Add(1)
-		record := &kgo.Record{
+		records[i] = &kgo.Record{
 			Topic: cmp.Or(topic, message.Topic.String()),
 			Value: payload,
 		}
-		s.client.Produce(ctx, record, func(result *kgo.Record, err error) {
-			defer wg.Done()
+	}
+	now := time.Now()
+	// one result per record, whether or not this publish still waits for it
+	results := make(chan error, len(records))
+	// a pending record outlives the request
+	produceCtx := context.WithoutCancel(ctx)
+	produce := s.client.Produce
+	if timeout > 0 {
+		// an error rather than a wait when the client already holds all the records it can (10,000)
+		produce = s.client.TryProduce
+	}
+	for _, record := range records {
+		produce(produceCtx, record, func(result *kgo.Record, err error) {
 			if err != nil {
-				helper.Capture(ctx, slog.LevelError, fmt.Errorf("publish message failed: %v", err), ctxt, "ErrProduce")
-				return
+				err = fmt.Errorf("publish message %s to topic %s failed: %w", result.Value, result.Topic, err)
+				helper.Capture(produceCtx, slog.LevelError, err, ctxt, "ErrProduce")
+			} else {
+				helper.Log(produceCtx, slog.LevelInfo, helper.Sprintf("published message to topic %s[%d]@%d: %s in %s", result.Topic, result.Partition, result.Offset, result.Value, time.Since(now)), ctxt, "")
 			}
-			sb.Reset()
-			_, _ = fmt.Fprintf(sb, "published message to topic %s[%d]@%d: %s in %s", result.Topic, result.Partition, result.Offset, result.Value, time.Since(now).String())
-			helper.Log(ctx, slog.LevelInfo, sb.String(), ctxt, "")
+			results <- err
 		})
 	}
-	wg.Wait()
-	if err = s.client.Flush(ctx); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrFlush")
-		err = helper.Unexpected(err)
+	var expired <-chan time.Time
+	if timeout > 0 {
+		timer := time.NewTimer(timeout)
+		defer timer.Stop()
+		expired = timer.C
 	}
-	return
+	var errs []error
+	for range records {
+		select {
+		case err := <-results:
+			if err != nil {
+				errs = append(errs, err)
+			}
+		case <-expired:
+			return helper.Unexpected(errors.Join(append(errs, models.ErrKafkaPublishPending)...))
+		case <-ctx.Done():
+			return helper.Unexpected(errors.Join(append(errs, ctx.Err())...))
+		}
+	}
+	return helper.Unexpected(errors.Join(errs...))
 }
 
 func (s *KafkaClient) PollFetches(ctx context.Context) kgo.Fetches {

@@ -47,15 +47,12 @@ func NewKafka(ctx context.Context) (*Kafka, error) {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrPing")
 		return nil, err
 	}
-	messages := make([]models.TopicPayload, len(models.SliceTopics))
-	for i, topic := range models.SliceTopics {
-		messages[i] = models.TopicPayload{
-			Topic: models.Topic(topic),
+	// PublishTo waits as long as creating the topics takes
+	for _, topic := range models.SliceTopics {
+		if err = response.Client.PublishTo(ctx, topic, models.TopicPayload{Topic: models.Topic(topic)}); err != nil {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrPublishTo")
+			return nil, err
 		}
-	}
-	if err = response.Client.Publish(ctx, messages...); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrPublish")
-		return nil, err
 	}
 	// a failed job waits on a retry topic per attempt; an empty payload creates the topic
 	for attempts := 1; attempts < models.JobMaxAttempts; attempts++ {
