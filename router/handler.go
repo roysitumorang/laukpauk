@@ -474,39 +474,19 @@ func (q *Service) Consume(stop, work context.Context) error {
 func (q *Service) consumeKafka(stop, work context.Context) error {
 	ctxt := "Router-ConsumeKafka"
 	ctx := work
-	defer func() {
-		if r := recover(); r != nil {
-			err, ok := r.(error)
-			if !ok {
-				err = fmt.Errorf("%v", r)
-			}
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrRecover")
-		}
-	}()
 	for {
 		fetches := q.KafkaClient.PollFetches(stop)
 		// stopping: what this poll brought isn't committed, so it is consumed again on the next start
 		if fetches.IsClientClosed() || stop.Err() != nil {
 			return nil
 		}
-		if errs := fetches.Errors(); len(errs) > 0 {
-			err := errors.New(fmt.Sprint(errs))
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrPollFetches")
-			return err
-		}
+		reportPollErrors(stop, ctx, fetches, ctxt)
 		if q.KafkaClient.Share() {
 			// KafkaShareWorkers jobs at a time, each acknowledged as it ends; the batch ends with the last one
 			var g errgroup.Group
 			g.SetLimit(max(1, q.KafkaShareWorkers))
 			for _, record := range fetches.Records() {
 				g.Go(func() error {
-					// a panic hands the job to another server instead of ending this one
-					defer func() {
-						if r := recover(); r != nil {
-							helper.Capture(ctx, slog.LevelError, fmt.Errorf("%v", r), ctxt, "ErrRecover")
-							q.KafkaClient.Ack(record, kgo.AckRelease)
-						}
-					}()
 					q.KafkaClient.Ack(record, q.consumeKafkaRecord(ctx, record))
 					return nil
 				})
@@ -519,10 +499,8 @@ func (q *Service) consumeKafka(stop, work context.Context) error {
 		for _, record := range fetches.Records() {
 			q.consumeKafkaRecord(ctx, record)
 		}
-		if err := q.KafkaClient.CommitUncommittedOffsets(ctx); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCommitUncommittedOffsets")
-			return err
-		}
+		// a failed commit (logged) isn't fatal: the client goes on, and what isn't committed may be consumed again
+		_ = q.KafkaClient.CommitUncommittedOffsets(ctx)
 		q.KafkaClient.AllowRebalance()
 	}
 }
@@ -537,7 +515,7 @@ func (q *Service) consumeKafkaRecord(ctx context.Context, record *kgo.Record) kg
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrUnmarshal")
 		return kgo.AckReject
 	}
-	if err := q.handleJob(ctx, message); err != nil {
+	if err := q.runKafkaJob(ctx, message); err != nil {
 		q.retryKafkaJob(ctx, message, 1, err)
 	}
 	helper.Log(ctx, slog.LevelInfo, helper.Sprintf("consumed message on topic %s[%d]@%d: %s in %s", record.Topic, record.Partition, record.Offset, record.Value, time.Since(now).String()), ctxt, "")
@@ -549,26 +527,13 @@ func (q *Service) consumeKafkaRecord(ctx context.Context, record *kgo.Record) kg
 func (q *Service) consumeKafkaRetries(stop, work context.Context, kafkaRetryClient *externals.KafkaClient, attempts int) error {
 	ctx := work
 	ctxt := "Router-ConsumeKafkaRetries"
-	defer func() {
-		if r := recover(); r != nil {
-			err, ok := r.(error)
-			if !ok {
-				err = fmt.Errorf("%v", r)
-			}
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrRecover")
-		}
-	}()
 	delay := models.JobRetryDelay(attempts)
 	for {
 		fetches := kafkaRetryClient.PollFetches(stop)
 		if fetches.IsClientClosed() || stop.Err() != nil {
 			return nil
 		}
-		if errs := fetches.Errors(); len(errs) > 0 {
-			err := errors.New(fmt.Sprint(errs))
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrPollFetches")
-			return err
-		}
+		reportPollErrors(stop, ctx, fetches, ctxt)
 		for _, record := range fetches.Records() {
 			var message models.TopicPayload
 			if err := json.Unmarshal(record.Value, &message); err != nil {
@@ -590,16 +555,14 @@ func (q *Service) consumeKafkaRetries(stop, work context.Context, kafkaRetryClie
 				}
 			}
 			now := time.Now()
-			if err := q.handleJob(ctx, message); err != nil {
+			if err := q.runKafkaJob(ctx, message); err != nil {
 				q.retryKafkaJob(ctx, message, attempts+1, err)
 				continue
 			}
 			helper.Log(ctx, slog.LevelInfo, helper.Sprintf("consumed job on topic %s (%s %s) at attempt %d in %s", message.Topic, message.Event, message.ID, attempts+1, time.Since(now)), ctxt, "")
 		}
-		if err := kafkaRetryClient.CommitUncommittedOffsets(ctx); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCommitUncommittedOffsets")
-			return err
-		}
+		// a failed commit (logged) isn't fatal: the client goes on, and what isn't committed may be consumed again
+		_ = kafkaRetryClient.CommitUncommittedOffsets(ctx)
 		kafkaRetryClient.AllowRebalance()
 	}
 }
@@ -619,6 +582,31 @@ func (q *Service) retryKafkaJob(ctx context.Context, message models.TopicPayload
 	}
 	if err := q.KafkaClient.PublishTo(ctx, topic, message); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrPublishTo")
+	}
+}
+
+// runKafkaJob handles a job; a panic counts as a failure, so the job goes to a retry topic and the consumer goes on
+func (q *Service) runKafkaJob(ctx context.Context, message models.TopicPayload) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("panic: %v", r)
+			helper.Capture(ctx, slog.LevelError, err, "Router-RunKafkaJob", "ErrRecover")
+		}
+	}()
+	return q.handleJob(ctx, message)
+}
+
+// reportPollErrors logs what went wrong in a poll and waits a moment (not past stop). It isn't fatal: the client
+// connects to the brokers and joins its group again by itself, and the server works on without them.
+func reportPollErrors(stop, ctx context.Context, fetches kgo.Fetches, ctxt string) {
+	errs := fetches.Errors()
+	if len(errs) == 0 {
+		return
+	}
+	helper.Capture(ctx, slog.LevelError, errors.New(fmt.Sprint(errs)), ctxt, "ErrPollFetches")
+	select {
+	case <-stop.Done():
+	case <-time.After(models.KafkaPause):
 	}
 }
 

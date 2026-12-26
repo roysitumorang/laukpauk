@@ -98,6 +98,8 @@ Push notifications and WhatsApp messages go through a job queue, picked by `JOB_
   docker exec kafka /opt/kafka/bin/kafka-share-groups.sh --bootstrap-server localhost:9092 --describe --group laukpauk-share
   ```
 
+  When Kafka goes away while the server runs, the API and the consumers go on and connect again by themselves. A request that queues a job waits for it up to 5 seconds; the job is then sent once Kafka is back, unless the server stops first (a stop loses the jobs still waiting). Starting the server needs Kafka.
+
   To look at the failed jobs:
 
   ```sh
