@@ -46,11 +46,9 @@ func Run(stop, ctx context.Context, service *router.Service, shutdownTimeout tim
 		if err := service.DeliveryPlanService.AutoUpdateDate(ctx); err != nil {
 			helper.LogError(ctx, err, ctxt, "ErrAutoUpdateDate")
 		}
-		// the PostgreSQL job queue: jobs whose worker stopped run again
-		if service.JobQueueDriver == models.JobQueueDriverPostgres {
-			if _, err := service.JobQueueService.RecoverStuckJobs(ctx); err != nil {
-				helper.LogError(ctx, err, ctxt, "ErrRecoverStuckJobs")
-			}
+		// the PostgreSQL job queue: jobs whose worker stopped run again (with Kafka, what is left of a switch)
+		if _, err := service.JobQueueService.RecoverStuckJobs(ctx); err != nil {
+			helper.LogError(ctx, err, ctxt, "ErrRecoverStuckJobs")
 		}
 		if _, err := service.JsonWebTokenService.AutoDeleteExpiredJsonWebTokens(ctx); err != nil {
 			helper.LogError(ctx, err, ctxt, "ErrAutoDeleteExpiredJsonWebTokens")

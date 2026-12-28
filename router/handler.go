@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"os"
 	"strconv"
-	"sync"
 	"time"
 	"uuid"
 
@@ -33,9 +32,7 @@ type Service struct {
 	Migrator                  *migrations.Migrator
 	JobQueueDriver            string
 	SimilarProductsSource     string
-	KafkaClient               *externals.KafkaClient
-	KafkaShareWorkers         int // jobs handled at once in a share group (KAFKA_SHARE_WORKERS)
-	KafkaRetryClients         []*externals.KafkaClient
+	Kafka                     *config.Kafka // nil with JOB_QUEUE_DRIVER=postgres
 	Publisher                 services.Publisher
 	JobQueueService           services.JobQueueService
 	FcmClient                 *externals.FcmClient
@@ -107,28 +104,8 @@ func ShutdownTimeout() (time.Duration, error) {
 // Close releases what the service holds once it stopped: the Kafka clients, the storage and the database pools
 func (q *Service) Close(ctx context.Context) {
 	ctxt := "Router-Close"
-	// the Kafka clients leave their groups together. A leave during a rebalance (another server joining) waits for
-	// it, up to the rebalance timeout: past models.KafkaCloseTimeout the process goes on stopping, and the brokers
-	// drop its members when their sessions end.
-	kafkaClients := q.KafkaRetryClients
-	if q.KafkaClient != nil {
-		kafkaClients = append([]*externals.KafkaClient{q.KafkaClient}, kafkaClients...)
-	}
-	if len(kafkaClients) > 0 {
-		var wg sync.WaitGroup
-		for _, kafkaClient := range kafkaClients {
-			wg.Go(kafkaClient.Close)
-		}
-		closed := make(chan struct{})
-		go func() {
-			wg.Wait()
-			close(closed)
-		}()
-		select {
-		case <-closed:
-		case <-time.After(models.KafkaCloseTimeout):
-			helper.Log(ctx, slog.LevelWarn, helper.Sprintf("kafka: leaving the groups takes over %s, stopping without waiting", models.KafkaCloseTimeout), ctxt, "ErrClose")
-		}
+	if q.Kafka != nil {
+		q.Kafka.Disconnect(ctx)
 	}
 	if q.Storage != nil {
 		if err := q.Storage.Close(); err != nil {
@@ -215,9 +192,9 @@ func MakeHandler(ctx context.Context, opts ...HandlerOption) (*Service, error) {
 	// env JOB_QUEUE_DRIVER: kafka (the default) or postgres, the jobs table
 	jobQueueDriver := cmp.Or(os.Getenv("JOB_QUEUE_DRIVER"), models.JobQueueDriverKafka)
 	// without the kafka driver there are no clients
-	kafka := &config.Kafka{}
+	var kafka *config.Kafka
 	if jobQueueDriver == models.JobQueueDriverKafka {
-		if kafka, err = config.NewKafka(ctx); err != nil {
+		if kafka, err = config.NewKafka(); err != nil {
 			return nil, err
 		}
 	}
@@ -285,9 +262,6 @@ func MakeHandler(ctx context.Context, opts ...HandlerOption) (*Service, error) {
 	productPairRepository := repositories.NewProductPairRepository(dbRead, dbWrite)
 	jobQueueService := services.NewJobQueueService(repositories.NewJobRepository(dbWrite))
 	var publisher services.Publisher = jobQueueService
-	if kafka.Client != nil {
-		publisher = kafka.Client
-	}
 	// the event streams (server-sent events) of every server get their events through Valkey pub/sub
 	eventService := services.NewEventService(services.NewValkeyEventBroker(storage.Conn()))
 	userService := services.NewUserService(userRepository, messagingChannel, telegramClient, eventService)
@@ -399,9 +373,7 @@ func MakeHandler(ctx context.Context, opts ...HandlerOption) (*Service, error) {
 		Migrator:                  migrator,
 		JobQueueDriver:            jobQueueDriver,
 		SimilarProductsSource:     similarProductsSource,
-		KafkaClient:               kafka.Client,
-		KafkaRetryClients:         kafka.RetryClients,
-		KafkaShareWorkers:         kafka.ShareWorkers,
+		Kafka:                     kafka,
 		Publisher:                 publisher,
 		JobQueueService:           jobQueueService,
 		FcmClient:                 fcmClient,
@@ -450,22 +422,100 @@ func MakeHandler(ctx context.Context, opts ...HandlerOption) (*Service, error) {
 	}, nil
 }
 
-// Consume handles the queued jobs until stop is done: a job already started finishes (on work, which a stop doesn't
-// cancel), no new one starts
+// Consume publishes and handles the queued jobs until stop is done: a job already started finishes (on work, which a
+// stop doesn't cancel), no new one starts. Kafka going away never stops the server: the jobs wait in the database.
 func (q *Service) Consume(stop, work context.Context) error {
-	if q.JobQueueDriver == models.JobQueueDriverPostgres {
+	ctxt := "Router-Consume"
+	if q.Kafka == nil {
 		return q.JobQueueService.Consume(stop, work, q.handleJob)
 	}
+	for {
+		if err := q.connectKafka(stop); err != nil || stop.Err() != nil {
+			return err
+		}
+		err := q.consumeConnected(stop, work)
+		if stop.Err() != nil || !errors.Is(err, models.ErrKafkaTopicsGone) {
+			return err
+		}
+		// the brokers came back empty: the clients would ask for the old topics forever
+		helper.Capture(work, slog.LevelError, fmt.Errorf("connecting again: %w", err), ctxt, "ErrConsumeConnected")
+		q.Kafka.Disconnect(work)
+		select {
+		case <-stop.Done():
+			return nil
+		case <-time.After(models.KafkaPause):
+		}
+	}
+}
+
+// connectKafka tries until the brokers answer or stop is done. It only gives up on brokers that can't do what
+// KAFKA_CONSUMER asks for.
+func (q *Service) connectKafka(stop context.Context) error {
+	ctxt := "Router-ConnectKafka"
+	ctx := stop
+	var failingSince time.Time
+	for {
+		err := q.Kafka.Connect(ctx)
+		if err == nil {
+			if !failingSince.IsZero() {
+				helper.Log(ctx, slog.LevelInfo, helper.Sprintf("connected to Kafka after %s", time.Since(failingSince).Round(time.Second)), ctxt, "")
+			}
+			return nil
+		}
+		if stop.Err() != nil {
+			return nil
+		}
+		if errors.Is(err, models.ErrKafkaShareGroupsOff) {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrConnect")
+			return err
+		}
+		if failingSince.IsZero() {
+			// reported once, however long it takes
+			failingSince = time.Now()
+			helper.Capture(ctx, slog.LevelError, fmt.Errorf("the server runs without Kafka, jobs wait in the database: %w", err), ctxt, "ErrConnect")
+		}
+		select {
+		case <-stop.Done():
+			return nil
+		case <-time.After(models.KafkaRetryInterval):
+		}
+	}
+}
+
+// consumeConnected publishes and handles jobs until stop is done or Relay can't go on with this connection
+func (q *Service) consumeConnected(stop, work context.Context) error {
+	stop, end := context.WithCancel(stop)
+	defer end()
 	var g errgroup.Group
+	g.Go(func() error {
+		defer end()
+		return q.JobQueueService.Relay(stop, q.publishKafkaJobs)
+	})
 	g.Go(func() error {
 		return q.consumeKafka(stop, work)
 	})
-	for i, kafkaRetryClient := range q.KafkaRetryClients {
+	for i, kafkaRetryClient := range q.Kafka.RetryClients {
 		g.Go(func() error {
 			return q.consumeKafkaRetries(stop, work, kafkaRetryClient, i+1)
 		})
 	}
 	return g.Wait()
+}
+
+// publishKafkaJobs sends jobs of the table to their topics, the ones that failed for good to the dead-letter topic
+func (q *Service) publishKafkaJobs(ctx context.Context, jobs []*models.Job) error {
+	var messages, dead []models.TopicPayload
+	for _, job := range jobs {
+		if job.Attempts < models.JobMaxAttempts {
+			messages = append(messages, job.Payload())
+		} else {
+			dead = append(dead, job.Payload())
+		}
+	}
+	if err := q.Kafka.Client.Publish(ctx, "", messages...); err != nil {
+		return err
+	}
+	return q.Kafka.Client.Publish(ctx, models.KafkaDeadTopic, dead...)
 }
 
 // consumeKafka handles the records of the topics, then commits them (in a share group: acknowledges them): records
@@ -475,37 +525,37 @@ func (q *Service) consumeKafka(stop, work context.Context) error {
 	ctxt := "Router-ConsumeKafka"
 	ctx := work
 	for {
-		fetches := q.KafkaClient.PollFetches(stop)
+		fetches := q.Kafka.Client.PollFetches(stop)
 		// stopping: what this poll brought isn't committed, so it is consumed again on the next start
 		if fetches.IsClientClosed() || stop.Err() != nil {
 			return nil
 		}
 		reportPollErrors(stop, ctx, fetches, ctxt)
-		if q.KafkaClient.Share() {
-			// KafkaShareWorkers jobs at a time, each acknowledged as it ends; the batch ends with the last one
+		if q.Kafka.Client.Share() {
+			// ShareWorkers jobs at a time, each acknowledged as it ends; the batch ends with the last one
 			var g errgroup.Group
-			g.SetLimit(max(1, q.KafkaShareWorkers))
+			g.SetLimit(max(1, q.Kafka.ShareWorkers))
 			for _, record := range fetches.Records() {
 				g.Go(func() error {
-					q.KafkaClient.Ack(record, q.consumeKafkaRecord(ctx, record))
+					q.Kafka.Client.Ack(record, q.consumeKafkaRecord(ctx, record))
 					return nil
 				})
 			}
 			_ = g.Wait()
 			// a failed flush isn't fatal: an unacknowledged job is handed out again once its lock ends
-			_ = q.KafkaClient.FlushAcks(ctx)
+			_ = q.Kafka.Client.FlushAcks(ctx)
 			continue
 		}
 		for _, record := range fetches.Records() {
 			q.consumeKafkaRecord(ctx, record)
 		}
 		// a failed commit (logged) isn't fatal: the client goes on, and what isn't committed may be consumed again
-		_ = q.KafkaClient.CommitUncommittedOffsets(ctx)
-		q.KafkaClient.AllowRebalance()
+		_ = q.Kafka.Client.CommitUncommittedOffsets(ctx)
+		q.Kafka.Client.AllowRebalance()
 	}
 }
 
-// consumeKafkaRecord handles a job of the topics; a failed one goes to the first retry topic. It answers the share
+// consumeKafkaRecord handles a job of the topics; a failed one goes to a retry topic. It answers the share
 // group acknowledgement: kgo.AckAccept once handled or waiting on the retry topic, kgo.AckReject when unreadable.
 func (q *Service) consumeKafkaRecord(ctx context.Context, record *kgo.Record) kgo.AckStatus {
 	ctxt := "Router-ConsumeKafka"
@@ -516,7 +566,8 @@ func (q *Service) consumeKafkaRecord(ctx context.Context, record *kgo.Record) kg
 		return kgo.AckReject
 	}
 	if err := q.runKafkaJob(ctx, message); err != nil {
-		q.retryKafkaJob(ctx, message, 1, err)
+		// it has failed before when it waited in the database for its retry
+		q.retryKafkaJob(ctx, message, message.Attempts+1, err)
 	}
 	helper.Log(ctx, slog.LevelInfo, helper.Sprintf("consumed message on topic %s[%d]@%d: %s in %s", record.Topic, record.Partition, record.Offset, record.Value, time.Since(now).String()), ctxt, "")
 	return kgo.AckAccept
@@ -568,7 +619,7 @@ func (q *Service) consumeKafkaRetries(stop, work context.Context, kafkaRetryClie
 }
 
 // retryKafkaJob sends a job whose attempts-th run failed to the retry topic of that attempt, or to the dead-letter
-// topic after models.JobMaxAttempts
+// topic after models.JobMaxAttempts. Without the brokers it waits in the database for its next run.
 func (q *Service) retryKafkaJob(ctx context.Context, message models.TopicPayload, attempts int, err error) {
 	ctxt := "Router-RetryKafkaJob"
 	message.Attempts = attempts
@@ -580,8 +631,18 @@ func (q *Service) retryKafkaJob(ctx context.Context, message models.TopicPayload
 	} else {
 		helper.Log(ctx, slog.LevelError, helper.Sprintf("job on topic %s (%s %s) failed for good after %d attempts: %s", message.Topic, message.Event, message.ID, attempts, err), ctxt, "ErrHandle")
 	}
-	if err := q.KafkaClient.PublishTo(ctx, topic, message); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrPublishTo")
+	runAt := time.Now().Add(models.JobRetryDelay(attempts))
+	for {
+		if q.Kafka.Client.Publish(ctx, topic, message) == nil {
+			return
+		}
+		err := q.JobQueueService.Defer(ctx, runAt, message)
+		if err == nil {
+			return
+		}
+		// neither: its record isn't committed before this returns, so a stop doesn't lose it either
+		helper.LogError(ctx, err, ctxt, "ErrDefer")
+		time.Sleep(models.KafkaPause)
 	}
 }
 

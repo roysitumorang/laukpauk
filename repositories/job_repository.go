@@ -13,9 +13,10 @@ import (
 )
 
 type JobRepository interface {
-	// InsertJobs queues the payloads to run at runAt
+	// InsertJobs queues the payloads to run at runAt, once tx commits; without tx, at once
 	InsertJobs(
 		ctx context.Context,
+		tx pgx.Tx,
 		runAt models.NanoTime,
 		payloads ...models.TopicPayload,
 	) error
@@ -26,6 +27,14 @@ type JobRepository interface {
 		limit int,
 		now models.NanoTime,
 	) ([]*models.Job, error)
+	// PublishJobs hands up to limit jobs due at now, earliest first, to publish and deletes them once it succeeds. They
+	// stay locked meanwhile: other servers skip them. When it fails, or the server stops, they stay.
+	PublishJobs(
+		ctx context.Context,
+		limit int,
+		now models.NanoTime,
+		publish func(jobs []*models.Job) error,
+	) (int, error)
 	DeleteJob(
 		ctx context.Context,
 		jobID uuid.UUID,
@@ -78,6 +87,7 @@ func NewJobRepository(
 
 func (q *jobRepository) InsertJobs(
 	ctx context.Context,
+	tx pgx.Tx,
 	runAt models.NanoTime,
 	payloads ...models.TopicPayload,
 ) error {
@@ -88,19 +98,29 @@ func (q *jobRepository) InsertJobs(
 	topics := make([]string, len(payloads))
 	events := make([]string, len(payloads))
 	recordIDs := make([]uuid.UUID, len(payloads))
+	attempts := make([]int, len(payloads))
+	lastErrors := make([]string, len(payloads))
 	for i, payload := range payloads {
 		topics[i] = payload.Topic.String()
 		events[i] = string(payload.Event)
 		recordIDs[i] = payload.ID
+		attempts[i] = payload.Attempts
+		lastErrors[i] = payload.Error
 	}
-	if _, err := q.dbWrite.Exec(
+	exec := q.dbWrite.Exec
+	if tx != nil {
+		exec = tx.Exec
+	}
+	if _, err := exec(
 		ctx,
-		`INSERT INTO jobs (topic, event, record_id, run_at, created_at)
-		SELECT topic, event, record_id, $4, $4
-		FROM UNNEST($1::text[], $2::text[], $3::uuid[]) AS t (topic, event, record_id)`,
+		`INSERT INTO jobs (topic, event, record_id, attempts, last_error, run_at, created_at)
+		SELECT topic, event, record_id, attempts, NULLIF(last_error, ''), $6, $6
+		FROM UNNEST($1::text[], $2::text[], $3::uuid[], $4::integer[], $5::text[]) AS t (topic, event, record_id, attempts, last_error)`,
 		topics,
 		events,
 		recordIDs,
+		attempts,
+		lastErrors,
 		runAt,
 	); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
@@ -125,34 +145,9 @@ func (q *jobRepository) ClaimJobs(
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
 		}
 	}(ctx)
-	rows, err := tx.Query(
-		ctx,
-		`SELECT
-			id
-			, topic
-			, event
-			, record_id
-			, attempts
-		FROM jobs
-		WHERE locked_at IS NULL
-			AND failed_at IS NULL
-			AND run_at <= $1
-		ORDER BY run_at, id
-		LIMIT $2
-		FOR UPDATE SKIP LOCKED`,
-		now,
-		limit,
-	)
+	jobs, err := q.lockDueJobs(ctx, tx, limit, now)
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, helper.Unexpected(err)
-	}
-	// reads every row and closes them before the UPDATE: the transaction's connection can't send a query while the rows
-	// are open
-	jobs, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.Job])
-	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
-		return nil, helper.Unexpected(err)
+		return nil, err
 	}
 	if len(jobs) == 0 {
 		return nil, nil
@@ -176,6 +171,86 @@ func (q *jobRepository) ClaimJobs(
 		return nil, helper.Unexpected(err)
 	}
 	return jobs, nil
+}
+
+// lockDueJobs locks up to limit jobs due at now for tx, earliest first; jobs another worker holds are skipped
+func (q *jobRepository) lockDueJobs(
+	ctx context.Context,
+	tx pgx.Tx,
+	limit int,
+	now models.NanoTime,
+) ([]*models.Job, error) {
+	ctxt := "JobRepository-lockDueJobs"
+	rows, err := tx.Query(
+		ctx,
+		`SELECT
+			id
+			, topic
+			, event
+			, record_id
+			, attempts
+			, last_error
+		FROM jobs
+		WHERE locked_at IS NULL
+			AND failed_at IS NULL
+			AND run_at <= $1
+		ORDER BY run_at, id
+		LIMIT $2
+		FOR UPDATE SKIP LOCKED`,
+		now,
+		limit,
+	)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
+		return nil, helper.Unexpected(err)
+	}
+	// reads every row and closes them before the UPDATE: the transaction's connection can't send a query while the rows
+	// are open
+	jobs, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[models.Job])
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
+		return nil, helper.Unexpected(err)
+	}
+	return jobs, nil
+}
+
+func (q *jobRepository) PublishJobs(
+	ctx context.Context,
+	limit int,
+	now models.NanoTime,
+	publish func(jobs []*models.Job) error,
+) (int, error) {
+	ctxt := "JobRepository-PublishJobs"
+	tx, err := q.dbWrite.Begin(ctx)
+	if err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrBegin")
+		return 0, helper.Unexpected(err)
+	}
+	defer func(ctx context.Context) {
+		if err := tx.Rollback(ctx); err != nil && !errors.Is(err, pgx.ErrTxClosed) {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
+		}
+	}(context.WithoutCancel(ctx))
+	jobs, err := q.lockDueJobs(ctx, tx, limit, now)
+	if err != nil || len(jobs) == 0 {
+		return 0, err
+	}
+	if err = publish(jobs); err != nil {
+		return 0, err
+	}
+	jobIDs := make([]uuid.UUID, len(jobs))
+	for i, job := range jobs {
+		jobIDs[i] = job.ID
+	}
+	if _, err = tx.Exec(ctx, "DELETE FROM jobs WHERE id = ANY($1)", jobIDs); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+		return 0, helper.Unexpected(err)
+	}
+	if err = tx.Commit(ctx); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCommit")
+		return 0, helper.Unexpected(err)
+	}
+	return len(jobs), nil
 }
 
 func (q *jobRepository) ReleaseJobs(

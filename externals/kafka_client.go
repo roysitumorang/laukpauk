@@ -55,7 +55,7 @@ func NewKafkaShareClient(ctx context.Context, brokers []string) (*KafkaClient, e
 			break
 		}
 		if !kerr.IsRetriable(err) || time.Now().After(deadline) {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrPrepareShareGroup")
+			helper.Log(ctx, slog.LevelWarn, err.Error(), ctxt, "ErrPrepareShareGroup")
 			return nil, helper.Unexpected(err)
 		}
 		helper.Log(ctx, slog.LevelWarn, err.Error(), ctxt, "ErrPrepareShareGroup")
@@ -71,6 +71,9 @@ func NewKafkaShareClient(ctx context.Context, brokers []string) (*KafkaClient, e
 		kgo.AllowAutoTopicCreation(),
 		kgo.ConsumeTopics(models.SliceTopics...),
 		kgo.RequiredAcks(kgo.AllISRAcks()),
+		// a publish that ends without an answer gives its records up, also ones that may have reached the brokers: the
+		// jobs table has them, and the consumers skip what was sent already
+		kgo.AllowIdempotentProduceCancellation(),
 		// only what is handled is held: a buffered record is locked to this server as well
 		kgo.ShareMaxRecords(models.KafkaShareMaxRecords),
 		kgo.ShareMaxRecordsStrict(),
@@ -204,6 +207,9 @@ func newKafkaClient(ctx context.Context, brokers []string, group string, topics 
 		kgo.DisableAutoCommit(),
 		kgo.BlockRebalanceOnPoll(),
 		kgo.RequiredAcks(kgo.AllISRAcks()),
+		// a publish that ends without an answer gives its records up, also ones that may have reached the brokers: the
+		// jobs table has them, and the consumers skip what was sent already
+		kgo.AllowIdempotentProduceCancellation(),
 		kgo.ConsumeResetOffset(kgo.NewOffset().AtStart()),
 	)
 	if err != nil {
@@ -215,24 +221,19 @@ func newKafkaClient(ctx context.Context, brokers []string, group string, topics 
 
 func (s *KafkaClient) Ping(ctx context.Context) (err error) {
 	ctxt := "KafkaClient-Ping"
+	ctx, cancel := context.WithTimeout(ctx, models.KafkaPublishTimeout)
+	defer cancel()
 	if err = s.client.Ping(ctx); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrPing")
+		helper.Log(ctx, slog.LevelWarn, err.Error(), ctxt, "ErrPing")
 		err = helper.Unexpected(err)
 	}
 	return
 }
 
-// Publish sends each payload to the topic it names, for a request: it answers an error when the brokers refuse one,
-// or models.ErrKafkaPublishPending when they don't answer within models.KafkaPublishTimeout. A pending payload isn't
-// lost: the client sends it once the brokers are back, unless the server stops first.
-func (s *KafkaClient) Publish(ctx context.Context, request ...models.TopicPayload) (err error) {
-	return s.publish(ctx, models.KafkaPublishTimeout, "", request...)
-}
-
-// PublishTo sends the payloads to topic (a retry or dead-letter topic), which they don't name. It waits for the
-// brokers however long they are away: a job's record is committed after this, so it must not be lost.
-func (s *KafkaClient) PublishTo(ctx context.Context, topic string, request ...models.TopicPayload) (err error) {
-	return s.publish(ctx, 0, topic, request...)
+// Publish sends the payloads to topic, or without one each to the topic it names. It answers an error when the brokers
+// did not store all of them within models.KafkaPublishTimeout; none of them is sent after that.
+func (s *KafkaClient) Publish(ctx context.Context, topic string, request ...models.TopicPayload) (err error) {
+	return s.publish(ctx, models.KafkaPublishTimeout, topic, request...)
 }
 
 func (s *KafkaClient) publish(ctx context.Context, timeout time.Duration, topic string, request ...models.TopicPayload) error {
@@ -253,46 +254,22 @@ func (s *KafkaClient) publish(ctx context.Context, timeout time.Duration, topic 
 		}
 	}
 	now := time.Now()
-	// one result per record, whether or not this publish still waits for it
-	results := make(chan error, len(records))
-	// a pending record outlives the request
-	produceCtx := context.WithoutCancel(ctx)
-	produce := s.client.Produce
-	if timeout > 0 {
-		// an error rather than a wait when the client already holds all the records it can (10,000)
-		produce = s.client.TryProduce
-	}
-	for _, record := range records {
-		produce(produceCtx, record, func(result *kgo.Record, err error) {
-			if err != nil {
-				err = fmt.Errorf("publish message %s to topic %s failed: %w", result.Value, result.Topic, err)
-				helper.Capture(produceCtx, slog.LevelError, err, ctxt, "ErrProduce")
-			} else {
-				helper.Log(produceCtx, slog.LevelInfo, helper.Sprintf("published message to topic %s[%d]@%d: %s in %s", result.Topic, result.Partition, result.Offset, result.Value, time.Since(now)), ctxt, "")
-			}
-			results <- err
-		})
-	}
-	var expired <-chan time.Time
-	if timeout > 0 {
-		timer := time.NewTimer(timeout)
-		defer timer.Stop()
-		expired = timer.C
-	}
-	var errs []error
-	for range records {
-		select {
-		case err := <-results:
-			if err != nil {
-				errs = append(errs, err)
-			}
-		case <-expired:
-			return helper.Unexpected(errors.Join(append(errs, models.ErrKafkaPublishPending)...))
-		case <-ctx.Done():
-			return helper.Unexpected(errors.Join(append(errs, ctx.Err())...))
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	results := s.client.ProduceSync(ctx, records...)
+	if err := results.FirstErr(); err != nil {
+		if errors.Is(err, kerr.UnknownTopicID) || errors.Is(err, kerr.UnknownTopicOrPartition) {
+			err = fmt.Errorf("%w: %w", models.ErrKafkaTopicsGone, err)
 		}
+		err = fmt.Errorf("publish message failed: %w", err)
+		helper.Log(ctx, slog.LevelWarn, err.Error(), ctxt, "ErrProduceSync")
+		return helper.Unexpected(err)
 	}
-	return helper.Unexpected(errors.Join(errs...))
+	for _, result := range results {
+		record := result.Record
+		helper.Log(ctx, slog.LevelInfo, helper.Sprintf("published message to topic %s[%d]@%d: %s in %s", record.Topic, record.Partition, record.Offset, record.Value, time.Since(now)), ctxt, "")
+	}
+	return nil
 }
 
 func (s *KafkaClient) PollFetches(ctx context.Context) kgo.Fetches {

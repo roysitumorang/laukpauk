@@ -2,20 +2,25 @@ package services
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
 	"uuid"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/roysitumorang/laukpauk/helper"
 	"github.com/roysitumorang/laukpauk/models"
 	"github.com/roysitumorang/laukpauk/repositories"
 )
 
-// Publisher queues topic payloads for the consumer: the Kafka client or the PostgreSQL job queue, by env
-// JOB_QUEUE_DRIVER
+// Publisher queues topic payloads for the consumers
 type Publisher interface {
-	Publish(ctx context.Context, request ...models.TopicPayload) error
+	// Publish stores the payloads in the jobs table within tx, the transaction of the change they are about: both are
+	// kept or neither is. It doesn't wait for Kafka, nor need it.
+	Publish(ctx context.Context, tx pgx.Tx, request ...models.TopicPayload) error
+	// Wake has the published jobs taken at once instead of at the next poll. Call it after the commit.
+	Wake()
 }
 
 type (
@@ -29,6 +34,16 @@ type (
 			work context.Context,
 			handle func(ctx context.Context, payload models.TopicPayload) error,
 		) error
+		// Relay hands the due jobs to publish (the Kafka driver) until stop is done, and deletes them once the brokers
+		// stored them: new jobs at once, the ones left from a time without brokers when they are back, earliest first.
+		// A job whose confirmation got lost is published twice; the consumers skip what was sent already. It returns
+		// models.ErrKafkaTopicsGone when it can't go on with this connection.
+		Relay(
+			stop context.Context,
+			publish func(ctx context.Context, jobs []*models.Job) error,
+		) error
+		// Defer keeps a failed job that the brokers can't take now: Relay publishes it at runAt
+		Defer(ctx context.Context, runAt time.Time, request models.TopicPayload) error
 		// RecoverStuckJobs makes the jobs claimed longer than models.JobLockTimeout ago due again
 		RecoverStuckJobs(ctx context.Context) (int64, error)
 		// CleanUpFailedJobs deletes the jobs failed more than models.JobFailedRetentionDays days ago
@@ -37,7 +52,7 @@ type (
 
 	jobQueueService struct {
 		jobRepository repositories.JobRepository
-		// a publish in this process wakes its worker before the next poll
+		// a publish in this process wakes Consume or Relay before the next poll
 		wake chan struct{}
 	}
 )
@@ -51,18 +66,75 @@ func NewJobQueueService(
 	}
 }
 
-func (q *jobQueueService) Publish(ctx context.Context, request ...models.TopicPayload) error {
-	if len(request) == 0 {
-		return nil
-	}
-	if err := q.jobRepository.InsertJobs(ctx, models.NanoTime{Time: time.Now()}, request...); err != nil {
-		return err
-	}
+func (q *jobQueueService) Publish(ctx context.Context, tx pgx.Tx, request ...models.TopicPayload) error {
+	return q.jobRepository.InsertJobs(ctx, tx, models.NanoTime{Time: time.Now()}, request...)
+}
+
+func (q *jobQueueService) Wake() {
 	select {
 	case q.wake <- struct{}{}:
 	default:
 	}
-	return nil
+}
+
+func (q *jobQueueService) Defer(ctx context.Context, runAt time.Time, request models.TopicPayload) error {
+	return q.jobRepository.InsertJobs(ctx, nil, models.NanoTime{Time: runAt}, request)
+}
+
+func (q *jobQueueService) Relay(
+	stop context.Context,
+	publish func(ctx context.Context, jobs []*models.Job) error,
+) error {
+	ctxt := "JobQueueService-Relay"
+	ctx := stop
+	ticker := time.NewTicker(models.JobPollInterval)
+	defer ticker.Stop()
+	var failingSince time.Time
+	for {
+		published := models.JobBatchSize
+		var err error
+		// a full batch means more may be due
+		for published == models.JobBatchSize && err == nil && stop.Err() == nil {
+			published, err = q.jobRepository.PublishJobs(
+				ctx,
+				models.JobBatchSize,
+				models.NanoTime{Time: time.Now()},
+				func(jobs []*models.Job) error {
+					return publish(ctx, jobs)
+				},
+			)
+		}
+		if stop.Err() != nil {
+			// what was being published stays in the table: the next start does it again
+			return nil
+		}
+		if errors.Is(err, models.ErrKafkaTopicsGone) {
+			return err
+		}
+		if err != nil {
+			if failingSince.IsZero() {
+				// reported once per outage
+				failingSince = time.Now()
+				helper.Capture(ctx, slog.LevelError, fmt.Errorf("jobs wait in the database until they can be published: %w", err), ctxt, "ErrPublishJobs")
+			}
+			select {
+			case <-stop.Done():
+				return nil
+			case <-time.After(models.KafkaRetryInterval):
+			}
+			continue
+		}
+		if !failingSince.IsZero() && published > 0 {
+			helper.Log(ctx, slog.LevelInfo, helper.Sprintf("publishing jobs again, after %s", time.Since(failingSince).Round(time.Second)), ctxt, "")
+			failingSince = time.Time{}
+		}
+		select {
+		case <-stop.Done():
+			return nil
+		case <-ticker.C:
+		case <-q.wake:
+		}
+	}
 }
 
 func (q *jobQueueService) Consume(

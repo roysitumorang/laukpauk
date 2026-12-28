@@ -9,7 +9,7 @@ import (
 )
 
 // The job queue behind the notification and message topics: env JOB_QUEUE_DRIVER picks Kafka (the default) or a
-// table in PostgreSQL (jobs).
+// table in PostgreSQL (jobs). With Kafka that table is the outbox: a job waits there until the brokers have stored it.
 const (
 	JobQueueDriverKafka    = "kafka"
 	JobQueueDriverPostgres = "postgres"
@@ -33,8 +33,10 @@ const (
 	DefaultKafkaShareWorkers = 4
 	// KafkaCloseTimeout is how long a stop waits for the Kafka clients to leave their groups
 	KafkaCloseTimeout = 5 * time.Second
-	// KafkaPublishTimeout is how long a request waits for the brokers to store its jobs
-	KafkaPublishTimeout = 5 * time.Second
+	// KafkaPublishTimeout is how long a publish waits for the brokers to store its jobs
+	KafkaPublishTimeout = 10 * time.Second
+	// KafkaRetryInterval is the wait before the brokers are tried again when they don't answer
+	KafkaRetryInterval = 5 * time.Second
 	// KafkaPause is the wait of a consumer after an error of the brokers
 	KafkaPause = time.Second
 	// KafkaShareFeature is the broker feature of share groups, at least version 1 when they are on
@@ -44,8 +46,9 @@ const (
 // ErrKafkaShareGroupsOff: the brokers don't have share groups on (Kafka before 4.2, or share.version 0)
 var ErrKafkaShareGroupsOff = errors.New("kafka: share groups are off on the brokers (share.version < 1); turn them on with kafka-features.sh --bootstrap-server <broker> upgrade --feature share.version=1, or use KAFKA_CONSUMER=group")
 
-// ErrKafkaPublishPending: the brokers didn't answer in time. The client keeps the record and sends it once they are back
-var ErrKafkaPublishPending = errors.New("kafka: the brokers don't answer; the message is sent once they do, unless the server stops first")
+// ErrKafkaTopicsGone: the brokers no longer know the topics, because they came back without their data. The clients then
+// have to be made again
+var ErrKafkaTopicsGone = errors.New("kafka: the brokers lost the topics")
 
 // ParseKafkaShareWorkers reads env KAFKA_SHARE_WORKERS: empty is DefaultKafkaShareWorkers
 func ParseKafkaShareWorkers(value string) (int, error) {
@@ -89,14 +92,21 @@ type Job struct {
 	Event    TopicEvent
 	RecordID uuid.UUID
 	Attempts int
+	// why the last attempt failed
+	LastError *string
 }
 
 func (q *Job) Payload() TopicPayload {
-	return TopicPayload{
-		Topic: q.Topic,
-		Event: q.Event,
-		ID:    q.RecordID,
+	response := TopicPayload{
+		Topic:    q.Topic,
+		Event:    q.Event,
+		ID:       q.RecordID,
+		Attempts: q.Attempts,
 	}
+	if q.LastError != nil {
+		response.Error = *q.LastError
+	}
+	return response
 }
 
 // JobRetryDelay is the wait before a job's next run after its attempts-th one failed: 10s, 40s, 1m30s, 2m40s...

@@ -85,7 +85,7 @@ Push notifications and WhatsApp messages go through a job queue, picked by `JOB_
   - `group` (the default when empty): a consumer group (`laukpauk`). Each partition goes to one server, so more servers than partitions sit idle, and a server joining or leaving pauses the others briefly.
   - `share`: a share group (`laukpauk-share`, [KIP-932](https://cwiki.apache.org/confluence/display/KAFKA/KIP-932%3A+Queues+for+Kafka), Kafka 4.2 or later). Every server takes jobs from every partition; a job is locked to the server that took it until it acknowledges it, and handed to another one if that server stops or doesn't acknowledge it within the broker's `share.record.lock.duration.ms` (30 seconds by default). A server holds 20 jobs at a time and handles `KAFKA_SHARE_WORKERS` of them at once (1 to 20, 4 by default), so the jobs of a batch run in any order.
 
-    Share groups must be on in the cluster (the `share.version` feature: on in a new cluster of a recent Kafka, as in the `apache/kafka` image, but a cluster upgraded from an older Kafka keeps it off until it's upgraded). The server checks at start and refuses to start without it. To look, and to turn it on:
+    Share groups must be on in the cluster (the `share.version` feature: on in a new cluster of a recent Kafka, as in the `apache/kafka` image, but a cluster upgraded from an older Kafka keeps it off until it's upgraded). The server checks when it connects and stops without it. To look, and to turn it on:
 
     ```sh
     docker exec kafka /opt/kafka/bin/kafka-features.sh --bootstrap-server localhost:9092 describe
@@ -98,7 +98,17 @@ Push notifications and WhatsApp messages go through a job queue, picked by `JOB_
   docker exec kafka /opt/kafka/bin/kafka-share-groups.sh --bootstrap-server localhost:9092 --describe --group laukpauk-share
   ```
 
-  When Kafka goes away while the server runs, the API and the consumers go on and connect again by themselves. A request that queues a job waits for it up to 5 seconds; the job is then sent once Kafka is back, unless the server stops first (a stop loses the jobs still waiting). Starting the server needs Kafka.
+  Kafka may be down, also when the server starts: the API works on, and requests don't wait for it. The `jobs` table is its outbox. A job is stored there in the transaction of the change it is about (an order, a notification), and deleted once the brokers confirmed that all in-sync replicas have it:
+
+  | What fails | What happens |
+  |---|---|
+  | Kafka is down, or crashes before it has the job | the job stays in the table; the server tries every 5 seconds and sends the waiting jobs, oldest first, once Kafka is back |
+  | Kafka has the job but crashes before confirming it | the job is sent again; a consumer skips a message or notification that was sent already |
+  | The server stops before publishing | any server publishes the job |
+  | A failed job can't reach its retry topic | it waits in the table for its next attempt |
+  | Kafka comes back without its data | the server connects again and creates the topics; jobs that Kafka had confirmed but not handed out are lost |
+
+  So a job arrives at least once. A push may be sent twice when the server stops right after sending it. An outage is reported once. To see what is waiting: `SELECT count(*) FROM jobs WHERE failed_at IS NULL`.
 
   To look at the failed jobs:
 
@@ -106,7 +116,7 @@ Push notifications and WhatsApp messages go through a job queue, picked by `JOB_
   docker exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic job-dead --from-beginning
   ```
 
-Switching is a restart. Before switching, let the old queue empty: jobs still in Kafka or in the `jobs` table aren't moved.
+Switching is a restart. Before switching from `kafka`, let the queue empty: jobs still in Kafka aren't moved. The ones in the `jobs` table are, either way.
 
 ## 4. Ollama and the embedding model
 
