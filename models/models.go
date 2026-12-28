@@ -24,7 +24,9 @@ type TopicPayload struct {
 	Topic Topic      `json:"topic"`
 	Event TopicEvent `json:"event"`
 	ID    uuid.UUID  `json:"id"`
-	// Kafka only: the failed attempts so far and the last error, on a retry or dead-letter topic
+	// the job's row in the table jobs, which tells whether it still has to run
+	JobID uuid.UUID `json:"job_id,omitzero"`
+	// the failed attempts so far and the last error
 	Attempts int    `json:"attempts,omitempty"`
 	Error    string `json:"error,omitempty"`
 }

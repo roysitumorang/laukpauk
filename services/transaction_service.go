@@ -378,16 +378,7 @@ func (q *transactionService) NotifyTransaction(
 		}
 		notificationIDs = append(notificationIDs, notification.ID)
 	}
-	return notificationIDs, nil
-}
-
-// PublishNotifications asks for the pushes of committed notifications (the notification topic's send event); a
-// failure is logged, the change stands.
-func (q *transactionService) PublishNotifications(ctx context.Context, notificationIDs ...uuid.UUID) {
-	ctxt := "TransactionService-PublishNotifications"
-	if len(notificationIDs) == 0 {
-		return
-	}
+	// their pushes, kept or dropped with the change they are about
 	messages := make([]models.TopicPayload, len(notificationIDs))
 	for i := range notificationIDs {
 		messages[i] = models.TopicPayload{
@@ -396,9 +387,19 @@ func (q *transactionService) PublishNotifications(ctx context.Context, notificat
 			ID:    notificationIDs[i],
 		}
 	}
-	if err := q.publisher.Publish(ctx, messages...); err != nil {
-		helper.LogError(ctx, err, ctxt, "ErrPublish")
+	if err := q.publisher.Publish(ctx, tx, messages...); err != nil {
+		return nil, err
 	}
+	return notificationIDs, nil
+}
+
+// PublishNotifications has the pushes of committed notifications (queued by NotifyTransaction) sent at once, and tells
+// the event streams.
+func (q *transactionService) PublishNotifications(ctx context.Context, notificationIDs ...uuid.UUID) {
+	if len(notificationIDs) == 0 {
+		return
+	}
+	q.publisher.Wake()
 	q.publishTransactionEvents(ctx, notificationIDs)
 }
 

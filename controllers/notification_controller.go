@@ -652,19 +652,23 @@ func (q *notificationController) V1SellerSend(c fiber.Ctx) (err error) {
 			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
+	if err = q.publisher.Publish(ctx, tx, models.TopicPayload{
+		Topic: models.TopicNotification,
+		Event: models.TopicNotificationEventSend,
+		ID:    response.ID,
+	}); err != nil {
+		helper.LogError(ctx, err, ctxt, "ErrPublish")
+		return helper.NewResponse(fiber.StatusUnprocessableEntity).
+			SetMessage(helper.ErrorMessage(err)).
+			JSON(c)
+	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
 			SetMessage(helper.UnexpectedErrorMessage).
 			JSON(c)
 	}
-	if err = q.publisher.Publish(ctx, models.TopicPayload{
-		Topic: models.TopicNotification,
-		Event: models.TopicNotificationEventSend,
-		ID:    response.ID,
-	}); err != nil {
-		helper.LogError(ctx, err, ctxt, "ErrPublish")
-	}
+	q.publisher.Wake()
 	return helper.NewResponse(fiber.StatusOK).
 		SetMessage("notification sent successfully").
 		SetData(response).
@@ -972,13 +976,24 @@ func (q *notificationController) V1BuyerShow(c fiber.Ctx) (err error) {
 				SetMessage(helper.ErrorMessage(err)).
 				JSON(c)
 		}
+		// a data-only push of the unread count to the user's devices
+		if err = q.publisher.Publish(ctx, tx, models.TopicPayload{
+			Topic: models.TopicNotification,
+			Event: models.TopicNotificationEventBadge,
+			ID:    currentUser.ID,
+		}); err != nil {
+			helper.LogError(ctx, err, ctxt, "ErrPublish")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(helper.ErrorMessage(err)).
+				JSON(c)
+		}
 		if err = tx.Commit(ctx); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 			return helper.NewResponse(fiber.StatusUnprocessableEntity).
 				SetMessage(helper.UnexpectedErrorMessage).
 				JSON(c)
 		}
-		q.publishBadge(ctx, currentUser.ID)
+		q.publisher.Wake()
 	}
 	return helper.NewResponse(fiber.StatusOK).
 		SetData(notification).
@@ -1021,6 +1036,19 @@ func (q *notificationController) V1ReadAll(c fiber.Ctx) (err error) {
 			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
+	if n > 0 {
+		// a data-only push of the unread count to the user's devices
+		if err = q.publisher.Publish(ctx, tx, models.TopicPayload{
+			Topic: models.TopicNotification,
+			Event: models.TopicNotificationEventBadge,
+			ID:    currentUser.ID,
+		}); err != nil {
+			helper.LogError(ctx, err, ctxt, "ErrPublish")
+			return helper.NewResponse(fiber.StatusUnprocessableEntity).
+				SetMessage(helper.ErrorMessage(err)).
+				JSON(c)
+		}
+	}
 	if err = tx.Commit(ctx); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
 		return helper.NewResponse(fiber.StatusUnprocessableEntity).
@@ -1028,23 +1056,10 @@ func (q *notificationController) V1ReadAll(c fiber.Ctx) (err error) {
 			JSON(c)
 	}
 	if n > 0 {
-		q.publishBadge(ctx, currentUser.ID)
+		q.publisher.Wake()
 	}
 	return helper.NewResponse(fiber.StatusOK).
 		SetMessage("notifications marked as read successfully").
 		SetData(map[string]int64{"read": n}).
 		JSON(c)
-}
-
-// publishBadge asks for a data-only push of the user's unread_notifications to their devices, after a committed
-// read; a failure is logged, the read stands.
-func (q *notificationController) publishBadge(ctx context.Context, userID uuid.UUID) {
-	ctxt := "NotificationController-publishBadge"
-	if err := q.publisher.Publish(ctx, models.TopicPayload{
-		Topic: models.TopicNotification,
-		Event: models.TopicNotificationEventBadge,
-		ID:    userID,
-	}); err != nil {
-		helper.LogError(ctx, err, ctxt, "ErrPublish")
-	}
 }

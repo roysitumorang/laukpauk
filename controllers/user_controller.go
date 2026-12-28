@@ -275,6 +275,20 @@ func (q *userController) signIn(c fiber.Ctx, role, ctxt string) error {
 					SetMessage(helper.ErrorMessage(err)).
 					JSON(c)
 			}
+			if err = q.publisher.Publish(
+				ctx,
+				tx,
+				models.TopicPayload{
+					Topic: models.TopicMessage,
+					Event: models.TopicMessageEventSend,
+					ID:    message.ID,
+				},
+			); err != nil {
+				helper.LogError(ctx, err, ctxt, "ErrPublish")
+				return helper.NewResponse(fiber.StatusUnprocessableEntity).
+					SetMessage(helper.ErrorMessage(err)).
+					JSON(c)
+			}
 		}
 		if err = tx.Commit(ctx); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
@@ -283,18 +297,7 @@ func (q *userController) signIn(c fiber.Ctx, role, ctxt string) error {
 				JSON(c)
 		}
 		if message != nil {
-			go func() {
-				if err := q.publisher.Publish(
-					ctx,
-					models.TopicPayload{
-						Topic: models.TopicMessage,
-						Event: models.TopicMessageEventSend,
-						ID:    message.ID,
-					},
-				); err != nil {
-					helper.LogError(ctx, err, ctxt, "ErrPublish")
-				}
-			}()
+			q.publisher.Wake()
 		}
 		if otp != nil {
 			return helper.NewResponse(fiber.StatusAccepted).

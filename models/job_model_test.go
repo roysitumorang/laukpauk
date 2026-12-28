@@ -22,8 +22,9 @@ func TestJobRetryDelay(t *testing.T) {
 
 func TestJobPayload(t *testing.T) {
 	id := uuid.New()
-	job := Job{Topic: TopicNotification, Event: TopicNotificationEventBadge, RecordID: id}
-	if got := job.Payload(); got.Topic != TopicNotification || got.Event != TopicNotificationEventBadge || got.ID != id {
+	jobID := uuid.New()
+	job := Job{ID: jobID, Topic: TopicNotification, Event: TopicNotificationEventBadge, RecordID: id, Attempts: 2, LastError: new("broken")}
+	if got := job.Payload(); got != (TopicPayload{Topic: TopicNotification, Event: TopicNotificationEventBadge, ID: id, JobID: jobID, Attempts: 2, Error: "broken"}) {
 		t.Errorf("Payload() = %+v", got)
 	}
 }
