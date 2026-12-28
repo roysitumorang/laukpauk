@@ -46,7 +46,7 @@ func Run(stop, ctx context.Context, service *router.Service, shutdownTimeout tim
 		if err := service.DeliveryPlanService.AutoUpdateDate(ctx); err != nil {
 			helper.LogError(ctx, err, ctxt, "ErrAutoUpdateDate")
 		}
-		// the PostgreSQL job queue: jobs whose worker stopped run again (with Kafka, what is left of a switch)
+		// the job queue: jobs whose worker stopped run again
 		if _, err := service.JobQueueService.RecoverStuckJobs(ctx); err != nil {
 			helper.LogError(ctx, err, ctxt, "ErrRecoverStuckJobs")
 		}
@@ -152,18 +152,16 @@ func Run(stop, ctx context.Context, service *router.Service, shutdownTimeout tim
 		}
 		helper.Log(ctx, slog.LevelInfo, helper.Sprintf("cron: job added with ID %s", job.ID()), ctxt, "")
 	}
-	// the PostgreSQL job queue: failed jobs go after a week
-	if service.JobQueueDriver == models.JobQueueDriverPostgres {
-		if job, err = scheduler.NewJob(gocron.CronJob("50 1 * * *", false), gocron.NewTask(func() {
-			if _, err := service.JobQueueService.CleanUpFailedJobs(ctx); err != nil {
-				helper.LogError(ctx, err, ctxt, "ErrCleanUpFailedJobs")
-			}
-		})); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNewJob")
-			return err
+	// the job queue: failed jobs go after a week
+	if job, err = scheduler.NewJob(gocron.CronJob("50 1 * * *", false), gocron.NewTask(func() {
+		if _, err := service.JobQueueService.CleanUpFailedJobs(ctx); err != nil {
+			helper.LogError(ctx, err, ctxt, "ErrCleanUpFailedJobs")
 		}
-		helper.Log(ctx, slog.LevelInfo, helper.Sprintf("cron: job added with ID %s", job.ID()), ctxt, "")
+	})); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNewJob")
+		return err
 	}
+	helper.Log(ctx, slog.LevelInfo, helper.Sprintf("cron: job added with ID %s", job.ID()), ctxt, "")
 	scheduler.Start()
 	helper.Log(ctx, slog.LevelInfo, "cron: scheduled tasks running!...", ctxt, "")
 	<-stop.Done()

@@ -502,20 +502,13 @@ func (q *Service) consumeConnected(stop, work context.Context) error {
 	return g.Wait()
 }
 
-// publishKafkaJobs sends jobs of the table to their topics, the ones that failed for good to the dead-letter topic
+// publishKafkaJobs sends jobs of the table to their topics
 func (q *Service) publishKafkaJobs(ctx context.Context, jobs []*models.Job) error {
-	var messages, dead []models.TopicPayload
-	for _, job := range jobs {
-		if job.Attempts < models.JobMaxAttempts {
-			messages = append(messages, job.Payload())
-		} else {
-			dead = append(dead, job.Payload())
-		}
+	messages := make([]models.TopicPayload, len(jobs))
+	for i, job := range jobs {
+		messages[i] = job.Payload()
 	}
-	if err := q.Kafka.Client.Publish(ctx, "", messages...); err != nil {
-		return err
-	}
-	return q.Kafka.Client.Publish(ctx, models.KafkaDeadTopic, dead...)
+	return q.Kafka.Client.Publish(ctx, "", messages...)
 }
 
 // consumeKafka handles the records of the topics, then commits them (in a share group: acknowledges them): records
@@ -565,10 +558,7 @@ func (q *Service) consumeKafkaRecord(ctx context.Context, record *kgo.Record) kg
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrUnmarshal")
 		return kgo.AckReject
 	}
-	if err := q.runKafkaJob(ctx, message); err != nil {
-		// it has failed before when it waited in the database for its retry
-		q.retryKafkaJob(ctx, message, message.Attempts+1, err)
-	}
+	q.runKafkaJob(ctx, message)
 	helper.Log(ctx, slog.LevelInfo, helper.Sprintf("consumed message on topic %s[%d]@%d: %s in %s", record.Topic, record.Partition, record.Offset, record.Value, time.Since(now).String()), ctxt, "")
 	return kgo.AckAccept
 }
@@ -606,10 +596,7 @@ func (q *Service) consumeKafkaRetries(stop, work context.Context, kafkaRetryClie
 				}
 			}
 			now := time.Now()
-			if err := q.runKafkaJob(ctx, message); err != nil {
-				q.retryKafkaJob(ctx, message, attempts+1, err)
-				continue
-			}
+			q.runKafkaJob(ctx, message)
 			helper.Log(ctx, slog.LevelInfo, helper.Sprintf("consumed job on topic %s (%s %s) at attempt %d in %s", message.Topic, message.Event, message.ID, attempts+1, time.Since(now)), ctxt, "")
 		}
 		// a failed commit (logged) isn't fatal: the client goes on, and what isn't committed may be consumed again
@@ -618,43 +605,76 @@ func (q *Service) consumeKafkaRetries(stop, work context.Context, kafkaRetryClie
 	}
 }
 
-// retryKafkaJob sends a job whose attempts-th run failed to the retry topic of that attempt, or to the dead-letter
-// topic after models.JobMaxAttempts. Without the brokers it waits in the database for its next run.
-func (q *Service) retryKafkaJob(ctx context.Context, message models.TopicPayload, attempts int, err error) {
-	ctxt := "Router-RetryKafkaJob"
+// runKafkaJob runs a job. A failed one goes to the retry topic of its attempt, or to the dead-letter topic after
+// models.JobMaxAttempts. Its row in the table jobs says what is left to do, so nothing here has to wait for the brokers.
+func (q *Service) runKafkaJob(ctx context.Context, message models.TopicPayload) {
+	ctxt := "Router-RunKafkaJob"
+	// the empty payload creating the topic
+	if message.ID.Compare(uuid.Nil()) == 0 {
+		return
+	}
+	if message.JobID.Compare(uuid.Nil()) == 0 {
+		q.runKafkaJobWithoutRow(ctx, message)
+		return
+	}
+	attempts, err := q.JobQueueService.RunJob(ctx, message.JobID, q.handleJob)
+	if err == nil {
+		return
+	}
+	if attempts == 0 {
+		// it did not run. Another worker has it, or had it when it stopped: then its lock times out. Or the database is
+		// away: then it is published again later.
+		if !errors.Is(err, models.ErrJobRunning) {
+			helper.LogError(ctx, err, ctxt, "ErrRunJob")
+		}
+		return
+	}
 	message.Attempts = attempts
 	message.Error = err.Error()
-	topic := models.KafkaDeadTopic
-	if attempts < models.JobMaxAttempts {
-		topic = models.KafkaRetryTopic(attempts)
-		helper.Log(ctx, slog.LevelError, helper.Sprintf("job on topic %s (%s %s) attempt %d failed: %s", message.Topic, message.Event, message.ID, attempts, err), ctxt, "ErrHandle")
-	} else {
-		helper.Log(ctx, slog.LevelError, helper.Sprintf("job on topic %s (%s %s) failed for good after %d attempts: %s", message.Topic, message.Event, message.ID, attempts, err), ctxt, "ErrHandle")
+	if attempts >= models.JobMaxAttempts {
+		// its row is kept as failed too
+		_ = q.Kafka.Client.Publish(ctx, models.KafkaDeadTopic, message)
+		return
 	}
-	runAt := time.Now().Add(models.JobRetryDelay(attempts))
+	if q.Kafka.Client.Publish(ctx, models.KafkaRetryTopic(attempts), message) == nil {
+		q.JobQueueService.RetryPublished(ctx, message.JobID, attempts)
+	}
+	// without the brokers it stays unpublished in the table: Relay publishes it once it is due
+}
+
+// runKafkaJobWithoutRow runs a job that a version before the outbox published. A failed one gets a row, and goes on like
+// the others.
+func (q *Service) runKafkaJobWithoutRow(ctx context.Context, message models.TopicPayload) {
+	ctxt := "Router-RunKafkaJobWithoutRow"
+	err := func() (err error) {
+		defer func() {
+			if r := recover(); r != nil {
+				err = fmt.Errorf("panic: %v", r)
+				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrRecover")
+			}
+		}()
+		return q.handleJob(ctx, message)
+	}()
+	if err == nil {
+		return
+	}
+	message.Attempts++
+	message.Error = err.Error()
+	helper.Log(ctx, slog.LevelError, helper.Sprintf("job on topic %s (%s %s) attempt %d failed: %s", message.Topic, message.Event, message.ID, message.Attempts, err), ctxt, "ErrHandle")
+	if message.Attempts >= models.JobMaxAttempts {
+		_ = q.Kafka.Client.Publish(ctx, models.KafkaDeadTopic, message)
+		return
+	}
+	runAt := time.Now().Add(models.JobRetryDelay(message.Attempts))
 	for {
-		if q.Kafka.Client.Publish(ctx, topic, message) == nil {
-			return
-		}
 		err := q.JobQueueService.Defer(ctx, runAt, message)
 		if err == nil {
 			return
 		}
-		// neither: its record isn't committed before this returns, so a stop doesn't lose it either
+		// its record isn't committed before this returns, so a stop doesn't lose it
 		helper.LogError(ctx, err, ctxt, "ErrDefer")
 		time.Sleep(models.KafkaPause)
 	}
-}
-
-// runKafkaJob handles a job; a panic counts as a failure, so the job goes to a retry topic and the consumer goes on
-func (q *Service) runKafkaJob(ctx context.Context, message models.TopicPayload) (err error) {
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("panic: %v", r)
-			helper.Capture(ctx, slog.LevelError, err, "Router-RunKafkaJob", "ErrRecover")
-		}
-	}()
-	return q.handleJob(ctx, message)
 }
 
 // reportPollErrors logs what went wrong in a poll and waits a moment (not past stop). It isn't fatal: the client

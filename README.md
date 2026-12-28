@@ -98,17 +98,18 @@ Push notifications and WhatsApp messages go through a job queue, picked by `JOB_
   docker exec kafka /opt/kafka/bin/kafka-share-groups.sh --bootstrap-server localhost:9092 --describe --group laukpauk-share
   ```
 
-  Kafka may be down, also when the server starts: the API works on, and requests don't wait for it. The `jobs` table is its outbox. A job is stored there in the transaction of the change it is about (an order, a notification), and deleted once the brokers confirmed that all in-sync replicas have it:
+  Kafka may be down, also when the server starts: the API works on, and requests don't wait for it. The `jobs` table is its outbox. A job is stored there in the transaction of the change it is about (an order, a notification), and deleted once it is done; `published_at` says since when Kafka has it:
 
   | What fails | What happens |
   |---|---|
   | Kafka is down, or crashes before it has the job | the job stays in the table; the server tries every 5 seconds and sends the waiting jobs, oldest first, once Kafka is back |
-  | Kafka has the job but crashes before confirming it | the job is sent again; a consumer skips a message or notification that was sent already |
+  | Kafka has the job but crashes before confirming it | the job is sent again; the second record does nothing |
   | The server stops before publishing | any server publishes the job |
-  | A failed job can't reach its retry topic | it waits in the table for its next attempt |
-  | Kafka comes back without its data | the server connects again and creates the topics; jobs that Kafka had confirmed but not handed out are lost |
+  | A failed job can't reach its retry topic | it is sent again when its next attempt is due |
+  | Kafka comes back without its data | the server connects again and creates the topics; the jobs that Kafka had confirmed are sent again 10 minutes after they were due |
+  | The server is killed during a job | the job runs again after 5 minutes |
 
-  So a job arrives at least once. A push may be sent twice when the server stops right after sending it. An outage is reported once. To see what is waiting: `SELECT count(*) FROM jobs WHERE failed_at IS NULL`.
+  So a job arrives at least once and runs once: a server locks its row first. Only a push may be sent twice, when the server is killed right after sending it. A job failed for good stays in the table for 7 days, as with `postgres`. An outage is reported once. To see what is waiting: `SELECT count(*) FROM jobs WHERE failed_at IS NULL`.
 
   To look at the failed jobs:
 
@@ -116,7 +117,7 @@ Push notifications and WhatsApp messages go through a job queue, picked by `JOB_
   docker exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic job-dead --from-beginning
   ```
 
-Switching is a restart. Before switching from `kafka`, let the queue empty: jobs still in Kafka aren't moved. The ones in the `jobs` table are, either way.
+Switching is a restart. The jobs in the `jobs` table go on with the other driver.
 
 ## 4. Ollama and the embedding model
 

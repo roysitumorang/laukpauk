@@ -34,15 +34,24 @@ type (
 			work context.Context,
 			handle func(ctx context.Context, payload models.TopicPayload) error,
 		) error
-		// Relay hands the due jobs to publish (the Kafka driver) until stop is done, and deletes them once the brokers
-		// stored them: new jobs at once, the ones left from a time without brokers when they are back, earliest first.
-		// A job whose confirmation got lost is published twice; the consumers skip what was sent already. It returns
+		// Relay hands the due jobs that the brokers don't have to publish (the Kafka driver) until stop is done: new jobs
+		// at once, the ones left from a time without brokers when they are back, earliest first, and the ones the brokers
+		// lost models.JobRepublishAfter after they were due. A job published twice runs once: see RunJob. It returns
 		// models.ErrKafkaTopicsGone when it can't go on with this connection.
 		Relay(
 			stop context.Context,
 			publish func(ctx context.Context, jobs []*models.Job) error,
 		) error
-		// Defer keeps a failed job that the brokers can't take now: Relay publishes it at runAt
+		// RunJob runs a job that Kafka handed out with handle and records its outcome, as Consume does. A job that is done
+		// already does nothing. When it fails it returns how many attempts failed so far; 0 when it did not run.
+		RunJob(
+			ctx context.Context,
+			jobID uuid.UUID,
+			handle func(ctx context.Context, payload models.TopicPayload) error,
+		) (attempts int, err error)
+		// RetryPublished records that the brokers have the retry of a job; otherwise Relay publishes it once it is due
+		RetryPublished(ctx context.Context, jobID uuid.UUID, attempts int)
+		// Defer keeps a failed job that has no row yet (published by an older version): Relay publishes it at runAt
 		Defer(ctx context.Context, runAt time.Time, request models.TopicPayload) error
 		// RecoverStuckJobs makes the jobs claimed longer than models.JobLockTimeout ago due again
 		RecoverStuckJobs(ctx context.Context) (int64, error)
@@ -95,10 +104,12 @@ func (q *jobQueueService) Relay(
 		var err error
 		// a full batch means more may be due
 		for published == models.JobBatchSize && err == nil && stop.Err() == nil {
+			now := time.Now()
 			published, err = q.jobRepository.PublishJobs(
 				ctx,
 				models.JobBatchSize,
-				models.NanoTime{Time: time.Now()},
+				models.NanoTime{Time: now},
+				models.NanoTime{Time: now.Add(-models.JobRepublishAfter)},
 				func(jobs []*models.Job) error {
 					return publish(ctx, jobs)
 				},
@@ -160,7 +171,7 @@ func (q *jobQueueService) Consume(
 					q.release(ctx, jobs[i:])
 					return nil
 				}
-				q.run(ctx, job, handle)
+				_ = q.run(ctx, job, handle)
 			}
 			if len(jobs) < models.JobBatchSize {
 				break
@@ -188,12 +199,32 @@ func (q *jobQueueService) release(ctx context.Context, jobs []*models.Job) {
 	}
 }
 
+func (q *jobQueueService) RunJob(
+	ctx context.Context,
+	jobID uuid.UUID,
+	handle func(ctx context.Context, payload models.TopicPayload) error,
+) (int, error) {
+	job, err := q.jobRepository.ClaimJob(ctx, jobID, models.NanoTime{Time: time.Now()})
+	if err != nil || job == nil {
+		return 0, err
+	}
+	return job.Attempts, q.run(ctx, job, handle)
+}
+
+func (q *jobQueueService) RetryPublished(ctx context.Context, jobID uuid.UUID, attempts int) {
+	ctxt := "JobQueueService-RetryPublished"
+	if err := q.jobRepository.MarkRetryPublished(ctx, jobID, attempts, models.NanoTime{Time: time.Now()}); err != nil {
+		// Relay publishes it a second time then
+		helper.LogError(ctx, err, ctxt, "ErrMarkRetryPublished")
+	}
+}
+
 // run handles one claimed job and records its outcome; a panic counts as a failure
 func (q *jobQueueService) run(
 	ctx context.Context,
 	job *models.Job,
 	handle func(ctx context.Context, payload models.TopicPayload) error,
-) {
+) error {
 	ctxt := "JobQueueService-run"
 	start := time.Now()
 	err := func() (err error) {
@@ -207,7 +238,7 @@ func (q *jobQueueService) run(
 	now := models.NanoTime{Time: time.Now()}
 	switch {
 	case err == nil:
-		if err = q.jobRepository.DeleteJob(ctx, job.ID); err != nil {
+		if err := q.jobRepository.DeleteJob(ctx, job.ID); err != nil {
 			helper.LogError(ctx, err, ctxt, "ErrDeleteJob")
 		}
 		helper.Log(ctx, slog.LevelInfo, helper.Sprintf("consumed job %s on topic %s (%s %s) in %s", job.ID, job.Topic, job.Event, job.RecordID, time.Since(start)), ctxt, "")
@@ -223,6 +254,7 @@ func (q *jobQueueService) run(
 			helper.LogError(ctx, err, ctxt, "ErrRetryJob")
 		}
 	}
+	return err
 }
 
 func (q *jobQueueService) RecoverStuckJobs(ctx context.Context) (int64, error) {

@@ -9,7 +9,8 @@ import (
 )
 
 // The job queue behind the notification and message topics: env JOB_QUEUE_DRIVER picks Kafka (the default) or a
-// table in PostgreSQL (jobs). With Kafka that table is the outbox: a job waits there until the brokers have stored it.
+// table in PostgreSQL (jobs). With Kafka that table is the outbox: a job stays there until
+// it is done, so nothing the brokers lose is lost.
 const (
 	JobQueueDriverKafka    = "kafka"
 	JobQueueDriverPostgres = "postgres"
@@ -46,6 +47,9 @@ const (
 // ErrKafkaShareGroupsOff: the brokers don't have share groups on (Kafka before 4.2, or share.version 0)
 var ErrKafkaShareGroupsOff = errors.New("kafka: share groups are off on the brokers (share.version < 1); turn them on with kafka-features.sh --bootstrap-server <broker> upgrade --feature share.version=1, or use KAFKA_CONSUMER=group")
 
+// ErrJobRunning: another worker has the job, or had it when it stopped a moment ago
+var ErrJobRunning = errors.New("the job is already running")
+
 // ErrKafkaTopicsGone: the brokers no longer know the topics, because they came back without their data. The clients then
 // have to be made again
 var ErrKafkaTopicsGone = errors.New("kafka: the brokers lost the topics")
@@ -71,6 +75,9 @@ const (
 	JobMaxAttempts = 5
 	// JobLockTimeout is how long a claimed job may run: a job claimed longer ago (its worker stopped) is due again
 	JobLockTimeout = 5 * time.Minute
+	// JobRepublishAfter is how long a job published to Kafka may wait to run after it was due: past it, the brokers have
+	// probably lost it, so it is published again. A second record does no harm, the job runs once
+	JobRepublishAfter = 10 * time.Minute
 	// JobFailedRetentionDays is how long a failed job stays in the table, to be looked into
 	JobFailedRetentionDays = 7
 )
@@ -101,6 +108,7 @@ func (q *Job) Payload() TopicPayload {
 		Topic:    q.Topic,
 		Event:    q.Event,
 		ID:       q.RecordID,
+		JobID:    q.ID,
 		Attempts: q.Attempts,
 	}
 	if q.LastError != nil {

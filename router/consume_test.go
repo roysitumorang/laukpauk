@@ -29,46 +29,59 @@ func (panickingMessageService) ConsumeMessage(context.Context, models.Topic, mod
 	panic("oops")
 }
 
-// a panic is a failed job, not the end of the consumer
-func TestRunKafkaJobPanic(t *testing.T) {
-	q := &Service{MessageService: panickingMessageService{}}
-	if err := q.runKafkaJob(t.Context(), models.TopicPayload{Topic: models.TopicMessage, ID: uuid.New()}); err == nil {
-		t.Error("a panic wasn't reported as a failure")
-	}
-}
-
-type deferringJobQueueService struct {
+type fakeJobQueueService struct {
 	services.JobQueueService
-	runAt    time.Time
-	deferred []models.TopicPayload
+	attempts  int
+	err       error
+	published int
+	runAt     time.Time
+	deferred  []models.TopicPayload
 }
 
-func (q *deferringJobQueueService) Defer(_ context.Context, runAt time.Time, request models.TopicPayload) error {
+func (q *fakeJobQueueService) RunJob(context.Context, uuid.UUID, func(context.Context, models.TopicPayload) error) (int, error) {
+	return q.attempts, q.err
+}
+
+func (q *fakeJobQueueService) RetryPublished(context.Context, uuid.UUID, int) {
+	q.published++
+}
+
+func (q *fakeJobQueueService) Defer(_ context.Context, runAt time.Time, request models.TopicPayload) error {
 	q.runAt = runAt
 	q.deferred = append(q.deferred, request)
 	return nil
 }
 
-// a failed job that can't reach its retry topic waits in the database, with its attempts counted
-func TestRetryKafkaJobWithoutBrokers(t *testing.T) {
+// a retry that the brokers can't take isn't marked as published: its row makes sure it runs
+func TestRunKafkaJobWithoutBrokers(t *testing.T) {
 	// nothing listens on port 1
 	client, err := externals.NewKafkaRetryClient(t.Context(), []string{"127.0.0.1:1"}, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer client.Close()
-	jobQueueService := &deferringJobQueueService{}
+	jobQueueService := &fakeJobQueueService{attempts: 2, err: errors.New("broken")}
 	q := &Service{Kafka: &config.Kafka{Client: client}, JobQueueService: jobQueueService}
 	// done already: the test needn't wait models.KafkaPublishTimeout
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	id := uuid.New()
-	q.retryKafkaJob(ctx, models.TopicPayload{Topic: models.TopicMessage, Event: models.TopicMessageEventSend, ID: id}, 2, errors.New("broken"))
-	if len(jobQueueService.deferred) != 1 {
-		t.Fatalf("%d jobs kept, want 1", len(jobQueueService.deferred))
+	q.runKafkaJob(ctx, models.TopicPayload{Topic: models.TopicMessage, Event: models.TopicMessageEventSend, ID: uuid.New(), JobID: uuid.New()})
+	if jobQueueService.published != 0 || len(jobQueueService.deferred) != 0 {
+		t.Errorf("published %d times, %d jobs stored", jobQueueService.published, len(jobQueueService.deferred))
 	}
-	if got := jobQueueService.deferred[0]; got.ID != id || got.Topic != models.TopicMessage || got.Attempts != 2 || got.Error != "broken" {
-		t.Errorf("kept %+v", got)
+}
+
+// a job published before the outbox has no row: a panic is a failure, not the end of the consumer, and gives it one
+func TestRunKafkaJobWithoutRow(t *testing.T) {
+	jobQueueService := &fakeJobQueueService{}
+	q := &Service{MessageService: panickingMessageService{}, JobQueueService: jobQueueService}
+	id := uuid.New()
+	q.runKafkaJob(t.Context(), models.TopicPayload{Topic: models.TopicMessage, Event: models.TopicMessageEventSend, ID: id, Attempts: 1})
+	if len(jobQueueService.deferred) != 1 {
+		t.Fatalf("%d jobs stored, want 1", len(jobQueueService.deferred))
+	}
+	if got := jobQueueService.deferred[0]; got.ID != id || got.Topic != models.TopicMessage || got.Attempts != 2 || got.Error != "panic: oops" {
+		t.Errorf("stored %+v", got)
 	}
 	if wait := time.Until(jobQueueService.runAt); wait > models.JobRetryDelay(2) || wait < models.JobRetryDelay(2)-5*time.Second {
 		t.Errorf("due in %s", wait)

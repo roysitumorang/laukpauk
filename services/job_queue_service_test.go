@@ -14,14 +14,14 @@ import (
 	"github.com/roysitumorang/laukpauk/repositories"
 )
 
-// memoryJobs keeps jobs as the jobs table does: they are deleted once publish succeeds.
+// memoryJobs hands out the jobs that aren't published yet, as the jobs table does.
 type memoryJobs struct {
 	repositories.JobRepository
 	mu   sync.Mutex
 	jobs []*models.Job
 }
 
-func (q *memoryJobs) PublishJobs(_ context.Context, limit int, _ models.NanoTime, publish func([]*models.Job) error) (int, error) {
+func (q *memoryJobs) PublishJobs(_ context.Context, limit int, _, _ models.NanoTime, publish func([]*models.Job) error) (int, error) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	batch := q.jobs[:min(limit, len(q.jobs))]
@@ -85,5 +85,67 @@ func TestRelay(t *testing.T) {
 		return nil
 	}); err != nil || repository.left() != 0 || !slices.Equal(got, want) {
 		t.Errorf("back: %v, %d jobs left, %d published", err, repository.left(), len(got))
+	}
+}
+
+// outcomeJobs records what RunJob does with a job.
+type outcomeJobs struct {
+	repositories.JobRepository
+	job      *models.Job
+	err      error
+	outcomes []string
+}
+
+func (q *outcomeJobs) ClaimJob(context.Context, uuid.UUID, models.NanoTime) (*models.Job, error) {
+	return q.job, q.err
+}
+
+func (q *outcomeJobs) DeleteJob(context.Context, uuid.UUID) error {
+	q.outcomes = append(q.outcomes, "deleted")
+	return nil
+}
+
+func (q *outcomeJobs) RetryJob(context.Context, uuid.UUID, models.NanoTime, string) error {
+	q.outcomes = append(q.outcomes, "retry")
+	return nil
+}
+
+func (q *outcomeJobs) FailJob(context.Context, uuid.UUID, models.NanoTime, string) error {
+	q.outcomes = append(q.outcomes, "failed")
+	return nil
+}
+
+// TestRunJob: a job is deleted only once it is done, and a second record of it runs nothing.
+func TestRunJob(t *testing.T) {
+	helper.NewLogger()
+	broken := errors.New("broken")
+	for name, test := range map[string]struct {
+		job      *models.Job
+		claimErr error
+		handle   func() error
+		runs     int
+		attempts int
+		fails    bool
+		outcomes []string
+	}{
+		"done":            {job: &models.Job{Attempts: 1}, runs: 1, attempts: 1, outcomes: []string{"deleted"}},
+		"done already":    {},
+		"another has it":  {claimErr: models.ErrJobRunning, fails: true},
+		"failed":          {job: &models.Job{Attempts: 2}, handle: func() error { return broken }, runs: 1, attempts: 2, fails: true, outcomes: []string{"retry"}},
+		"panic":           {job: &models.Job{Attempts: 1}, handle: func() error { panic("oops") }, runs: 1, attempts: 1, fails: true, outcomes: []string{"retry"}},
+		"failed for good": {job: &models.Job{Attempts: models.JobMaxAttempts}, handle: func() error { return broken }, runs: 1, attempts: models.JobMaxAttempts, fails: true, outcomes: []string{"failed"}},
+	} {
+		repository := &outcomeJobs{job: test.job, err: test.claimErr}
+		runs := 0
+		attempts, err := NewJobQueueService(repository).RunJob(t.Context(), uuid.New(), func(context.Context, models.TopicPayload) error {
+			runs++
+			if test.handle != nil {
+				return test.handle()
+			}
+			return nil
+		})
+		if runs != test.runs || attempts != test.attempts || (err != nil) != test.fails || !slices.Equal(repository.outcomes, test.outcomes) {
+			t.Errorf("%s: %d runs, %d attempts, %v, %v", name, runs, attempts, err, repository.outcomes)
+		}
 	}
 }
