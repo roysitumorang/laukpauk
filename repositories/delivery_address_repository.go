@@ -506,7 +506,7 @@ func (q *deliveryAddressRepository) UnsetMain(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		err = helper.Unexpected(err)
+		return helper.Unexpected(err)
 	}
 	return nil
 }

@@ -285,7 +285,7 @@ func ProductKeywordWordStarts(keywords []string) []string {
 func ProductKeywordTypoPatterns(keyword string) []string {
 	var response []string
 	seen := map[string]struct{}{}
-	for _, word := range strings.Fields(keyword) {
+	for word := range strings.FieldsSeq(keyword) {
 		letters := []rune(word)
 		if len(letters) < productKeywordTypoMinLength {
 			continue

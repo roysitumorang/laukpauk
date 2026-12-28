@@ -149,8 +149,7 @@ func TestEventServiceLimitsStreams(t *testing.T) {
 func TestEventServiceDropsForSlowStream(t *testing.T) {
 	broker := newMemoryEventBroker()
 	service := NewEventService(broker)
-	stop, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	stop := t.Context()
 	go func() { _ = service.Run(stop) }()
 	<-broker.ready
 	subscription, err := service.Subscribe("seller:1", "1", 0)
