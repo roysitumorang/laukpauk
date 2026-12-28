@@ -413,7 +413,7 @@ func (q *messageRepository) DeleteMessage(
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		err = helper.Unexpected(err)
+		return 0, helper.Unexpected(err)
 	}
 	return result.RowsAffected(), nil
 }

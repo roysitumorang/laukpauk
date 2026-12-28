@@ -923,7 +923,7 @@ func (q *userController) V1BuyerSignUp(c fiber.Ctx) error {
 			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
-	user, err := q.userService.FindUser(
+	_, err = q.userService.FindUser(
 		ctx,
 		models.NewUserFilter().
 			WithMobilePhone(request.MobilePhone),
@@ -942,7 +942,7 @@ func (q *userController) V1BuyerSignUp(c fiber.Ctx) error {
 	if blocked, err := q.accountDeletionService.MobilePhoneBlocked(ctx, request.MobilePhone); err != nil || blocked {
 		return mobilePhoneBlockedResponse(c, err)
 	}
-	if user, err = q.userService.FindUser(
+	if _, err = q.userService.FindUser(
 		ctx,
 		models.NewUserFilter().
 			WithUsername(request.Username),
@@ -977,7 +977,7 @@ func (q *userController) V1BuyerSignUp(c fiber.Ctx) error {
 			SetMessage(helper.ErrorMessage(err)).
 			JSON(c)
 	}
-	user = &models.User{
+	user := &models.User{
 		Role:              models.RoleBuyer,
 		Status:            models.UserStatusActive,
 		Name:              request.Name,
