@@ -19,7 +19,7 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/govalues/decimal v0.1.36
 	github.com/jackc/pgerrcode v0.0.0-20250907135507-afb5586c32a6
-	github.com/jackc/pgx/v5 v5.14.0
+	github.com/jackc/pgx/v5 v5.14.1
 	github.com/joho/godotenv v1.5.1
 	github.com/kolesa-team/go-webp v1.0.6
 	github.com/nyaruka/phonenumbers v1.8.1
@@ -28,9 +28,9 @@ require (
 	github.com/swaggo/swag v1.16.6
 	github.com/twmb/franz-go v1.22.5
 	github.com/twmb/franz-go/pkg/kmsg v1.15.3
-	github.com/urfave/cli/v3 v3.16.3
+	github.com/urfave/cli/v3 v3.17.1
 	github.com/valkey-io/valkey-go v1.0.81
-	github.com/valyala/fasthttp v1.84.0
+	github.com/valyala/fasthttp v1.85.0
 	golang.org/x/crypto v0.62.0
 	golang.org/x/sync v0.25.0
 )
@@ -43,7 +43,7 @@ require (
 	github.com/go-ole/go-ole v1.3.0 // indirect
 	github.com/go-openapi/core/json v0.0.5 // indirect
 	github.com/go-openapi/go-yaml v0.0.8 // indirect
-	github.com/go-openapi/jsonpointer v1.0.4 // indirect
+	github.com/go-openapi/jsonpointer v1.0.5 // indirect
 	github.com/go-openapi/jsonreference v1.0.4 // indirect
 	github.com/go-openapi/spec v1.0.4 // indirect
 	github.com/go-openapi/swag/conv v0.31.0 // indirect
