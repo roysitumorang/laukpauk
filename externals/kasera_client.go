@@ -209,11 +209,11 @@ func (q *KaseraClient) TestMode() bool {
 // marks the order paid. A live payment answers 404.
 func (q *KaseraClient) SimulatePayment(ctx context.Context, details map[string]any) error {
 	checkoutURL, _ := details["checkout_url"].(string)
-	i := strings.LastIndex(checkoutURL, "/p/")
-	if i < 0 {
+	_, after, ok := strings.CutLast(checkoutURL, "/p/")
+	if !ok {
 		return errors.New("kasera pay: the payment has no checkout page to simulate")
 	}
-	token := checkoutURL[i+len("/p/"):]
+	token := after
 	if j := strings.IndexAny(token, "?#/"); j >= 0 {
 		token = token[:j]
 	}
