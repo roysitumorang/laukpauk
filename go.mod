@@ -1,6 +1,6 @@
 module github.com/roysitumorang/laukpauk
 
-go 1.27.3
+go 1.28rc1
 
 require (
 	github.com/coregx/coregex v0.12.30
@@ -13,8 +13,8 @@ require (
 	github.com/gofiber/contrib/v3/sentry v1.1.23
 	github.com/gofiber/contrib/v3/swaggo v1.0.22
 	github.com/gofiber/fiber/v3 v3.8.0
-	github.com/gofiber/storage/valkey v0.6.0
-	github.com/gofiber/utils/v2 v2.6.7
+	github.com/gofiber/storage/valkey v0.6.1
+	github.com/gofiber/utils/v2 v2.7.0
 	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/google/uuid v1.6.0
 	github.com/govalues/decimal v0.1.36
@@ -42,10 +42,10 @@ require (
 	github.com/ebitengine/purego v0.11.3 // indirect
 	github.com/go-ole/go-ole v1.3.0 // indirect
 	github.com/go-openapi/core/json v0.0.5 // indirect
-	github.com/go-openapi/go-yaml v0.0.8 // indirect
-	github.com/go-openapi/jsonpointer v1.0.5 // indirect
-	github.com/go-openapi/jsonreference v1.0.4 // indirect
-	github.com/go-openapi/spec v1.0.4 // indirect
+	github.com/go-openapi/go-yaml v0.1.0 // indirect
+	github.com/go-openapi/jsonpointer v1.0.6 // indirect
+	github.com/go-openapi/jsonreference v1.0.5 // indirect
+	github.com/go-openapi/spec v1.0.5 // indirect
 	github.com/go-openapi/swag/conv v0.31.0 // indirect
 	github.com/go-openapi/swag/jsonutils v0.31.0 // indirect
 	github.com/go-openapi/swag/loading v0.31.0 // indirect
@@ -53,7 +53,7 @@ require (
 	github.com/go-openapi/swag/stringutils v0.31.0 // indirect
 	github.com/go-openapi/swag/typeutils v0.31.0 // indirect
 	github.com/go-openapi/swag/yamlutils v0.31.0 // indirect
-	github.com/gofiber/schema v1.11.4 // indirect
+	github.com/gofiber/schema v1.11.5 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
 	github.com/jackc/puddle/v2 v2.2.4 // indirect
